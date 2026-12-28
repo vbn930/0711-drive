@@ -1,5 +1,11 @@
 import type { RoadInfo, VehicleGroundState } from '../contracts/drive.ts';
-import { ROAD_SURFACE_LIFT, type HeightSampler, type WorldSurfaceSample } from '../contracts/world.ts';
+import {
+  GRAVEL_SURFACE_LIFT,
+  ROAD_SURFACE_LIFT,
+  type HeightSampler,
+  type SurfaceKind,
+  type WorldSurfaceSample,
+} from '../contracts/world.ts';
 
 /** Wheel points under the body, matching the car rig: 2.5 m wheelbase, 1.8 m track. */
 const WHEEL_HALF_BASE = 1.25;
@@ -51,7 +57,7 @@ export function followGround(
   state.y = Math.max(target.y - MAX_HEIGHT_LAG, Math.min(target.y + MAX_HEIGHT_LAG, y));
 }
 
-/** The sampler handed to the game: marks road cells and lifts the drive surface there. */
+/** The sampler handed to the game: marks road/parking/gravel cells and lifts the drive surface there. */
 export function withRoadSurface(base: HeightSampler, roads: RoadInfo): HeightSampler {
   return {
     heightAt: (x, z) => base.heightAt(x, z),
@@ -59,11 +65,21 @@ export function withRoadSurface(base: HeightSampler, roads: RoadInfo): HeightSam
     sample(x, z): WorldSurfaceSample | null {
       const sample = base.sample(x, z);
       if (!sample) return null;
-      const road = roads.isOnRoad(x, z);
+      const kind: SurfaceKind = roads.surfaceAt
+        ? roads.surfaceAt(x, z)
+        : roads.isOnRoad(x, z)
+          ? 'road'
+          : 'terrain';
+      const lift =
+        kind === 'road'
+          ? ROAD_SURFACE_LIFT
+          : kind === 'gravel' || kind === 'parking'
+            ? GRAVEL_SURFACE_LIFT
+            : 0;
       return {
         ...sample,
-        kind: road ? 'road' : 'terrain',
-        driveY: sample.terrainY + (road ? ROAD_SURFACE_LIFT : 0),
+        kind,
+        driveY: sample.terrainY + lift,
       };
     },
   };

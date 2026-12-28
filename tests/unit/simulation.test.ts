@@ -276,4 +276,40 @@ describe('Vaihingen Drive deterministic vehicle & timing checks', () => {
     inputMgr.handleKeyDown(makeKeyEvent('KeyW', false));
     expect(inputMgr.getControlState().throttle).toBe(true);
   });
+
+  it('Deterministic gravel/road transition: identical inputs produce bit-identical state and slow down on gravel', () => {
+    const makeGravelBandRoads = () => ({
+      surfaceAt: (_x: number, z: number) => (z >= 15 && z <= 120 ? ('gravel' as const) : ('road' as const)),
+      isOnRoad: (_x: number, z: number) => z < 15 || z > 120,
+      describe: (_x: number, z: number) => ({
+        roadName: z >= 15 && z <= 120 ? 'Pfaffenwald Track' : 'Universitätsstraße',
+        nearestLandmark: null,
+      }),
+    });
+    const makeAllRoad = () => ({
+      surfaceAt: () => 'road' as const,
+      isOnRoad: () => true,
+      describe: () => ({ roadName: 'Universitätsstraße', nearestLandmark: null }),
+    });
+
+    const runDrive = (roads: ReturnType<typeof makeGravelBandRoads>) => {
+      const { sim } = setup(createFlatHeightSampler(), { x: 0, z: 0, heading: 0 }, roads);
+      for (let i = 0; i < 360; i++) {
+        sim.stepFixed({
+          throttle: i < 300,
+          brake: i >= 320,
+          steerLeft: i >= 90 && i < 120,
+          steerRight: i >= 120 && i < 150,
+          handbrake: false,
+        });
+      }
+      return sim.currState;
+    };
+
+    const a = runDrive(makeGravelBandRoads());
+    const b = runDrive(makeGravelBandRoads());
+    const allRoad = runDrive(makeAllRoad());
+    expect(a).toEqual(b);
+    expect(a.z).toBeLessThan(allRoad.z - 2);
+  });
 });
