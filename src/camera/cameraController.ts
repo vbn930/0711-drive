@@ -8,6 +8,9 @@ export const CAMERA = {
   /** Orbit pivot height above target.y. */
   pivotUp: 1.25,
   minBoom: 2.6,
+  /** Extra boom length (fraction) and vertical fov (degrees) on a phone held upright. */
+  portraitBoom: 0.35,
+  portraitFov: 14,
   /** Minimum camera height above terrain. */
   clearance: 0.5,
   /** Minimum height of the pivot-to-camera line above terrain. */
@@ -125,8 +128,11 @@ export const createCameraController: CreateCameraController = (aspect): ExploreC
       followHeading = wrapAngle(followHeading + wrapAngle(target.heading - followHeading) * damp(6, dt));
     }
 
-    const back = CAMERA.chaseBack + speedNorm * 0.65;
-    const up = CAMERA.chaseUp - CAMERA.pivotUp + speedNorm * 0.2;
+    // A tall screen sees little to the sides: back off and widen so the car does not fill it.
+    const portrait = clamp((1 - camera.aspect) / 0.54, 0, 1);
+    const distance = 1 + CAMERA.portraitBoom * portrait;
+    const back = (CAMERA.chaseBack + speedNorm * 0.65) * distance;
+    const up = (CAMERA.chaseUp - CAMERA.pivotUp + speedNorm * 0.2) * distance;
     const radius = Math.hypot(back, up);
     const elevation = Math.atan2(up, back) + pitch;
     const heading = followHeading + yaw;
@@ -159,7 +165,7 @@ export const createCameraController: CreateCameraController = (aspect): ExploreC
       pivot.y,
       pivot.z + Math.cos(followHeading) * ahead,
     );
-    setFov(58 + speedNorm * 5.5, snap ? 1 : damp(6, dt));
+    setFov(58 + CAMERA.portraitFov * portrait + speedNorm * 5.5, snap ? 1 : damp(6, dt));
   }
 
   const controller: ExploreCameraController = {

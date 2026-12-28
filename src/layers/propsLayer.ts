@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {
   CircleCollider,
   HeightSampler,
@@ -88,6 +89,22 @@ interface MountedPropsChunk {
   textures: THREE.Texture[];
 }
 
+/** A flat roof at `height` standing on posts given as [x, z] (up to the roof) or [x, z, top]. */
+function roofOnPosts(
+  [width, thickness, length]: [number, number, number],
+  height: number,
+  posts: [number, number][],
+  tall: [number, number, number][] = [],
+): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [new THREE.BoxGeometry(width, thickness, length).translate(0, height, 0)];
+  for (const [x, z, top] of [...posts.map(([x, z]) => [x, z, height]), ...tall]) {
+    parts.push(new THREE.BoxGeometry(0.1, top, 0.1).translate(x, top / 2, z));
+  }
+  const merged = mergeGeometries(parts);
+  for (const part of parts) part.dispose();
+  return merged;
+}
+
 /**
  * Signs, bus stops, S-Bahn entrances and the Allmandring gate from the world-frame map.
  * Exposed as a ChunkLayer + static colliders (finite solid gate + shelter/pole colliders).
@@ -165,11 +182,14 @@ export const createPropsLayer: CreatePropsLayer = (
   // Shared reusable geometries
   const poleGeo = new THREE.CylinderGeometry(0.06, 0.06, 2.65, 6);
   const signBoardGeo = new THREE.BoxGeometry(3.2, 1.15, 0.08);
-  const shelterRoofGeo = new THREE.BoxGeometry(1.8, 0.12, 4.6);
+  // Roofs are merged with their posts so nothing floats and no draw call is added.
+  const shelterRoofGeo = roofOnPosts([1.8, 0.12, 4.6], 2.55, [[-0.78, -2.1], [-0.78, 2.1], [0.75, -2.15], [0.75, 2.15]], [
+    [-0.5, 2.5, 3.0], // carries the H disc
+  ]);
   const shelterGlassGeo = new THREE.BoxGeometry(0.1, 2.2, 4.2);
   const hDiscGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.08, 10);
   const sbahnWellGeo = new THREE.BoxGeometry(4.4, 0.9, 3.2);
-  const sbahnCanopyGeo = new THREE.BoxGeometry(5.6, 0.22, 4.4);
+  const sbahnCanopyGeo = roofOnPosts([5.6, 0.22, 4.4], 3.1, [[-2.1, -1.5], [-2.1, 1.5], [2.1, -1.5], [2.1, 1.5]]);
   const gatePostGeo = new THREE.BoxGeometry(0.24, 1.3, 0.28);
 
   const sharedGeometries: THREE.BufferGeometry[] = [
@@ -199,7 +219,6 @@ export const createPropsLayer: CreatePropsLayer = (
     g.rotation.y = map.spawn.heading;
 
     const roof = new THREE.Mesh(shelterRoofGeo, metalMat);
-    roof.position.set(0, 2.55, 0);
     g.add(roof);
 
     const glass = new THREE.Mesh(shelterGlassGeo, shelterGlassMat);
@@ -224,7 +243,6 @@ export const createPropsLayer: CreatePropsLayer = (
     g.add(well);
 
     const canopy = new THREE.Mesh(sbahnCanopyGeo, sbahnGreenMat);
-    canopy.position.set(0, 3.1, 0);
     g.add(canopy);
 
     return g;
