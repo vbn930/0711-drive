@@ -1062,7 +1062,11 @@ describe('W9: chunks held only by a fast-travel pin stay hidden until the telepo
       const last = hiddenIds.find((id) => distanceFrom(id, target) <= budget.highDetailRadiusM)!;
       expect(last).toBeDefined();
       for (const id of newIds) if (id !== last) held.get(id)!.resolve();
-      await new Promise<void>((r) => setTimeout(r, 5));
+      // Give the 1-chunk-per-frame build queue enough ticks to build the unheld destination chunks.
+      for (let i = 0; i < 30; i++) {
+        if (hiddenIds.every((id) => id === last || h.streamer.root.getObjectByName(id))) break;
+        await new Promise<void>((r) => setTimeout(r, 15));
+      }
       h.streamer.update(origin.x, origin.z); // frames while the menu is still up
       for (const id of hiddenIds) {
         if (id === last) continue;
@@ -1211,16 +1215,33 @@ describe('GPU preparation of hidden chunks', () => {
     const gpu = makePreparer(fail);
     const clock = frames();
     const h = makeHarness({ profile: 'mobile', preparer: gpu.preparer, nextFrame: clock.nextFrame });
-    await h.frame(origin.x, origin.z);
+    h.streamer.update(origin.x, origin.z);
+    // Drain builds and GPU prepare slices at origin before starting the travel.
+    for (let i = 0; i < 40; i++) {
+      await settle();
+      if (clock.queue.length === 0 && h.streamer.inFlightCount === 0) break;
+      clock.run();
+    }
+    await h.streamer.waitForIdle();
+    const originIds = new Set(h.streamer.getLoadedChunkIds());
+    gpu.log.length = 0;
+    gpu.uploaded.clear();
+    gpu.textures.clear();
+
     let resolved = false;
     const travel = h.streamer.ensureLoaded(target.x, target.z).then(() => {
       resolved = true;
     });
+    // Drain only the 1-chunk-per-frame builds for the destination chunks, stopping before GPU upload runs.
+    for (let i = 0; i < 40; i++) {
+      await settle();
+      if (h.streamer.inFlightCount === 0) break;
+      clock.run();
+    }
     await h.streamer.waitForIdle();
     await settle();
-    const hidden = h.streamer
-      .getLoadedChunkIds()
-      .filter((id) => distanceFrom(id, origin) > budgetForProfile('mobile').unloadRadiusM);
+    // Under R4 every newly loaded chunk (both far destination and newly loaded intermediate chunks) uploads in slices.
+    const hidden = h.streamer.getLoadedChunkIds().filter((id) => !originIds.has(id));
     expect(hidden.length).toBeGreaterThan(1);
     return { h, gpu, clock, travel, hidden, isResolved: () => resolved };
   }
@@ -1258,13 +1279,17 @@ describe('GPU preparation of hidden chunks', () => {
     }
   });
 
-  it('stops preparing what the teleport already showed, and resolves on dispose', async () => {
+  it('shows immediate ground under car without waiting and clears preparation on dispose', async () => {
     const t = await travelling();
+    // Moving directly onto target must immediately reveal the chunk under the car so ground is never missing.
     t.h.streamer.update(target.x, target.z);
+    const underCarId = t.hidden.find((id) => distanceFrom(id, target) === 0)!;
+    expect(underCarId).toBeDefined();
+    expect(t.h.streamer.root.getObjectByName(underCarId)?.visible).toBe(true);
     while (t.clock.queue.length > 0) t.clock.run();
     await t.travel;
-    // Not even a texture: the normal render uploads what is visible.
-    expect(t.gpu.log).toEqual([]);
+    // The chunk directly under the car did not wait on sliced GPU upload.
+    expect(t.gpu.uploaded.has(underCarId)).toBe(false);
     t.h.dispose();
 
     const second = await travelling();
@@ -1272,6 +1297,106 @@ describe('GPU preparation of hidden chunks', () => {
     await second.travel;
     while (second.clock.queue.length > 0) second.clock.run();
     expect(second.gpu.log).toEqual([]);
+  });
+
+  it('R4: builds at most one chunk per frame and keeps new driving chunks invisible until sliced upload finishes', async () => {
+    const gpu = makePreparer();
+    const clock = frames();
+    const h = makeHarness({ profile: 'desktop', preparer: gpu.preparer, nextFrame: clock.nextFrame });
+
+    // Start at spawn (-145, -66): multiple chunks within loadRadiusM=350m finish fetching together.
+    h.streamer.update(-145, -66);
+    await settle();
+
+    // Only chunks directly under/beside the car (<= 40m) may build immediately; distant chunks wait in buildQueue.
+    const immediateLoaded = h.streamer.loadedCount;
+    expect(immediateLoaded).toBeGreaterThanOrEqual(1);
+    expect(h.streamer.inFlightCount).toBeGreaterThan(0);
+
+    // Every subsequent frame builds at most 1 chunk.
+    let prevLoaded = immediateLoaded;
+    let maxBuiltInOneFrame = 0;
+    const newlyBuiltIds: string[] = [];
+    while (h.streamer.inFlightCount > 0 && clock.queue.length > 0) {
+      const beforeIds = new Set(h.streamer.getLoadedChunkIds());
+      clock.run();
+      await settle();
+      const delta = h.streamer.loadedCount - prevLoaded;
+      maxBuiltInOneFrame = Math.max(maxBuiltInOneFrame, delta);
+      prevLoaded = h.streamer.loadedCount;
+      for (const id of h.streamer.getLoadedChunkIds()) {
+        if (!beforeIds.has(id)) {
+          newlyBuiltIds.push(id);
+          // A newly built chunk outside immediate ground radius stays invisible until uploaded in slices.
+          expect(h.streamer.root.getObjectByName(id)?.visible, id).toBe(false);
+        }
+      }
+    }
+    expect(maxBuiltInOneFrame).toBeLessThanOrEqual(1);
+    expect(newlyBuiltIds.length).toBeGreaterThan(0);
+
+    // Drain sliced GPU upload; once uploaded, those driving chunks become visible.
+    while (clock.queue.length > 0) {
+      clock.run();
+      await settle();
+    }
+    for (const id of newlyBuiltIds) {
+      expect(gpu.uploaded.has(id), id).toBe(true);
+      expect(h.streamer.root.getObjectByName(id)?.visible, id).toBe(true);
+    }
+    h.dispose();
+  });
+});
+
+describe('R8: a layer that fails to mount backs off exponentially instead of retrying every second', () => {
+  it('makes 6 requests over 60 simulated seconds when a layer always throws on mount', async () => {
+    const h = makeHarness({ chunks: nwzOnly });
+    h.streamer.addLayer({
+      id: 'broken-layer',
+      mount() {
+        throw new Error('layer mount boom');
+      },
+      setStride() {},
+      unmount() {},
+      dispose() {},
+    });
+
+    for (let t = 0; t <= 60_000; t += 1_000) {
+      h.clock.ms = t;
+      await h.frame(NWZ.x, NWZ.z);
+    }
+
+    // Attempts at t=0, 1s, 3s, 7s, 15s, 31s -> 6 total (next retry at 61s).
+    expect(h.calls.get('c_2030_21596')).toBe(6);
+    expect(h.streamer.failedCount).toBe(1);
+    expect(h.streamer.loadedCount).toBe(0);
+    h.dispose();
+  });
+});
+
+describe('R10: building geometries are disposed when a chunk unloads', () => {
+  it('calls dispose() on every roof and wall geometry of an unloaded chunk', async () => {
+    const h = makeHarness({ chunks: nwzOnly });
+    await h.streamer.ensureLoaded(NWZ.x, NWZ.z);
+
+    const buildingMeshes = h.streamer.occluders() as THREE.Mesh[];
+    expect(buildingMeshes.length).toBeGreaterThan(1);
+
+    const disposedGeos = new Set<THREE.BufferGeometry>();
+    const trackedGeos = new Set<THREE.BufferGeometry>();
+    for (const mesh of buildingMeshes) {
+      const geo = mesh.geometry;
+      trackedGeos.add(geo);
+      geo.addEventListener('dispose', () => disposedGeos.add(geo));
+    }
+    expect(trackedGeos.size).toBeGreaterThan(1);
+
+    // Move beyond unloadRadiusM -> chunk unloads and frees every building geometry.
+    h.streamer.update(5000, 5000);
+    expect(h.streamer.loadedCount).toBe(0);
+    expect(disposedGeos.size).toBe(trackedGeos.size);
+
+    h.dispose();
   });
 });
 

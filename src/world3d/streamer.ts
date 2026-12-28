@@ -45,7 +45,9 @@ interface LoadedChunkRecord {
   gpuTextureBytes: number;
   /** Parent of this chunk's layer objects, so hiding leaves their own flags alone. */
   layerRoot: THREE.Group;
-  /** Resident only for a fast-travel pin: too far from the car to be drawn. */
+  /** True once initial GPU upload has finished (or when no preparer is set). */
+  prepared: boolean;
+  /** Hidden either because it is pinned far from the car or still uploading in slices. */
   hidden: boolean;
 }
 
@@ -56,19 +58,41 @@ export const RETRY_MAX_MS = 30_000;
 export const REQUEST_TIMEOUT_MS = 25_000;
 /** GPU preparation stops after this much of a frame, but always does one step. */
 export const PREPARE_BUDGET_MS = 4;
-/** Fallback when no animation frame arrives (background tab, tests). */
+/** Chunks within this distance of the car reveal immediately so ground is never missing. */
+export const IMMEDIATE_GROUND_RADIUS_M = 40;
+/** Fallback when no animation frame arrives (background tab). */
 const PREPARE_FALLBACK_MS = 100;
 
 function onNextFrame(callback: () => void): void {
   let done = false;
+  let timer: ReturnType<typeof setTimeout>;
   const run = () => {
     if (done) return;
     done = true;
     clearTimeout(timer);
     callback();
   };
-  const timer = setTimeout(run, PREPARE_FALLBACK_MS);
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+  if (typeof requestAnimationFrame === 'function') {
+    timer = setTimeout(run, PREPARE_FALLBACK_MS);
+    requestAnimationFrame(run);
+    return;
+  }
+  timer = setTimeout(run, 0);
+}
+
+interface PendingChunkBuild {
+  meta: ChunkManifest;
+  stride: 1 | 4;
+  orthoRel: string;
+  loadToken: number;
+  entry: InFlightLoad;
+  payload: LoadedChunkPayload;
+  terrainTex: { texture: THREE.Texture; gpuBytes: number };
+  roofTex: { texture: THREE.Texture; gpuBytes: number } | null;
+  roofSameAsTerrain: boolean;
+  disposeResolvedTextures: () => void;
+  isSupersededOrCancelled: () => boolean;
+  finish: () => void;
 }
 
 interface ChunkFailure {
@@ -152,7 +176,9 @@ export class ChunkStreamer {
   /** Last update() position (the car); its chunks stay resident while a target loads. */
   private focus: { x: number; z: number } | null = null;
 
-  /** Remaining upload steps of hidden chunks, per chunk id. */
+  /** Fetched chunks waiting to be built (at most one chunk per frame). */
+  private readonly buildQueue = new Map<string, PendingChunkBuild>();
+  /** Remaining upload steps of unprepared/hidden chunks, per chunk id. */
   private readonly prepareQueue = new Map<string, Array<() => void>>();
   private preparer: GpuPreparer | null;
   private pumpScheduled = false;
@@ -176,6 +202,7 @@ export class ChunkStreamer {
   private readonly requestTimeoutMs: number;
 
   private profile: QualityProfile;
+  private viewDistanceScale = 1;
   private disposed = false;
   private nextLoadToken = 0;
   private activeLoads = 0;
@@ -221,6 +248,10 @@ export class ChunkStreamer {
     return this.activeLoads;
   }
 
+  get preparingCount(): number {
+    return this.prepareQueue.size;
+  }
+
   get gpuTextureEstimateBytes(): number {
     let total = this.facadeLib.estimatedGpuBytes;
     for (const rec of this.loaded.values()) {
@@ -242,18 +273,54 @@ export class ChunkStreamer {
     this.layerObjects.set(layer.id, new Map());
     for (const rec of this.loaded.values()) {
       this.mountLayerOnChunk(layer, rec);
-      this.queuePrepare(rec);
+      if (rec.hidden) this.queuePrepare(rec);
     }
   }
 
   /**
-   * With a preparer, chunks loaded out of sight for a fast travel are uploaded
-   * over the following frames, and `ensureLoaded` resolves only after that.
+   * With a preparer, newly built chunks stay invisible while textures and
+   * geometry upload in frame-budgeted slices, and `ensureLoaded` resolves only
+   * after required chunks are uploaded.
    */
   setGpuPreparer(preparer: GpuPreparer | null): void {
     this.preparer = preparer;
-    if (!preparer) this.prepareQueue.clear();
-    for (const rec of this.loaded.values()) this.queuePrepare(rec);
+    if (!preparer) {
+      this.prepareQueue.clear();
+      for (const rec of this.loaded.values()) {
+        if (!rec.prepared) {
+          rec.prepared = true;
+          this.applyVisibility(rec);
+        }
+      }
+      this.notifyStateChanged();
+      return;
+    }
+    for (const rec of this.loaded.values()) {
+      if (rec.hidden) this.queuePrepare(rec);
+    }
+  }
+
+  /**
+   * Scale streaming radii (used by automatic quality alongside fog distance).
+   * Clamped so chunks under and near the car always remain resident.
+   */
+  setViewDistanceScale(scale: number): void {
+    const clamped = Math.max(0.55, Math.min(1, Number.isFinite(scale) ? scale : 1));
+    if (Math.abs(clamped - this.viewDistanceScale) < 1e-3) return;
+    this.viewDistanceScale = clamped;
+    this.reconcile();
+  }
+
+  private effectiveBudget(): StreamerBudget {
+    const base = budgetForProfile(this.profile);
+    if (this.viewDistanceScale >= 0.999) return base;
+    const s = this.viewDistanceScale;
+    return {
+      loadRadiusM: Math.max(150, Math.round(base.loadRadiusM * s)),
+      unloadRadiusM: Math.max(220, Math.round(base.unloadRadiusM * s)),
+      highDetailRadiusM: Math.max(80, Math.round(base.highDetailRadiusM * s)),
+      useHighResOrtho: base.useHighResOrtho,
+    };
   }
 
   occluders(): THREE.Object3D[] {
@@ -271,7 +338,7 @@ export class ChunkStreamer {
   setProfile(profile: QualityProfile): void {
     if (this.profile === profile) return;
     this.profile = profile;
-    const budget = budgetForProfile(profile);
+    const budget = this.effectiveBudget();
 
     // Unload resident multi-ortho chunks whose selected tier changed
     for (const [id, rec] of Array.from(this.loaded.entries())) {
@@ -292,6 +359,7 @@ export class ChunkStreamer {
         entry.cancelled = true;
         this.inFlight.delete(id);
         entry.controller.abort();
+        this.discardQueuedBuild(id);
       }
     }
   }
@@ -321,7 +389,7 @@ export class ChunkStreamer {
    */
   ensureLoaded(x: number, z: number): Promise<void> {
     if (this.disposed) return Promise.resolve();
-    const budget = budgetForProfile(this.profile);
+    const budget = this.effectiveBudget();
     const requiredIds = this.manifest.chunks
       .filter(
         (meta) =>
@@ -342,8 +410,10 @@ export class ChunkStreamer {
     this.reconcile();
 
     return new Promise<void>((resolve, reject) => {
-      const settled = (id: string) =>
-        this.loaded.has(id) || (this.failed.has(id) && !this.inFlight.has(id));
+      const settled = (id: string) => {
+        const rec = this.loaded.get(id);
+        return (rec !== undefined && rec.prepared) || (this.failed.has(id) && !this.inFlight.has(id));
+      };
       const check = () => {
         if (!this.disposed && !(requiredIds.every(settled) && this.prepareQueue.size === 0)) {
           return;
@@ -385,7 +455,7 @@ export class ChunkStreamer {
   /** Bring residency in line with the car position and the pinned targets. */
   private reconcile(): void {
     if (this.disposed) return;
-    const budget = budgetForProfile(this.profile);
+    const budget = this.effectiveBudget();
     const points = this.focus ? [this.focus, ...this.pins] : [...this.pins];
     const distanceTo = (meta: ChunkManifest): number =>
       Math.min(
@@ -441,10 +511,13 @@ export class ChunkStreamer {
         if (active.orthoRel === desiredOrthoRel) {
           // Rapid out-and-back: keep matching in-flight fetch (M1)
           active.cancelled = false;
+          const queued = this.buildQueue.get(meta.id);
+          if (queued) queued.stride = desiredStride;
           continue;
         }
         active.cancelled = true;
         active.controller.abort();
+        this.discardQueuedBuild(meta.id);
       } else {
         const failure = this.failed.get(meta.id);
         if (failure && this.now() < failure.retryAt) continue;
@@ -455,6 +528,8 @@ export class ChunkStreamer {
 
     // Chunks in the hysteresis band are not candidates above.
     for (const rec of this.loaded.values()) this.applyVisibility(rec);
+    // If a chunk directly under the car is already downloaded and queued, build it now.
+    this.flushImmediateCarBuild();
   }
 
   private distanceToFocus(meta: ChunkManifest): number {
@@ -462,36 +537,125 @@ export class ChunkStreamer {
     return distanceToChunkXZ(x, z, meta.worldPosition, this.manifest.chunkSize);
   }
 
-  /** Hide what only a fast-travel pin keeps resident; show it once the car is near. */
+  private isNearCar(meta: ChunkManifest): boolean {
+    return this.focus !== null && this.distanceToFocus(meta) <= IMMEDIATE_GROUND_RADIUS_M;
+  }
+
+  /**
+   * Hide chunks that are either far from the car (fast-travel pin) or still
+   * waiting for their sliced GPU upload. Ground under or right beside the car
+   * is revealed immediately so it can never be missing.
+   */
   private applyVisibility(rec: LoadedChunkRecord): void {
-    rec.hidden =
+    const farFromFocus =
       this.focus !== null &&
-      this.distanceToFocus(rec.meta) > budgetForProfile(this.profile).unloadRadiusM;
+      this.distanceToFocus(rec.meta) > this.effectiveBudget().unloadRadiusM;
+    if (this.isNearCar(rec.meta) && !rec.prepared) {
+      rec.prepared = true;
+      this.prepareQueue.delete(rec.meta.id);
+    }
+    rec.hidden = farFromFocus || !rec.prepared;
     rec.group.visible = !rec.hidden;
     rec.layerRoot.visible = !rec.hidden;
-    // A visible chunk is uploaded by the normal render.
-    if (!rec.hidden) this.prepareQueue.delete(rec.meta.id);
   }
 
   private queuePrepare(rec: LoadedChunkRecord): void {
     const preparer = this.preparer;
-    if (!preparer || !rec.hidden) return;
+    if (!preparer) {
+      rec.prepared = true;
+      return;
+    }
+    if (this.isNearCar(rec.meta)) {
+      rec.prepared = true;
+      this.prepareQueue.delete(rec.meta.id);
+      return;
+    }
+    if (!rec.hidden) return;
     const textures = [rec.terrainTexture, ...(rec.roofTexture ? [rec.roofTexture] : [])];
     this.prepareQueue.set(rec.meta.id, [
       ...textures.map((texture) => () => preparer.uploadTexture(texture)),
       () => preparer.uploadObjects([rec.group, rec.layerRoot]),
     ]);
-    this.schedulePrepare();
+    this.scheduleWork();
   }
 
-  private schedulePrepare(): void {
-    if (this.pumpScheduled) return;
+  private scheduleWork(): void {
+    if (this.pumpScheduled || this.disposed) return;
+    if (this.buildQueue.size === 0 && this.prepareQueue.size === 0) return;
     this.pumpScheduled = true;
-    this.nextFrame(() => this.runPrepareSlice());
+    this.nextFrame(() => this.runFrameWork());
+  }
+
+  private pickNextPendingBuild(): PendingChunkBuild | null {
+    let best: PendingChunkBuild | null = null;
+    let bestDist = Infinity;
+    const points = this.focus ? [this.focus, ...this.pins] : [...this.pins];
+    for (const [id, item] of Array.from(this.buildQueue.entries())) {
+      if (item.isSupersededOrCancelled() || this.loaded.has(id)) {
+        this.buildQueue.delete(id);
+        item.disposeResolvedTextures();
+        item.finish();
+        continue;
+      }
+      const dist =
+        points.length > 0
+          ? Math.min(
+              ...points.map((p) =>
+                distanceToChunkXZ(p.x, p.z, item.meta.worldPosition, this.manifest.chunkSize),
+              ),
+            )
+          : 0;
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = item;
+      }
+    }
+    return best;
+  }
+
+  private flushImmediateCarBuild(): void {
+    if (!this.focus || this.buildQueue.size === 0) return;
+    for (const [id, item] of Array.from(this.buildQueue.entries())) {
+      if (item.isSupersededOrCancelled() || this.loaded.has(id)) {
+        this.buildQueue.delete(id);
+        item.disposeResolvedTextures();
+        item.finish();
+        continue;
+      }
+      if (this.isNearCar(item.meta)) {
+        this.buildQueue.delete(id);
+        this.buildAndMountChunk(item);
+      }
+    }
+  }
+
+  private discardQueuedBuild(id: string): void {
+    const item = this.buildQueue.get(id);
+    if (!item) return;
+    this.buildQueue.delete(id);
+    item.disposeResolvedTextures();
+    item.finish();
+  }
+
+  private runFrameWork(): void {
+    this.pumpScheduled = false;
+    if (this.disposed) return;
+
+    // Build at most one downloaded chunk per frame to avoid multi-chunk build spikes (R4).
+    const nextBuild = this.pickNextPendingBuild();
+    if (nextBuild) {
+      this.buildQueue.delete(nextBuild.meta.id);
+      this.buildAndMountChunk(nextBuild);
+      if (this.buildQueue.size > 0 || this.prepareQueue.size > 0) {
+        this.scheduleWork();
+      }
+      return;
+    }
+
+    this.runPrepareSlice();
   }
 
   private runPrepareSlice(): void {
-    this.pumpScheduled = false;
     const start = performance.now();
     for (const [id, steps] of this.prepareQueue) {
       do {
@@ -503,11 +667,21 @@ export class ChunkStreamer {
           steps.length = 0;
         }
       } while (steps.length > 0 && performance.now() - start < PREPARE_BUDGET_MS);
-      if (steps.length === 0) this.prepareQueue.delete(id);
+      if (steps.length === 0) {
+        this.prepareQueue.delete(id);
+        const rec = this.loaded.get(id);
+        if (rec) {
+          rec.prepared = true;
+          this.applyVisibility(rec);
+        }
+      }
       if (performance.now() - start >= PREPARE_BUDGET_MS) break;
     }
-    if (this.prepareQueue.size > 0) this.schedulePrepare();
-    else this.notifyStateChanged();
+    if (this.buildQueue.size > 0 || this.prepareQueue.size > 0) {
+      this.scheduleWork();
+    } else {
+      this.notifyStateChanged();
+    }
   }
 
   private selectOrthoFile(meta: ChunkManifest, budget: StreamerBudget): string {
@@ -638,6 +812,7 @@ export class ChunkStreamer {
     let removeAbortListener: (() => void) | undefined;
 
     let abandoned = false;
+    let handedOffToBuild = false;
     let terrainTexObj: { texture: THREE.Texture; gpuBytes: number } | null = null;
     let terrainTexDisposed = false;
     let roofTexObj: { texture: THREE.Texture; gpuBytes: number } | null = null;
@@ -776,6 +951,82 @@ export class ChunkStreamer {
       const terrainTex = terrainTexRes.value;
       const roofTex = roofTexRes.value;
 
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        if (this.inFlight.get(meta.id)?.token === loadToken) {
+          this.inFlight.delete(meta.id);
+        }
+        this.activeLoads--;
+        this.notifyStateChanged();
+      };
+
+      const pending: PendingChunkBuild = {
+        meta,
+        stride,
+        orthoRel,
+        loadToken,
+        entry,
+        payload,
+        terrainTex,
+        roofTex,
+        roofSameAsTerrain,
+        disposeResolvedTextures,
+        isSupersededOrCancelled,
+        finish,
+      };
+
+      // Hand off cleanup to buildAndMountChunk / discardQueuedBuild.
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+        timeoutId = undefined;
+      }
+      removeAbortListener?.();
+      removeAbortListener = undefined;
+
+      handedOffToBuild = true;
+      if (this.isNearCar(meta)) {
+        // Ground directly under or beside the car builds immediately.
+        this.buildAndMountChunk(pending);
+      } else {
+        this.buildQueue.set(meta.id, pending);
+        this.scheduleWork();
+      }
+      return;
+    } finally {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+      removeAbortListener?.();
+      if (!handedOffToBuild) {
+        if (this.inFlight.get(meta.id)?.token === loadToken) {
+          this.inFlight.delete(meta.id);
+        }
+        this.activeLoads--;
+        this.notifyStateChanged();
+      }
+    }
+  }
+
+  private buildAndMountChunk(pending: PendingChunkBuild): void {
+    const {
+      meta,
+      stride,
+      orthoRel,
+      payload,
+      terrainTex,
+      roofTex,
+      roofSameAsTerrain,
+      disposeResolvedTextures,
+      isSupersededOrCancelled,
+      finish,
+    } = pending;
+
+    try {
+      if (isSupersededOrCancelled() || this.loaded.has(meta.id)) {
+        disposeResolvedTextures();
+        return;
+      }
+
       const group = new THREE.Group();
       group.name = meta.id;
       group.position.set(
@@ -898,6 +1149,7 @@ export class ChunkStreamer {
           gpuTextureBytes:
             terrainTex.gpuBytes + (roofTex ? roofTex.gpuBytes : 0),
           layerRoot,
+          prepared: !this.preparer,
           hidden: false,
         };
 
@@ -906,12 +1158,14 @@ export class ChunkStreamer {
         this.layersRoot.add(layerRoot);
         addedToScene = true;
         this.loaded.set(meta.id, rec);
-        this.failed.delete(meta.id);
 
         for (const layer of this.layers) {
           mountedLayers.push(layer);
           this.mountLayerOnChunk(layer, rec);
         }
+
+        // Clear retry backoff only after all layers have mounted cleanly (R8).
+        this.failed.delete(meta.id);
 
         this.queuePrepare(rec);
         this.onChunksChanged?.();
@@ -939,13 +1193,7 @@ export class ChunkStreamer {
         return;
       }
     } finally {
-      if (timeoutId !== undefined) clearTimeout(timeoutId);
-      removeAbortListener?.();
-      if (this.inFlight.get(meta.id)?.token === loadToken) {
-        this.inFlight.delete(meta.id);
-      }
-      this.activeLoads--;
-      this.notifyStateChanged();
+      finish();
     }
   }
 
@@ -968,8 +1216,8 @@ export class ChunkStreamer {
     for (const layer of this.layers) {
       layer.setStride(ctx);
     }
-    // New geometry: a hidden chunk has to be uploaded again.
-    this.queuePrepare(rec);
+    // New geometry: only re-queue preparation if this chunk is still hidden.
+    if (rec.hidden) this.queuePrepare(rec);
   }
 
   private unloadChunk(id: string): void {
@@ -998,11 +1246,15 @@ export class ChunkStreamer {
     this.disposed = true;
     this.pins.clear();
     this.failed.clear();
+    for (const id of Array.from(this.buildQueue.keys())) {
+      this.discardQueuedBuild(id);
+    }
     for (const entry of this.inFlight.values()) {
       entry.cancelled = true;
       entry.controller.abort();
     }
     this.inFlight.clear();
+    this.prepareQueue.clear();
     for (const id of Array.from(this.loaded.keys())) {
       this.unloadChunk(id);
     }

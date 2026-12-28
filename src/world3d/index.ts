@@ -1,3 +1,4 @@
+import type * as THREE from 'three';
 import type {
   ChunkLayer,
   CreateWorldRuntime,
@@ -43,6 +44,10 @@ export interface PreparableWorldRuntime extends WorldRuntime {
    * only after that. null turns preparation off.
    */
   setGpuPreparer(preparer: GpuPreparer | null): void;
+  /** Shared world materials that should be compiled before the loading screen clears. */
+  sharedMaterials(): readonly THREE.Material[];
+  /** Scale chunk load/unload radii together with fog distance (automatic quality). */
+  setViewDistanceScale(scale: number): void;
 }
 
 /**
@@ -135,6 +140,14 @@ export async function createWorldRuntimeWithExtras(
       streamer.setGpuPreparer(preparer);
     },
 
+    sharedMaterials(): readonly THREE.Material[] {
+      return [...facadeLib.materials.values()];
+    },
+
+    setViewDistanceScale(scale: number): void {
+      streamer.setViewDistanceScale(scale);
+    },
+
     occluders() {
       return streamer.occluders();
     },
@@ -142,7 +155,7 @@ export async function createWorldRuntimeWithExtras(
     stats() {
       return {
         chunkIds: streamer.getLoadedChunkIds(),
-        pending: streamer.inFlightCount,
+        pending: streamer.inFlightCount + streamer.preparingCount,
         chunksLoaded: streamer.loadedCount,
         chunksTotal: streamer.totalCount,
         chunksFailed: streamer.failedCount,
