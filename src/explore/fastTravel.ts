@@ -31,9 +31,9 @@ export const FAST_TRAVEL_POINTS: readonly FastTravelPoint[] = [
   { id: 'underpass', label: 'Pfaffenwaldring 45 underpass', district: 'mensa', seed: { x: -454.4, z: -231.5, heading: 3.08 } },
   { id: 'allmandring_west', label: 'Allmandring IV & Sportzentrum', district: 'sportzentrum', seed: { x: -1088.5, z: 256.1, heading: 1.78 } },
   { id: 'fraunhofer', label: 'Fraunhofer / Nobelstraße', district: 'fraunhofer', seed: { x: -667, z: 413, heading: -1.3 } },
-  { id: 'hlrs', label: 'HLRS', district: 'hlrs', seed: { x: -845, z: 499, heading: -1.3 } },
+  { id: 'hlrs', label: 'HLRS', district: 'hlrs', seed: { x: -886, z: 478, heading: 1.03 } },
   { id: 'dlr_mpa', label: 'DLR & MPA', district: 'dlr_mpa', seed: { x: -426, z: -543, heading: 0 } },
-  { id: 'iswa', label: 'ISWA / Bandtäle', district: 'iswa_bandtaele', seed: { x: -1445, z: -835, heading: 0.2 } },
+  { id: 'iswa', label: 'ISWA / Bandtäle', district: 'iswa_bandtaele', seed: { x: -1445, z: -835, heading: -2.5 } },
   { id: 'pfaffenwald', label: 'Pfaffenwald Forest Trail', district: 'campuswald', seed: { x: -476, z: -809, heading: 3.14 } },
 ];
 

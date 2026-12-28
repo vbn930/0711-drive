@@ -78,6 +78,8 @@ const DEFAULT_SIZE = 'clamp(112px, 24vmin, 184px)';
 const MAX_DPR = 3;
 const SCALE_BAR_STEPS_M = [100, 200, 500, 1000] as const;
 const MAIN_ROAD_HALF_WIDTH_M = 2.6;
+const COMPACT_MINIMAP_CSS_PX = 130;
+const COMPACT_MINOR_ROAD_MIN_HALF_WIDTH_M = 2.2;
 
 // One live minimap per canvas, so a remount cannot be undone by the previous instance's dispose().
 const mounted = new WeakMap<HTMLCanvasElement, CampusMinimap>();
@@ -168,8 +170,10 @@ function drawRoadsAssetNetwork(
   g: CanvasRenderingContext2D,
   t: MinimapTransform,
   unit: number,
+  cssSize: number,
   asset: CampusRoadsAsset,
 ): void {
+  const compact = cssSize < COMPACT_MINIMAP_CSS_PX;
   // Parking lots sit below roads.
   if (asset.parkingAreas.length) {
     g.fillStyle = MINIMAP_PALETTE.parkingFill;
@@ -193,12 +197,18 @@ function drawRoadsAssetNetwork(
     if (road.points.length < 2) continue;
     if (road.surface === 'gravel') gravelTracks.push(road);
     else if (road.halfWidth >= MAIN_ROAD_HALF_WIDTH_M) mainRoads.push(road);
-    else minorRoads.push(road);
+    else if (!compact || road.halfWidth >= COMPACT_MINOR_ROAD_MIN_HALF_WIDTH_M || road.name.length > 0) {
+      minorRoads.push(road);
+    }
   }
 
   const mainWidth = Math.max(1.9 * unit, Math.min(4.2 * unit, 7.0 * t.scale));
-  const minorWidth = Math.max(1.15 * unit, Math.min(2.6 * unit, 4.4 * t.scale));
-  const gravelWidth = Math.max(1.1 * unit, Math.min(2.2 * unit, 3.2 * t.scale));
+  const minorWidth = compact
+    ? Math.max(0.85 * unit, Math.min(1.8 * unit, 3.2 * t.scale))
+    : Math.max(1.15 * unit, Math.min(2.6 * unit, 4.4 * t.scale));
+  const gravelWidth = compact
+    ? Math.max(0.95 * unit, Math.min(1.9 * unit, 2.8 * t.scale))
+    : Math.max(1.1 * unit, Math.min(2.2 * unit, 3.2 * t.scale));
 
   // 1. Forest tracks: warm dashed lines clearly distinct from paved roads.
   if (gravelTracks.length) {
@@ -296,6 +306,7 @@ export function mountCampusMinimap(
   const layer = document.createElement('canvas');
   let transform: MinimapTransform = { scale: 0, offsetX: 0, offsetY: 0 };
   let unit = 1; // backing pixels per 1 CSS px at the 128 px reference size
+  let cssSize = 128;
   let pose: MinimapPose | null = null;
   let drawnX = NaN;
   let drawnY = NaN;
@@ -318,7 +329,8 @@ export function mountCampusMinimap(
     canvas.width = layer.width = w;
     canvas.height = layer.height = h;
     // Line widths grow gently with the panel so large maps do not look spindly.
-    unit = dpr * Math.min(1.5, Math.max(0.85, Math.min(cssW, cssH) / 128));
+    cssSize = Math.min(cssW, cssH);
+    unit = dpr * Math.min(1.5, Math.max(0.85, cssSize / 128));
     transform = computeMinimapTransform(map, w, h, 11 * unit, activeBounds());
     drawStatic();
     drawnX = NaN;
@@ -386,7 +398,7 @@ export function mountCampusMinimap(
 
     const mainWidth = Math.max(2.8 * unit, map.meta.mainRoadHalfWidth * 2 * transform.scale);
     if (roadsAsset) {
-      drawRoadsAssetNetwork(g, transform, unit, roadsAsset);
+      drawRoadsAssetNetwork(g, transform, unit, cssSize, roadsAsset);
     } else {
       // v0.2 fallback: loop + Allmandring spur.
       const side = Math.max(2 * unit, map.meta.spurRoadHalfWidth * 2 * transform.scale);
@@ -461,11 +473,17 @@ export function mountCampusMinimap(
     g.textBaseline = 'top';
     g.fillText('N', nx, 12.5 * unit);
 
-    // Adaptive scale bar (200 m on v0.2 loop, 500 m on 56-chunk v0.3 campus).
+    // Adaptive scale bar (200 m on v0.2 loop, 500 m on 56-chunk v0.3 campus) with dark scrim for legibility.
     const barMeters = chooseScaleBarMeters(transform.scale, w * 0.34);
     const barLength = barMeters * transform.scale;
     const bx = 7 * unit;
     const by = h - 7 * unit;
+    const padX = 3.5 * unit;
+    const padY = 2.5 * unit;
+    const scrimW = Math.max(barLength, 27 * unit) + padX * 2;
+    const scrimH = 14.5 * unit + padY;
+    g.fillStyle = 'rgba(13, 22, 38, 0.84)';
+    g.fillRect(bx - padX, by - scrimH + padY, scrimW, scrimH);
     g.strokeStyle = '#cbd5e1';
     g.lineWidth = 1.2 * unit;
     g.beginPath();
@@ -474,7 +492,7 @@ export function mountCampusMinimap(
     g.lineTo(bx + barLength, by);
     g.lineTo(bx + barLength, by - 3 * unit);
     g.stroke();
-    g.fillStyle = '#cbd5e1';
+    g.fillStyle = '#e2e8f0';
     g.font = `600 ${8 * unit}px system-ui, sans-serif`;
     g.textAlign = 'left';
     g.textBaseline = 'bottom';
