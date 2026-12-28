@@ -6,3 +6,4 @@ playwright-report/
 test-results/
 data/osm/campus-raw.osm.xml
 *.log
+DOC/
