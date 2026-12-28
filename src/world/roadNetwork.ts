@@ -1,3 +1,4 @@
+import type { RoadInfo } from '../contracts/drive.ts';
 import type { CampusMapData, Vec2 } from '../types/map.ts';
 
 interface TaperedParkingBay {
@@ -642,4 +643,33 @@ export class RoadNetwork {
   getSpurPolyline(): Vec2[] {
     return this.map.spur.points;
   }
+}
+
+/** Beyond this distance from the tarmac the HUD names the campus, not the nearest road. */
+const ROAD_NAME_RANGE_M = 25;
+
+export interface NetworkRoadInfo extends RoadInfo {
+  readonly network: RoadNetwork;
+}
+
+/**
+ * Road names, HUD landmarks and the road/terrain kind for off-road driving. No
+ * collision: curbs, branch closures and the gate half-space are never consulted.
+ * Pass the world-frame map (toWorldMap).
+ */
+export function createRoadInfo(map: CampusMapData): NetworkRoadInfo {
+  const network = new RoadNetwork(map);
+  return {
+    network,
+    isOnRoad: (x, z) => network.querySurface(x, z).isOnRoad,
+    describe(x, z) {
+      const surface = network.querySurface(x, z);
+      const near = surface.isOnRoad ||
+        surface.distanceToCenterline - surface.allowedHalfWidth <= ROAD_NAME_RANGE_M;
+      return {
+        roadName: near ? surface.roadName : 'Campus Vaihingen',
+        nearestLandmark: surface.nearestLandmark,
+      };
+    },
+  };
 }

@@ -1,5 +1,8 @@
 import type { ControlState } from './input.ts';
 import type { RoadNetwork } from '../world/roadNetwork.ts';
+import { SLOPE, type DriveEnvironment, type VehicleGroundState } from '../contracts/drive.ts';
+import { DEFAULT_HALF_LENGTH, resolveBody } from '../physics/body.ts';
+import { followGround } from '../physics/ground.ts';
 
 export const VEHICLE_CONFIG = {
   wheelbase: 2.5,
@@ -33,7 +36,7 @@ export interface VehiclePose {
   heading: number;
 }
 
-export interface VehicleState {
+export interface VehicleState extends VehicleGroundState {
   x: number;
   z: number;
   heading: number; // radians, 0 = +Z (south), PI/2 = +X (east); forward = (sin(h), cos(h))
@@ -65,6 +68,9 @@ export function createInitialVehicleState(spawn: VehiclePose, roadName = 'Univer
     x: spawn.x,
     z: spawn.z,
     heading: spawn.heading,
+    y: 0,
+    groundPitch: 0,
+    groundRoll: 0,
     vLong: 0,
     vLat: 0,
     steerAngle: 0,
@@ -105,19 +111,38 @@ export function normalizeAngle(a: number): number {
 
 export interface VehicleDynamics {
   readonly forwardAccel: number;
+  /** Body half length of the driven car, for the off-road collision discs. */
+  readonly halfLength?: number;
   parkedHit(pose: VehiclePose): string | null;
+}
+
+/** Off-road v0.2 passes a DriveEnvironment; v0.1 passes the RoadNetwork or null. */
+export function isDriveEnvironment(value: RoadNetwork | DriveEnvironment | null): value is DriveEnvironment {
+  return value !== null && 'world' in value;
 }
 
 export function stepVehicle(
   state: VehicleState,
   input: ControlState,
   dt: number,
-  roadNetwork: RoadNetwork | null,
+  ground: RoadNetwork | DriveEnvironment | null,
   lastSafePoseRef?: { current: VehiclePose | null },
   dynamics?: VehicleDynamics
 ): void {
   const cfg = VEHICLE_CONFIG;
   const subDt = dt / cfg.substeps;
+  const env = isDriveEnvironment(ground) ? ground : null;
+  const roadNetwork = isDriveEnvironment(ground) ? null : ground;
+  const start = { x: state.x, z: state.z, heading: state.heading };
+
+  // Gravity along the heading for this tick. A pedal must be able to overcome the
+  // drift it left last tick, otherwise the car can never pull away on a hill.
+  const slopeDv = env ? -SLOPE.gravity * SLOPE.gravityScale * Math.sin(state.groundPitch) * dt : 0;
+  const drift = Math.abs(slopeDv) * 1.5 + 1e-9;
+  if (slopeDv !== 0 && input.throttle !== input.brake) {
+    const against = input.throttle ? -state.vLong : state.vLong;
+    if (against > 0 && against <= drift) state.vLong = 0;
+  }
 
   // 1. Steering angle update (smooth response & self-centering)
   const steerDir = (input.steerLeft ? 1 : 0) - (input.steerRight ? 1 : 0);
@@ -189,8 +214,8 @@ export function stepVehicle(
     } else {
       // Engage reverse smoothly up to 15 km/h
       state.brakeLockedAtZero = false;
-      state.vLong -= cfg.reverseAccel * dt;
-      if (state.vLong < -cfg.maxReverseSpeed) state.vLong = -cfg.maxReverseSpeed;
+      // A car already rolling back faster than reverse speed is not snapped to it.
+      state.vLong = Math.max(state.vLong - cfg.reverseAccel * dt, Math.min(state.vLong, -cfg.maxReverseSpeed));
       targetPitch = 0.018;
     }
   } else if (input.throttle && input.brake) {
@@ -207,6 +232,12 @@ export function stepVehicle(
     } else {
       state.vLong -= Math.sign(state.vLong) * decel * dt;
     }
+  }
+
+  if (env) {
+    state.vLong = Math.max(-cfg.maxForwardSpeed, Math.min(cfg.maxForwardSpeed, state.vLong + slopeDv));
+    // Parked cars do not creep, so E still works on a slope.
+    if (!input.throttle && !input.brake && Math.abs(state.vLong) < SLOPE.restHoldSpeed) state.vLong = 0;
   }
 
   // Handbrake longitudinal drag (Space alone slows the car)
@@ -259,6 +290,18 @@ export function stepVehicle(
     state.x += vx * subDt;
     state.z += vz * subDt;
 
+    // Off-road: walls, props, cliffs and the tile edge. No road corridor.
+    if (env) {
+      const contact = resolveBody(
+        env.world, { x: oldX, z: oldZ, heading: oldHeading }, state,
+        dynamics?.halfLength ?? DEFAULT_HALF_LENGTH, subDt
+      );
+      if (contact) {
+        collidedThisStep = true;
+        lastBarrierId = contact.blocker;
+      }
+    }
+
     // Resolve static barriers and continuous roadside curb bounds
     if (roadNetwork) {
       const res = roadNetwork.resolveVehicleCollisions(state.x, state.z, cfg.vehicleRadius);
@@ -301,9 +344,9 @@ export function stepVehicle(
 
   // Clamp non-finite safety guard
   if (!Number.isFinite(state.x) || !Number.isFinite(state.z) || !Number.isFinite(state.heading)) {
-    state.x = 0;
-    state.z = 0;
-    state.heading = 0;
+    state.x = env ? start.x : 0;
+    state.z = env ? start.z : 0;
+    state.heading = env ? start.heading : 0;
     state.vLong = 0;
     state.vLat = 0;
   }
@@ -338,7 +381,25 @@ export function stepVehicle(
   state.bodyPitch += (targetPitch - state.bodyPitch) * leanAlpha;
 
   // 6. Road query & last-safe pose recording
-  if (roadNetwork) {
+  if (env) {
+    followGround(state, env.world.heights, dt);
+    const info = env.roads.describe(state.x, state.z);
+    state.roadName = info.roadName;
+    state.nearestLandmark = info.nearestLandmark;
+
+    // Any open, fairly level ground counts, on or off the road.
+    if (lastSafePoseRef) {
+      const safe =
+        state.vLong > 1.8 &&
+        state.slipAngleDeg < 8 &&
+        state.timeSinceCollision > 0.8 &&
+        env.world.isClear(state.x, state.z, 2.5, 0.25);
+      state.safeTravelTimer = safe ? state.safeTravelTimer + dt : 0;
+      if (safe && state.safeTravelTimer >= 0.55) {
+        lastSafePoseRef.current = { x: state.x, z: state.z, heading: state.heading };
+      }
+    }
+  } else if (roadNetwork) {
     const surface = roadNetwork.querySurface(state.x, state.z);
     state.roadName = surface.roadName;
     state.nearestLandmark = surface.nearestLandmark;

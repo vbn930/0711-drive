@@ -1,7 +1,14 @@
 import type { KeyboardInputManager } from '../sim/input.ts';
 import type { GameSimulation } from '../sim/simulation.ts';
 import { VEHICLE_CONFIG, type VehiclePose } from '../sim/vehicle.ts';
-import type { RoadNetwork } from '../world/roadNetwork.ts';
+import type { NetworkRoadInfo, RoadNetwork } from '../world/roadNetwork.ts';
+import { createRoadInfo } from '../world/roadNetwork.ts';
+import { BODY_DISC_RADIUS, type VehicleGroundState } from '../contracts/drive.ts';
+import type { CollisionWorld } from '../contracts/world.ts';
+import type { CampusMapData } from '../types/map.ts';
+import { discOffsets } from '../physics/body.ts';
+import { findClearPose, isPoseClear } from '../physics/clearPose.ts';
+import { FLAT_GROUND, groundUnder } from '../physics/ground.ts';
 
 export interface CarSpec {
   readonly id: string;
@@ -89,26 +96,69 @@ export function fitsRoad(roads: RoadNetwork, p: VehiclePose, car: CarSpec): bool
   return true;
 }
 
+/** No body disc is meaningfully inside a collider. A car touching a wall passes. */
+function restsFree(world: CollisionWorld, p: VehiclePose, car: CarSpec): boolean {
+  const s = Math.sin(p.heading), c = Math.cos(p.heading);
+  return discOffsets(car.halfLength).every(o =>
+    !world.resolveCircle(p.x + s * o, p.z + c * o, p.x + s * o, p.z + c * o, BODY_DISC_RADIUS - 0.06));
+}
+
+export interface FleetOptions {
+  /** World-frame map for off-road parking slots. Default: the one behind createRoadInfo. */
+  map?: CampusMapData;
+}
+
 export class Fleet {
   private readonly roads: RoadNetwork;
+  /** Set when driving off-road (v0.2); null in the curb-bounded v0.1 mode. */
+  private readonly world: CollisionWorld | null;
   private readonly slots: ParkedCar[];
   private current = starter;
   private entry: VehiclePose;
   private returnCar: ParkedCar | null = null;
 
-  constructor(private readonly sim: GameSimulation) {
-    if (!sim.roadNetwork) throw new Error('Fleet requires campus roads');
-    this.roads = sim.roadNetwork;
+  /** Off-road: add the static colliders to the world before constructing the fleet. */
+  constructor(private readonly sim: GameSimulation, options: FleetOptions = {}) {
+    this.world = sim.environment?.world ?? null;
+    const adapter = sim.environment?.roads as Partial<NetworkRoadInfo> | undefined;
+    const roads = sim.roadNetwork ??
+      (options.map ? createRoadInfo(options.map).network : adapter?.network);
+    if (!roads) throw new Error('Fleet requires campus roads');
+    this.roads = roads;
     this.entry = sim.spawnPose;
-    const bayRoads: BayRoads = this.roads;
+    const bayRoads: BayRoads = adapter?.network ?? this.roads;
     this.slots = campusCars(this.roads, typeof bayRoads.setParkingBays === 'function');
     // The first car already has the spawn pull-off. Extend only the other three verges.
     bayRoads.setParkingBays?.(this.slots.slice(1));
+    if (this.world) {
+      sim.dynamics = this;
+      this.clearSlots(this.world);
+    }
+  }
+
+  /** Moves any authored slot that a real collider or building occupies. */
+  private clearSlots(world: CollisionWorld): void {
+    this.slots.forEach((slot, i) => {
+      const blocked = (p: VehiclePose) =>
+        overlaps(this.sim.spawnPose, this.current, { ...p, car: slot.car }) ||
+        this.slots.some((other, j) => j !== i && overlaps(p, slot.car, other));
+      if (isPoseClear(world, slot, slot.car.halfLength, { blocked })) return;
+      const pose = findClearPose(world, slot, slot.car.halfLength, 30, { blocked });
+      if (pose) this.slots[i] = { ...pose, car: slot.car };
+    });
   }
 
   get active(): CarSpec { return this.current; }
   get parked(): readonly ParkedCar[] { return this.slots; }
   get forwardAccel(): number { return this.current.forwardAccel; }
+  get halfLength(): number { return this.current.halfLength; }
+  get offRoad(): boolean { return this.world !== null; }
+
+  /** Height, pitch and roll for a parked pose; flat in v0.1 mode. */
+  groundAt(p: VehiclePose): VehicleGroundState {
+    const heights = this.world?.heights;
+    return heights ? groundUnder(heights, p.x, p.z, p.heading) : FLAT_GROUND;
+  }
 
   // Called after road resolution in every physics substep. The active identity
   // has no parked slot and can never collide with its own former position.
@@ -132,7 +182,8 @@ export class Fleet {
     const n = Math.ceil(distance / 0.25);
     for (let i = 1; i < n; i++) {
       const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n;
-      if (this.roads.resolveVehicleCollisions(x, z, 0.2).collided) return false;
+      if (this.world ? this.world.resolveCircle(x, z, x, z, 0.2) !== null
+        : this.roads.resolveVehicleCollisions(x, z, 0.2).collided) return false;
       for (const other of this.slots) {
         if (other === b) continue;
         const dx = x - other.x, dz = z - other.z;
@@ -158,7 +209,10 @@ export class Fleet {
       const returning = other === this.returnCar && Math.hypot(p.x - this.entry.x, p.z - this.entry.z) < 0.4;
       if (!returning && dx * Math.sin(p.heading) + dz * Math.cos(p.heading) < -1.85) continue;
       if (best && d === limit && best.car.id < other.car.id) continue;
-      if (!this.validPose(p, this.current) || !this.validPose(other, other.car)) continue;
+      // Off-road the car is left exactly where physics holds it, so only the
+      // destination needs checking.
+      if (this.world ? !restsFree(this.world, other, other.car)
+        : !this.validPose(p, this.current) || !this.validPose(other, other.car)) continue;
       if (!this.clearPath(p, other, d)) continue;
       best = other;
       limit = d;
@@ -181,8 +235,12 @@ export class Fleet {
     this.current = next.car;
     this.entry = { x: next.x, z: next.z, heading: next.heading };
     input.clearAndRequireFreshPress();
-    this.sim.lastSafePose.current = this.entry;
-    this.sim.resetToSafePose();
+    if (this.world) {
+      this.sim.teleportTo(this.entry);
+    } else {
+      this.sim.lastSafePose.current = this.entry;
+      this.sim.resetToSafePose();
+    }
     return true;
   }
 
@@ -216,6 +274,8 @@ export class Fleet {
   }
 
   reset(forceSpawn = false): VehiclePose {
+    // Off-road recovery is the simulation's: saved pose, then nearby, then spawn.
+    if (this.world) return this.sim.reset(forceSpawn);
     // The starter may now be parked at spawn. Keep its exact pose and try
     // the rest of the pull-off, then the current car's vacated entry space.
     const { spawnPose, lastSafePose, currState } = this.sim;
