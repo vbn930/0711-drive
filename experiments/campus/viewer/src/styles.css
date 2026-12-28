@@ -34,7 +34,6 @@ body {
     'Helvetica Neue', Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
-  touch-action: none;
 }
 
 #app {
@@ -366,6 +365,7 @@ body {
   margin-left: auto;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   padding: 5px 8px;
   border-radius: 8px;
@@ -487,12 +487,15 @@ body {
   display: block;
 }
 
-@media (max-width: 760px), (max-height: 460px) {
+@media (pointer: coarse), (max-width: 760px), (max-height: 460px) {
   .hud-btn,
   .credits-btn {
     min-height: 44px;
     min-width: 44px;
   }
+}
+
+@media (max-width: 760px), (max-height: 460px) {
 
   .hud-header {
     padding: 6px 9px;

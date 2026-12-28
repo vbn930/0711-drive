@@ -4,6 +4,7 @@ import type { GameMapData, LandmarkData, RouteFile } from './types';
 
 export interface ComparisonLayer {
   group: THREE.Group;
+  baseYByBuildingId: Map<string, number>;
   dispose(): void;
 }
 
@@ -33,6 +34,7 @@ export function buildComparisonLayer(
   const colorInformatik = new THREE.Color(0xf43f5e); // magenta/coral for misplaced Informatik
 
   let gameInfoCenterWorld: [number, number, number] | null = null;
+  const baseYByBuildingId = new Map<string, number>();
 
   for (const b of gameMap.buildings) {
     const poly = b.polygon;
@@ -40,6 +42,7 @@ export function buildComparisonLayer(
 
     const [cwx, cwz] = gameToWorldXZ(b.center[0], b.center[1], affine);
     const baseY = sampleTerrainY(cwx, cwz);
+    baseYByBuildingId.set(b.id, baseY);
     const topY = baseY + b.height;
 
     const isInfo = b.landmarkKey === 'informatik';
@@ -177,6 +180,7 @@ export function buildComparisonLayer(
 
   return {
     group,
+    baseYByBuildingId,
     dispose() {
       for (const d of disposables) d.dispose();
     },

@@ -176,5 +176,16 @@ export function buildBookmarks(
       orthographic: true,
       orthoHalfWidth: 780,
     },
+    compare: {
+      key: 'compare',
+      shortLabel: 'Compare',
+      title: 'Game vs Real Geodata Comparison',
+      description:
+        'Frames Game "Informatik" (Ammonitenweg 11, red), real U38 (224.6 m away), and NWZ height gap.',
+      position: [85, 175, 130],
+      target: [-215, 10, -40],
+      streetPosition: [spawn[0], spawn[1] + 1.8, spawn[2]],
+      streetTarget: [-215, spawn[1] + 5, -40],
+    },
   };
 }

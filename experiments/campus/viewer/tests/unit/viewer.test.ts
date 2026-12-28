@@ -2,12 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import {
   buildChunkBuildingGeometries,
+  clipWallSurfaceForPassThrough,
   computeRoofUV,
   selectWallTextureKey,
   triangulatePolygon3D,
 } from '../../src/buildings';
+import { buildComparisonLayer } from '../../src/comparison';
 import {
   chunkIndexFromUtm,
   gameToWorldXZ,
@@ -23,7 +26,10 @@ import {
   validateManifest,
   validateTexturesManifest,
   type FetchLike,
+  type LoadedChunkPayload,
 } from '../../src/loader';
+import type { FacadeMaterialLibrary } from '../../src/materials';
+import { ChunkStreamer } from '../../src/streamer';
 import {
   buildTerrainGeometry,
   decodeTerrainI16,
@@ -32,6 +38,7 @@ import {
 import type {
   BuildingsFile,
   GameMapData,
+  LandmarksFile,
   PilotManifest,
   RouteFile,
   TexturesManifest,
@@ -50,6 +57,9 @@ const manifest = JSON.parse(
 const route = JSON.parse(
   fs.readFileSync(path.join(PILOT_DIR, 'route.json'), 'utf8'),
 ) as RouteFile;
+const landmarksFile = JSON.parse(
+  fs.readFileSync(path.join(PILOT_DIR, 'landmarks.json'), 'utf8'),
+) as LandmarksFile;
 const texturesManifest = JSON.parse(
   fs.readFileSync(path.join(TEXTURES_DIR, 'textures.json'), 'utf8'),
 ) as TexturesManifest;
@@ -416,5 +426,315 @@ describe('U7: Schema validation and resilient 404 chunk loading', () => {
     expect(result.loaded.has(sampleChunks[2].id)).toBe(true);
     expect(result.failed.size).toBe(1);
     expect(result.failed.has(brokenId)).toBe(true);
+  });
+});
+
+function createDeferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function makeFakeFacadeLib(): FacadeMaterialLibrary {
+  const materials = new Map<string, THREE.MeshStandardMaterial>();
+  for (const key of Object.keys(texturesManifest.textures)) {
+    materials.set(key, new THREE.MeshStandardMaterial());
+  }
+  return {
+    materials,
+    estimatedGpuBytes: 0,
+    dispose() {
+      for (const m of materials.values()) m.dispose();
+    },
+  };
+}
+
+function makeTrackedTexture() {
+  const texture = new THREE.Texture();
+  let disposed = 0;
+  const origDispose = texture.dispose.bind(texture);
+  texture.dispose = () => {
+    disposed++;
+    origDispose();
+  };
+  return { texture, getDisposedCount: () => disposed };
+}
+
+function loadLocalPayload(chunkId: string): LoadedChunkPayload {
+  const { chunk, heights } = readTerrain(chunkId);
+  const { data } = readBuildings(chunkId);
+  return {
+    terrainHeights: heights,
+    buildings: data,
+    bytesLoaded: chunk.terrain.bytes + chunk.buildings.bytes,
+  };
+}
+
+describe('M1: ChunkStreamer in-flight race, profile switch, disposeAll, and partial-failure disposal', () => {
+  it('invalidates in-flight ortho_1250 load when switching desktop -> mobile and disposes superseded textures', async () => {
+    const nwzChunk = manifest.chunks.find((c) => c.id === 'c_2030_21596')!;
+    const miniManifest: PilotManifest = { ...manifest, chunks: [nwzChunk] };
+    const facadeLib = makeFakeFacadeLib();
+
+    const firstDataDef = createDeferred<LoadedChunkPayload>();
+    const firstTerrainTex = makeTrackedTexture();
+    const firstRoofTex = makeTrackedTexture();
+    const secondTerrainTex = makeTrackedTexture();
+    const secondRoofTex = makeTrackedTexture();
+
+    let dataCalls = 0;
+    const requestedTexUrls: string[] = [];
+
+    const streamer = new ChunkStreamer({
+      manifestUrl: '/data/pilot/manifest.json',
+      manifest: miniManifest,
+      route,
+      texturesManifest,
+      facadeLib,
+      profile: 'desktop',
+      maxAnisotropy: 4,
+      loadChunkDataFn: async () => {
+        dataCalls++;
+        if (dataCalls === 1) return firstDataDef.promise;
+        return loadLocalPayload('c_2030_21596');
+      },
+      loadTextureFn: async (url) => {
+        requestedTexUrls.push(url);
+        if (url.includes('ortho_1250')) {
+          return { texture: firstTerrainTex.texture, gpuBytes: 100 };
+        }
+        if (url.includes('ortho_512')) {
+          return { texture: secondTerrainTex.texture, gpuBytes: 50 };
+        }
+        if (requestedTexUrls.filter((u) => u.includes('ortho_roof')).length === 1) {
+          return { texture: firstRoofTex.texture, gpuBytes: 60 };
+        }
+        return { texture: secondRoofTex.texture, gpuBytes: 60 };
+      },
+    });
+
+    // Focus directly inside c_2030_21596 on desktop -> starts loading ortho_1250
+    streamer.update(-375, -125);
+    expect(requestedTexUrls.some((u) => u.includes('ortho_1250'))).toBe(true);
+
+    // Switch to mobile while desktop load is still in flight
+    streamer.setProfile('mobile');
+    streamer.update(-375, -125);
+
+    // Resolve the older desktop load AFTER switching to mobile
+    firstDataDef.resolve(loadLocalPayload('c_2030_21596'));
+    await streamer.waitForIdle();
+
+    expect(streamer.loadedCount).toBe(1);
+    expect(streamer.getLoadedOrthoFile('c_2030_21596')).toBe(
+      'chunks/c_2030_21596/ortho_512.jpg',
+    );
+    expect(firstTerrainTex.getDisposedCount()).toBe(1);
+    expect(firstRoofTex.getDisposedCount()).toBe(1);
+    expect(secondTerrainTex.getDisposedCount()).toBe(0);
+
+    streamer.disposeAll();
+    facadeLib.dispose();
+  });
+
+  it('discards in-flight completions and disposes textures after disposeAll()', async () => {
+    const chunk = manifest.chunks.find((c) => c.id === 'c_2030_21596')!;
+    const miniManifest: PilotManifest = { ...manifest, chunks: [chunk] };
+    const facadeLib = makeFakeFacadeLib();
+
+    const dataDef = createDeferred<LoadedChunkPayload>();
+    const texA = makeTrackedTexture();
+    const texB = makeTrackedTexture();
+    let texIdx = 0;
+
+    const streamer = new ChunkStreamer({
+      manifestUrl: '/data/pilot/manifest.json',
+      manifest: miniManifest,
+      route,
+      texturesManifest,
+      facadeLib,
+      profile: 'mobile',
+      maxAnisotropy: 2,
+      loadChunkDataFn: () => dataDef.promise,
+      loadTextureFn: async () => {
+        const picked = texIdx++ === 0 ? texA : texB;
+        return { texture: picked.texture, gpuBytes: 50 };
+      },
+    });
+
+    streamer.update(-375, -125);
+    streamer.disposeAll();
+    dataDef.resolve(loadLocalPayload('c_2030_21596'));
+    await streamer.waitForIdle();
+
+    expect(streamer.loadedCount).toBe(0);
+    expect(streamer.root.children.length).toBe(0);
+    expect(texA.getDisposedCount()).toBe(1);
+    expect(texB.getDisposedCount()).toBe(1);
+    facadeLib.dispose();
+  });
+
+  it('disposes resolved textures when a sibling sub-request fails (Promise.allSettled)', async () => {
+    const chunk = manifest.chunks.find((c) => c.id === 'c_2030_21596')!;
+    const miniManifest: PilotManifest = { ...manifest, chunks: [chunk] };
+    const facadeLib = makeFakeFacadeLib();
+
+    const texTerrain = makeTrackedTexture();
+    const texRoof = makeTrackedTexture();
+    let texIdx = 0;
+
+    const streamer = new ChunkStreamer({
+      manifestUrl: '/data/pilot/manifest.json',
+      manifest: miniManifest,
+      route,
+      texturesManifest,
+      facadeLib,
+      profile: 'mobile',
+      maxAnisotropy: 2,
+      loadChunkDataFn: async () => {
+        throw new Error('HTTP 404 loading buildings.json');
+      },
+      loadTextureFn: async () => {
+        const picked = texIdx++ === 0 ? texTerrain : texRoof;
+        return { texture: picked.texture, gpuBytes: 50 };
+      },
+    });
+
+    streamer.update(-375, -125);
+    await streamer.waitForIdle();
+
+    expect(streamer.loadedCount).toBe(0);
+    expect(streamer.failedCount).toBe(1);
+    expect(texTerrain.getDisposedCount()).toBe(1);
+    expect(texRoof.getDisposedCount()).toBe(1);
+    facadeLib.dispose();
+  });
+
+  it('uncancels an in-flight chunk on rapid out-and-back without re-fetching', async () => {
+    const chunk = manifest.chunks.find((c) => c.id === 'c_2030_21596')!;
+    const miniManifest: PilotManifest = { ...manifest, chunks: [chunk] };
+    const facadeLib = makeFakeFacadeLib();
+
+    const dataDef = createDeferred<LoadedChunkPayload>();
+    const texTerrain = makeTrackedTexture();
+    const texRoof = makeTrackedTexture();
+    let dataCalls = 0;
+    let texIdx = 0;
+
+    const streamer = new ChunkStreamer({
+      manifestUrl: '/data/pilot/manifest.json',
+      manifest: miniManifest,
+      route,
+      texturesManifest,
+      facadeLib,
+      profile: 'mobile',
+      maxAnisotropy: 2,
+      loadChunkDataFn: () => {
+        dataCalls++;
+        return dataDef.promise;
+      },
+      loadTextureFn: async () => {
+        const picked = texIdx++ === 0 ? texTerrain : texRoof;
+        return { texture: picked.texture, gpuBytes: 50 };
+      },
+    });
+
+    // Enter -> exit beyond unloadRadius -> immediately re-enter before resolve
+    streamer.update(-375, -125);
+    streamer.update(5000, 5000);
+    streamer.update(-375, -125);
+
+    dataDef.resolve(loadLocalPayload('c_2030_21596'));
+    await streamer.waitForIdle();
+
+    expect(dataCalls).toBe(1);
+    expect(streamer.loadedCount).toBe(1);
+    expect(texTerrain.getDisposedCount()).toBe(0);
+    expect(texRoof.getDisposedCount()).toBe(0);
+
+    streamer.disposeAll();
+    facadeLib.dispose();
+  });
+});
+
+describe('M2: ComparisonLayer elevation refreshes when previously unloaded chunks load', () => {
+  it('updates northern building 106957055 from spawn fallback (2.91 m) to true DGM1 (~16.18 m)', () => {
+    // Initially only spawn fallback is available (simulating unloaded northern chunk c_2029_21599)
+    const initial = buildComparisonLayer(
+      gameMap,
+      route,
+      landmarksFile.landmarks,
+      () => route.spawn[1],
+    );
+    expect(initial.baseYByBuildingId.get('106957055')).toBeCloseTo(2.91, 2);
+    initial.dispose();
+
+    // Once c_2029_21599 loads, sample from its real DGM1 heightfield
+    const { chunk, heights } = readTerrain('c_2029_21599');
+    const [cx, , cz] = chunk.worldPosition;
+    const refreshed = buildComparisonLayer(
+      gameMap,
+      route,
+      landmarksFile.landmarks,
+      (wx, wz) => {
+        if (wx >= cx && wx <= cx + 250 && wz >= cz && wz <= cz + 250) {
+          return sampleTerrainHeight(heights, 101, 101, 2.5, wx - cx, wz - cz);
+        }
+        return route.spawn[1];
+      },
+    );
+
+    const updatedY = refreshed.baseYByBuildingId.get('106957055')!;
+    expect(updatedY).toBeGreaterThan(15.5);
+    expect(updatedY).toBeLessThan(16.8);
+    refreshed.dispose();
+  });
+});
+
+describe('M3: Pass-through clipper preserves upper fascia walls above 4.5 m envelope', () => {
+  it('leaves DEBW_5221000Qycz upper fascia walls (surf#58, #62, #72, #109) unmodified while clipping lower obstructing walls', () => {
+    const { chunk, heights } = readTerrain('c_2030_21597');
+    const { data } = readBuildings('c_2030_21597');
+    const pwr45 = data.buildings.find((b) => b.id === 'DEBW_5221000Qycz')!;
+    const passSpec = route.passThrough.find(
+      (p) => p.buildingId === 'DEBW_5221000Qycz',
+    )!;
+    const [wx, , wz] = chunk.worldPosition;
+    const loopLocal: Vec3[] = route.loop.map((p) => [p[0] - wx, p[1], p[2] - wz]);
+    const sampleY = (lx: number, lz: number) =>
+      sampleTerrainHeight(heights, 101, 101, 2.5, lx, lz);
+
+    for (const idx of [58, 62, 72, 109]) {
+      const surface = pwr45.surfaces[idx];
+      expect(surface.kind).toBe('wall');
+      const clipped = clipWallSurfaceForPassThrough(
+        surface.rings,
+        passSpec,
+        loopLocal,
+        sampleY,
+      );
+      expect(clipped).toHaveLength(1);
+      expect(clipped[0]).toBe(surface.rings);
+    }
+
+    // Lower walls dipping into the roadway corridor are still clipped/split
+    let clippedLowerWalls = 0;
+    for (const surface of pwr45.surfaces) {
+      if (surface.kind !== 'wall') continue;
+      const out = clipWallSurfaceForPassThrough(
+        surface.rings,
+        passSpec,
+        loopLocal,
+        sampleY,
+      );
+      if (out.length !== 1 || out[0] !== surface.rings) {
+        clippedLowerWalls++;
+      }
+    }
+    expect(clippedLowerWalls).toBeGreaterThanOrEqual(2);
   });
 });

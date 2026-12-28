@@ -39,13 +39,22 @@ function sendStaticFile(filePath: string, res: ServerResponse): void {
   }
 }
 
-function safeResolve(baseDir: string, relPath: string): string | null {
-  const cleaned = decodeURIComponent(relPath.split('?')[0]).replace(/^\/+/, '');
+function safeResolve(
+  baseDir: string,
+  relPath: string,
+): { path: string } | { error: 400 | 403 } {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(relPath.split('?')[0]);
+  } catch {
+    return { error: 400 };
+  }
+  const cleaned = decoded.replace(/^\/+/, '');
   const resolved = path.resolve(baseDir, cleaned);
   if (!resolved.startsWith(baseDir + path.sep) && resolved !== baseDir) {
-    return null;
+    return { error: 403 };
   }
-  return resolved;
+  return { path: resolved };
 }
 
 function campusDataMiddleware(
@@ -60,22 +69,22 @@ function campusDataMiddleware(
   }
   if (url.startsWith('/data/pilot/')) {
     const target = safeResolve(PILOT_DIR, url.slice('/data/pilot/'.length));
-    if (!target) {
-      res.statusCode = 403;
-      res.end('Forbidden');
+    if ('error' in target) {
+      res.statusCode = target.error;
+      res.end(target.error === 400 ? 'Bad Request' : 'Forbidden');
       return;
     }
-    sendStaticFile(target, res);
+    sendStaticFile(target.path, res);
     return;
   }
   if (url.startsWith('/data/textures/')) {
     const target = safeResolve(TEXTURES_DIR, url.slice('/data/textures/'.length));
-    if (!target) {
-      res.statusCode = 403;
-      res.end('Forbidden');
+    if ('error' in target) {
+      res.statusCode = target.error;
+      res.end(target.error === 400 ? 'Bad Request' : 'Forbidden');
       return;
     }
-    sendStaticFile(target, res);
+    sendStaticFile(target.path, res);
     return;
   }
   next();

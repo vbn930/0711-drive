@@ -275,7 +275,7 @@ function minDistanceToPolylineXZ(
  * `terrainY + assumedClearanceM`, leaving bridge abutments intact on both sides
  * and an open vehicle tunnel underneath (CONTRACT.md section 5.6).
  */
-function clipWallSurfaceForPassThrough(
+export function clipWallSurfaceForPassThrough(
   rings: number[][],
   passThrough: PassThroughSpec,
   loopLocal: Vec3[],
@@ -320,10 +320,12 @@ function clipWallSurfaceForPassThrough(
   if (span < 0.05) return [rings];
 
   // Sample along the horizontal span to see if the wall enters the corridor
+  // and whether its bottom actually dips below the clearance envelope.
   const steps = Math.max(4, Math.ceil(span / 0.5));
   const halfW = passThrough.corridorHalfWidthM;
   const insideFlags: boolean[] = new Array(steps);
   let anyInside = false;
+  let maxClearanceY = -Infinity;
 
   for (let i = 0; i < steps; i++) {
     const frac = (i + 0.5) / steps;
@@ -332,10 +334,18 @@ function clipWallSurfaceForPassThrough(
     const d = minDistanceToPolylineXZ(x, z, loopLocal);
     const isIn = d <= halfW;
     insideFlags[i] = isIn;
-    if (isIn) anyInside = true;
+    if (isIn) {
+      anyInside = true;
+      const clearanceY =
+        sampleTerrainLocalY(x, z) + passThrough.assumedClearanceM;
+      if (clearanceY > maxClearanceY) {
+        maxClearanceY = clearanceY;
+      }
+    }
   }
 
-  if (!anyInside) return [rings];
+  // Preserve upper sloped/stepped fascia walls that already clear the roadway envelope (M3)
+  if (!anyInside || minY >= maxClearanceY - 1e-3) return [rings];
 
   // Merge contiguous inside / outside segments and emit clean oriented quads
   const outPolygons: number[][][] = [];

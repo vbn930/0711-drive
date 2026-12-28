@@ -23,13 +23,20 @@ interface LoadedChunkRecord {
   terrainHeights: Float32Array;
   terrainMesh: THREE.Mesh;
   terrainStride: number;
+  orthoRel: string;
   terrainTexture: THREE.Texture;
   roofTexture: THREE.Texture | null;
   roofTextureShared: boolean;
   ownedMaterials: THREE.Material[];
   ownedGeometries: THREE.BufferGeometry[];
   gpuTextureBytes: number;
-  dataBytes: number;
+}
+
+interface InFlightLoad {
+  token: number;
+  generation: number;
+  orthoRel: string;
+  cancelled: boolean;
 }
 
 export interface StreamerBudget {
@@ -56,12 +63,24 @@ export function budgetForProfile(profile: QualityProfile): StreamerBudget {
   };
 }
 
+export interface ChunkStreamerOptions {
+  manifestUrl: string;
+  manifest: PilotManifest;
+  route: RouteFile;
+  texturesManifest: TexturesManifest;
+  facadeLib: FacadeMaterialLibrary;
+  profile: QualityProfile;
+  maxAnisotropy: number;
+  loadChunkDataFn?: typeof loadChunkData;
+  loadTextureFn?: typeof createChunkOrthoTexture;
+  onChunksChanged?: () => void;
+}
+
 export class ChunkStreamer {
   readonly root = new THREE.Group();
   private readonly loaded = new Map<string, LoadedChunkRecord>();
-  private readonly loading = new Set<string>();
+  private readonly inFlight = new Map<string, InFlightLoad>();
   private readonly failed = new Map<string, string>();
-  private readonly cancelled = new Set<string>();
   private readonly idleWaiters: Array<() => void> = [];
 
   private readonly manifestUrl: string;
@@ -70,19 +89,17 @@ export class ChunkStreamer {
   private readonly texturesManifest: TexturesManifest;
   private readonly facadeLib: FacadeMaterialLibrary;
   private readonly maxAnisotropy: number;
+  private readonly loadChunkDataFn: typeof loadChunkData;
+  private readonly loadTextureFn: typeof createChunkOrthoTexture;
+  private readonly onChunksChanged?: () => void;
 
   private profile: QualityProfile;
   private overviewMode = false;
+  private generation = 0;
+  private nextLoadToken = 0;
+  private activeLoads = 0;
 
-  constructor(options: {
-    manifestUrl: string;
-    manifest: PilotManifest;
-    route: RouteFile;
-    texturesManifest: TexturesManifest;
-    facadeLib: FacadeMaterialLibrary;
-    profile: QualityProfile;
-    maxAnisotropy: number;
-  }) {
+  constructor(options: ChunkStreamerOptions) {
     this.manifestUrl = options.manifestUrl;
     this.manifest = options.manifest;
     this.route = options.route;
@@ -90,6 +107,9 @@ export class ChunkStreamer {
     this.facadeLib = options.facadeLib;
     this.profile = options.profile;
     this.maxAnisotropy = options.maxAnisotropy;
+    this.loadChunkDataFn = options.loadChunkDataFn ?? loadChunkData;
+    this.loadTextureFn = options.loadTextureFn ?? createChunkOrthoTexture;
+    this.onChunksChanged = options.onChunksChanged;
     this.root.name = 'campus-chunks';
   }
 
@@ -106,7 +126,7 @@ export class ChunkStreamer {
   }
 
   get inFlightCount(): number {
-    return this.loading.size;
+    return this.activeLoads;
   }
 
   get gpuTextureEstimateBytes(): number {
@@ -121,13 +141,33 @@ export class ChunkStreamer {
     return Array.from(this.loaded.keys()).sort();
   }
 
+  getLoadedOrthoFile(chunkId: string): string | null {
+    return this.loaded.get(chunkId)?.orthoRel ?? null;
+  }
+
   setProfile(profile: QualityProfile): void {
     if (this.profile === profile) return;
     this.profile = profile;
-    // Reload chunks whose ortho tier changes (e.g. ortho_1250 <-> ortho_512 on c_2030_21596)
+    const budget = budgetForProfile(profile);
+
+    // Unload resident multi-ortho chunks whose selected tier changed
     for (const [id, rec] of Array.from(this.loaded.entries())) {
       if (rec.meta.ortho.length > 1) {
-        this.unloadChunk(id);
+        const desired = this.selectOrthoFile(rec.meta, budget);
+        if (rec.orthoRel !== desired) {
+          this.unloadChunk(id);
+        }
+      }
+    }
+
+    // Invalidate in-flight multi-ortho loads so e.g. ortho_1250 cannot mount on mobile (M1)
+    for (const [id, entry] of Array.from(this.inFlight.entries())) {
+      const meta = this.manifest.chunks.find((c) => c.id === id);
+      if (!meta || meta.ortho.length <= 1) continue;
+      const desired = this.selectOrthoFile(meta, budget);
+      if (entry.orthoRel !== desired) {
+        entry.cancelled = true;
+        this.inFlight.delete(id);
       }
     }
   }
@@ -137,7 +177,7 @@ export class ChunkStreamer {
   }
 
   waitForIdle(timeoutMs = 15_000): Promise<void> {
-    if (this.loading.size === 0) return Promise.resolve();
+    if (this.activeLoads === 0) return Promise.resolve();
     return new Promise((resolve) => {
       let settled = false;
       const done = () => {
@@ -146,13 +186,13 @@ export class ChunkStreamer {
         clearTimeout(timer);
         resolve();
       };
-      const timer = window.setTimeout(done, timeoutMs);
+      const timer = setTimeout(done, timeoutMs);
       this.idleWaiters.push(done);
     });
   }
 
   private notifyIfIdle(): void {
-    if (this.loading.size > 0) return;
+    if (this.activeLoads > 0) return;
     while (this.idleWaiters.length > 0) {
       const fn = this.idleWaiters.shift();
       fn?.();
@@ -178,7 +218,7 @@ export class ChunkStreamer {
           this.unloadChunk(id);
         }
       }
-      for (const id of this.loading) {
+      for (const [id, entry] of this.inFlight.entries()) {
         const meta = this.manifest.chunks.find((c) => c.id === id);
         if (!meta) continue;
         const dist = distanceToChunkXZ(
@@ -188,7 +228,7 @@ export class ChunkStreamer {
           this.manifest.chunkSize,
         );
         if (dist > budget.unloadRadiusM) {
-          this.cancelled.add(id);
+          entry.cancelled = true;
         }
       }
     }
@@ -215,6 +255,7 @@ export class ChunkStreamer {
         : dist <= budget.highDetailRadiusM
           ? 1
           : 4;
+      const desiredOrthoRel = this.selectOrthoFile(meta, budget);
 
       const existing = this.loaded.get(meta.id);
       if (existing) {
@@ -224,12 +265,25 @@ export class ChunkStreamer {
         continue;
       }
 
-      if (this.loading.has(meta.id) || this.failed.has(meta.id)) {
+      if (this.failed.has(meta.id)) {
         continue;
       }
 
-      this.cancelled.delete(meta.id);
-      void this.loadChunk(meta, desiredStride, budget);
+      const active = this.inFlight.get(meta.id);
+      if (active) {
+        if (
+          active.generation === this.generation &&
+          active.orthoRel === desiredOrthoRel
+        ) {
+          // Rapid out-and-back: keep the matching in-flight fetch instead of discarding (M1)
+          active.cancelled = false;
+          continue;
+        }
+        // Superseded by a different generation or ortho tier
+        active.cancelled = true;
+      }
+
+      void this.loadChunk(meta, desiredStride, desiredOrthoRel);
     }
   }
 
@@ -265,27 +319,83 @@ export class ChunkStreamer {
   private async loadChunk(
     meta: ChunkManifest,
     stride: number,
-    budget: StreamerBudget,
+    orthoRel: string,
   ): Promise<void> {
-    this.loading.add(meta.id);
+    const loadToken = ++this.nextLoadToken;
+    const startGen = this.generation;
+    const entry: InFlightLoad = {
+      token: loadToken,
+      generation: startGen,
+      orthoRel,
+      cancelled: false,
+    };
+    this.inFlight.set(meta.id, entry);
+    this.activeLoads++;
+
     try {
-      const orthoRel = this.selectOrthoFile(meta, budget);
       const orthoUrl = resolveRelativeUrl(this.manifestUrl, orthoRel);
       const roofRel = meta.roofTexture.file;
       const roofSameAsTerrain = roofRel === orthoRel;
       const roofUrl = resolveRelativeUrl(this.manifestUrl, roofRel);
 
-      const [payload, terrainTexRes, roofTexRes] = await Promise.all([
-        loadChunkData(this.manifestUrl, meta),
-        createChunkOrthoTexture(orthoUrl, this.profile, this.maxAnisotropy),
+      const [payloadRes, terrainTexRes, roofTexRes] = await Promise.allSettled([
+        this.loadChunkDataFn(this.manifestUrl, meta),
+        this.loadTextureFn(orthoUrl, this.profile, this.maxAnisotropy),
         roofSameAsTerrain || meta.buildings.count === 0
           ? Promise.resolve(null)
-          : createChunkOrthoTexture(roofUrl, this.profile, this.maxAnisotropy),
+          : this.loadTextureFn(roofUrl, this.profile, this.maxAnisotropy),
       ]);
 
-      if (this.cancelled.has(meta.id)) {
-        terrainTexRes.texture.dispose();
-        roofTexRes?.texture.dispose();
+      const disposeResolvedTextures = () => {
+        if (terrainTexRes.status === 'fulfilled') {
+          terrainTexRes.value.texture.dispose();
+        }
+        if (roofTexRes.status === 'fulfilled' && roofTexRes.value !== null) {
+          roofTexRes.value.texture.dispose();
+        }
+      };
+
+      const isSupersededOrCancelled = () =>
+        this.generation !== startGen ||
+        entry.cancelled ||
+        this.inFlight.get(meta.id)?.token !== loadToken;
+
+      if (
+        payloadRes.status === 'rejected' ||
+        terrainTexRes.status === 'rejected' ||
+        roofTexRes.status === 'rejected'
+      ) {
+        disposeResolvedTextures();
+        if (!isSupersededOrCancelled()) {
+          const reason =
+            payloadRes.status === 'rejected'
+              ? payloadRes.reason
+              : terrainTexRes.status === 'rejected'
+                ? terrainTexRes.reason
+                : roofTexRes.status === 'rejected'
+                  ? roofTexRes.reason
+                  : 'unknown error';
+          const msg = reason instanceof Error ? reason.message : String(reason);
+          this.failed.set(meta.id, msg);
+          console.warn(
+            `[campus-viewer] chunk ${meta.id} failed to load: ${msg}`,
+          );
+        }
+        return;
+      }
+
+      if (isSupersededOrCancelled()) {
+        disposeResolvedTextures();
+        return;
+      }
+
+      const payload = payloadRes.value;
+      const terrainTex = terrainTexRes.value;
+      const roofTex = roofTexRes.value;
+
+      // Guard against duplicate mount if another load somehow mounted first
+      if (this.loaded.has(meta.id)) {
+        disposeResolvedTextures();
         return;
       }
 
@@ -311,7 +421,7 @@ export class ChunkStreamer {
         3,
       );
       const terrainMat = new THREE.MeshStandardMaterial({
-        map: terrainTexRes.texture,
+        map: terrainTex.texture,
         roughness: 0.94,
         metalness: 0.0,
       });
@@ -348,8 +458,8 @@ export class ChunkStreamer {
       });
 
       const activeRoofTexture = roofSameAsTerrain
-        ? terrainTexRes.texture
-        : roofTexRes?.texture ?? terrainTexRes.texture;
+        ? terrainTex.texture
+        : roofTex?.texture ?? terrainTex.texture;
 
       if (built.roofGeometry) {
         const roofMat = new THREE.MeshStandardMaterial({
@@ -388,22 +498,21 @@ export class ChunkStreamer {
         terrainHeights: payload.terrainHeights,
         terrainMesh,
         terrainStride: stride,
-        terrainTexture: terrainTexRes.texture,
-        roofTexture: roofSameAsTerrain ? null : roofTexRes?.texture ?? null,
-        roofTextureShared: roofSameAsTerrain || !roofTexRes,
+        orthoRel,
+        terrainTexture: terrainTex.texture,
+        roofTexture: roofSameAsTerrain ? null : roofTex?.texture ?? null,
+        roofTextureShared: roofSameAsTerrain || !roofTex,
         ownedMaterials,
         ownedGeometries,
         gpuTextureBytes:
-          terrainTexRes.gpuBytes + (roofTexRes ? roofTexRes.gpuBytes : 0),
-        dataBytes: payload.bytesLoaded,
+          terrainTex.gpuBytes + (roofTex ? roofTex.gpuBytes : 0),
       });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      this.failed.set(meta.id, msg);
-      console.warn(`[campus-viewer] chunk ${meta.id} failed to load: ${msg}`);
+      this.onChunksChanged?.();
     } finally {
-      this.loading.delete(meta.id);
-      this.cancelled.delete(meta.id);
+      if (this.inFlight.get(meta.id)?.token === loadToken) {
+        this.inFlight.delete(meta.id);
+      }
+      this.activeLoads--;
       this.notifyIfIdle();
     }
   }
@@ -436,9 +545,15 @@ export class ChunkStreamer {
       rec.roofTexture.dispose();
     }
     this.loaded.delete(id);
+    this.onChunksChanged?.();
   }
 
   disposeAll(): void {
+    this.generation++;
+    for (const entry of this.inFlight.values()) {
+      entry.cancelled = true;
+    }
+    this.inFlight.clear();
     for (const id of Array.from(this.loaded.keys())) {
       this.unloadChunk(id);
     }

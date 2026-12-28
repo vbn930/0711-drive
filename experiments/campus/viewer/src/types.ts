@@ -223,7 +223,8 @@ export type BookmarkKey =
   | 'u38'
   | 'top'
   | 'hds'
-  | 'mensa';
+  | 'mensa'
+  | 'compare';
 
 export type CameraMode = 'orbit' | 'street';
 export type QualityProfile = 'desktop' | 'mobile';
@@ -261,6 +262,7 @@ export interface CampusDebugApi {
   setComparison(enabled: boolean): void;
   setTour(playing: boolean, progress?: number): void;
   setProfile(profile: QualityProfile): void;
+  getComparisonBaseY(buildingId: string): number | null;
   waitForIdle(timeoutMs?: number): Promise<void>;
 }
 
