@@ -6,7 +6,10 @@ const WHEEL_HALF_BASE = 1.25;
 const WHEEL_HALF_TRACK = 0.9;
 const SMOOTHING_RATE = 12;
 /** Smoothing may trail the terrain by at most this much on a long hill. */
-const MAX_HEIGHT_LAG = 0.08;
+const MAX_HEIGHT_LAG = 0.04;
+// A sharp convex DGM1 edge can stand above the plane of all four wheels.
+// Keep room for the underside of the chassis, including smoothing lag.
+const CREST_CLEARANCE = 0.09;
 
 export const FLAT_GROUND: VehicleGroundState = { y: 0, groundPitch: 0, groundRoll: 0 };
 
@@ -28,7 +31,7 @@ export function groundUnder(
   const rl = at(-WHEEL_HALF_BASE, -WHEEL_HALF_TRACK);
   const rr = at(-WHEEL_HALF_BASE, WHEEL_HALF_TRACK);
   return {
-    y: (fl + fr + rl + rr) / 4,
+    y: Math.max((fl + fr + rl + rr) / 4, centre - CREST_CLEARANCE),
     groundPitch: Math.atan2((fl + fr - rl - rr) / 2, WHEEL_HALF_BASE * 2),
     groundRoll: Math.atan2((fr + rr - fl - rl) / 2, WHEEL_HALF_TRACK * 2),
   };

@@ -93,6 +93,23 @@ describe('I1: the loop and the spur drive cleanly on real terrain and colliders'
   });
 });
 
+
+it('clears the sharp bank south of the loop at speed without sinking through its crest', () => {
+  const { sim, world } = createGame({ x: -364.1, z: 86.7, heading: -3.642 });
+  let peakGrade = 0;
+  let gap = 0;
+  for (let tick = 0; tick < 420; tick++) {
+    cleanTick(sim, THROTTLE, 'bank');
+    const { x, y, z } = sim.currState;
+    const surface = world.heights.sample(x, z)!;
+    peakGrade = Math.max(peakGrade, surface.grade);
+    gap = Math.max(gap, Math.abs(y - surface.driveY));
+  }
+  expect(peakGrade).toBeGreaterThan(0.5);
+  expect(sim.currState.z).toBeLessThan(15);
+  expect(gap).toBeLessThan(0.15);
+});
+
 describe('I3: spawn, parked cars and the pull-off are clear on real colliders', () => {
   it('nothing overlaps the starting layout', () => {
     const { world, fleet } = createGame();
