@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import type {
   Bounds4,
   BuildingData,
+  BuildingReplacementRef,
   PassThroughSpec,
   TexturesManifest,
+  Vec2,
   Vec3,
 } from './types.ts';
 
@@ -268,6 +270,59 @@ function minDistanceToPolylineXZ(
   return best;
 }
 
+/** One roadway through a building, in chunk-local coordinates. */
+interface Corridor {
+  line: Vec3[];
+  halfWidthM: number;
+  clearanceM: number;
+}
+
+function segmentDistanceXZ(a: Point3, b: Point3, c: Vec3, d: Vec3): number {
+  const side = (px: number, pz: number, qx: number, qz: number, rx: number, rz: number) =>
+    Math.sign((qx - px) * (rz - pz) - (qz - pz) * (rx - px));
+  if (
+    side(a.x, a.z, b.x, b.z, c[0], c[2]) * side(a.x, a.z, b.x, b.z, d[0], d[2]) < 0 &&
+    side(c[0], c[2], d[0], d[2], a.x, a.z) * side(c[0], c[2], d[0], d[2], b.x, b.z) < 0
+  ) {
+    return 0;
+  }
+  return Math.min(
+    distPointToSegmentXZ(a.x, a.z, c[0], c[2], d[0], d[2]),
+    distPointToSegmentXZ(b.x, b.z, c[0], c[2], d[0], d[2]),
+    distPointToSegmentXZ(c[0], c[2], a.x, a.z, b.x, b.z),
+    distPointToSegmentXZ(d[0], d[2], a.x, a.z, b.x, b.z),
+  );
+}
+
+function pointInRingXZ(x: number, z: number, ring: Point3[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i];
+    const b = ring[j];
+    if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/**
+ * True if the roadway envelope overlaps the ground ring. A wide footprint can
+ * cover the road without having any vertex near it.
+ */
+function ringTouchesCorridor(ring: Point3[], corridor: Corridor): boolean {
+  const { line, halfWidthM } = corridor;
+  if (line.some((p) => pointInRingXZ(p[0], p[2], ring))) return true;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    for (let k = 0; k + 1 < line.length; k++) {
+      if (segmentDistanceXZ(a, b, line[k], line[k + 1]) <= halfWidthM) return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Split a vertical wall polygon of a pass-through building along its horizontal
  * span so that portions within `corridorHalfWidthM` of the roadway are raised to
@@ -278,6 +333,24 @@ export function clipWallSurfaceForPassThrough(
   rings: number[][],
   passThrough: PassThroughSpec,
   loopLocal: Vec3[],
+  sampleTerrainLocalY: (lx: number, lz: number) => number,
+): number[][][] {
+  return clipWallForCorridors(
+    rings,
+    [
+      {
+        line: loopLocal,
+        halfWidthM: passThrough.corridorHalfWidthM,
+        clearanceM: passThrough.assumedClearanceM,
+      },
+    ],
+    sampleTerrainLocalY,
+  );
+}
+
+function clipWallForCorridors(
+  rings: number[][],
+  corridors: readonly Corridor[],
   sampleTerrainLocalY: (lx: number, lz: number) => number,
 ): number[][][] {
   const outer = parseAndCleanRing(rings[0]);
@@ -318,8 +391,8 @@ export function clipWallSurfaceForPassThrough(
   if (span < 0.05) return [rings];
 
   const steps = Math.max(4, Math.ceil(span / 0.5));
-  const halfW = passThrough.corridorHalfWidthM;
-  const insideFlags: boolean[] = new Array(steps);
+  /** Clearance of the roadway under each step, or null outside every corridor. */
+  const clearances: (number | null)[] = new Array(steps);
   let anyInside = false;
   let maxClearanceY = -Infinity;
 
@@ -327,13 +400,15 @@ export function clipWallSurfaceForPassThrough(
     const frac = (i + 0.5) / steps;
     const x = pMinS.x + (pMaxS.x - pMinS.x) * frac;
     const z = pMinS.z + (pMaxS.z - pMinS.z) * frac;
-    const d = minDistanceToPolylineXZ(x, z, loopLocal);
-    const isIn = d <= halfW;
-    insideFlags[i] = isIn;
-    if (isIn) {
+    let clearance: number | null = null;
+    for (const c of corridors) {
+      if (minDistanceToPolylineXZ(x, z, c.line) > c.halfWidthM) continue;
+      clearance = Math.max(clearance ?? 0, c.clearanceM);
+    }
+    clearances[i] = clearance;
+    if (clearance !== null) {
       anyInside = true;
-      const clearanceY =
-        sampleTerrainLocalY(x, z) + passThrough.assumedClearanceM;
+      const clearanceY = sampleTerrainLocalY(x, z) + clearance;
       if (clearanceY > maxClearanceY) {
         maxClearanceY = clearanceY;
       }
@@ -346,9 +421,9 @@ export function clipWallSurfaceForPassThrough(
   const outPolygons: number[][][] = [];
   let segStart = 0;
   while (segStart < steps) {
-    const flag = insideFlags[segStart];
+    const clearance = clearances[segStart];
     let segEnd = segStart + 1;
-    while (segEnd < steps && insideFlags[segEnd] === flag) segEnd++;
+    while (segEnd < steps && clearances[segEnd] === clearance) segEnd++;
 
     const f0 = segStart / steps;
     const f1 = segEnd / steps;
@@ -358,11 +433,11 @@ export function clipWallSurfaceForPassThrough(
     const z1 = pMinS.z + (pMaxS.z - pMinS.z) * f1;
 
     let botY = minY;
-    if (flag) {
+    if (clearance !== null) {
       const midX = (x0 + x1) * 0.5;
       const midZ = (z0 + z1) * 0.5;
       const terrY = sampleTerrainLocalY(midX, midZ);
-      botY = Math.max(minY, terrY + passThrough.assumedClearanceM);
+      botY = Math.max(minY, terrY + clearance);
     }
 
     if (maxY - botY > 0.15) {
@@ -475,8 +550,26 @@ export interface BuildChunkBuildingsOptions {
   roofBoundsLocal: Bounds4;
   texturesManifest: TexturesManifest;
   passThroughSpecs: PassThroughSpec[];
+  /** Route loop, the corridor of specs that have no `centerline` of their own. */
   loopLocal: Vec3[];
+  /** Chunk world x/z, which maps `centerline` (world) into chunk-local. */
+  originXZ?: Vec2;
+  /** LoD2 ids drawn by a replacement model instead (v0.4 GLB hook). */
+  hiddenBuildingIds?: ReadonlySet<string>;
   sampleTerrainLocalY: (lx: number, lz: number) => number;
+}
+
+/** Union of the LoD2 ids listed by any of the `replacements` entries. */
+export function collectHiddenBuildingIds(
+  ...lists: (readonly BuildingReplacementRef[] | undefined)[]
+): Set<string> {
+  const ids = new Set<string>();
+  for (const list of lists) {
+    for (const ref of list ?? []) {
+      for (const id of ref.hideLod2Ids ?? []) ids.add(id);
+    }
+  }
+  return ids;
 }
 
 /**
@@ -493,22 +586,36 @@ export function buildChunkBuildingGeometries(
     passThroughSpecs,
     loopLocal,
     sampleTerrainLocalY,
+    originXZ = [0, 0],
+    hiddenBuildingIds,
   } = options;
 
-  const passThroughById = new Map<string, PassThroughSpec>();
+  const corridorsById = new Map<string, Corridor[]>();
   for (const spec of passThroughSpecs) {
-    passThroughById.set(spec.buildingId, spec);
+    const line: Vec3[] = spec.centerline
+      ? spec.centerline.map(([x, z]) => [x - originXZ[0], 0, z - originXZ[1]])
+      : loopLocal;
+    const list = corridorsById.get(spec.buildingId) ?? [];
+    list.push({
+      line,
+      halfWidthM: spec.corridorHalfWidthM,
+      clearanceM: spec.assumedClearanceM,
+    });
+    corridorsById.set(spec.buildingId, list);
   }
 
   const roofAcc = createAccumulator();
   const wallAccs = new Map<string, GeometryAccumulator>();
   let skippedDegenerateSurfaces = 0;
+  let buildingCount = 0;
 
   for (const building of buildings) {
+    if (hiddenBuildingIds?.has(building.id)) continue;
+    buildingCount++;
     const texKey = selectWallTextureKey(building, texturesManifest);
     const texEntry = texturesManifest.textures[texKey];
     const [repeatW, repeatH] = texEntry ? texEntry.metresPerRepeat : [4, 4];
-    const passSpec = passThroughById.get(building.id);
+    const corridors = corridorsById.get(building.id);
     const [tintR, tintG, tintB] = buildingAccentTint(building);
 
     for (const surface of building.surfaces) {
@@ -516,9 +623,15 @@ export function buildChunkBuildingGeometries(
       // downward-facing footprint panels next to the road to form its soffit.
       // Reuse the wall batch so this costs no additional draw call.
       const soffit = surface.kind === 'ground';
-      if (soffit && (!passSpec || !parseAndCleanRing(surface.rings[0]).some(
-        (p) => minDistanceToPolylineXZ(p.x, p.z, loopLocal) <= passSpec.corridorHalfWidthM,
-      ))) continue;
+      let soffitClearance = 0;
+      if (soffit) {
+        if (!corridors) continue;
+        const ring = parseAndCleanRing(surface.rings[0]);
+        for (const c of corridors) {
+          if (ringTouchesCorridor(ring, c)) soffitClearance = Math.max(soffitClearance, c.clearanceM);
+        }
+        if (soffitClearance === 0) continue;
+      }
 
       if (surface.kind === 'roof') {
         const tri = triangulatePolygon3D(surface.rings);
@@ -548,13 +661,8 @@ export function buildChunkBuildingGeometries(
         continue;
       }
 
-      const ringSets = passSpec && !soffit
-        ? clipWallSurfaceForPassThrough(
-            surface.rings,
-            passSpec,
-            loopLocal,
-            sampleTerrainLocalY,
-          )
+      const ringSets = corridors && !soffit
+        ? clipWallForCorridors(surface.rings, corridors, sampleTerrainLocalY)
         : [surface.rings];
 
       let acc = wallAccs.get(texKey);
@@ -576,8 +684,8 @@ export function buildChunkBuildingGeometries(
         for (let i = 0; i < vCount; i++) {
           const lx = tri.positions[i * 3];
           const lz = tri.positions[i * 3 + 2];
-          const ly = soffit && passSpec
-            ? sampleTerrainLocalY(lx, lz) + passSpec.assumedClearanceM
+          const ly = soffit
+            ? sampleTerrainLocalY(lx, lz) + soffitClearance
             : tri.positions[i * 3 + 1];
           acc.positions.push(lx, ly, lz);
           acc.normals.push(
@@ -622,7 +730,7 @@ export function buildChunkBuildingGeometries(
   return {
     roofGeometry: finalizeAccumulator(roofAcc, false),
     wallGeometries,
-    buildingCount: buildings.length,
+    buildingCount,
     skippedDegenerateSurfaces,
   };
 }
