@@ -4,10 +4,10 @@ import campusMapRaw from './data/campus-map.json';
 import type { CampusMapData } from './types/map.ts';
 import { detectProfile } from './app/profile.ts';
 import { collectRenderStats, type RenderStats } from './app/renderStats.ts';
-import { QUALITY, mergeControls, type FastTravelId, type RoadPolyline, type WorldRuntime } from './contracts/app.ts';
+import { QUALITY, mergeControls, type FastTravelId } from './contracts/app.ts';
 import { toWorldMap } from './geo/coords.ts';
-import { createWorldRuntime } from './world3d/index.ts';
-import { createPropsLayer, createRoadLayer, createVegetation } from './layers/index.ts';
+import { createWorldRuntime, createGpuPreparer, type PreparableWorldRuntime } from './world3d/index.ts';
+import { createPropsLayer, createRoadLayer, createVegetation, loadCampusRoads } from './layers/index.ts';
 import { createCollisionWorld, createRoadInfo, isPoseClear, withRoadSurface } from './physics/index.ts';
 import { KeyboardInputManager } from './sim/input.ts';
 import { GameSimulation } from './sim/simulation.ts';
@@ -17,6 +17,7 @@ import { createCameraController, type ExploreCameraController } from './camera/i
 import {
   CAMPUS_ZONES,
   FAST_TRAVEL_POINTS,
+  createEdgeNotice,
   createFastTravelMenu,
   createZoneBanner,
   createZoneTracker,
@@ -49,14 +50,6 @@ function validateCampusMap(data: unknown): CampusMapData {
     throw new Error('Bundled campus map data is missing required road geometry.');
   }
   return m as CampusMapData;
-}
-
-/** Ribbons for the 3D road layer: the closed loop and the Allmandring spur. */
-function roadRibbons(map: CampusMapData): RoadPolyline[] {
-  return [
-    { points: map.loop.points, halfWidth: map.meta.mainRoadHalfWidth, closed: true, name: 'loop' },
-    { points: map.spur.points, halfWidth: map.meta.spurRoadHalfWidth, closed: false, name: map.spur.name },
-  ];
 }
 
 const NO_CALLBACKS: Omit<HudCallbacks, 'onRetryClick'> = {
@@ -148,8 +141,9 @@ class DriveApp {
       : String(gl.getParameter(gl.RENDERER));
 
     const assetBase = new URL('world/', document.baseURI).href;
-    const runtime: WorldRuntime = await createWorldRuntime({
+    const runtime: PreparableWorldRuntime = await createWorldRuntime({
       assetBase,
+      manifestRel: 'campus/manifest.json',
       profile,
       maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
     });
@@ -159,14 +153,17 @@ class DriveApp {
     }
     this.disposers.push(() => runtime.dispose());
 
-    const vegetation = await createVegetation(assetBase, runtime.heights, profile);
+    const [vegetation, campusRoads] = await Promise.all([
+      createVegetation(assetBase, runtime.heights, profile),
+      loadCampusRoads(assetBase),
+    ]);
     if (stale()) {
       vegetation.layer.dispose();
       return;
     }
-    const props = createPropsLayer(worldMap, runtime.heights);
+    const props = createPropsLayer(worldMap, runtime.heights, campusRoads.edgeBarriers);
     // The runtime owns the layers from here and disposes them with itself.
-    runtime.addLayer(createRoadLayer(roadRibbons(worldMap), runtime.heights));
+    runtime.addLayer(createRoadLayer(campusRoads, runtime.heights));
     runtime.addLayer(vegetation.layer);
     runtime.addLayer(props.layer);
 
@@ -174,6 +171,9 @@ class DriveApp {
     scene.background = new THREE.Color(0xbcd8ee);
     scene.fog = new THREE.Fog(0xcce0ef, quality.fogNearM, quality.fogFarM);
     scene.add(runtime.root);
+    const preparer = createGpuPreparer(renderer, scene);
+    runtime.setGpuPreparer(preparer);
+    this.disposers.push(() => preparer.dispose());
 
     scene.add(new THREE.HemisphereLight(0xdbeafe, 0x5c7c52, 0.92));
     const sunLight = new THREE.DirectionalLight(0xfff4dc, 1.85);
@@ -192,7 +192,7 @@ class DriveApp {
     this.disposers.push(() => sunLight.shadow.dispose());
 
     // Physics is not streamed: every collider is in place before the fleet parks.
-    const roads = createRoadInfo(worldMap);
+    const roads = createRoadInfo(worldMap, campusRoads);
     const collision = createCollisionWorld(withRoadSurface(runtime.heights, roads));
     collision.add(runtime.colliders);
     collision.add(vegetation.colliders);
@@ -220,6 +220,8 @@ class DriveApp {
     const tracker = createZoneTracker(CAMPUS_ZONES, roadPolylinesFromMap(worldMap));
     const banner = createZoneBanner(appEl, CAMPUS_ZONES, tracker);
     this.disposers.push(() => banner.dispose());
+    const edgeNotice = createEdgeNotice(appEl);
+    this.disposers.push(() => edgeNotice.dispose());
 
     let input: KeyboardInputManager;
 
@@ -269,6 +271,7 @@ class DriveApp {
     if (hud.minimapCanvas) {
       const minimap = mountCampusMinimap(hud.minimapCanvas, worldMap, {
         size: 'clamp(104px, 24vmin, 188px)',
+        roadsAsset: campusRoads,
       });
       hud.setMinimapAdapter(minimap);
     }
@@ -281,6 +284,9 @@ class DriveApp {
         lastPrompt = prompt;
       }
       hud.update(state);
+      if (!sim.paused) {
+        edgeNotice.update(state.colliding ? state.lastBarrierId : null, performance.now());
+      }
     };
 
     const snapView = () => {
@@ -389,6 +395,8 @@ class DriveApp {
       getRoadLoop: () => worldMap.loop.points,
       getFastTravelPoints: () => FAST_TRAVEL_POINTS,
       getGatePosition: () => worldMap.spur.gate.position,
+      getEdgeBarriers: () => campusRoads.edgeBarriers,
+      getCampusRoads: () => campusRoads.roads,
       getFleet: () => ({
         activeId: fleet.active.id,
         activeName: fleet.active.name,

@@ -118,7 +118,7 @@ async function verify(url, dev) {
   const html = (await fetchBytes(url)).toString('utf8');
   if (!html.includes(GAME_TITLE)) throw new LaunchError(`${url} 이(가) 0711 Drive를 제공하지 않습니다.`);
   // The 3D campus is streamed from world/, so a server without it is useless.
-  const manifestUrl = new URL('world/pilot/manifest.json', url);
+  const manifestUrl = new URL('world/campus/manifest.json', url);
   const problem = manifestProblem((await fetchBytes(manifestUrl)).toString('utf8'));
   if (problem) throw new LaunchError(`${manifestUrl} 을(를) 읽을 수 없습니다: ${problem}`);
   if (dev) return;

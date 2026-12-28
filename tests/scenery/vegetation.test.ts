@@ -6,8 +6,6 @@ import {
   createBroadleafTreeGeometry,
   createConiferTreeGeometry,
   createVegetationFromData,
-  type TreeInstanceRecord,
-  type VegetationAsset,
 } from '../../src/layers/vegetationLayer.ts';
 import type { ChunkContext } from '../../src/contracts/app.ts';
 import { toWorldMap } from '../../src/geo/coords.ts';
@@ -73,29 +71,6 @@ function pointInRing(px: number, pz: number, ring: [number, number][]): boolean 
     }
   }
   return inside;
-}
-
-function expandV2ToV1(v2: CompactVegetationAssetV2): VegetationAsset {
-  const chunks: Record<string, TreeInstanceRecord[]> = {};
-  for (const [cid, tuples] of Object.entries(v2.chunks)) {
-    chunks[cid] = tuples.map(([x, z, rCm, hDm, kindBit], idx) => ({
-      id: `${cid}:${idx}`,
-      x,
-      z,
-      radius: rCm / 100,
-      height: hDm / 10,
-      kind: kindBit === 1 ? 'conifer' : 'broadleaf',
-    }));
-  }
-  return {
-    schema: v2.schema,
-    attribution: v2.attribution,
-    license: v2.license,
-    sourceSha256: v2.sourceSha256,
-    trunkRadiusBaseM: v2.trunkRadiusBaseM,
-    stats: v2.stats,
-    chunks,
-  };
 }
 
 describe('Track A — Compact v0.3 Vegetation Builder (S2)', () => {
@@ -284,9 +259,8 @@ describe('Track A — Compact v0.3 Vegetation Builder (S2)', () => {
     broadleafGeo.dispose();
     coniferGeo.dispose();
 
-    const expanded = expandV2ToV1(asset);
     const heights = createRampHeightSampler({ slopeX: 0.03, slopeZ: -0.02, baseY: 4.0 });
-    const bundle = createVegetationFromData(expanded, heights, 'mobile');
+    const bundle = createVegetationFromData(asset, heights, 'mobile');
 
     expect(bundle.colliders.length).toBe(asset.stats.total);
     for (const col of bundle.colliders) {

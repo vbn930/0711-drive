@@ -14,6 +14,7 @@ export type Bounds4 = [number, number, number, number];
 export interface TerrainMeta {
   file: string;
   encoding: 'int16-le';
+  byteOffset?: number;
   width: number;
   height: number;
   spacing: number;

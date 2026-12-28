@@ -3,17 +3,17 @@ import path from 'node:path';
 
 /**
  * Maps static world asset trees into dev server URLs and dist/ build output:
- *   world/pilot/**    <- experiments/campus/fixtures/pilot/
- *   world/campus/**   <- assets/world/campus/ (optional until generated)
+ *   world/campus/**   <- assets/world/campus/
  *   world/textures/** <- experiments/campus/fixtures/textures/
  *   world/derived/**  <- assets/world/ (excluding nested mount dirs such as campus/)
  */
 const DEFAULT_MOUNTS = [
-  { urlPrefix: 'world/pilot', sourceRel: 'experiments/campus/fixtures/pilot' },
   { urlPrefix: 'world/campus', sourceRel: 'assets/world/campus' },
   { urlPrefix: 'world/textures', sourceRel: 'experiments/campus/fixtures/textures' },
   { urlPrefix: 'world/derived', sourceRel: 'assets/world' },
 ];
+
+const IGNORED_FILES = new Set(['.gitkeep', '.gitattributes']);
 
 const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8',
@@ -58,7 +58,7 @@ function copyTreeByteForByte(srcDir, dstDir, excludedDirs = []) {
   fs.mkdirSync(dstDir, { recursive: true });
   const entries = fs.readdirSync(srcDir, { withFileTypes: true });
   for (const entry of entries) {
-    if (entry.name === '.gitkeep') continue;
+    if (IGNORED_FILES.has(entry.name)) continue;
     const srcPath = path.join(srcDir, entry.name);
     if (excludedDirs.some((ex) => isInsideDir(srcPath, ex))) continue;
     const dstPath = path.join(dstDir, entry.name);
@@ -116,7 +116,7 @@ export function worldAssetsPlugin(mounts = DEFAULT_MOUNTS) {
         }
 
         const relPath = decodedPath.slice(mount.prefix.length);
-        if (!isSafeRelativePath(relPath) || path.basename(relPath) === '.gitkeep') {
+        if (!isSafeRelativePath(relPath) || IGNORED_FILES.has(path.basename(relPath))) {
           res.statusCode = 403;
           res.end('Forbidden');
           return;

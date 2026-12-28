@@ -9,13 +9,15 @@ import assert from 'node:assert/strict';
 const root = fileURLToPath(new URL('../dist/world/', import.meta.url));
 const read = (file) => readFileSync(path.join(root, file));
 const json = (file) => JSON.parse(read(file));
+const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 const lgl = 'LGL dl-de/by-2-0';
 const osm = '© OpenStreetMap contributors ODbL 1.0';
 const both = lgl + ' + ' + osm;
 const inventory = new Map([
-  ['pilot/manifest.json', lgl],
-  ['pilot/route.json', both],
-  ['pilot/landmarks.json', both],
+  ['campus/manifest.json', lgl],
+  ['campus/route.json', both],
+  ['campus/landmarks.json', both],
+  ['derived/roads.json', osm],
   ['derived/vegetation.json', osm + ' (filtered using LGL outlines)'],
   ['derived/colliders.json', both],
   ['derived/ODbL-NOTICE.md', 'Attribution notice for ' + both + ' + CC0 1.0'],
@@ -24,24 +26,36 @@ const inventory = new Map([
 
 function register(folder, entry, license) {
   const file = folder + '/' + entry.file;
-  assert.equal(createHash('sha256').update(read(file)).digest('hex'), entry.sha256, file);
+  assert.equal(sha256(read(file)), entry.sha256, file);
   inventory.set(file, license);
 }
 
-const manifest = json('pilot/manifest.json');
+const manifest = json('campus/manifest.json');
+assert.equal(manifest.schema, 'campus-tile/0.2');
 assert.equal(manifest.license, 'https://www.govdata.de/dl-de/by-2-0');
-assert.equal(manifest.chunks.length, 19);
+assert.equal(manifest.chunks.length, 56);
+assert.ok(manifest.heightsPack, 'manifest.heightsPack missing');
+register('campus', manifest.heightsPack, lgl);
+const heightsBuf = read('campus/' + manifest.heightsPack.file);
+assert.equal(heightsBuf.byteLength, manifest.heightsPack.bytes, 'heights.bin length mismatch');
+
 for (const chunk of manifest.chunks) {
-  for (const asset of [chunk.terrain, chunk.buildings, chunk.roofTexture, ...chunk.ortho]) {
-    register('pilot', asset, lgl);
+  assert.equal(chunk.terrain.file, manifest.heightsPack.file, `${chunk.id} terrain must reference heightsPack`);
+  assert.equal(typeof chunk.terrain.byteOffset, 'number', `${chunk.id} terrain missing byteOffset`);
+  const slice = heightsBuf.subarray(chunk.terrain.byteOffset, chunk.terrain.byteOffset + chunk.terrain.bytes);
+  assert.equal(sha256(slice), chunk.terrain.sha256, `${chunk.id} heights.bin slice sha256 mismatch`);
+  for (const asset of [chunk.buildings, chunk.roofTexture, ...chunk.ortho]) {
+    register('campus', asset, lgl);
   }
 }
+
 const textures = Object.values(json('textures/textures.json').textures);
 assert.equal(textures.length, 6);
 for (const texture of textures) {
   assert.equal(texture.license, 'CC0 1.0');
   register('textures', texture, [texture.provider, texture.asset, texture.license].join(' '));
 }
+assert.equal(json('derived/roads.json').license, 'ODbL 1.0');
 assert.equal(json('derived/vegetation.json').license, 'ODbL 1.0');
 assert.match(read('derived/ODbL-NOTICE.md').toString(), /© OpenStreetMap contributors/);
 
@@ -56,7 +70,9 @@ assert.deepEqual(files, [...inventory.keys()].sort(), 'Unexpected or missing wor
 for (const file of files) {
   const source = file.startsWith('derived/')
     ? new URL('../assets/world/' + file.slice('derived/'.length), import.meta.url)
-    : new URL('../experiments/campus/fixtures/' + file, import.meta.url);
+    : file.startsWith('campus/')
+      ? new URL('../assets/world/campus/' + file.slice('campus/'.length), import.meta.url)
+      : new URL('../experiments/campus/fixtures/' + file, import.meta.url);
   assert.ok(read(file).equals(readFileSync(source)), 'Build differs from source: ' + file);
   console.log(file + '\t' + inventory.get(file));
 }

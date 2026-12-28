@@ -9,7 +9,8 @@ export function manifestProblem(body) {
   } catch {
     return 'JSON이 아닙니다. 파일이 없으면 서버가 index.html을 대신 보냅니다.';
   }
-  if (manifest?.schema !== 'campus-tile/0.1') return 'campus-tile/0.1 형식이 아닙니다.';
+  if (manifest?.schema !== 'campus-tile/0.2') return 'campus-tile/0.2 형식이 아닙니다.';
   if (!Array.isArray(manifest.chunks) || manifest.chunks.length === 0) return '청크 목록이 비어 있습니다.';
+  if (!manifest.heightsPack?.file) return 'heightsPack 항목이 없습니다.';
   return null;
 }

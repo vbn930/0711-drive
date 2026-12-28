@@ -1,3 +1,10 @@
 *.cmd text eol=crlf
 *.mjs text eol=lf
 assets/world/** text eol=lf
+*.bin binary
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.webp binary
+*.glb binary
+*.i16 binary
