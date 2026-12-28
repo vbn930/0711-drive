@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { manifestProblem } from './check-manifest.mjs';
 
 const HOST = '127.0.0.1';
 const DEFAULT_PORT = 4173;
@@ -117,7 +118,9 @@ async function verify(url, dev) {
   const html = (await fetchBytes(url)).toString('utf8');
   if (!html.includes(GAME_TITLE)) throw new LaunchError(`${url} 이(가) 0711 Drive를 제공하지 않습니다.`);
   // The 3D campus is streamed from world/, so a server without it is useless.
-  await fetchBytes(new URL('world/pilot/manifest.json', url));
+  const manifestUrl = new URL('world/pilot/manifest.json', url);
+  const problem = manifestProblem((await fetchBytes(manifestUrl)).toString('utf8'));
+  if (problem) throw new LaunchError(`${manifestUrl} 을(를) 읽을 수 없습니다: ${problem}`);
   if (dev) return;
   const dist = path.join(root, 'dist');
   if (html !== readFileSync(path.join(dist, 'index.html'), 'utf8')) {
