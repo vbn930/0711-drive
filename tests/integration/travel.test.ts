@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { CAMERA } from '../../src/camera/cameraController.ts';
+import type { SegmentCollider } from '../../src/contracts/world.ts';
 import { CAMPUS_ZONES } from '../../src/explore/districts.ts';
 import { createZoneTracker } from '../../src/explore/districtTracker.ts';
 import { FAST_TRAVEL_POINTS } from '../../src/explore/fastTravel.ts';
 import { roadPolylinesFromMap } from '../../src/explore/roads.ts';
 import { offset } from '../../src/fleet/fleet.ts';
-import { createGame, heights, keys, THROTTLE, worldMap } from './realWorld.ts';
+import { createGame, heights, keys, parsed, THROTTLE, worldMap } from './realWorld.ts';
 
 /** The starter hatch and the SUV, which is the longest car and the slowest to pull away. */
 const CARS = [
@@ -51,5 +53,98 @@ describe('I2 / I5: all 14 fast travel points resolve to usable, named-district p
       expect(sim.currState.colliding, `contact ${sim.currState.lastBarrierId} at tick ${i}`).toBe(false);
     }
     expect(Math.hypot(sim.currState.x - pose.x, sim.currState.z - pose.z)).toBeGreaterThan(5);
+  });
+
+  it('G4: keeps every arrival chase-camera ray clear of buildings, lands pfaffenwald on a track/road, and frames HLRS cleanly', () => {
+    const buildingSegments = parsed.colliders.filter(
+      (c): c is SegmentCollider => c.shape === 'segment' && c.kind === 'building',
+    );
+    const pointInRing = (ring: number[], x: number, z: number): boolean => {
+      let inside = false;
+      for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+        if (
+          ring[i + 1] > z !== ring[j + 1] > z &&
+          x < ring[i] + ((ring[j] - ring[i]) * (z - ring[i + 1])) / (ring[j + 1] - ring[i + 1])
+        ) {
+          inside = !inside;
+        }
+      }
+      return inside;
+    };
+    const pointInBuildingFootprint = (x: number, z: number): string | null => {
+      for (const fp of parsed.footprints) {
+        if (fp.rings.length === 0) continue;
+        if (!pointInRing(fp.rings[0], x, z)) continue;
+        let inHole = false;
+        for (let r = 1; r < fp.rings.length; r++) {
+          if (pointInRing(fp.rings[r], x, z)) {
+            inHole = true;
+            break;
+          }
+        }
+        if (!inHole) return fp.id;
+      }
+      return null;
+    };
+    const rayFirstBuildingHit = (
+      ox: number,
+      oz: number,
+      dx: number,
+      dz: number,
+      maxDist: number,
+    ): { dist: number; id: string } | null => {
+      let bestDist = Infinity;
+      let bestId: string | null = null;
+      for (const s of buildingSegments) {
+        const sx = s.bx - s.ax;
+        const sz = s.bz - s.az;
+        const denom = dx * sz - dz * sx;
+        if (Math.abs(denom) < 1e-10) continue;
+        const qpx = s.ax - ox;
+        const qpz = s.az - oz;
+        const t = (qpx * sz - qpz * sx) / denom;
+        const u = (qpx * dz - qpz * dx) / denom;
+        if (t >= 0 && t <= maxDist && u >= 0 && u <= 1 && t < bestDist) {
+          bestDist = t;
+          bestId = s.sourceId;
+        }
+      }
+      return bestId !== null ? { dist: bestDist, id: bestId } : null;
+    };
+
+    for (const car of CARS) {
+      const { sim, roads } = gameIn(car.id);
+      for (const point of FAST_TRAVEL_POINTS) {
+        const pose = sim.findClearPose(point.seed, car.halfLength, 25)!;
+        expect(pose, `${point.id} (${car.id})`).not.toBeNull();
+        const fx = Math.sin(pose.heading);
+        const fz = Math.cos(pose.heading);
+
+        // Chase-camera ray from car pivot to CAMERA.chaseBack behind the car must not cross any building wall
+        const backHit = rayFirstBuildingHit(pose.x, pose.z, -fx, -fz, CAMERA.chaseBack);
+        expect(
+          backHit,
+          `${point.id} (${car.id}) chase-camera ray crosses ${backHit?.id} at ${backHit?.dist.toFixed(2)} m`,
+        ).toBeNull();
+
+        // Also check sampled points along the chase-camera ray against building footprints
+        for (let d = 0.5; d <= CAMERA.chaseBack; d += 0.5) {
+          const hitId = pointInBuildingFootprint(pose.x - fx * d, pose.z - fz * d);
+          expect(hitId, `${point.id} (${car.id}) chase ray inside ${hitId} at ${d} m`).toBeNull();
+        }
+
+        if (point.id === 'pfaffenwald') {
+          const surface = roads.surfaceAt?.(pose.x, pose.z);
+          expect(['gravel', 'road']).toContain(surface);
+        }
+        if (point.id === 'hlrs') {
+          // HLRS building should sit at a comfortable viewing distance (not a close blank wall < 20 m)
+          const fwdHit = rayFirstBuildingHit(pose.x, pose.z, fx, fz, 60);
+          expect(fwdHit, 'HLRS should be visible ahead').not.toBeNull();
+          expect(fwdHit!.id).toBe('DEBW_5221000QWZ6');
+          expect(fwdHit!.dist).toBeGreaterThanOrEqual(20);
+        }
+      }
+    }
   });
 });

@@ -256,7 +256,7 @@ describe('fast travel (U3 & U5)', () => {
     m.item('pfaffenwald').dispatch('pointerdown');
     m.item('pfaffenwald').dispatch('click', { detail: 1 });
     await flush();
-    expect(m.deps.place).toHaveBeenCalledWith({ x: -475, z: -809, heading: 3.14 });
+    expect(m.deps.place).toHaveBeenCalledWith({ x: -544.6, z: -858.2, heading: 3.0 });
 
     m.menu.setInputEnabled(false);
     m.key('KeyT');

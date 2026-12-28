@@ -58,10 +58,10 @@ export const FAST_TRAVEL_SEEDS = [
   [-454.4, -231.5],
   [-1088.5, 256.1], // allmandring_west
   [-667, 413], // fraunhofer
-  [-886, 478], // hlrs
+  [-896, 542], // hlrs
   [-426, -543], // dlr_mpa
   [-1445, -835], // iswa
-  [-476, -809], // pfaffenwald
+  [-545.6, -858.2], // pfaffenwald
 ];
 
 const REGION_ORIGIN_UTM_E = 508000.0;
