@@ -5,7 +5,8 @@ import type { CampusMapData } from './types/map.ts';
 import { RoadNetwork } from './world/roadNetwork.ts';
 import { KeyboardInputManager } from './sim/input.ts';
 import { GameSimulation } from './sim/simulation.ts';
-import { createCarRig } from './render/carMesh.ts';
+import { Fleet } from './fleet/fleet.ts';
+import { createFleetRig } from './fleet/render.ts';
 import { ChaseCameraController } from './render/chaseCamera.ts';
 import { buildCampusWorld } from './render/worldBuilder.ts';
 import { HudController } from './ui/hud.ts';
@@ -20,6 +21,12 @@ declare global {
       getMapMeta: () => CampusMapData['meta'];
       getAnchors: () => CampusMapData['anchors'];
       getGatePosition: () => [number, number];
+      getFleet: () => {
+        activeId: string;
+        activeName: string;
+        prompt: string | null;
+        parked: { id: string; name: string; x: number; z: number; heading: number }[];
+      };
       teleport: (x: number, z: number, heading: number, clearSafePose?: boolean) => void;
       getFrameStats: () => { count: number; medianMs: number; p95Ms: number; rendererInfo: string };
       resetFrameStats: () => void;
@@ -156,9 +163,6 @@ class VaihingenDriveApp {
     const worldVisuals = buildCampusWorld(mapData);
     scene.add(worldVisuals.root);
 
-    const carRig = createCarRig();
-    scene.add(carRig.root);
-
     const sim = new GameSimulation(
       {
         x: mapData.spawn.position[0],
@@ -167,6 +171,11 @@ class VaihingenDriveApp {
       },
       roadNetwork
     );
+
+    const fleet = new Fleet(sim);
+    sim.dynamics = fleet;
+    const carRig = createFleetRig(fleet);
+    scene.add(carRig.root);
 
     const chaseCam = new ChaseCameraController(window.innerWidth / Math.max(1, window.innerHeight));
 
@@ -194,7 +203,7 @@ class VaihingenDriveApp {
       onPauseClick: () => pauseGame(false),
       onResumeClick: () => resumeGame(),
       onResetSpawnClick: () => {
-        sim.resetToSafePose(true);
+        fleet.reset(true);
         this.input?.clearAndRequireFreshPress();
         resumeGame();
       },
@@ -218,10 +227,32 @@ class VaihingenDriveApp {
       hud.setMinimapAdapter(this.minimap);
     }
 
+    let lastPrompt: string | null = null;
+    const updateHUD = (state: typeof sim.currState) => {
+      const prompt = sim.paused || hud.isCreditsOpen() ? null : fleet.prompt();
+      if (lastPrompt !== prompt) {
+        hud.setInteractPrompt(prompt);
+        lastPrompt = prompt;
+      }
+      hud.update(state);
+    };
+
     const input = new KeyboardInputManager(
       {
         onReset: () => {
-          sim.resetToSafePose(false);
+          fleet.reset(false);
+          carRig.updateFromState(sim.currState);
+          chaseCam.update(sim.currState, 0.016, true, worldVisuals.occluders);
+          sim.cameraSnapRequested = false;
+          updateHUD(sim.currState);
+        },
+        onInteract: () => {
+          if (fleet.trySwitch(input)) {
+            carRig.updateFromState(sim.currState);
+            chaseCam.update(sim.currState, 0.016, true, worldVisuals.occluders);
+            sim.cameraSnapRequested = false;
+            updateHUD(sim.currState);
+          }
         },
         onTogglePause: () => {
           if (hud.isCreditsOpen()) {
@@ -269,7 +300,7 @@ class VaihingenDriveApp {
     // Initial snap render
     carRig.updateFromState(sim.currState);
     chaseCam.update(sim.currState, 0.016, true, worldVisuals.occluders);
-    hud.update(sim.currState);
+    updateHUD(sim.currState);
 
     // Expose deterministic test/telemetry hook on localhost/dev/test runs
     const isLocalHost =
@@ -284,6 +315,18 @@ class VaihingenDriveApp {
         getMapMeta: () => mapData.meta,
         getAnchors: () => mapData.anchors,
         getGatePosition: () => mapData.spur.gate.position,
+        getFleet: () => ({
+          activeId: fleet.active.id,
+          activeName: fleet.active.name,
+          prompt: sim.paused || hud.isCreditsOpen() ? null : fleet.prompt(),
+          parked: fleet.parked.map((p) => ({
+            id: p.car.id,
+            name: p.car.name,
+            x: p.x,
+            z: p.z,
+            heading: p.heading,
+          })),
+        }),
         teleport: (x: number, z: number, heading: number, clearSafePose = false) => {
           if (clearSafePose) sim.lastSafePose.current = null;
           sim.currState.x = x;
@@ -300,7 +343,7 @@ class VaihingenDriveApp {
           sim.cameraSnapRequested = true;
           carRig.updateFromState(sim.currState);
           chaseCam.update(sim.currState, 0.016, true, worldVisuals.occluders);
-          hud.update(sim.currState);
+          updateHUD(sim.currState);
         },
         getFrameStats: () => {
           const sorted = [...this.frameTimesMs].sort((a, b) => a - b);
@@ -347,7 +390,7 @@ class VaihingenDriveApp {
       sim.cameraSnapRequested = false;
       chaseCam.update(renderState, Math.min(0.05, dtSec), snapCam, worldVisuals.occluders);
 
-      hud.update(renderState);
+      updateHUD(renderState);
       renderer.render(scene, chaseCam.camera);
     };
 

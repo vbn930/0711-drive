@@ -166,6 +166,12 @@ body,
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 }
 
+@media (min-width: 800px) {
+  .interact-prompt {
+    bottom: 12px;
+  }
+}
+
 .hud-bottom-left {
   position: absolute;
   bottom: 12px;

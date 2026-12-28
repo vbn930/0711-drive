@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { Fleet } from '../../src/fleet/fleet.ts';
 import { KeyboardInputManager } from '../../src/sim/input.ts';
 import { FIXED_DT, GameSimulation } from '../../src/sim/simulation.ts';
 import { VEHICLE_CONFIG, normalizeAngle, type VehiclePose } from '../../src/sim/vehicle.ts';
@@ -144,4 +145,42 @@ it.each(['straight', 'angled'])('reset after gate impact leaves usable forward r
   expect(forwardDist).toBeGreaterThan(2.0);
   console.info(`Gate reset clearance (${approach}): saved gap ${gap(saved!).toFixed(3)} m, ` +
     `forward 1.0 s driven ${forwardDist.toFixed(2)} m, remaining gap ${gap(sim.currState).toFixed(3)} m`);
+});
+
+it.each(['straight', 'angled'])('gate recovery via real fleet.reset(false) keeps clearance and active car (%s)', approach => {
+  const sim = new GameSimulation(spur.at(0), roads);
+  const fleet = new Fleet(sim);
+  sim.dynamics = fleet;
+  const angled = approach === 'angled';
+
+  while (!sim.currState.colliding && sim.simTime < 25) {
+    const car = sim.currState;
+    const target = spur.at(spur.project(car).station + 7);
+    const input = pursue(car, target, Infinity);
+    if (angled && gap(car) < 4) {
+      input.steerLeft = true;
+      input.steerRight = false;
+    }
+    driveTick(sim, input);
+  }
+
+  expect(sim.currState.lastBarrierId).toBe(gate.id);
+  const restored = fleet.reset(false);
+  expect(fleet.active.id).toBe('cobalt');
+  expect(fleet.parkedHit(restored)).toBeNull();
+  expect(gap(restored)).toBeGreaterThanOrEqual(5.0);
+
+  let forwardDist = 0;
+  for (let tick = 0; tick < 60; tick++) {
+    forwardDist += driveTick(sim, {
+      throttle: true,
+      brake: false,
+      steerLeft: false,
+      steerRight: false,
+      handbrake: false,
+    });
+    expect(sim.currState.colliding).toBe(false);
+    expect(gap(sim.currState)).toBeGreaterThan(0);
+  }
+  expect(forwardDist).toBeGreaterThan(2.0);
 });

@@ -103,12 +103,18 @@ export function normalizeAngle(a: number): number {
   return r;
 }
 
+export interface VehicleDynamics {
+  readonly forwardAccel: number;
+  parkedHit(pose: VehiclePose): string | null;
+}
+
 export function stepVehicle(
   state: VehicleState,
   input: ControlState,
   dt: number,
   roadNetwork: RoadNetwork | null,
-  lastSafePoseRef?: { current: VehiclePose | null }
+  lastSafePoseRef?: { current: VehiclePose | null },
+  dynamics?: VehicleDynamics
 ): void {
   const cfg = VEHICLE_CONFIG;
   const subDt = dt / cfg.substeps;
@@ -161,7 +167,7 @@ export function stepVehicle(
       // Smooth power curve tapering cleanly at maxForwardSpeed
       const speedRatio = Math.max(0, state.vLong / cfg.maxForwardSpeed);
       const accelFactor = Math.max(0.18, 1 - 0.62 * speedRatio * speedRatio);
-      state.vLong += cfg.forwardAccel * accelFactor * dt;
+      state.vLong += (dynamics?.forwardAccel ?? cfg.forwardAccel) * accelFactor * dt;
       if (state.vLong > cfg.maxForwardSpeed) state.vLong = cfg.maxForwardSpeed;
       targetPitch = -0.028 * accelFactor;
     }
@@ -237,6 +243,9 @@ export function stepVehicle(
     state.vLat *= Math.exp(-latDamp * subDt);
     if (Math.abs(state.vLat) < 1e-4) state.vLat = 0;
 
+    const oldX = state.x;
+    const oldZ = state.z;
+    const oldHeading = state.heading;
     // Advance heading
     state.heading = normalizeAngle(state.heading + yawRate * subDt);
 
@@ -272,6 +281,20 @@ export function stepVehicle(
           state.vLat = -vx * cosH + vz * sinH;
         }
       }
+    }
+
+    // A solid parked car rejects this substep, including rotation. Retain the
+    // last valid road pose so contact cannot push us through another collider.
+    const parkedId = dynamics?.parkedHit(state);
+    if (parkedId) {
+      state.x = oldX;
+      state.z = oldZ;
+      state.heading = oldHeading;
+      state.vLong = 0;
+      state.vLat = 0;
+      collidedThisStep = true;
+      lastBarrierId = parkedId;
+      break;
     }
   }
 

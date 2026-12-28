@@ -3,7 +3,9 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
 const OUT_DIR = path.resolve('output/playwright');
+const FLEET_OUT_DIR = path.resolve('output/playwright/fleet');
 fs.mkdirSync(OUT_DIR, { recursive: true });
+fs.mkdirSync(FLEET_OUT_DIR, { recursive: true });
 
 test.describe('Vaihingen Drive browser E2E acceptance', () => {
   test('startup, HUD, external-blocked offline play, and WebGL2-disabled fallback', async ({ page, browser }, testInfo) => {
@@ -196,6 +198,100 @@ test.describe('Vaihingen Drive browser E2E acceptance', () => {
     await page.click('#btn-resume');
     await page.waitForTimeout(350);
     expect(await page.evaluate(() => window.__VAIHINGEN_TEST__!.getPaused())).toBe(false);
+
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('parked car switching (KeyE), Korean prompt, pause gating, drive & reset identity, and return swap', async ({ page }, testInfo) => {
+    const project = testInfo.project.name;
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => Boolean(window.__VAIHINGEN_TEST__), { timeout: 5000 });
+    await page.waitForTimeout(350);
+
+    // 1. At spawn beside 노을 쿠페 (ember), verify Korean prompt and capture BEFORE screenshot
+    const initialFleet = await page.evaluate(() => window.__VAIHINGEN_TEST__!.getFleet());
+    expect(initialFleet.activeId).toBe('cobalt');
+    expect(initialFleet.prompt).toBe('[E] 노을 쿠페 탑승');
+    await expect(page.locator('#hud-interact-prompt')).toBeVisible();
+    await expect(page.locator('#hud-interact-prompt')).toHaveText('[E] 노을 쿠페 탑승');
+    await page.screenshot({ path: path.join(FLEET_OUT_DIR, `${project}-fleet-01-before-switch.png`) });
+
+    // 2. Verify prompt is hidden and KeyE is ignored while paused
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(120);
+    await expect(page.locator('#hud-interact-prompt')).toBeHidden();
+    await page.keyboard.press('KeyE');
+    await page.waitForTimeout(100);
+    expect((await page.evaluate(() => window.__VAIHINGEN_TEST__!.getFleet())).activeId).toBe('cobalt');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    await expect(page.locator('#hud-interact-prompt')).toBeVisible();
+
+    // 3. Switch A -> B (cobalt -> ember) with real KeyE press; verify hold/repeat does not oscillate
+    await page.keyboard.down('KeyE');
+    await page.waitForTimeout(450);
+    await page.keyboard.up('KeyE');
+    await page.waitForTimeout(150);
+
+    const afterSwitch = await page.evaluate(() => window.__VAIHINGEN_TEST__!.getFleet());
+    expect(afterSwitch.activeId).toBe('ember');
+    expect(afterSwitch.parked.some((p) => p.id === 'cobalt')).toBe(true);
+    expect(afterSwitch.prompt).toBe('[E] 코발트 해치백 탑승');
+    await expect(page.locator('#hud-interact-prompt')).toHaveText('[E] 코발트 해치백 탑승');
+    await page.screenshot({ path: path.join(FLEET_OUT_DIR, `${project}-fleet-02-after-switch.png`) });
+
+    // 4. Immediate return B -> A (ember -> cobalt), then back to B (ember) and drive away by real keyboard (zero teleport)
+    await page.keyboard.press('KeyE');
+    await page.waitForTimeout(150);
+    expect((await page.evaluate(() => window.__VAIHINGEN_TEST__!.getFleet())).activeId).toBe('cobalt');
+
+    await page.keyboard.press('KeyE');
+    await page.waitForTimeout(150);
+    expect((await page.evaluate(() => window.__VAIHINGEN_TEST__!.getFleet())).activeId).toBe('ember');
+
+    // Drive forward in ember down Universitätsstraße using real keyboard, verify prompt clears while driving
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(1400);
+    await expect(page.locator('#hud-interact-prompt')).toBeHidden();
+    await page.keyboard.up('KeyW');
+
+    // Brake to zero, then reverse by real keyboard back alongside parked cobalt (no teleport, no reset)
+    await page.keyboard.down('KeyS');
+    await page.waitForTimeout(1100);
+    await page.keyboard.up('KeyS');
+    await page.waitForTimeout(100);
+    await page.keyboard.down('KeyS');
+    await page.waitForTimeout(2100);
+    await page.keyboard.up('KeyS');
+    // Tap W briefly to settle to rest if still rolling
+    await page.waitForTimeout(900);
+
+    // Also verify R reset keeps active identity (ember) without overlapping parked cobalt
+    await page.keyboard.press('KeyR');
+    await page.waitForTimeout(200);
+
+    const afterResetFleet = await page.evaluate(() => window.__VAIHINGEN_TEST__!.getFleet());
+    const afterResetState = await page.evaluate(() => window.__VAIHINGEN_TEST__!.getState());
+    expect(afterResetFleet.activeId).toBe('ember');
+    expect(Math.abs(afterResetState.speedKmh)).toBeLessThan(0.2);
+    const parkedCobalt = afterResetFleet.parked.find((p) => p.id === 'cobalt')!;
+    expect(Math.hypot(afterResetState.x - parkedCobalt.x, afterResetState.z - parkedCobalt.z)).toBeGreaterThan(2.0);
+
+    // Switch back into cobalt and capture returned screenshot
+    await expect(page.locator('#hud-interact-prompt')).toHaveText('[E] 코발트 해치백 탑승');
+    await page.keyboard.press('KeyE');
+    await page.waitForTimeout(200);
+    expect((await page.evaluate(() => window.__VAIHINGEN_TEST__!.getFleet())).activeId).toBe('cobalt');
+    await page.screenshot({ path: path.join(FLEET_OUT_DIR, `${project}-fleet-03-returned.png`) });
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);

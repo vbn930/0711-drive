@@ -5,6 +5,7 @@ import {
   createInitialVehicleState,
   normalizeAngle,
   stepVehicle,
+  type VehicleDynamics,
   type VehiclePose,
   type VehicleState,
 } from './vehicle.ts';
@@ -23,6 +24,7 @@ export class GameSimulation {
   readonly spawnPose: VehiclePose;
   readonly roadNetwork: RoadNetwork | null;
 
+  dynamics?: VehicleDynamics;
   prevState: VehicleState;
   currState: VehicleState;
   lastSafePose: { current: VehiclePose | null } = { current: null };
@@ -64,7 +66,7 @@ export class GameSimulation {
     while (this.accumulator >= FIXED_DT - 1e-9 && steps < MAX_STEPS_PER_FRAME) {
       this.prevState = cloneVehicleState(this.currState);
       const stepInput = typeof input === 'function' ? input(this.simTime) : input;
-      stepVehicle(this.currState, stepInput, FIXED_DT, this.roadNetwork, this.lastSafePose);
+      stepVehicle(this.currState, stepInput, FIXED_DT, this.roadNetwork, this.lastSafePose, this.dynamics);
       this.accumulator = Math.max(0, this.accumulator - FIXED_DT);
       this.simTime += FIXED_DT;
       steps++;
@@ -84,7 +86,7 @@ export class GameSimulation {
    */
   stepFixed(input: ControlState): void {
     this.prevState = cloneVehicleState(this.currState);
-    stepVehicle(this.currState, input, FIXED_DT, this.roadNetwork, this.lastSafePose);
+    stepVehicle(this.currState, input, FIXED_DT, this.roadNetwork, this.lastSafePose, this.dynamics);
     this.simTime += FIXED_DT;
   }
 

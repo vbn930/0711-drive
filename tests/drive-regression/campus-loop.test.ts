@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { Fleet } from '../../src/fleet/fleet.ts';
 import { FIXED_DT, GameSimulation } from '../../src/sim/simulation.ts';
 import { VEHICLE_CONFIG, normalizeAngle } from '../../src/sim/vehicle.ts';
 import { course, driveTick, pursue, roads } from './course.ts';
@@ -10,12 +11,18 @@ const checkpoints = [
   anchors.northwestBend, anchors.northeastBend, anchors.easternJunction,
 ];
 
-it.each([1, -1])('drives the campus loop from the pull-off (direction %i)', direction => {
+it.each([
+  [1, false],
+  [-1, false],
+  [1, true],
+  [-1, true],
+])('drives the campus loop from the pull-off (direction %i, fleet=%s)', (direction, withFleet) => {
   expect(Math.abs(loop.length - 2502.4)).toBeLessThan(1);
   expect(loop.length).toBeCloseTo(meta.loopLengthMeters, 1);
   // The return-direction fixture only changes the initial heading at rest.
   const heading = normalizeAngle(spawn.heading + (direction === 1 ? 0 : Math.PI));
   const sim = new GameSimulation({ x: spawn.position[0], z: spawn.position[1], heading }, roads);
+  if (withFleet) sim.dynamics = new Fleet(sim);
   const pending = direction === 1 ? [...checkpoints] : [...checkpoints].reverse();
   const limit = meta.mainRoadHalfWidth - VEHICLE_CONFIG.vehicleRadius;
   let { station } = loop.project(sim.currState);
