@@ -19,7 +19,6 @@
     "src",
     "tests/unit",
     "tests/minimap",
-    "tests/drive-regression",
     "tests/fleet",
     "tests/helpers",
     "tests/geo",
