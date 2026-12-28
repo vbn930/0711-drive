@@ -499,9 +499,10 @@ test('E11 forest gravel track drives cleanly at gravel speeds with zero contact'
     onState: async (s) => {
       travelled += Math.hypot(s.x - last.x, s.z - last.z);
       last = s;
-      const g = await hook(page, (app) => app.sampleHeight(app.getState().x, app.getState().z));
-      if (g?.kind === 'gravel') sawGravel = true;
-      if (g) peakGap = Math.max(peakGap, Math.abs(s.y - g.driveY));
+      const g = await hook(page, (app, position) => app.sampleHeight(position.x, position.z), { x: s.x, z: s.z });
+      expect(g, 'ground at the sampled car position').toBeTruthy();
+      if (g.kind === 'gravel') sawGravel = true;
+      peakGap = Math.max(peakGap, Math.abs(s.y - g.driveY));
       peakSpeed = Math.max(peakSpeed, speed(s));
       if (s.colliding) contact = s.lastBarrierId;
       if (!shotTaken && travelled >= 80) {
