@@ -353,9 +353,9 @@ describe('W4: ChunkStreamer hysteresis, ensureLoaded, layers, mobile profile, an
       },
     });
 
-    streamer.update(-375, -125);
+    await expect(streamer.ensureLoaded(-375, -125)).rejects.toThrow(/HTTP 404/);
     await streamer.waitForIdle();
-
+    await expect(streamer.ensureLoaded(-375, -125)).rejects.toThrow(/HTTP 404/);
     expect(streamer.loadedCount).toBe(0);
     expect(streamer.failedCount).toBe(1);
     expect(texTerrain.getDisposedCount()).toBe(1);

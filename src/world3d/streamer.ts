@@ -237,7 +237,7 @@ export class ChunkStreamer {
 
   /**
    * Resolves when every chunk within `highDetailRadiusM` of `(x, z)` is mounted
-   * (or has failed / streamer was disposed).
+   * or the streamer was disposed. A missing destination rejects fast travel.
    */
   ensureLoaded(x: number, z: number): Promise<void> {
     this.update(x, z);
@@ -259,15 +259,18 @@ export class ChunkStreamer {
       this.generation !== startGen ||
       requiredIds.every((id) => this.loaded.has(id) || this.failed.has(id));
 
-    if (isSatisfied()) {
-      return Promise.resolve();
-    }
+    const verify = () => {
+      if (this.generation !== startGen) return;
+      const missing = requiredIds.find((id) => this.failed.has(id));
+      if (missing) throw new Error(`Could not load ${missing}: ${this.failed.get(missing)}`);
+    };
+    if (isSatisfied()) return Promise.resolve().then(verify);
 
     // The frame loop keeps calling update() at the car while this waits (fast
     // travel). Pin the target so those calls neither unload nor cancel it.
     const pin = { x, z };
     this.pins.add(pin);
-    return new Promise((resolve) => {
+    return new Promise<void>((resolve) => {
       const check = () => {
         if (!isSatisfied()) return;
         this.pins.delete(pin);
@@ -276,7 +279,7 @@ export class ChunkStreamer {
         resolve();
       };
       this.settleWaiters.push(check);
-    });
+    }).then(verify);
   }
 
   private notifyStateChanged(): void {
