@@ -4,9 +4,10 @@ import campusMapRaw from './data/campus-map.json';
 import type { CampusMapData } from './types/map.ts';
 import { detectProfile } from './app/profile.ts';
 import { collectRenderStats, type RenderStats } from './app/renderStats.ts';
-import { QUALITY, type WorldRuntime } from './contracts/app.ts';
+import { QUALITY, type RoadPolyline, type WorldRuntime } from './contracts/app.ts';
 import { toWorldMap } from './geo/coords.ts';
 import { createWorldRuntime } from './world3d/index.ts';
+import { createPropsLayer, createRoadLayer, createVegetation } from './layers/index.ts';
 import { createCollisionWorld, createRoadInfo, withRoadSurface } from './physics/index.ts';
 import { KeyboardInputManager } from './sim/input.ts';
 import { GameSimulation } from './sim/simulation.ts';
@@ -38,6 +39,14 @@ function validateCampusMap(data: unknown): CampusMapData {
     throw new Error('Bundled campus map data is missing required road geometry.');
   }
   return m as CampusMapData;
+}
+
+/** Ribbons for the 3D road layer: the closed loop and the Allmandring spur. */
+function roadRibbons(map: CampusMapData): RoadPolyline[] {
+  return [
+    { points: map.loop.points, halfWidth: map.meta.mainRoadHalfWidth, closed: true, name: 'loop' },
+    { points: map.spur.points, halfWidth: map.meta.spurRoadHalfWidth, closed: false, name: map.spur.name },
+  ];
 }
 
 const NO_CALLBACKS: Omit<HudCallbacks, 'onRetryClick'> = {
@@ -133,6 +142,17 @@ class DriveApp {
     }
     this.disposers.push(() => runtime.dispose());
 
+    const vegetation = await createVegetation(assetBase, runtime.heights, profile);
+    if (stale()) {
+      vegetation.layer.dispose();
+      return;
+    }
+    const props = createPropsLayer(worldMap, runtime.heights);
+    // The runtime owns the layers from here and disposes them with itself.
+    runtime.addLayer(createRoadLayer(roadRibbons(worldMap), runtime.heights));
+    runtime.addLayer(vegetation.layer);
+    runtime.addLayer(props.layer);
+
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xbcd8ee);
     scene.fog = new THREE.Fog(0xcce0ef, quality.fogNearM, quality.fogFarM);
@@ -158,6 +178,8 @@ class DriveApp {
     const roads = createRoadInfo(worldMap);
     const collision = createCollisionWorld(withRoadSurface(runtime.heights, roads));
     collision.add(runtime.colliders);
+    collision.add(vegetation.colliders);
+    collision.add(props.colliders);
     collision.addFootprints(runtime.footprints);
     const sim = new GameSimulation(
       { x: worldMap.spawn.position[0], z: worldMap.spawn.position[1], heading: worldMap.spawn.heading },
