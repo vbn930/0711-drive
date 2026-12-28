@@ -1,0 +1,25 @@
+{
+  "acquisitionUrl": "https://api.openstreetmap.org/api/0.6/map?bbox=9.091,48.742,9.112,48.754",
+  "fetchedAtUtc": "2026-12-28T15:26:10Z",
+  "rawXmlBytes": 4627195,
+  "rawXmlSha256": "8EE210D2D0BCF59937358E0987063CC145D9842B7767554D19081C2ABF0C3FAF",
+  "bounds": {
+    "west": 9.091,
+    "south": 48.742,
+    "east": 9.112,
+    "north": 48.754
+  },
+  "origin": {
+    "lat": 48.7478,
+    "lon": 9.105
+  },
+  "projection": {
+    "xPerDegLon": 73322,
+    "zPerDegLat": -111195
+  },
+  "license": "ODbL 1.0",
+  "attribution": "© OpenStreetMap contributors",
+  "attributionUrl": "https://www.openstreetmap.org/copyright",
+  "extractFile": "data/osm/campus-extract.json",
+  "buildScript": "scripts/build-map-data.mjs"
+}

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.tools/
+output/
+playwright-report/
+test-results/
+data/osm/campus-raw.osm.xml
+*.log

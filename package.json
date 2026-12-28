@@ -1,0 +1,25 @@
+{
+  "name": "vaihingen-drive",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Original low-poly 3D solo free-drive browser game set at Universität Stuttgart Campus Vaihingen",
+  "scripts": {
+    "map:build": "node scripts/build-map-data.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "three": "0.174.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.57.0",
+    "@types/three": "0.174.0",
+    "typescript": "5.8.2",
+    "vite": "6.2.2",
+    "vitest": "3.0.9"
+  }
+}
