@@ -168,16 +168,27 @@ function roofOnPosts(
   return merged;
 }
 
+export interface PropsWarmupSpec {
+  material: THREE.Material;
+  instanced?: boolean;
+  receiveShadow?: boolean;
+  castShadow?: boolean;
+}
+
+export interface PropsLayerBundle extends VegetationBundle {
+  warmupMaterials: readonly PropsWarmupSpec[];
+}
+
 /**
  * Signs, bus stops, S-Bahn entrances, Allmandring gate, and instanced world-edge
  * road barriers from the world-frame map and optional `edgeBarriers` list.
  * Exposed as a ChunkLayer + static colliders (finite solid gates/barriers + shelter/pole colliders).
  */
-export const createPropsLayer: CreatePropsLayer = (
+export const createPropsLayer = (
   map: CampusMapData,
   heights: HeightSampler,
   edgeBarriers: readonly RoadEdgeBarrier[] = [],
-): VegetationBundle => {
+): PropsLayerBundle => {
   // Only the physical Allmandring gate is kept (branch-closure boundaries are removed in v0.2)
   const gates: BranchClosureData[] = map.branchClosures.filter((bc) => bc.kind === 'gate');
   const validEdgeBarriers = edgeBarriers.filter(
@@ -274,6 +285,7 @@ export const createPropsLayer: CreatePropsLayer = (
     vertexColors: true,
     roughness: 0.45,
     metalness: 0.12,
+    flatShading: true,
   });
 
   // Shared reusable geometries
@@ -514,5 +526,16 @@ export const createPropsLayer: CreatePropsLayer = (
     },
   };
 
-  return { layer, colliders };
+  const warmupMaterials: PropsWarmupSpec[] = [
+    { material: metalMat },
+    { material: shelterGlassMat },
+    { material: busYellowMat },
+    { material: sbahnGreenMat },
+    { material: concreteMat },
+    { material: barrierBeamMat },
+    { material: edgeBarrierMat, instanced: true },
+  ];
+
+  return { layer, colliders, warmupMaterials };
 };
+createPropsLayer satisfies CreatePropsLayer;
