@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChunkContext, ChunkLayer, QualityProfile } from '../../src/contracts/app.ts';
 import {
   ChunkStreamer,
+  decodeHeightsPack,
   RETRY_BASE_MS,
   RETRY_MAX_MS,
   budgetForProfile,
@@ -12,6 +13,7 @@ import {
   validateTexturesManifest,
   type FacadeMaterialLibrary,
   type FetchLike,
+  type GpuPreparer,
   type LoadedChunkPayload,
   type PilotManifest,
 } from '../../src/world3d/index.ts';
@@ -23,6 +25,7 @@ import {
   route,
   texturesManifest,
 } from './fixtures.ts';
+import { boxBuilding, campusFixture, campusHeight } from './campusFixture.ts';
 
 function createDeferred<T>() {
   let resolve!: (value: T) => void;
@@ -415,7 +418,7 @@ describe('W4: ChunkStreamer hysteresis, ensureLoaded, layers, mobile profile, an
 
   it('rejects unknown schema versions and continues resiliently on 404 chunk loads', async () => {
     expect(() =>
-      validateManifest({ ...manifest, schema: 'campus-tile/0.2' }),
+      validateManifest({ ...manifest, schema: 'campus-tile/0.3' }),
     ).toThrow(/Unsupported campus-tile schema/);
     expect(() =>
       validateTexturesManifest({
@@ -453,6 +456,8 @@ function makeHarness(
     profile?: QualityProfile;
     chunks?: PilotManifest['chunks'];
     load?: (id: string) => Promise<LoadedChunkPayload>;
+    preparer?: GpuPreparer;
+    nextFrame?: (callback: () => void) => void;
   } = {},
 ) {
   const facadeLib = makeFakeFacadeLib();
@@ -470,6 +475,8 @@ function makeHarness(
     profile: options.profile ?? 'desktop',
     maxAnisotropy: 2,
     now: () => clock.ms,
+    preparer: options.preparer,
+    nextFrame: options.nextFrame,
     loadChunkDataFn: async (_url, chunk) => {
       calls.set(chunk.id, (calls.get(chunk.id) ?? 0) + 1);
       return load(chunk.id);
@@ -981,5 +988,425 @@ describe('WP0 (W5-W7): mesh-build failures, request timeout/abort, and retry set
     expect(h.streamer.getLoadedChunkIds()).toEqual(['c_2030_21596', 'c_2031_21596']);
     expect(h.streamer.failedCount).toBe(0);
     h.dispose();
+  });
+});
+
+/** A layer with one object per chunk; `hidden` ids ask for their own invisibility. */
+function objectLayer(id = 'objects', ownHidden: (chunkId: string) => boolean = () => false) {
+  const objects = new Map<string, THREE.Object3D>();
+  const layer: ChunkLayer = {
+    id,
+    mount(ctx) {
+      const g = new THREE.Group();
+      g.name = `${id}:${ctx.id}`;
+      g.visible = !ownHidden(ctx.id);
+      objects.set(ctx.id, g);
+      return g;
+    },
+    setStride() {},
+    unmount: (chunkId) => void objects.delete(chunkId),
+    dispose() {},
+  };
+  return { layer, objects };
+}
+
+/** What the renderer would draw: the object and all its ancestors are visible. */
+function drawn(object: THREE.Object3D | undefined): boolean {
+  for (let o: THREE.Object3D | null = object ?? null; o; o = o.parent) {
+    if (!o.visible) return false;
+  }
+  return object !== undefined;
+}
+
+const metaOf = (id: string) => manifest.chunks.find((c) => c.id === id)!;
+const distanceFrom = (id: string, at: { x: number; z: number }) =>
+  distanceToChunkXZ(at.x, at.z, metaOf(id).worldPosition, manifest.chunkSize);
+
+function strideOf(streamer: ChunkStreamer, id: string): 1 | 4 {
+  const mesh = streamer.root.getObjectByName(`${id}_terrain`) as THREE.Mesh;
+  // A stride-4 grid has 26 x 26 vertices plus skirts; stride 1 has 101 x 101.
+  return mesh.geometry.getAttribute('position').count > 5_000 ? 1 : 4;
+}
+
+describe('W9: chunks held only by a fast-travel pin stay hidden until the teleport', () => {
+  const origin = { x: 9, z: -260 };
+  const target = { x: -600, z: -74 };
+
+  describe.each(['desktop', 'mobile'] as const)('%s', (profile) => {
+    it('hides destination-only chunks and their layers, then swaps in one update()', async () => {
+      const budget = budgetForProfile(profile);
+      const held = new Map<string, ReturnType<typeof createDeferred<void>>>();
+      let hold = false;
+      const h = makeHarness({
+        profile,
+        load: async (id) => {
+          if (hold) {
+            const gate = createDeferred<void>();
+            held.set(id, gate);
+            await gate.promise;
+          }
+          return loadLocalPayload(id);
+        },
+      });
+      const { layer, objects } = objectLayer();
+      h.streamer.addLayer(layer);
+      await h.frame(origin.x, origin.z);
+      const originIds = h.streamer.getLoadedChunkIds();
+
+      hold = true;
+      const travel = h.streamer.ensureLoaded(target.x, target.z);
+      const newIds = [...held.keys()];
+      const hiddenIds = newIds.filter((id) => distanceFrom(id, origin) > budget.unloadRadiusM);
+      expect(hiddenIds.length).toBeGreaterThan(0);
+      // Hold one required destination chunk back, so the travel is still pending.
+      const last = hiddenIds.find((id) => distanceFrom(id, target) <= budget.highDetailRadiusM)!;
+      expect(last).toBeDefined();
+      for (const id of newIds) if (id !== last) held.get(id)!.resolve();
+      await new Promise<void>((r) => setTimeout(r, 5));
+      h.streamer.update(origin.x, origin.z); // frames while the menu is still up
+      for (const id of hiddenIds) {
+        if (id === last) continue;
+        expect(h.streamer.root.getObjectByName(id)?.visible, id).toBe(false);
+      }
+      held.get(last)!.resolve();
+
+      const state = (id: string) => [
+        drawn(h.streamer.root.getObjectByName(id)),
+        drawn(objects.get(id)),
+      ];
+      await travel;
+      await h.streamer.waitForIdle();
+      // As the menu does: place() runs straight after ensureLoaded, with no frame between.
+      for (const id of originIds) expect(state(id), id).toEqual([true, true]);
+      for (const id of hiddenIds) {
+        expect(h.streamer.root.getObjectByName(id), id).toBeDefined();
+        expect(state(id), id).toEqual([false, false]);
+      }
+      const occluderChunks = () =>
+        new Set(h.streamer.occluders().map((o) => o.parent!.name));
+      for (const id of hiddenIds) expect(occluderChunks().has(id)).toBe(false);
+
+      // The teleport frame: no await between update() and the checks.
+      h.streamer.update(target.x, target.z);
+      const after = h.streamer.getLoadedChunkIds();
+      for (const id of hiddenIds) expect(state(id), id).toEqual([true, true]);
+      for (const id of after) {
+        expect(distanceFrom(id, target)).toBeLessThanOrEqual(budget.unloadRadiusM);
+      }
+      expect(originIds.filter((id) => distanceFrom(id, target) > budget.unloadRadiusM)).not.toEqual([]);
+      expect(h.streamer.root.getObjectByName(originIds.find((id) => !after.includes(id))!)).toBeUndefined();
+      expect(occluderChunks().size).toBeGreaterThan(0);
+      h.dispose();
+    });
+  });
+
+  it('a pending target adds no detail to what the car sees; hidden chunks get theirs', async () => {
+    const car = { x: -145, z: -66 };
+    const target = { x: -450, z: -66 };
+    const gate = createDeferred<void>();
+    let hold = false;
+    const h = makeHarness({
+      profile: 'mobile',
+      load: async (id) => {
+        if (hold) await gate.promise;
+        return loadLocalPayload(id);
+      },
+    });
+    const { highDetailRadiusM, unloadRadiusM } = budgetForProfile('mobile');
+    const expectedAt = (id: string, at: { x: number; z: number }) =>
+      distanceFrom(id, at) <= highDetailRadiusM ? 1 : 4;
+
+    await h.frame(car.x, car.z);
+    // In view of the car and also under the target.
+    const shared = 'c_2030_21596';
+    expect(distanceFrom(shared, target)).toBe(0);
+    expect(distanceFrom(shared, car)).toBeGreaterThan(highDetailRadiusM);
+    expect(distanceFrom(shared, car)).toBeLessThanOrEqual(unloadRadiusM);
+
+    hold = true;
+    const travel = h.streamer.ensureLoaded(target.x, target.z);
+    h.streamer.update(car.x, car.z);
+    expect(h.streamer.inFlightCount).toBeGreaterThan(0);
+    expect(strideOf(h.streamer, shared)).toBe(4);
+
+    gate.resolve();
+    await travel;
+    const hidden = h.streamer
+      .getLoadedChunkIds()
+      .filter((id) => distanceFrom(id, car) > unloadRadiusM);
+    expect(hidden.some((id) => expectedAt(id, target) === 1)).toBe(true);
+    for (const id of hidden) expect(strideOf(h.streamer, id), id).toBe(expectedAt(id, target));
+
+    h.streamer.update(target.x, target.z);
+    expect(strideOf(h.streamer, shared)).toBe(1);
+    h.dispose();
+  });
+
+  it('keeps a layer object hidden that hid itself, and hides layers added during a travel', async () => {
+    const h = makeHarness({ profile: 'mobile' });
+    const own = objectLayer('own', () => true);
+    h.streamer.addLayer(own.layer);
+    await h.frame(origin.x, origin.z);
+    await h.streamer.ensureLoaded(target.x, target.z);
+    const late = objectLayer('late');
+    h.streamer.addLayer(late.layer);
+
+    const hidden = h.streamer
+      .getLoadedChunkIds()
+      .filter((id) => distanceFrom(id, origin) > budgetForProfile('mobile').unloadRadiusM);
+    expect(hidden.length).toBeGreaterThan(0);
+    for (const id of hidden) expect(drawn(late.objects.get(id))).toBe(false);
+
+    h.streamer.update(target.x, target.z);
+    for (const id of hidden) {
+      expect(drawn(late.objects.get(id))).toBe(true);
+      expect(own.objects.get(id)!.visible).toBe(false);
+    }
+    h.dispose();
+  });
+});
+
+describe('GPU preparation of hidden chunks', () => {
+  const origin = { x: 9, z: -260 };
+  const target = { x: -600, z: -74 };
+
+  function makePreparer(fail = false) {
+    const log: string[] = [];
+    const uploaded = new Set<string>();
+    const textures = new Set<THREE.Texture>();
+    const preparer: GpuPreparer = {
+      uploadTexture(texture) {
+        textures.add(texture);
+        log.push('texture');
+      },
+      uploadObjects(objects) {
+        if (fail) throw new Error('context lost');
+        const [group, layers] = objects;
+        expect(objects).toHaveLength(2);
+        expect(layers.name).toBe(`${group.name}_layers`);
+        expect(group.visible).toBe(false);
+        uploaded.add(group.name);
+        log.push(group.name);
+        // Use up the frame budget, so each frame takes a single step.
+        const until = performance.now() + 5;
+        while (performance.now() < until);
+      },
+      dispose() {},
+    };
+    return { preparer, log, uploaded, textures };
+  }
+
+  function frames() {
+    const queue: Array<() => void> = [];
+    return {
+      nextFrame: (callback: () => void) => void queue.push(callback),
+      queue,
+      run: () => queue.shift()?.(),
+    };
+  }
+
+  const settle = () => new Promise<void>((r) => setTimeout(r, 5));
+
+  async function travelling(fail = false) {
+    const gpu = makePreparer(fail);
+    const clock = frames();
+    const h = makeHarness({ profile: 'mobile', preparer: gpu.preparer, nextFrame: clock.nextFrame });
+    await h.frame(origin.x, origin.z);
+    let resolved = false;
+    const travel = h.streamer.ensureLoaded(target.x, target.z).then(() => {
+      resolved = true;
+    });
+    await h.streamer.waitForIdle();
+    await settle();
+    const hidden = h.streamer
+      .getLoadedChunkIds()
+      .filter((id) => distanceFrom(id, origin) > budgetForProfile('mobile').unloadRadiusM);
+    expect(hidden.length).toBeGreaterThan(1);
+    return { h, gpu, clock, travel, hidden, isResolved: () => resolved };
+  }
+
+  it('uploads exactly the hidden chunks over several frames before ensureLoaded resolves', async () => {
+    const t = await travelling();
+    expect(t.isResolved()).toBe(false);
+    expect(t.gpu.log).toEqual([]);
+
+    let count = 0;
+    while (t.clock.queue.length > 0) {
+      t.clock.run();
+      count++;
+      await settle();
+      if (t.gpu.uploaded.size < t.hidden.length) expect(t.isResolved()).toBe(false);
+    }
+    await t.travel;
+    expect([...t.gpu.uploaded].sort()).toEqual(t.hidden);
+    expect(count).toBeGreaterThanOrEqual(t.hidden.length);
+    expect(t.gpu.textures.size).toBeGreaterThanOrEqual(t.hidden.length);
+    t.h.dispose();
+  });
+
+  it('does not hang fast travel when preparation throws', async () => {
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      const t = await travelling(true);
+      while (t.clock.queue.length > 0) t.clock.run();
+      await t.travel;
+      expect(t.isResolved()).toBe(true);
+      t.h.dispose();
+    } finally {
+      console.warn = warn;
+    }
+  });
+
+  it('stops preparing what the teleport already showed, and resolves on dispose', async () => {
+    const t = await travelling();
+    t.h.streamer.update(target.x, target.z);
+    while (t.clock.queue.length > 0) t.clock.run();
+    await t.travel;
+    // Not even a texture: the normal render uploads what is visible.
+    expect(t.gpu.log).toEqual([]);
+    t.h.dispose();
+
+    const second = await travelling();
+    second.h.dispose();
+    await second.travel;
+    while (second.clock.queue.length > 0) second.clock.run();
+    expect(second.gpu.log).toEqual([]);
+  });
+});
+
+describe('build error path: a layer whose mount() throws half way', () => {
+  it('unmounts that layer too, so what it had created is released', async () => {
+    let disposedGeometries = 0;
+    const partial = new Map<string, THREE.BufferGeometry>();
+    const unmounted: string[] = [];
+    let broken = true;
+    const layer: ChunkLayer = {
+      id: 'partial',
+      mount(ctx) {
+        const geometry = new THREE.BufferGeometry();
+        geometry.addEventListener('dispose', () => disposedGeometries++);
+        partial.set(ctx.id, geometry);
+        if (broken) throw new Error('mount failed');
+        return new THREE.Mesh(geometry);
+      },
+      setStride() {},
+      unmount(chunkId) {
+        unmounted.push(chunkId);
+        partial.get(chunkId)?.dispose();
+        partial.delete(chunkId);
+      },
+      dispose() {},
+    };
+    const before = objectLayer('before');
+    const h = makeHarness({ chunks: nwzOnly });
+    h.streamer.addLayer(before.layer);
+    h.streamer.addLayer(layer);
+
+    await expect(h.streamer.ensureLoaded(NWZ.x, NWZ.z)).rejects.toThrow(/mount failed/);
+    expect(unmounted).toEqual(['c_2030_21596']);
+    expect(partial.size).toBe(0);
+    expect(disposedGeometries).toBe(1);
+    expect(before.objects.size).toBe(0);
+    expect(h.streamer.root.getObjectByName('before:c_2030_21596')).toBeUndefined();
+    expect(h.streamer.root.getObjectByName('c_2030_21596')).toBeUndefined();
+    expect(h.streamer.root.getObjectByName('c_2030_21596_layers')).toBeUndefined();
+
+    broken = false;
+    await h.streamer.ensureLoaded(NWZ.x, NWZ.z);
+    expect(h.streamer.getLoadedChunkIds()).toEqual(['c_2030_21596']);
+    expect(disposedGeometries).toBe(1);
+    h.dispose();
+  });
+});
+
+describe('passages that reach past the chunk owning the building', () => {
+  it('take their clearance from the ground under them, not from the chunk edge', async () => {
+    const campus = campusFixture();
+    const terrains = decodeHeightsPack(
+      campus.heights,
+      campus.manifest.heightsPack!,
+      campus.manifest.chunks,
+    );
+    const owner = campus.manifest.chunks.find((c) => c.id === 'c_2029_21594')!;
+    const [wx, , wz] = owner.worldPosition;
+    // A building 75 m north of its chunk, with a road along x through it.
+    const roadZ = -60;
+    const streamer = new ChunkStreamer({
+      manifestUrl: '/world/campus/manifest.json',
+      manifest: { ...campus.manifest, chunks: campus.manifest.chunks },
+      route: {
+        ...campus.route,
+        passThrough: [
+          {
+            buildingId: 'NORTH',
+            assumedClearanceM: 4,
+            corridorHalfWidthM: 4,
+            centerline: [
+              [wx, wz + roadZ],
+              [wx + 250, wz + roadZ],
+            ],
+          },
+        ],
+      },
+      texturesManifest,
+      facadeLib: makeFakeFacadeLib(),
+      profile: 'mobile',
+      maxAnisotropy: 2,
+      preloadedTerrains: terrains,
+      loadChunkDataFn: async (_url, chunk) => ({
+        terrainHeights: terrains.get(chunk.id)!,
+        buildings: {
+          schema: 'campus-tile/0.2',
+          chunk: chunk.id,
+          buildings: chunk.id === owner.id ? [boxBuilding('NORTH', 40, -75, 70, -45, 0, 90)] : [],
+        },
+        bytesLoaded: 0,
+      }),
+      loadTextureFn: async () => ({ texture: new THREE.Texture(), gpuBytes: 1 }),
+    });
+    await streamer.ensureLoaded(wx + 55, wz + roadZ);
+
+    const ceiling: number[] = [];
+    for (const mesh of streamer.occluders() as THREE.Mesh[]) {
+      const pos = mesh.geometry.getAttribute('position');
+      const normal = mesh.geometry.getAttribute('normal');
+      for (let i = 0; i < pos.count; i++) {
+        if (normal.getY(i) < -0.99) {
+          const under = campusHeight(wx + pos.getX(i), wz + pos.getZ(i));
+          ceiling.push(pos.getY(i) - under);
+        }
+      }
+    }
+    expect(ceiling.length).toBeGreaterThan(0);
+    for (const clearance of ceiling) expect(clearance).toBeCloseTo(4, 1);
+    streamer.disposeAll();
+  });
+});
+
+describe('campus-tile/0.2 and replacements in the streamer', () => {
+  it('accepts a 0.2 manifest and leaves replaced LoD2 buildings out of the chunk', async () => {
+    expect(validateManifest({ ...manifest, schema: 'campus-tile/0.2' }).schema).toBe('campus-tile/0.2');
+    const ids = loadLocalPayload('c_2030_21596').buildings.buildings.map((b) => b.id);
+    const vertices = async (chunk: PilotManifest['chunks'][number]) => {
+      const h = makeHarness({ chunks: [chunk] });
+      await h.streamer.ensureLoaded(NWZ.x, NWZ.z);
+      const count = h.streamer
+        .occluders()
+        .reduce((n, m) => n + (m as THREE.Mesh).geometry.getAttribute('position').count, 0);
+      h.dispose();
+      return count;
+    };
+    const ref = {
+      id: 'nwz-glb',
+      hideLod2Ids: ids,
+      worldPosition: [0, 0, 0] as [number, number, number],
+      rotationYRad: 0,
+      detailedGlb: 'a.glb',
+      distantGlb: 'b.glb',
+      switchDistanceM: 80,
+    };
+    expect(await vertices(nwzOnly[0])).toBeGreaterThan(0);
+    expect(await vertices({ ...nwzOnly[0], replacements: [ref] })).toBe(0);
   });
 });

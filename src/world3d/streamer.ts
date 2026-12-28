@@ -5,7 +5,7 @@ import {
   type ChunkLayer,
   type QualityProfile,
 } from '../contracts/app.ts';
-import { buildChunkBuildingGeometries } from './buildings.ts';
+import { buildChunkBuildingGeometries, collectHiddenBuildingIds } from './buildings.ts';
 import { distanceToChunkXZ } from './coords.ts';
 import {
   loadChunkBuildings,
@@ -17,6 +17,7 @@ import {
 import {
   createChunkOrthoTexture,
   type FacadeMaterialLibrary,
+  type GpuPreparer,
 } from './materials.ts';
 import { buildTerrainGeometry, sampleTerrainHeight } from './terrain.ts';
 import type {
@@ -42,6 +43,10 @@ interface LoadedChunkRecord {
   ownedMaterials: THREE.Material[];
   ownedGeometries: THREE.BufferGeometry[];
   gpuTextureBytes: number;
+  /** Parent of this chunk's layer objects, so hiding leaves their own flags alone. */
+  layerRoot: THREE.Group;
+  /** Resident only for a fast-travel pin: too far from the car to be drawn. */
+  hidden: boolean;
 }
 
 /** A failed chunk waits 1 s before update() retries it, doubling up to 30 s. */
@@ -49,6 +54,22 @@ export const RETRY_BASE_MS = 1_000;
 export const RETRY_MAX_MS = 30_000;
 /** Default timeout before a hung chunk request aborts and enters retry backoff. */
 export const REQUEST_TIMEOUT_MS = 25_000;
+/** GPU preparation stops after this much of a frame, but always does one step. */
+export const PREPARE_BUDGET_MS = 4;
+/** Fallback when no animation frame arrives (background tab, tests). */
+const PREPARE_FALLBACK_MS = 100;
+
+function onNextFrame(callback: () => void): void {
+  let done = false;
+  const run = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    callback();
+  };
+  const timer = setTimeout(run, PREPARE_FALLBACK_MS);
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+}
 
 interface ChunkFailure {
   message: string;
@@ -110,6 +131,10 @@ export interface ChunkStreamerOptions {
   now?: () => number;
   /** Timeout per chunk load in ms before aborting (default REQUEST_TIMEOUT_MS). */
   requestTimeoutMs?: number;
+  /** Uploads hidden chunks ahead of a teleport; see `setGpuPreparer`. */
+  preparer?: GpuPreparer;
+  /** Runs one preparation slice later (default: next animation frame). */
+  nextFrame?: (callback: () => void) => void;
 }
 
 export class ChunkStreamer {
@@ -126,6 +151,12 @@ export class ChunkStreamer {
   private readonly pins = new Set<{ x: number; z: number }>();
   /** Last update() position (the car); its chunks stay resident while a target loads. */
   private focus: { x: number; z: number } | null = null;
+
+  /** Remaining upload steps of hidden chunks, per chunk id. */
+  private readonly prepareQueue = new Map<string, Array<() => void>>();
+  private preparer: GpuPreparer | null;
+  private pumpScheduled = false;
+  private readonly nextFrame: (callback: () => void) => void;
 
   private readonly layers: ChunkLayer[] = [];
   private readonly layerObjects = new Map<string, Map<string, THREE.Object3D>>();
@@ -164,6 +195,8 @@ export class ChunkStreamer {
     this.onChunksChanged = options.onChunksChanged;
     this.now = options.now ?? (() => performance.now());
     this.requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
+    this.preparer = options.preparer ?? null;
+    this.nextFrame = options.nextFrame ?? onNextFrame;
 
     this.root.name = 'world-root';
     this.chunksRoot.name = 'world-chunks';
@@ -209,12 +242,25 @@ export class ChunkStreamer {
     this.layerObjects.set(layer.id, new Map());
     for (const rec of this.loaded.values()) {
       this.mountLayerOnChunk(layer, rec);
+      this.queuePrepare(rec);
     }
+  }
+
+  /**
+   * With a preparer, chunks loaded out of sight for a fast travel are uploaded
+   * over the following frames, and `ensureLoaded` resolves only after that.
+   */
+  setGpuPreparer(preparer: GpuPreparer | null): void {
+    this.preparer = preparer;
+    if (!preparer) this.prepareQueue.clear();
+    for (const rec of this.loaded.values()) this.queuePrepare(rec);
   }
 
   occluders(): THREE.Object3D[] {
     const out: THREE.Object3D[] = [];
     for (const rec of this.loaded.values()) {
+      // Raycasts ignore `visible`, so hidden chunks are left out here.
+      if (rec.hidden) continue;
       for (const mesh of rec.buildingMeshes) {
         out.push(mesh);
       }
@@ -267,9 +313,11 @@ export class ChunkStreamer {
 
   /**
    * Resolves when every chunk within `highDetailRadiusM` of `(x, z)` is mounted
-   * or the streamer was disposed. A missing destination rejects fast travel.
-   * Each call retries chunks that failed earlier. The chunks around the last
-   * update() position stay resident meanwhile.
+   * (and hidden chunks are uploaded, if a preparer is set) or the streamer was
+   * disposed. A missing destination rejects fast travel. Each call retries
+   * chunks that failed earlier. The chunks around the last update() position
+   * stay resident meanwhile; destination chunks out of its reach stay hidden
+   * until update() moves there.
    */
   ensureLoaded(x: number, z: number): Promise<void> {
     if (this.disposed) return Promise.resolve();
@@ -297,7 +345,9 @@ export class ChunkStreamer {
       const settled = (id: string) =>
         this.loaded.has(id) || (this.failed.has(id) && !this.inFlight.has(id));
       const check = () => {
-        if (!this.disposed && !requiredIds.every(settled)) return;
+        if (!this.disposed && !(requiredIds.every(settled) && this.prepareQueue.size === 0)) {
+          return;
+        }
         this.pins.delete(pin);
         const idx = this.settleWaiters.indexOf(check);
         if (idx >= 0) this.settleWaiters.splice(idx, 1);
@@ -370,11 +420,16 @@ export class ChunkStreamer {
       // A failed chunk inside the unload radius is retried too, so it cannot stay failed.
       if (dist > budget.loadRadiusM && !this.failed.has(meta.id)) continue;
 
-      const desiredStride: 1 | 4 = dist <= budget.highDetailRadiusM ? 1 : 4;
+      // What the car can see takes its detail from the car alone, so a pending
+      // target does not add triangles; only hidden chunks are built for a pin.
+      const fromCar = this.focus ? this.distanceToFocus(meta) : dist;
+      const lodDistance = fromCar > budget.unloadRadiusM ? dist : fromCar;
+      const desiredStride: 1 | 4 = lodDistance <= budget.highDetailRadiusM ? 1 : 4;
       const desiredOrthoRel = this.selectOrthoFile(meta, budget);
 
       const existing = this.loaded.get(meta.id);
       if (existing) {
+        this.applyVisibility(existing);
         if (existing.terrainStride !== desiredStride) {
           this.switchTerrainLod(existing, desiredStride);
         }
@@ -397,6 +452,62 @@ export class ChunkStreamer {
 
       void this.loadChunk(meta, desiredStride, desiredOrthoRel);
     }
+
+    // Chunks in the hysteresis band are not candidates above.
+    for (const rec of this.loaded.values()) this.applyVisibility(rec);
+  }
+
+  private distanceToFocus(meta: ChunkManifest): number {
+    const { x, z } = this.focus!;
+    return distanceToChunkXZ(x, z, meta.worldPosition, this.manifest.chunkSize);
+  }
+
+  /** Hide what only a fast-travel pin keeps resident; show it once the car is near. */
+  private applyVisibility(rec: LoadedChunkRecord): void {
+    rec.hidden =
+      this.focus !== null &&
+      this.distanceToFocus(rec.meta) > budgetForProfile(this.profile).unloadRadiusM;
+    rec.group.visible = !rec.hidden;
+    rec.layerRoot.visible = !rec.hidden;
+    // A visible chunk is uploaded by the normal render.
+    if (!rec.hidden) this.prepareQueue.delete(rec.meta.id);
+  }
+
+  private queuePrepare(rec: LoadedChunkRecord): void {
+    const preparer = this.preparer;
+    if (!preparer || !rec.hidden) return;
+    const textures = [rec.terrainTexture, ...(rec.roofTexture ? [rec.roofTexture] : [])];
+    this.prepareQueue.set(rec.meta.id, [
+      ...textures.map((texture) => () => preparer.uploadTexture(texture)),
+      () => preparer.uploadObjects([rec.group, rec.layerRoot]),
+    ]);
+    this.schedulePrepare();
+  }
+
+  private schedulePrepare(): void {
+    if (this.pumpScheduled) return;
+    this.pumpScheduled = true;
+    this.nextFrame(() => this.runPrepareSlice());
+  }
+
+  private runPrepareSlice(): void {
+    this.pumpScheduled = false;
+    const start = performance.now();
+    for (const [id, steps] of this.prepareQueue) {
+      do {
+        try {
+          steps.shift()?.();
+        } catch (err) {
+          // Preparation only moves work earlier: the first render still uploads.
+          console.warn(`Could not prepare chunk ${id}`, err);
+          steps.length = 0;
+        }
+      } while (steps.length > 0 && performance.now() - start < PREPARE_BUDGET_MS);
+      if (steps.length === 0) this.prepareQueue.delete(id);
+      if (performance.now() - start >= PREPARE_BUDGET_MS) break;
+    }
+    if (this.prepareQueue.size > 0) this.schedulePrepare();
+    else this.notifyStateChanged();
   }
 
   private selectOrthoFile(meta: ChunkManifest, budget: StreamerBudget): string {
@@ -422,15 +533,14 @@ export class ChunkStreamer {
     if (this.loadChunkDataFn) {
       return this.loadChunkDataFn(this.manifestUrl, meta, signal);
     }
-    const baseFetch = this.fetchImpl ?? fetch.bind(globalThis);
-    const signalFetch: FetchLike = (input, init) =>
-      baseFetch(input, { ...init, signal });
+    const fetchImpl = this.fetchImpl ?? fetch.bind(globalThis);
     const preloaded = this.preloadedTerrains?.get(meta.id);
     if (preloaded) {
       const buildings = await loadChunkBuildings(
         this.manifestUrl,
         meta,
-        signalFetch,
+        fetchImpl,
+        signal,
       );
       return {
         terrainHeights: preloaded,
@@ -438,7 +548,7 @@ export class ChunkStreamer {
         bytesLoaded: meta.buildings.bytes,
       };
     }
-    return loadChunkData(this.manifestUrl, meta, signalFetch);
+    return loadChunkData(this.manifestUrl, meta, fetchImpl, signal);
   }
 
   private makeChunkContext(rec: LoadedChunkRecord): ChunkContext {
@@ -451,6 +561,41 @@ export class ChunkStreamer {
     };
   }
 
+  /**
+   * Ground height in a chunk's local frame. LoD2 buildings (and the passages
+   * through them) may reach past the chunk that owns them, so points outside
+   * are sampled from the neighbour's boot-loaded terrain.
+   */
+  private localTerrainY(
+    meta: ChunkManifest,
+    heights: Float32Array,
+    lx: number,
+    lz: number,
+  ): number {
+    const size = this.manifest.chunkSize;
+    let owner = meta;
+    let grid = heights;
+    let x = lx;
+    let z = lz;
+    if (lx < 0 || lx > size || lz < 0 || lz > size) {
+      const wx = meta.worldPosition[0] + lx;
+      const wz = meta.worldPosition[2] + lz;
+      const other = this.manifest.chunks.find(
+        (c) => distanceToChunkXZ(wx, wz, c.worldPosition, size) === 0,
+      );
+      const otherGrid = other && this.preloadedTerrains?.get(other.id);
+      // Without a neighbour the nearest own edge height stands in.
+      if (other && otherGrid) {
+        owner = other;
+        grid = otherGrid;
+        x = wx - other.worldPosition[0];
+        z = wz - other.worldPosition[2];
+      }
+    }
+    const { width, height, spacing } = owner.terrain;
+    return sampleTerrainHeight(grid, width, height, spacing, x, z);
+  }
+
   private mountLayerOnChunk(layer: ChunkLayer, rec: LoadedChunkRecord): void {
     const obj = layer.mount(this.makeChunkContext(rec));
     if (!obj) return;
@@ -460,7 +605,15 @@ export class ChunkStreamer {
       this.layerObjects.set(layer.id, map);
     }
     map.set(rec.meta.id, obj);
-    this.layersRoot.add(obj);
+    rec.layerRoot.add(obj);
+  }
+
+  /** Drop one layer's object and state for a chunk. */
+  private unmountLayerFromChunk(layer: ChunkLayer, chunkId: string): void {
+    const map = this.layerObjects.get(layer.id);
+    map?.get(chunkId)?.removeFromParent();
+    map?.delete(chunkId);
+    layer.unmount(chunkId);
   }
 
   private async loadChunk(
@@ -635,7 +788,10 @@ export class ChunkStreamer {
       const ownedGeometries: THREE.BufferGeometry[] = [];
       const ownedMaterials: THREE.Material[] = [];
       const buildingMeshes: THREE.Object3D[] = [];
+      /** Layers whose mount() was called, including one that threw half way. */
       const mountedLayers: ChunkLayer[] = [];
+      const layerRoot = new THREE.Group();
+      layerRoot.name = `${meta.id}_layers`;
       let addedToScene = false;
 
       try {
@@ -675,15 +831,14 @@ export class ChunkStreamer {
           texturesManifest: this.texturesManifest,
           passThroughSpecs,
           loopLocal,
+          originXZ: [wx, wz],
+          hiddenBuildingIds: collectHiddenBuildingIds(
+            this.manifest.replacements,
+            meta.replacements,
+            payload.buildings.replacements,
+          ),
           sampleTerrainLocalY: (lx, lz) =>
-            sampleTerrainHeight(
-              payload.terrainHeights,
-              meta.terrain.width,
-              meta.terrain.height,
-              meta.terrain.spacing,
-              lx,
-              lz,
-            ),
+            this.localTerrainY(meta, payload.terrainHeights, lx, lz),
         });
 
         if (built.roofGeometry) ownedGeometries.push(built.roofGeometry);
@@ -742,36 +897,37 @@ export class ChunkStreamer {
           ownedGeometries,
           gpuTextureBytes:
             terrainTex.gpuBytes + (roofTex ? roofTex.gpuBytes : 0),
+          layerRoot,
+          hidden: false,
         };
 
+        this.applyVisibility(rec);
         this.chunksRoot.add(group);
+        this.layersRoot.add(layerRoot);
         addedToScene = true;
         this.loaded.set(meta.id, rec);
         this.failed.delete(meta.id);
 
         for (const layer of this.layers) {
-          this.mountLayerOnChunk(layer, rec);
           mountedLayers.push(layer);
+          this.mountLayerOnChunk(layer, rec);
         }
 
+        this.queuePrepare(rec);
         this.onChunksChanged?.();
       } catch (buildErr) {
         for (const layer of mountedLayers) {
-          const map = this.layerObjects.get(layer.id);
-          const obj = map?.get(meta.id);
-          if (obj) {
-            this.layersRoot.remove(obj);
-            map?.delete(meta.id);
-          }
           try {
-            layer.unmount(meta.id);
+            this.unmountLayerFromChunk(layer, meta.id);
           } catch {
             // ignore secondary cleanup failure
           }
         }
         if (addedToScene) {
           this.chunksRoot.remove(group);
+          this.layersRoot.remove(layerRoot);
           this.loaded.delete(meta.id);
+          this.prepareQueue.delete(meta.id);
         }
         terrainGeo?.dispose();
         for (const geo of ownedGeometries) geo.dispose();
@@ -812,6 +968,8 @@ export class ChunkStreamer {
     for (const layer of this.layers) {
       layer.setStride(ctx);
     }
+    // New geometry: a hidden chunk has to be uploaded again.
+    this.queuePrepare(rec);
   }
 
   private unloadChunk(id: string): void {
@@ -819,15 +977,11 @@ export class ChunkStreamer {
     if (!rec) return;
 
     for (const layer of this.layers) {
-      const map = this.layerObjects.get(layer.id);
-      const obj = map?.get(id);
-      if (obj) {
-        this.layersRoot.remove(obj);
-        map?.delete(id);
-      }
-      layer.unmount(id);
+      this.unmountLayerFromChunk(layer, id);
     }
 
+    this.prepareQueue.delete(id);
+    this.layersRoot.remove(rec.layerRoot);
     this.chunksRoot.remove(rec.group);
     rec.terrainMesh.geometry.dispose();
     for (const geo of rec.ownedGeometries) geo.dispose();

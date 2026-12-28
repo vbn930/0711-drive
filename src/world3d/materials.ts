@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { QualityProfile } from '../contracts/app.ts';
-import { resolveRelativeUrl } from './loader.ts';
+import { resolveRelativeUrl, type FetchLike } from './loader.ts';
 import type { TexturesManifest } from './types.ts';
 
 export interface FacadeMaterialLibrary {
@@ -110,30 +110,162 @@ export async function createFacadeMaterialLibrary(
   };
 }
 
-export function createChunkOrthoTexture(
+/** Browser pieces of an abortable image load; replaced in unit tests. */
+export interface ImageLoadIO {
+  fetchImpl: FetchLike;
+  createImage(): HTMLImageElement;
+  createObjectURL(blob: Blob): string;
+  revokeObjectURL(url: string): void;
+}
+
+const browserImageIO: ImageLoadIO = {
+  fetchImpl: (input, init) => fetch(input, init),
+  createImage: () => document.createElement('img'),
+  createObjectURL: (blob) => URL.createObjectURL(blob),
+  revokeObjectURL: (url) => URL.revokeObjectURL(url),
+};
+
+/**
+ * An `<img>` download cannot be cancelled reliably, so the bytes are fetched
+ * with the signal and the image is decoded from them.
+ */
+async function loadImage(
+  url: string,
+  signal: AbortSignal | undefined,
+  io: ImageLoadIO,
+): Promise<HTMLImageElement> {
+  signal?.throwIfAborted();
+  const res = await io.fetchImpl(url, signal ? { signal } : undefined);
+  if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
+  const blob = await res.blob();
+  signal?.throwIfAborted();
+
+  const src = io.createObjectURL(blob);
+  const image = io.createImage();
+  let onAbort: (() => void) | undefined;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      onAbort = () => {
+        image.onload = null;
+        image.onerror = null;
+        image.src = '';
+        reject(signal!.reason);
+      };
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error(`Could not decode ${url}`));
+      signal?.addEventListener('abort', onAbort, { once: true });
+      image.src = src;
+    });
+    // Decode off the main thread now, so the later GPU upload does not stall a frame.
+    await image.decode?.().catch(() => {});
+    signal?.throwIfAborted();
+    return image;
+  } finally {
+    if (onAbort) signal?.removeEventListener('abort', onAbort);
+    io.revokeObjectURL(src);
+  }
+}
+
+/** Chunk orthophoto or roof texture. Aborting `signal` stops the download. */
+export async function createChunkOrthoTexture(
   url: string,
   profile: QualityProfile,
   maxAnisotropy: number,
+  signal?: AbortSignal,
+  io: ImageLoadIO = browserImageIO,
 ): Promise<{ texture: THREE.Texture; gpuBytes: number }> {
-  const loader = new THREE.TextureLoader();
-  const targetAniso = Math.min(maxAnisotropy, profile === 'mobile' ? 2 : 4);
-  return new Promise((resolve, reject) => {
-    loader.load(
-      url,
-      (tex) => {
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.wrapS = THREE.ClampToEdgeWrapping;
-        tex.wrapT = THREE.ClampToEdgeWrapping;
-        tex.anisotropy = targetAniso;
-        tex.generateMipmaps = true;
-        tex.needsUpdate = true;
-        const img = tex.image as { width?: number; height?: number } | undefined;
-        const w = img?.width ?? 512;
-        const h = img?.height ?? 512;
-        resolve({ texture: tex, gpuBytes: estimateTextureGpuBytes(w, h) });
-      },
-      undefined,
-      reject,
-    );
+  const image = await loadImage(url, signal, io);
+  const texture = new THREE.Texture(image);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.anisotropy = Math.min(maxAnisotropy, profile === 'mobile' ? 2 : 4);
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return {
+    texture,
+    gpuBytes: estimateTextureGpuBytes(image.width || 512, image.height || 512),
+  };
+}
+
+/** Puts a hidden chunk on the GPU before the frame that first shows it. */
+export interface GpuPreparer {
+  uploadTexture(texture: THREE.Texture): void;
+  /**
+   * Upload the vertex buffers of these scene objects and compile their shader
+   * programs, without drawing anything on screen. Hidden roots are included.
+   */
+  uploadObjects(objects: readonly THREE.Object3D[]): void;
+  dispose(): void;
+}
+
+/**
+ * `renderer.render()` skips invisible objects, so their buffers are uploaded by
+ * drawing them once, with a trivial material, into a 1x1 target. `scene` is the
+ * scene they are shown in: its lights and fog select the shader programs.
+ */
+export function createGpuPreparer(
+  renderer: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+): GpuPreparer {
+  const camera = new THREE.PerspectiveCamera();
+  const target = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  const material = new THREE.MeshBasicMaterial({
+    colorWrite: false,
+    depthWrite: false,
+    depthTest: false,
   });
+  const warmScene = new THREE.Scene();
+  warmScene.overrideMaterial = material;
+
+  return {
+    uploadTexture(texture) {
+      renderer.initTexture(texture);
+    },
+
+    uploadObjects(objects) {
+      const previousTarget = renderer.getRenderTarget();
+      // Keep the warm-up draw out of the frame statistics.
+      const { calls, triangles, points, lines } = renderer.info.render;
+      const shown = objects.map((o) => o.visible);
+      const culled: THREE.Object3D[] = [];
+      try {
+        for (const root of objects) {
+          root.visible = true;
+          root.traverse((o) => {
+            if (o.frustumCulled) {
+              o.frustumCulled = false;
+              culled.push(o);
+            }
+          });
+        }
+        renderer.setRenderTarget(null);
+        for (const root of objects) {
+          renderer.compile(root, camera, scene);
+          root.traverse((o) => {
+            const own = (o as THREE.Mesh).material;
+            for (const m of Array.isArray(own) ? own : own ? [own] : []) {
+              const map = (m as THREE.MeshStandardMaterial).map;
+              if (map) renderer.initTexture(map);
+            }
+          });
+        }
+        // Borrow the objects without re-parenting them.
+        warmScene.children = [...objects];
+        renderer.setRenderTarget(target);
+        renderer.render(warmScene, camera);
+      } finally {
+        warmScene.children = [];
+        objects.forEach((o, i) => (o.visible = shown[i]));
+        for (const o of culled) o.frustumCulled = true;
+        renderer.setRenderTarget(previousTarget);
+        Object.assign(renderer.info.render, { calls, triangles, points, lines });
+      }
+    },
+
+    dispose() {
+      target.dispose();
+      material.dispose();
+    },
+  };
 }

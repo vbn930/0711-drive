@@ -3,11 +3,16 @@ import { ROAD_SURFACE_LIFT } from '../../src/contracts/world.ts';
 import {
   buildTerrainGeometry,
   createTerrainHeightSampler,
+  decodeHeightsPack,
+  loadBootTerrains,
+  loadChunkData,
+  type HeightsPackMeta,
   sampleTerrainHeight,
   sampleTerrainTriangle,
   TerrainHeightSampler,
 } from '../../src/world3d/index.ts';
 import { loadAllRealTerrains, manifest } from './fixtures.ts';
+import { campusFixture, campusHeight, pilotTerrainBytes, SPACING } from './campusFixture.ts';
 
 const allTerrains = loadAllRealTerrains();
 const realSampler = createTerrainHeightSampler(
@@ -174,5 +179,142 @@ describe('W2: Tile union contains() and missing SE cell (0..250, 0..250)', () =>
     expect(empty.heightAt(0, 0)).toBeNull();
     expect(realSampler.contains(Number.NaN, 0, 1)).toBe(false);
     expect(realSampler.contains(-145, -66, -1)).toBe(false);
+  });
+});
+
+describe('W8: heights.bin decodes every chunk from one request', () => {
+  /** The committed v0.2 terrain files concatenated, last chunk first. */
+  function realPack() {
+    const order = [...manifest.chunks].reverse();
+    const records = order.map(pilotTerrainBytes);
+    const bytes = new Uint8Array(records.reduce((n, r) => n + r.byteLength, 0));
+    let at = 0;
+    for (const record of records) {
+      bytes.set(record, at);
+      at += record.byteLength;
+    }
+    const terrain = order[0].terrain;
+    const pack: HeightsPackMeta = {
+      file: 'heights.bin',
+      encoding: 'int16-le',
+      chunkCount: order.length,
+      gridWidth: terrain.width,
+      gridHeight: terrain.height,
+      spacing: terrain.spacing,
+      scale: terrain.scale,
+      offset: terrain.offset,
+      chunkOrder: order.map((c) => c.id),
+      bytes: bytes.byteLength,
+      sha256: '',
+    };
+    return { buffer: bytes.buffer as ArrayBuffer, pack };
+  }
+
+  it('matches the terrain.i16 samples of every v0.2 chunk exactly', () => {
+    const { buffer, pack } = realPack();
+    const decoded = decodeHeightsPack(buffer, pack, manifest.chunks);
+    expect(decoded.size).toBe(19);
+    for (const chunk of manifest.chunks) {
+      expect(decoded.get(chunk.id)).toEqual(allTerrains.get(chunk.id));
+    }
+  });
+
+  it('loads 56 chunks with a single fetch and keeps all 97 seams continuous', async () => {
+    const campus = campusFixture();
+    const terrains = await loadBootTerrains(
+      '/world/campus/manifest.json',
+      campus.manifest,
+      campus.fetchImpl,
+    );
+    expect(campus.requests).toEqual(['/world/campus/heights.bin']);
+    expect(terrains.size).toBe(56);
+
+    for (const chunk of campus.manifest.chunks) {
+      const [ox, , oz] = chunk.worldPosition;
+      const heights = terrains.get(chunk.id)!;
+      for (const [c, r] of [[0, 0], [37, 61], [100, 100]]) {
+        expect(heights[r * 101 + c]).toBeCloseTo(campusHeight(ox + c * SPACING, oz + r * SPACING), 4);
+      }
+    }
+
+    const sampler = createTerrainHeightSampler(campus.manifest.chunks, terrains, 250);
+    const origins = new Set(
+      campus.manifest.chunks.map((c) => `${c.worldPosition[0]},${c.worldPosition[2]}`),
+    );
+    let seams = 0;
+    for (const chunk of campus.manifest.chunks) {
+      const [ox, , oz] = chunk.worldPosition;
+      for (const axis of ['x', 'z'] as const) {
+        if (!origins.has(axis === 'x' ? `${ox + 250},${oz}` : `${ox},${oz + 250}`)) continue;
+        seams++;
+        for (let t = 1.25; t < 250; t += 5) {
+          const before = axis === 'x'
+            ? sampler.heightAt(ox + 250 - 1e-4, oz + t)
+            : sampler.heightAt(ox + t, oz + 250 - 1e-4);
+          const after = axis === 'x'
+            ? sampler.heightAt(ox + 250 + 1e-4, oz + t)
+            : sampler.heightAt(ox + t, oz + 250 + 1e-4);
+          expect(Math.abs(before! - after!)).toBeLessThan(0.011);
+        }
+      }
+    }
+    expect(seams).toBe(97);
+    expect(sampler.contains(-1500 + 2, -1250 + 2, 2)).toBe(true);
+    expect(sampler.contains(250 - 1, 750 - 1, 2)).toBe(false);
+    // The v0.2 notch is ground in v0.3.
+    expect(sampler.heightAt(125, 125)).not.toBeNull();
+  });
+
+  it('keeps one request per chunk for a manifest without a pack', async () => {
+    const requested: string[] = [];
+    const chunks = manifest.chunks.slice(0, 2);
+    const terrains = await loadBootTerrains(
+      '/world/pilot/manifest.json',
+      { ...manifest, chunks },
+      async (url) => {
+        requested.push(url);
+        const chunk = chunks.find((c) => url.endsWith(c.terrain.file))!;
+        return new Response(pilotTerrainBytes(chunk).slice() as BodyInit);
+      },
+    );
+    expect(requested).toHaveLength(2);
+    expect(terrains.get(chunks[1].id)).toEqual(allTerrains.get(chunks[1].id));
+  });
+
+  it('reads a chunk\'s own record when its terrain entry points into the pack', async () => {
+    const campus = campusFixture();
+    const chunk = campus.manifest.chunks[10];
+    const [ox, , oz] = chunk.worldPosition;
+    const { terrainHeights } = await loadChunkData(
+      '/world/campus/manifest.json',
+      chunk,
+      campus.fetchImpl,
+    );
+    expect(terrainHeights).toHaveLength(101 * 101);
+    expect(terrainHeights[61 * 101 + 37]).toBeCloseTo(
+      campusHeight(ox + 37 * SPACING, oz + 61 * SPACING),
+      4,
+    );
+
+    // A stated offset that disagrees with chunkOrder would misplace the ground.
+    const pack = campus.manifest.heightsPack!;
+    const swapped = [...pack.chunkOrder];
+    [swapped[0], swapped[1]] = [swapped[1], swapped[0]];
+    expect(() =>
+      decodeHeightsPack(campus.heights, { ...pack, chunkOrder: swapped }, campus.manifest.chunks),
+    ).toThrow(/states byteOffset/);
+  });
+
+  it('refuses a pack that does not match the manifest', () => {
+    const { buffer, pack } = realPack();
+    const decode = (p: Partial<HeightsPackMeta>, b = buffer) => () =>
+      decodeHeightsPack(b, { ...pack, ...p }, manifest.chunks);
+    expect(decode({}, buffer.slice(0, -2))).toThrow(/expected 387638 bytes/);
+    expect(decode({ bytes: pack.bytes - 2 })).toThrow(/manifest says/);
+    const [first, ...rest] = pack.chunkOrder;
+    expect(decode({ chunkOrder: [rest[0], ...rest] })).toThrow(/exactly once/);
+    expect(decode({ chunkOrder: ['c_0_0', ...rest] })).toThrow(/unknown chunk "c_0_0"/);
+    expect(decode({ chunkOrder: rest })).toThrow(/chunkCount/);
+    expect(decode({ spacing: 10 })).toThrow(new RegExp(`${first} has a different terrain grid`));
   });
 });
