@@ -10,11 +10,7 @@ const ROUTE_PATH = path.join(ROOT_DIR, 'experiments', 'campus', 'fixtures', 'pil
 const CAMPUS_MAP_PATH = path.join(ROOT_DIR, 'src', 'data', 'campus-map.json');
 const DEFAULT_OUTPUT_PATH = path.join(ROOT_DIR, 'assets', 'world', 'vegetation.json');
 
-const OSM_CANDIDATE_PATHS = [
-  path.join(ROOT_DIR, 'data', 'osm', 'campus-raw.osm.xml'),
-  path.resolve(ROOT_DIR, '..', 'v0.2-drive', 'data', 'osm', 'campus-raw.osm.xml'),
-  path.resolve(ROOT_DIR, '..', 'solo-drive', 'data', 'osm', 'campus-raw.osm.xml'),
-];
+const LOCAL_OSM_XML = path.join(ROOT_DIR, 'data', 'osm', 'campus-raw.osm.xml');
 
 export const MAX_TREES = 3000;
 export const TRUNK_RADIUS_BASE_M = 0.35;
@@ -107,7 +103,7 @@ function hashToUnit(str) {
 }
 
 function resolveOsmXmlPath(explicitPath) {
-  const candidates = [explicitPath, process.env.OSM_RAW_XML, ...OSM_CANDIDATE_PATHS].filter(Boolean);
+  const candidates = [explicitPath, process.env.OSM_RAW_XML, LOCAL_OSM_XML].filter(Boolean);
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
   }

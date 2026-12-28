@@ -47,15 +47,23 @@ body,
 
 .hud {
   position: fixed;
+  z-index: 10;
   inset: 0;
   pointer-events: none;
-  z-index: 10;
+}
+
+.game-label {
+  color: #fbbf24;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .hud-top-left {
   position: absolute;
-  top: 14px;
-  left: 14px;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  left: calc(14px + env(safe-area-inset-left, 0px));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -95,6 +103,7 @@ body,
 }
 
 .hud-top-right {
+  max-width: calc(100vw - 325px);
   position: absolute;
   top: 14px;
   right: 14px;
@@ -152,7 +161,7 @@ body,
 
 .interact-prompt {
   position: absolute;
-  bottom: 72px;
+  bottom: 98px;
   left: 50%;
   transform: translateX(-50%);
   background: var(--bg-glass-strong);
@@ -168,10 +177,15 @@ body,
 
 
 .hud-bottom-left {
-  position: absolute;
+  position: fixed;
+  z-index: 35;
   bottom: 12px;
   left: 14px;
   pointer-events: auto;
+}
+
+#app:has(.fast-travel-overlay:not([hidden]), .overlay:not(.hidden)) .hud-bottom-left {
+  pointer-events: none;
 }
 
 .credits-bar {
@@ -296,6 +310,7 @@ body,
   background: rgba(15, 23, 42, 0.65);
   backdrop-filter: blur(6px);
   padding: 20px;
+  padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
 }
 
 .hidden {
@@ -404,6 +419,10 @@ body,
   }
 }
 
+@media (max-width: 680px) {
+  .controls-pill { display: none; }
+}
+
 /* v0.2: always-visible attribution wraps instead of covering the speed card. */
 .hud-bottom-left {
   max-width: calc(100vw - 230px);
@@ -418,7 +437,7 @@ body,
 .has-touch-controls .hud-bottom-left {
   left: calc(10px + env(safe-area-inset-left, 0px));
   bottom: 6px;
-  max-width: calc(100vw - 20px);
+  max-width: calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
 }
 
 .has-touch-controls .credits-bar {

@@ -31,9 +31,11 @@ async function measure(page: Page, profile: 'desktop' | 'mobile') {
   const spots: Record<string, { drawCalls: number; triangles: number; textureMiB: number }> = {};
   for (const [name, pose] of Object.entries(SPOTS)) {
     if (pose) await teleport(page, pose.x, pose.z, pose.heading);
-    await settle(page);
-    const s = await stats(page);
+    const s = await settle(page);
     expect(s.profile).toBe(profile);
+    expect(s.drawCalls).toBeGreaterThan(0);
+    expect(s.triangles).toBeGreaterThan(0);
+    expect(s.worldTextureBytes / MiB).toBeLessThanOrEqual(limit.textureMiB);
     spots[name] = { drawCalls: s.drawCalls, triangles: s.triangles, textureMiB: +(s.worldTextureBytes / MiB).toFixed(1) };
   }
 
@@ -57,7 +59,6 @@ async function measure(page: Page, profile: 'desktop' | 'mobile') {
   for (const [name, s] of Object.entries(spots)) {
     expect.soft(s.drawCalls, `${name} draw calls`).toBeLessThanOrEqual(limit.drawCalls);
     expect.soft(s.triangles, `${name} triangles`).toBeLessThanOrEqual(limit.triangles);
-    expect.soft(s.textureMiB, `${name} texture MiB`).toBeLessThanOrEqual(limit.textureMiB);
   }
   expect.soft(playableS, 'time to playable (s)').toBeLessThanOrEqual(limit.playableS);
   expect.soft(playableMiB, 'transfer to playable (MiB)').toBeLessThanOrEqual(limit.playableMiB);
@@ -113,6 +114,7 @@ test.describe('mobile emulation', () => {
     const r = await drive60s(page);
     console.log(`FRAMES mobile-emulation ${JSON.stringify(r)}`);
     fs.writeFileSync(path.join(OUT_DIR, 'frames-mobile.json'), JSON.stringify(r, null, 2));
+    expect(r.metres).toBeGreaterThan(450);
     expect(r.count).toBeGreaterThan(100);
   });
 });

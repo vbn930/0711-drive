@@ -19,10 +19,15 @@ async function expectLayout(page: Page, viewport: { width: number; height: numbe
       return { name: (n as HTMLElement).dataset.control!, x: r.x, y: r.y, w: r.width, h: r.height };
     }),
   );
-  const credits = (await page.locator('.credits-bar').boundingBox())!;
-  const all = [...boxes, { name: 'attribution', x: credits.x, y: credits.y, w: credits.width, h: credits.height }];
+  for (const b of boxes) expect(Math.min(b.w, b.h), b.name).toBeGreaterThanOrEqual(44);
+  const all = [...boxes];
+  for (const name of ['.credits-bar', '.nav-card', '.speed-card', '#hud-minimap']) {
+    const element = page.locator(name);
+    await expect(element).toBeVisible();
+    const { x, y, width, height } = (await element.boundingBox())!;
+    all.push({ name, x, y, w: width, h: height });
+  }
   for (const b of all) {
-    if (b.name !== 'attribution') expect(Math.min(b.w, b.h), b.name).toBeGreaterThanOrEqual(44);
     expect(b.x, b.name).toBeGreaterThanOrEqual(0);
     expect(b.y, b.name).toBeGreaterThanOrEqual(0);
     expect(b.x + b.w, b.name).toBeLessThanOrEqual(viewport.width + 0.5);
@@ -62,9 +67,11 @@ test('M2 two fingers drive and turn; release stops; brake then reverse', async (
   expect(turning.steerAngle).toBeGreaterThan(0);
   await shot(page, 'mobile-m2-driving');
   await touch.end();
+  const atRelease = await speed(page);
+  expect(await hook(page, (g) => g.getControls())).toMatchObject({ throttle: false, steerLeft: false });
   await page.waitForTimeout(600);
   const released = await state(page);
-  expect(released.speedKmh).toBeLessThan(turning.speedKmh + 1);
+  expect(released.speedKmh).toBeLessThan(atRelease);
   expect(released.steerAngle).toBe(0);
   await expect(control(page, 'throttle')).not.toHaveClass(/is-pressed/);
 
@@ -126,6 +133,7 @@ test('M4 rotating to landscape and back keeps the layout and sticks no input', a
   await page.waitForTimeout(700);
   await page.setViewportSize(LANDSCAPE);
   await page.waitForTimeout(400);
+  expect(await hook(page, (g) => g.getControls().throttle)).toBe(false);
   await touch.end();
   await page.waitForTimeout(300);
   const coasting = await speed(page);

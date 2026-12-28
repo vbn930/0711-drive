@@ -18,6 +18,7 @@ async function hold(page: Page, code: string, ms: number) {
 test('E1 cold start: playable, named 0711 Drive, attributed, at rest @smoke', async ({ page }, info) => {
   await open(page);
   await expect(page).toHaveTitle(/0711 Drive/);
+  await expect(page.locator('#hud .game-label')).toHaveText('0711 Drive');
   await expect(page.locator('#canvas-host')).toHaveAttribute('aria-label', /0711 Drive/);
   const credits = page.locator('.credits-bar');
   await expect(credits).toBeVisible();
@@ -192,7 +193,8 @@ test('E5 fast travel reaches all eight points', async ({ page }, info) => {
     await shot(page, `${info.project.name}-e5-${point.id}`);
     const render = await stats(page);
     expect(render.chunksFailed).toBe(0);
-    expect(render.chunksLoaded).toBeGreaterThan(0);
+    expect(render.chunkIds).toContain(await hook(page, (g) => g.sampleHeight(g.getState().x, g.getState().z).chunkId));
+    expect(await hook(page, (g) => g.isCarClear())).toBe(true);
   }
 });
 
@@ -314,10 +316,14 @@ test('E8 focus loss pauses and releases input; credits never resume a paused gam
   await page.click('#btn-resume');
   await page.waitForTimeout(350);
   expect(await paused()).toBe(false);
-  expect((await state(page)).throttle ?? false).toBe(false);
+  expect(await hook(page, (g) => g.getControls().throttle)).toBe(false);
 
   await page.click('#btn-credits');
   expect(await paused()).toBe(true);
+  await page.keyboard.press('KeyT');
+  await page.keyboard.press('KeyC');
+  await expect(page.locator('.fast-travel-overlay')).toBeHidden();
+  expect(await hook(page, (g) => g.getCameraMode())).toBe('chase');
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await page.click('#btn-close-credits');
   await expect(page.locator('#pause-overlay')).toBeVisible();

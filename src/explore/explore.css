@@ -40,6 +40,7 @@
   .has-touch-controls .district-banner {
     top: 12px;
     left: 50%;
+    width: max-content;
     max-width: 260px;
     transform: translateX(-50%) translateY(-12px);
   }
@@ -114,4 +115,21 @@
 .fast-travel-close {
   display: block;
   margin-left: auto;
+}
+@media (max-height: 500px) and (min-width: 650px) {
+  .fast-travel-panel {
+    position: relative;
+    padding: 10px 14px;
+  }
+  .fast-travel-close {
+    position: absolute;
+    top: 4px;
+    right: 12px;
+  }
+  .fast-travel-title {
+    margin-bottom: 20px;
+  }
+  .fast-travel-status:empty {
+    display: none;
+  }
 }

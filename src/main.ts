@@ -107,6 +107,8 @@ class DriveApp {
     host.innerHTML = '';
 
     const mapData = validateCampusMap(campusMapRaw);
+    const download = document.getElementById('campus-data') as HTMLAnchorElement;
+    download.href = new URL('./data/campus-map.json', import.meta.url).href;
     const worldMap = toWorldMap(mapData);
 
     if (!isWebGL2Available()) {
@@ -123,7 +125,10 @@ class DriveApp {
       antialias: quality.antialias,
       powerPreference: 'high-performance',
     });
-    this.disposers.push(() => renderer.dispose());
+    this.disposers.push(() => {
+      renderer.dispose();
+      renderer.domElement.remove();
+    });
     const pixelRatio = () => Math.min(window.devicePixelRatio || 1, quality.dprCap);
     renderer.setPixelRatio(pixelRatio());
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -200,6 +205,13 @@ class DriveApp {
     const fleet = new Fleet(sim);
     const carRig = createFleetRig(fleet);
     scene.add(carRig.root);
+    this.disposers.push(() => carRig.root.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      if (object instanceof THREE.InstancedMesh) object.dispose();
+      object.geometry.dispose();
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) material.dispose();
+    }));
 
     const cam = createCameraController(window.innerWidth / Math.max(1, window.innerHeight)) as ExploreCameraController;
     this.disposers.push(cam.attach(renderer.domElement));
@@ -364,9 +376,12 @@ class DriveApp {
     snapView();
 
     const renderStats = (): RenderStats => collectRenderStats(renderer, runtime, profile);
+    let firstFrame: (() => void) | undefined;
+    const ready = new Promise<void>((resolve) => { firstFrame = resolve; });
     this.installTestHook({
-      ready: Promise.resolve(),
+      ready,
       getState: () => sim.getInterpolatedState(1),
+      getControls: () => mergeControls(input.getControlState(), touch.read()),
       getPaused: () => sim.paused,
       getLastSafePose: () => sim.lastSafePose.current,
       getMapMeta: () => worldMap.meta,
@@ -390,7 +405,7 @@ class DriveApp {
       getDistrict: () => tracker.current,
       getCameraMode: () => cam.mode,
       getCamera: () => ({ ...cam.camera.position, yaw: cam.yaw, pitch: cam.pitch }),
-      isCarClear: () => isPoseClear(collision, sim.currState, fleet.halfLength),
+      isCarClear: () => !fleet.parkedHit(sim.currState) && isPoseClear(collision, sim.currState, fleet.halfLength),
     });
 
     let lastNow = performance.now();
@@ -399,9 +414,10 @@ class DriveApp {
       const dtMs = now - lastNow;
       lastNow = now;
 
-      if (!sim.paused && dtMs > 0 && dtMs < 500) {
+      if (window.__VAIHINGEN_TEST__ && !sim.paused && dtMs > 0) {
+        // Keep the entire 60 s run even on high-refresh displays.
+        if (this.frameTimesMs.length >= 36_000) this.frameTimesMs.splice(0, 12_000);
         this.frameTimesMs.push(dtMs);
-        if (this.frameTimesMs.length > 4000) this.frameTimesMs.shift();
       }
 
       const dtSec = Math.max(0, dtMs / 1000);
@@ -424,9 +440,13 @@ class DriveApp {
       updateHUD(renderState);
       renderer.info.reset();
       renderer.render(scene, cam.camera);
+      if (firstFrame) {
+        this.setLoading(false);
+        firstFrame();
+        firstFrame = undefined;
+      }
     };
     this.rafId = requestAnimationFrame(tick);
-    this.setLoading(false);
   }
 
   private installTestHook(hook: Record<string, unknown>): void {
