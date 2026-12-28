@@ -13,12 +13,12 @@ const MATERIAL_PBR_TUNING: Record<
   string,
   { roughness: number; metalness: number; emissiveHex: number; emissiveIntensity: number }
 > = {
-  glass_ribbon: { roughness: 0.42, metalness: 0.08, emissiveHex: 0x1c2c3d, emissiveIntensity: 0.24 },
-  glass_curtain: { roughness: 0.38, metalness: 0.08, emissiveHex: 0x20354a, emissiveIntensity: 0.32 },
-  punched_brick: { roughness: 0.86, metalness: 0.02, emissiveHex: 0x14100d, emissiveIntensity: 0.06 },
-  facade_tiles: { roughness: 0.72, metalness: 0.04, emissiveHex: 0x14181e, emissiveIntensity: 0.08 },
-  red_brick: { roughness: 0.9, metalness: 0.0, emissiveHex: 0x140e0c, emissiveIntensity: 0.05 },
-  metal_cladding: { roughness: 0.55, metalness: 0.14, emissiveHex: 0x161e26, emissiveIntensity: 0.12 },
+  glass_ribbon: { roughness: 0.42, metalness: 0.08, emissiveHex: 0xdce8f4, emissiveIntensity: 0.16 },
+  glass_curtain: { roughness: 0.38, metalness: 0.08, emissiveHex: 0xd8e8f8, emissiveIntensity: 0.36 },
+  punched_brick: { roughness: 0.86, metalness: 0.02, emissiveHex: 0xf6efe4, emissiveIntensity: 0.16 },
+  facade_tiles: { roughness: 0.84, metalness: 0.02, emissiveHex: 0xf7f1e6, emissiveIntensity: 0.12 },
+  red_brick: { roughness: 0.9, metalness: 0.0, emissiveHex: 0xf4ece4, emissiveIntensity: 0.12 },
+  metal_cladding: { roughness: 0.55, metalness: 0.12, emissiveHex: 0xe8eef4, emissiveIntensity: 0.1 },
 };
 
 function estimateTextureGpuBytes(width: number, height: number): number {
@@ -83,6 +83,7 @@ export async function createFacadeMaterialLibrary(
           roughness: tuning.roughness,
           metalness: tuning.metalness,
           emissive: new THREE.Color(tuning.emissiveHex),
+          emissiveMap: tex,
           emissiveIntensity: tuning.emissiveIntensity,
           side: THREE.FrontSide,
         });

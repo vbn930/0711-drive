@@ -60,19 +60,19 @@
   "facade_tiles": {
    "file": "facade_tiles.jpg",
    "provider": "Poly Haven",
-   "asset": "rectangular_facade_tiles",
-   "assetPage": "https://polyhaven.com/a/rectangular_facade_tiles",
-   "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rectangular_facade_tiles/rectangular_facade_tiles_diff_1k.jpg",
-   "sourceSha256": "583eafdfc03da4a74509ba545c5ea808c8bdc6e883763a804fcbe859c120afb9",
-   "retrievedAtUtc": "2026-12-28T16:14:05Z",
+   "asset": "plastered_wall_02",
+   "assetPage": "https://polyhaven.com/a/plastered_wall_02",
+   "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall_02/plastered_wall_02_diff_1k.jpg",
+   "sourceSha256": "0a316ffd3f953a902325c06afb5a5863bbf71d13a353f9d85378562adca79603",
+   "retrievedAtUtc": "2026-12-28T22:07:00Z",
    "license": "CC0 1.0",
    "creationMethod": "photo scan",
    "metresPerRepeat": [
-    2.0,
-    2.0
+    3.0,
+    3.0
    ],
-   "bytes": 26411,
-   "sha256": "d0f70eab3c1950ecd0e1417110c2e47424645868358cd6161a94d9287e9bc6a8"
+   "bytes": 10834,
+   "sha256": "7d965facb95e132d6246305f01bb183f18fe9249caa74a052aa60a20b144d25a"
   },
   "red_brick": {
    "file": "red_brick.jpg",
