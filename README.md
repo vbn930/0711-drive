@@ -28,28 +28,40 @@
 
 ## Windows 로컬 실행 방법 (Quick Start)
 
-1. Node.js LTS(`node`, `npm.cmd`)가 PATH에 있거나, 저장소 내부 `.tools\node-*` 포터블 툴체인을 사용할 수 있습니다.
-2. 파워셸에서 원클릭 실행:
+1. Node.js를 준비합니다(18 이상). 다음 중 하나면 됩니다.
+   - 포터블: Windows x64 `.zip` 배포판을 저장소의 `.tools\`에 풀어 `.tools\node-v26.15.1-win-x64\node.exe` 형태가 되게 합니다.
+   - 설치형: [Node.js LTS](https://nodejs.org/)를 설치합니다.
+2. 파일 탐색기에서 **`start-vaihingen-drive.cmd`를 더블클릭**합니다. PowerShell 실행 정책을 바꾸거나 우회할 필요가 없습니다.
+3. 처음 한 번은 패키지를 설치합니다(인터넷 연결 필요). 그다음 현재 소스로 새로 빌드하고, 서버 응답을 확인한 뒤 브라우저를 자동으로 엽니다. 메뉴 대기 없이 시작 위치(Universitätsstraße 버스 정류장 인근 갓길)에서 바로 주행할 수 있습니다.
+4. 게임을 하는 동안 검은 창을 열어 두고, 끝나면 창을 닫습니다.
+
+- 서버는 이 PC에서만 접속할 수 있는 `127.0.0.1`에 열립니다. 주소는 창에 `준비 완료: http://127.0.0.1:<포트>/`로 표시됩니다.
+- 기본 포트 4173이 사용 중이면 4174부터 차례로 빈 포트를 찾습니다(최대 20개).
+- Node.js 탐색 순서: 환경 변수 `VAIHINGEN_NODE_DIR`(`node.exe`가 있는 폴더) → `.tools\node-*` → PATH → `Program Files\nodejs`.
+- 설치나 빌드가 실패하면 예전 빌드를 실행하지 않고, 오류를 보여준 채 창이 유지됩니다.
+
+옵션은 명령줄에서 지정합니다. `--port <번호>`(시작 포트), `--dev`(개발 서버), `--no-open`(브라우저 열지 않음).
 
 ```powershell
-.\start-vaihingen-drive.ps1
+.\start-vaihingen-drive.cmd --port 4300
 ```
 
-또는 수동 명령어 실행:
-
-```powershell
-npm.cmd ci
-npm.cmd run build
-npm.cmd run preview -- --host 127.0.0.1 --port 4173 --strictPort
-```
-
-브라우저에서 `http://127.0.0.1:4173` 을 열면 메뉴 대기 없이 바로 시작 위치(Universitätsstraße 버스 정류장 인근 갓길)에서 주행할 수 있습니다.
+PowerShell 스크립트 실행을 이미 허용한 환경에서는 `.\start-vaihingen-drive.ps1 -Port 4300`(`-Dev` 선택)도 같은 런처를 실행합니다.
 
 ---
 
 ## 테스트 및 빌드 명령어 (Commands)
 
+Node.js가 PATH에 없고 포터블 툴체인만 있다면, 먼저 현재 PowerShell 창의 PATH에 추가합니다.
+
 ```powershell
+$env:PATH = "$PWD\.tools\node-v26.15.1-win-x64;$env:PATH"
+```
+
+```powershell
+# 패키지 설치
+npm.cmd ci
+
 # 로컬 OSM 추출 데이터로부터 캠퍼스 맵 번들(src/data/campus-map.json) 재생성
 npm.cmd run map:build
 

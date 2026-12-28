@@ -212,7 +212,8 @@ class VaihingenDriveApp {
         if (open) {
           sim.pause();
           this.input?.clearAndRequireFreshPress();
-        } else {
+        } else if (!hud.isPauseOpen()) {
+          // Only resume if the pause overlay is not also active (e.g. from blur/tab-switch while credits was open)
           sim.resume();
         }
       },
@@ -257,7 +258,9 @@ class VaihingenDriveApp {
         onTogglePause: () => {
           if (hud.isCreditsOpen()) {
             hud.setCreditsOpen(false);
-            sim.resume();
+            if (!hud.isPauseOpen()) {
+              sim.resume();
+            }
           } else if (sim.paused) {
             resumeGame();
           } else {

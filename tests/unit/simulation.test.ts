@@ -277,4 +277,80 @@ describe('Vaihingen Drive deterministic vehicle & timing checks', () => {
     expect(res.stepsExecuted).toBeLessThanOrEqual(MAX_STEPS_PER_FRAME);
     expect(stallSim.accumulator).toBeLessThan(FIXED_DT);
   });
+
+  it('Curb friction (Issue 1): grazing a curb slides smoothly and pulls away cleanly under W + steer', () => {
+    // Use a straight segment of Pfaffenwaldring (loop edge 12) to test 2 deg and 10 deg curb contact
+    const edge = roadNetwork.edges.find((e) => e.kind === 'loop' && e.length > 40)!;
+    const roadHeading = Math.atan2(edge.tx, edge.tz);
+    // Right normal of edge = (-tz, tx); place car just touching the right curb
+    const rightX = -edge.tz;
+    const rightZ = edge.tx;
+    const curbDist = edge.halfWidth + 1.35 - 1.02;
+
+    // 1. 2-degree graze at 48 km/h for 0.2 s: should stay > 30 km/h (before fix: dropped to 0.6 km/h)
+    const grazeX = edge.ax + edge.tx * 5 + rightX * (curbDist - 0.05);
+    const grazeZ = edge.az + edge.tz * 5 + rightZ * (curbDist - 0.05);
+    const sim2 = new GameSimulation({ x: grazeX, z: grazeZ, heading: roadHeading - (2 * Math.PI) / 180 }, roadNetwork);
+    sim2.currState.vLong = 48 / 3.6;
+    for (let i = 0; i < 12; i++) {
+      sim2.stepFixed({ ...NEUTRAL, throttle: true });
+    }
+    const speedAfter2Deg = sim2.currState.speedKmh;
+
+    // 2. 10-degree contact for 1.0 s, then W + steer left to pull away -> exceeds 10 km/h within 1.5 s
+    const sim10 = new GameSimulation({ x: grazeX, z: grazeZ, heading: roadHeading - (10 * Math.PI) / 180 }, roadNetwork);
+    sim10.currState.vLong = 30 / 3.6;
+    for (let i = 0; i < 60; i++) {
+      sim10.stepFixed({ ...NEUTRAL, throttle: true });
+    }
+    for (let i = 0; i < 90; i++) {
+      sim10.stepFixed({ ...NEUTRAL, throttle: true, steerLeft: true });
+    }
+    const speedAfterEscape = sim10.currState.speedKmh;
+
+    console.info(`Issue 1 probe (AFTER): 2deg@0.2s=${speedAfter2Deg.toFixed(2)} km/h, 10deg escape@1.5s=${speedAfterEscape.toFixed(2)} km/h`);
+    expect(speedAfter2Deg).toBeGreaterThan(30);
+    expect(speedAfterEscape).toBeGreaterThan(15);
+  });
+
+  it('Pull-off end normal (Issue 3): driving straight from outer pull-off bay has no lateral teleport jump', () => {
+    const sp = mapData.spawn;
+    const sinH = Math.sin(sp.heading);
+    const cosH = Math.cos(sp.heading);
+    // Outer bay position (same as ember coupe: 1.6 m forward, 2.65 m right of spawn)
+    const startX = sp.position[0] + sinH * 1.6 - cosH * 2.65;
+    const startZ = sp.position[1] + cosH * 1.6 + sinH * 2.65;
+    const sim = new GameSimulation({ x: startX, z: startZ, heading: sp.heading }, roadNetwork);
+    const wOnly: ControlState = { ...NEUTRAL, throttle: true };
+
+    let maxLatStep = 0;
+    for (let i = 0; i < 180; i++) {
+      const px = sim.currState.x;
+      const pz = sim.currState.z;
+      sim.stepFixed(wOnly);
+      const dx = sim.currState.x - px;
+      const dz = sim.currState.z - pz;
+      const lat = Math.abs(-dx * cosH + dz * sinH);
+      if (lat > maxLatStep) maxLatStep = lat;
+    }
+    console.info(`Issue 3 probe: maxSingleTickLateralJump=${maxLatStep.toFixed(3)} m`);
+    expect(maxLatStep).toBeLessThan(0.35);
+  });
+
+  it('Focus-loss key repeat: repeat keydown after blur/focus-loss does not re-accelerate until fresh press', () => {
+    const inputMgr = new KeyboardInputManager({ onReset: () => {}, onTogglePause: () => {} });
+    inputMgr.handleKeyDown(makeKeyEvent('KeyW', false));
+    expect(inputMgr.getControlState().throttle).toBe(true);
+
+    inputMgr.clearAllOnFocusLoss();
+    expect(inputMgr.getControlState().throttle).toBe(false);
+
+    // OS repeat keydown while key was still physically held across blur must NOT activate throttle
+    inputMgr.handleKeyDown(makeKeyEvent('KeyW', true));
+    expect(inputMgr.getControlState().throttle).toBe(false);
+
+    // Fresh non-repeat press activates throttle
+    inputMgr.handleKeyDown(makeKeyEvent('KeyW', false));
+    expect(inputMgr.getControlState().throttle).toBe(true);
+  });
 });

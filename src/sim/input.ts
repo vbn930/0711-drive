@@ -96,6 +96,11 @@ export class KeyboardInputManager {
 
     if (!DRIVING_CODES.has(code)) return;
 
+    // Never activate a cleared/inactive driving key via OS auto-repeat (e.g. after blur/focus-loss)
+    if (e.repeat && !this.activeKeys.has(code)) {
+      return;
+    }
+
     // Ignore keys that were held during reset/blur/pause until physically released and pressed again
     if (this.suppressedKeys.has(code)) {
       return;

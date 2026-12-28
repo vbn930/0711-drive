@@ -51,11 +51,78 @@ export interface CollisionResolution {
   barrierId: string | null;
 }
 
+export interface ParkingBay {
+  x: number;
+  z: number;
+  heading: number;
+  halfLength: number;
+  halfWidth: number;
+}
+
+function orientedBoxSignedDist(
+  x: number,
+  z: number,
+  cx: number,
+  cz: number,
+  sinH: number,
+  cosH: number,
+  halfLen: number,
+  halfWid: number
+): { dist: number; nx: number; nz: number } {
+  const sx = x - cx;
+  const sz = z - cz;
+  const lf = sx * sinH + sz * cosH;
+  const lr = -sx * cosH + sz * sinH;
+  const clampedF = Math.max(-halfLen, Math.min(halfLen, lf));
+  const clampedR = Math.max(-halfWid, Math.min(halfWid, lr));
+  const df = lf - clampedF;
+  const dr = lr - clampedR;
+  const outDist = Math.hypot(df, dr);
+
+  let inF = 0;
+  let inR = 0;
+  let signed: number;
+
+  if (outDist > 0) {
+    signed = outDist;
+    inF = -df / outDist;
+    inR = -dr / outDist;
+  } else {
+    // Inside box: compute exact distance and inward normal of the nearest face
+    const dFront = halfLen - lf;
+    const dBack = halfLen + lf;
+    const dRight = halfWid - lr;
+    const dLeft = halfWid + lr;
+    const minFace = Math.min(dFront, dBack, dRight, dLeft);
+    signed = -minFace;
+    if (minFace === dFront) {
+      inF = -1;
+      inR = 0;
+    } else if (minFace === dBack) {
+      inF = 1;
+      inR = 0;
+    } else if (minFace === dRight) {
+      inF = 0;
+      inR = -1;
+    } else {
+      inF = 0;
+      inR = 1;
+    }
+  }
+
+  return {
+    dist: signed,
+    nx: inF * sinH - inR * cosH,
+    nz: inF * cosH + inR * sinH,
+  };
+}
+
 export class RoadNetwork {
   readonly map: CampusMapData;
   readonly edges: RoadEdge[] = [];
   readonly barriers: BarrierCollider[] = [];
   readonly landmarks: { name: string; address: string; x: number; z: number }[] = [];
+  readonly extraBays: ParkingBay[] = [];
 
   private readonly pullOffSin: number;
   private readonly pullOffCos: number;
@@ -296,28 +363,40 @@ export class RoadNetwork {
       }
     }
 
-    // 2. Spawn pull-off bay (with generous merge zone toward Universitätsstraße)
-    const sx = x - this.map.spawn.position[0];
-    const sz = z - this.map.spawn.position[1];
-    const lf = sx * this.pullOffSin + sz * this.pullOffCos;
-    const lr = -sx * this.pullOffCos + sz * this.pullOffSin;
-    const halfLen = this.map.spawn.pullOffLength * 0.5 + 1.2;
-    const halfWid = this.map.spawn.pullOffWidth * 0.5 + curbMargin;
-    const clampedF = Math.max(-halfLen, Math.min(halfLen, lf));
-    const clampedR = Math.max(-halfWid, Math.min(halfWid, lr));
-    const df = lf - clampedF;
-    const dr = lr - clampedR;
-    const pullSigned = Math.hypot(df, dr) > 0
-      ? Math.hypot(df, dr)
-      : -Math.min(halfLen - Math.abs(lf), halfWid - Math.abs(lr));
-    if (pullSigned < bestDist) {
-      bestDist = pullSigned;
-      if (pullSigned > 0) {
-        const len = Math.hypot(df, dr) || 1;
-        const inF = -df / len;
-        const inR = -dr / len;
-        bestNx = inF * this.pullOffSin - inR * this.pullOffCos;
-        bestNz = inF * this.pullOffCos + inR * this.pullOffSin;
+    // 2. Spawn pull-off bay (with exact inward normal both outside AND inside box)
+    const pullBox = orientedBoxSignedDist(
+      x,
+      z,
+      this.map.spawn.position[0],
+      this.map.spawn.position[1],
+      this.pullOffSin,
+      this.pullOffCos,
+      this.map.spawn.pullOffLength * 0.5 + 1.2,
+      this.map.spawn.pullOffWidth * 0.5 + curbMargin
+    );
+    if (pullBox.dist < bestDist) {
+      bestDist = pullBox.dist;
+      bestNx = pullBox.nx;
+      bestNz = pullBox.nz;
+    }
+
+    // 2b. Optional roadside parking bays (supports wider bay clearance for parked fleet cars)
+    for (let i = 0; i < this.extraBays.length; i++) {
+      const bay = this.extraBays[i];
+      const bayBox = orientedBoxSignedDist(
+        x,
+        z,
+        bay.x,
+        bay.z,
+        Math.sin(bay.heading),
+        Math.cos(bay.heading),
+        bay.halfLength,
+        bay.halfWidth
+      );
+      if (bayBox.dist < bestDist) {
+        bestDist = bayBox.dist;
+        bestNx = bayBox.nx;
+        bestNz = bayBox.nz;
       }
     }
 
@@ -467,6 +546,10 @@ export class RoadNetwork {
       }
     }
     return true;
+  }
+
+  addParkingBay(bay: ParkingBay): void {
+    this.extraBays.push(bay);
   }
 
   /**

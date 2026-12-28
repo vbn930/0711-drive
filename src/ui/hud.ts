@@ -30,6 +30,7 @@ export class HudController {
 
   private minimapAdapter: MinimapAdapter | null = null;
   private creditsOpen = false;
+  private pauseOpen = false;
   private readonly listenerAbort = new AbortController();
 
   constructor(map: CampusMapData | null, callbacks: HudCallbacks) {
@@ -84,7 +85,12 @@ export class HudController {
     return this.creditsOpen;
   }
 
+  isPauseOpen(): boolean {
+    return this.pauseOpen;
+  }
+
   setPaused(paused: boolean): void {
+    this.pauseOpen = paused;
     this.pauseOverlay.classList.toggle('hidden', !paused);
   }
 

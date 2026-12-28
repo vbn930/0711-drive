@@ -149,17 +149,26 @@ test.describe('Vaihingen Drive browser E2E acceptance', () => {
     await page.keyboard.up('KeyD');
     await page.keyboard.up('KeyW');
 
-    // 4. Collide with Allmandring gate barrier and verify containment
+    // 4. Collide with Allmandring gate barrier and assert actual gate impact & full stop (Issue 9)
     await page.evaluate(() => {
       const gate = window.__VAIHINGEN_TEST__!.getGatePosition();
       window.__VAIHINGEN_TEST__!.teleport(gate[0] + 10, gate[1] - 0.5, -Math.PI / 2, false);
     });
     await page.keyboard.down('KeyW');
-    await page.waitForTimeout(1600);
+    await page.waitForFunction(
+      () => {
+        const s = window.__VAIHINGEN_TEST__!.getState();
+        return s.lastBarrierId === 'allmandring_gate' && Math.abs(s.speedKmh) < 2;
+      },
+      undefined,
+      { timeout: 4500 }
+    );
     await page.keyboard.up('KeyW');
     const gateState = await page.evaluate(() => window.__VAIHINGEN_TEST__!.getState());
     const gatePos = await page.evaluate(() => window.__VAIHINGEN_TEST__!.getGatePosition());
-    expect(gateState.x).toBeGreaterThan(gatePos[0] + 0.8);
+    expect(gateState.lastBarrierId).toBe('allmandring_gate');
+    expect(Math.abs(gateState.speedKmh)).toBeLessThan(2);
+    expect(gateState.x).toBeGreaterThan(gatePos[0] + 1.0);
     await page.screenshot({ path: path.join(OUT_DIR, `${project}-05-allmandring-gate.png`) });
 
     // 5. Reset with R while holding steering -> zero speed/slip and requires fresh press
@@ -197,6 +206,32 @@ test.describe('Vaihingen Drive browser E2E acceptance', () => {
     // Resume explicitly -> throttle remains neutral (no automatic acceleration)
     await page.click('#btn-resume');
     await page.waitForTimeout(350);
+    expect(await page.evaluate(() => window.__VAIHINGEN_TEST__!.getPaused())).toBe(false);
+
+    // 7. Issue 6 regression: Credits open -> blur triggers Pause overlay -> Close Credits must stay paused
+    await page.click('#btn-credits');
+    await page.waitForTimeout(100);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await page.waitForTimeout(100);
+    await page.click('#btn-close-credits');
+    await page.waitForTimeout(120);
+    await expect(page.locator('#pause-overlay')).toBeVisible();
+    expect(await page.evaluate(() => window.__VAIHINGEN_TEST__!.getPaused())).toBe(true);
+    const posUnderPause = await page.evaluate(() => {
+      const s = window.__VAIHINGEN_TEST__!.getState();
+      return { x: s.x, z: s.z };
+    });
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(400);
+    await page.keyboard.up('KeyW');
+    const posAfterWUnderPause = await page.evaluate(() => {
+      const s = window.__VAIHINGEN_TEST__!.getState();
+      return { x: s.x, z: s.z };
+    });
+    expect(posAfterWUnderPause.x).toBeCloseTo(posUnderPause.x, 4);
+    expect(posAfterWUnderPause.z).toBeCloseTo(posUnderPause.z, 4);
+    await page.click('#btn-resume');
+    await page.waitForTimeout(120);
     expect(await page.evaluate(() => window.__VAIHINGEN_TEST__!.getPaused())).toBe(false);
 
     expect(consoleErrors).toEqual([]);
@@ -297,29 +332,90 @@ test.describe('Vaihingen Drive browser E2E acceptance', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test('60 s performance profile at 1280x720 (Chrome primary)', async ({ page, browser }, testInfo) => {
+  test('60 s performance profile at 1280x720 (Chrome primary, sustained campus driving)', async ({ page, browser }, testInfo) => {
     test.skip(testInfo.project.name !== 'chrome', 'Full 60 s frame-time recording runs on primary Chrome project');
+    const mapJson = JSON.parse(fs.readFileSync(path.resolve('src/data/campus-map.json'), 'utf8')) as {
+      loop: { points: [number, number][] };
+    };
+    const loopPts = mapJson.loop.points;
+    const cumDist = [0];
+    for (let i = 1; i < loopPts.length; i++) {
+      cumDist.push(cumDist[i - 1] + Math.hypot(loopPts[i][0] - loopPts[i - 1][0], loopPts[i][1] - loopPts[i - 1][1]));
+    }
+    const loopLen = cumDist[cumDist.length - 1];
+    const normAng = (a: number) => {
+      let r = a;
+      while (r > Math.PI) r -= Math.PI * 2;
+      while (r < -Math.PI) r += Math.PI * 2;
+      return r;
+    };
+    const sampleLoop = (sRaw: number) => {
+      const s = ((sRaw % loopLen) + loopLen) % loopLen;
+      let idx = 0;
+      while (idx < cumDist.length - 2 && cumDist[idx + 1] < s) idx++;
+      const segLen = cumDist[idx + 1] - cumDist[idx] || 1;
+      const t = (s - cumDist[idx]) / segLen;
+      const a = loopPts[idx], b = loopPts[idx + 1];
+      return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, heading: Math.atan2(b[0] - a[0], b[1] - a[1]) };
+    };
+    const projectLoop = (x: number, z: number) => {
+      let bestDist = Infinity, bestS = 0;
+      for (let i = 1; i < loopPts.length; i++) {
+        const a = loopPts[i - 1], b = loopPts[i];
+        const dx = b[0] - a[0], dz = b[1] - a[1];
+        const lenSq = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / lenSq));
+        const d = Math.hypot(x - (a[0] + dx * t), z - (a[1] + dz * t));
+        if (d < bestDist) { bestDist = d; bestS = cumDist[i - 1] + t * Math.sqrt(lenSq); }
+      }
+      return bestS;
+    };
+
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => Boolean(window.__VAIHINGEN_TEST__), { timeout: 5000 });
     await page.waitForTimeout(500);
     await page.evaluate(() => window.__VAIHINGEN_TEST__!.resetFrameStats());
 
-    // Active 60 s driving session across campus stretches
-    const segments = 6;
-    for (let i = 0; i < segments; i++) {
-      await page.keyboard.down('KeyW');
-      await page.waitForTimeout(8500);
-      await page.keyboard.down(i % 2 === 0 ? 'KeyA' : 'KeyD');
-      await page.waitForTimeout(1500);
-      await page.keyboard.up(i % 2 === 0 ? 'KeyA' : 'KeyD');
-      await page.keyboard.up('KeyW');
+    // Real sustained 60 s keyboard driving along the campus loop (Issue 9)
+    const held: Record<string, boolean> = { KeyW: false, KeyS: false, KeyA: false, KeyD: false };
+    const setKey = async (code: string, want: boolean) => {
+      if (held[code] === want) return;
+      held[code] = want;
+      if (want) await page.keyboard.down(code);
+      else await page.keyboard.up(code);
+    };
+
+    const s0 = await page.evaluate(() => window.__VAIHINGEN_TEST__!.getState());
+    let prevX = s0.x, prevZ = s0.z, totalDrivenMeters = 0;
+    const tStart = Date.now();
+    while (Date.now() - tStart < 60_000) {
+      const st = await page.evaluate(() => window.__VAIHINGEN_TEST__!.getState());
+      totalDrivenMeters += Math.hypot(st.x - prevX, st.z - prevZ);
+      prevX = st.x;
+      prevZ = st.z;
+
+      const station = projectLoop(st.x, st.z);
+      const ahead = sampleLoop(station + 14);
+      const behind = sampleLoop(station - 4);
+      const sharp = Math.abs(normAng(ahead.heading - behind.heading)) > 0.7;
+      const tgt = sampleLoop(station + (sharp ? 5.5 : 9.0));
+      const err = normAng(Math.atan2(tgt.x - st.x, tgt.z - st.z) - st.heading);
+      const desiredSpeed = sharp ? 5.5 : 12.2;
+
+      await setKey('KeyA', err > 0.045);
+      await setKey('KeyD', err < -0.045);
+      await setKey('KeyW', st.vLong < desiredSpeed - 0.5);
+      await setKey('KeyS', st.vLong > desiredSpeed + 1.2);
+      await page.waitForTimeout(45);
     }
+    for (const k of Object.keys(held)) await setKey(k, false);
 
     const stats = await page.evaluate(() => window.__VAIHINGEN_TEST__!.getFrameStats());
     console.log(
-      `[PERF chrome ${browser.version()}] frames=${stats.count} medianMs=${stats.medianMs} p95Ms=${stats.p95Ms} renderer="${stats.rendererInfo}"`
+      `[PERF chrome ${browser.version()}] driven=${totalDrivenMeters.toFixed(1)}m frames=${stats.count} medianMs=${stats.medianMs} p95Ms=${stats.p95Ms} renderer="${stats.rendererInfo}"`
     );
+    expect(totalDrivenMeters).toBeGreaterThanOrEqual(450);
     expect(stats.count).toBeGreaterThan(300);
     expect(stats.medianMs).toBeLessThanOrEqual(22);
     expect(stats.p95Ms).toBeLessThanOrEqual(34);

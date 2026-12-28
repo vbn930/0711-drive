@@ -268,14 +268,15 @@ export function stepVehicle(
         collidedThisStep = true;
         lastBarrierId = res.barrierId;
 
-        // Remove inward velocity component and apply slight wall-slide friction (no launch/bounce!)
+        // Remove inward velocity component and apply time-based wall-slide damping (no launch/bounce!)
         const vn = vx * res.normalX + vz * res.normalZ;
         if (vn < 0) {
           vx -= res.normalX * vn;
           vz -= res.normalZ * vn;
-          // Slide friction
-          vx *= 0.88;
-          vz *= 0.88;
+          // Time-based slide friction (k = 1.5 /s) so grazing a curb slides smoothly instead of stalling
+          const slideDamp = Math.exp(-1.5 * subDt);
+          vx *= slideDamp;
+          vz *= slideDamp;
           // Project back to body frame
           state.vLong = vx * sinH + vz * cosH;
           state.vLat = -vx * cosH + vz * sinH;
