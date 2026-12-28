@@ -75,8 +75,15 @@ export interface WorldRuntimeOptions {
   assetBase: string;
   profile: QualityProfile;
   maxAnisotropy: number;
+  /** Manifest path relative to assetBase (default 'pilot/manifest.json'; v0.3 'campus/manifest.json'). */
+  manifestRel?: string;
 }
 export type CreateWorldRuntime = (options: WorldRuntimeOptions) => Promise<WorldRuntime>;
+
+export const SUPPORTED_VEGETATION_SCHEMA_V2 = 'campus-vegetation/0.2';
+
+/** Compact v2 tree tuple: [x, z, radiusCm, heightDm, kindBit (0=broadleaf, 1=conifer)]. */
+export type VegetationTuple = [number, number, number, number, 0 | 1];
 
 export interface VegetationBundle {
   layer: ChunkLayer;
@@ -90,6 +97,28 @@ export interface RoadPolyline {
   halfWidth: number;
   closed: boolean;
   name: string;
+  /** Defaults to 'road' if omitted (v0.2 compatibility). */
+  surface?: 'road' | 'gravel';
+}
+
+export interface RoadEdgeBarrier {
+  x: number;
+  z: number;
+  /** Outward unit normal pointing toward the world edge. */
+  nx: number;
+  nz: number;
+  width: number;
+}
+
+export interface CampusRoadsAsset {
+  schema: 'campus-roads/0.1';
+  attribution: string;
+  license: 'ODbL 1.0';
+  sourceSha256: string;
+  roads: RoadPolyline[];
+  /** Closed parking lot polygons [x0, z0, x1, z1, ...]. */
+  parkingAreas: number[][];
+  edgeBarriers: RoadEdgeBarrier[];
 }
 export type CreateRoadLayer = (roads: readonly RoadPolyline[], heights: HeightSampler) => ChunkLayer;
 
@@ -136,7 +165,9 @@ export type CreateTouchControls = (host: HTMLElement, canvas: HTMLElement, callb
 export type DistrictId =
   | 'sbahn' | 'universitaetsstrasse' | 'pfaffenwaldring' | 'mensa'
   | 'informatik' | 'allmandring' | 'campuswald'
-  | 'nwz' | 'bibliothek' | 'guesthouse';
+  | 'nwz' | 'bibliothek' | 'guesthouse'
+  | 'fraunhofer' | 'hdm' | 'hlrs' | 'dlr_mpa'
+  | 'arena2036' | 'sportzentrum' | 'iswa_bandtaele' | 'pfaffenwald_west';
 
 export interface DistrictZone {
   id: DistrictId;
@@ -167,7 +198,9 @@ export interface DistrictTracker {
 
 export type FastTravelId =
   | 'sbahn' | 'nwz' | 'informatik' | 'mensa' | 'bibliothek'
-  | 'allmandring' | 'guesthouse' | 'underpass';
+  | 'allmandring' | 'guesthouse' | 'underpass'
+  | 'allmandring_west' | 'fraunhofer' | 'hlrs'
+  | 'dlr_mpa' | 'iswa' | 'pfaffenwald';
 
 export interface FastTravelPoint {
   id: FastTravelId;
@@ -188,8 +221,12 @@ export interface FastTravelDeps {
 /** Remaining factory signatures, so main.ts can be wired before the tracks land. */
 export type CreateCollisionWorld = (heights: HeightSampler) => CollisionWorld;
 export type CreateClearPoseFinder = (world: CollisionWorld) => ClearPoseFinder;
-/** Signs, bus stops, S-Bahn entrances and the Allmandring gate from the world-frame map. */
-export type CreatePropsLayer = (map: CampusMapData, heights: HeightSampler) => VegetationBundle;
+/** Signs, bus stops, S-Bahn entrances, Allmandring gate, and optional world-edge road barriers. */
+export type CreatePropsLayer = (
+  map: CampusMapData,
+  heights: HeightSampler,
+  edgeBarriers?: readonly RoadEdgeBarrier[],
+) => VegetationBundle;
 export type CreateCameraController = (aspect: number) => CameraController;
 export type CreateDistrictTracker = (zones: readonly DistrictZone[], roads: readonly RoadPolyline[]) => DistrictTracker;
 export type CreateDistrictBanner = (host: HTMLElement, zones: readonly DistrictZone[], tracker: DistrictTracker) => { dispose(): void };

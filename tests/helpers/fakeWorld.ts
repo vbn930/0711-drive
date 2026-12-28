@@ -1,10 +1,12 @@
 import {
+  GRAVEL_SURFACE_LIFT,
   ROAD_SURFACE_LIFT,
   type BuildingFootprint,
   type CollisionWorld,
   type Contact,
   type HeightSampler,
   type StaticCollider,
+  type SurfaceKind,
   type WorldSurfaceSample,
 } from '../../src/contracts/world.ts';
 
@@ -17,8 +19,29 @@ export interface FakeBounds {
 
 export interface FakeSamplerOptions {
   isRoad?: (x: number, z: number) => boolean;
+  /** Optional surface classifier; takes precedence over isRoad when provided. */
+  surfaceAt?: (x: number, z: number) => SurfaceKind;
   bounds?: FakeBounds | null;
   chunkId?: string;
+}
+
+function resolveSurface(
+  options: FakeSamplerOptions,
+  x: number,
+  z: number,
+): { kind: SurfaceKind; lift: number } {
+  const kind: SurfaceKind = options.surfaceAt
+    ? options.surfaceAt(x, z)
+    : options.isRoad?.(x, z)
+      ? 'road'
+      : 'terrain';
+  const lift =
+    kind === 'road'
+      ? ROAD_SURFACE_LIFT
+      : kind === 'gravel' || kind === 'parking'
+        ? GRAVEL_SURFACE_LIFT
+        : 0;
+  return { kind, lift };
 }
 
 function inBounds(bounds: FakeBounds | null | undefined, x: number, z: number, radius = 0): boolean {
@@ -38,7 +61,6 @@ export interface FlatSamplerOptions extends FakeSamplerOptions {
 /** Flat horizontal terrain at constant height `y` (default 0). */
 export function createFlatHeightSampler(options: FlatSamplerOptions = {}): HeightSampler {
   const y = options.y ?? 0;
-  const isRoad = options.isRoad ?? (() => false);
   const bounds = options.bounds ?? null;
   const chunkId = options.chunkId ?? 'fake_flat';
 
@@ -49,13 +71,13 @@ export function createFlatHeightSampler(options: FlatSamplerOptions = {}): Heigh
     },
     sample(x: number, z: number): WorldSurfaceSample | null {
       if (!inBounds(bounds, x, z)) return null;
-      const road = isRoad(x, z);
+      const { kind, lift } = resolveSurface(options, x, z);
       return {
         terrainY: y,
-        driveY: road ? y + ROAD_SURFACE_LIFT : y,
+        driveY: y + lift,
         normal: [0, 1, 0],
         grade: 0,
-        kind: road ? 'road' : 'terrain',
+        kind,
         chunkId,
       };
     },
@@ -79,7 +101,6 @@ export function createRampHeightSampler(options: RampSamplerOptions = {}): Heigh
   const slopeX = options.slopeX ?? 0;
   const slopeZ = options.slopeZ ?? 0;
   const baseY = options.baseY ?? 0;
-  const isRoad = options.isRoad ?? (() => false);
   const bounds = options.bounds ?? null;
   const chunkId = options.chunkId ?? 'fake_ramp';
 
@@ -95,13 +116,13 @@ export function createRampHeightSampler(options: RampSamplerOptions = {}): Heigh
     sample(x: number, z: number): WorldSurfaceSample | null {
       if (!inBounds(bounds, x, z)) return null;
       const terrainY = baseY + slopeX * x + slopeZ * z;
-      const road = isRoad(x, z);
+      const { kind, lift } = resolveSurface(options, x, z);
       return {
         terrainY,
-        driveY: road ? terrainY + ROAD_SURFACE_LIFT : terrainY,
+        driveY: terrainY + lift,
         normal: [normal[0], normal[1], normal[2]],
         grade,
-        kind: road ? 'road' : 'terrain',
+        kind,
         chunkId,
       };
     },
@@ -131,7 +152,6 @@ export function createStepHeightSampler(options: StepSamplerOptions): HeightSamp
   const axis = options.axis ?? 'z';
   const baseY = options.baseY ?? 0;
   const rampWidth = Math.max(0, options.rampWidth ?? 0);
-  const isRoad = options.isRoad ?? (() => false);
   const bounds = options.bounds ?? null;
   const chunkId = options.chunkId ?? 'fake_step';
 
@@ -168,13 +188,13 @@ export function createStepHeightSampler(options: StepSamplerOptions): HeightSamp
         terrainY = baseY + stepHeight;
       }
 
-      const road = isRoad(x, z);
+      const { kind, lift } = resolveSurface(options, x, z);
       return {
         terrainY,
-        driveY: road ? terrainY + ROAD_SURFACE_LIFT : terrainY,
+        driveY: terrainY + lift,
         normal,
         grade,
-        kind: road ? 'road' : 'terrain',
+        kind,
         chunkId,
       };
     },

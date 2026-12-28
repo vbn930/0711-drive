@@ -1,4 +1,4 @@
-import type { CollisionWorld } from './world.ts';
+import type { CollisionWorld, SurfaceKind } from './world.ts';
 
 export interface Pose2D {
   x: number;
@@ -6,9 +6,11 @@ export interface Pose2D {
   heading: number;
 }
 
-/** Road metadata for HUD text and the road/terrain kind. No collision. */
+/** Road metadata for HUD text and the road/gravel/parking/terrain kind. No collision. */
 export interface RoadInfo {
   isOnRoad(x: number, z: number): boolean;
+  /** Returns road/gravel/parking/terrain surface kind (optional for v0.2 adapters). */
+  surfaceAt?(x: number, z: number): SurfaceKind;
   describe(x: number, z: number): {
     roadName: string;
     nearestLandmark: { name: string; address: string; distance: number } | null;

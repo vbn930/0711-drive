@@ -1,4 +1,9 @@
 export const SUPPORTED_TILE_SCHEMA = 'campus-tile/0.1';
+export const SUPPORTED_TILE_SCHEMA_V2 = 'campus-tile/0.2';
+export const SUPPORTED_TILE_SCHEMAS = [
+  SUPPORTED_TILE_SCHEMA,
+  SUPPORTED_TILE_SCHEMA_V2,
+] as const;
 export const SUPPORTED_TEXTURES_SCHEMA = 'campus-textures/0.1';
 export const SUPPORTED_COLLIDERS_SCHEMA = 'campus-colliders/0.1';
 
@@ -45,6 +50,37 @@ export interface BuildingsMeta {
   sha256: string;
 }
 
+export interface HeightsPackMeta {
+  file: string;
+  encoding: 'int16-le';
+  chunkCount: number;
+  gridWidth: number;
+  gridHeight: number;
+  spacing: number;
+  scale: number;
+  offset: number;
+  /** Chunk IDs in exact binary record order. */
+  chunkOrder: string[];
+  bytes: number;
+  sha256: string;
+}
+
+/**
+ * Forward hook for v0.4 landmark GLBs (e.g. NWZ II Sculta pilot 901d7c5).
+ * Ignored at runtime when absent or empty in v0.3; v0.4 attaches a GLB loader
+ * that hides `hideLod2Ids` during chunk wall/roof build and swaps detailed/distant GLBs.
+ */
+export interface BuildingReplacementRef {
+  id: string;
+  hideLod2Ids: string[];
+  worldPosition: Vec3;
+  rotationYRad: number;
+  detailedGlb: string;
+  distantGlb: string;
+  switchDistanceM: number;
+  attribution?: string;
+}
+
 export interface ChunkManifest {
   id: string;
   ix: number;
@@ -56,6 +92,7 @@ export interface ChunkManifest {
   ortho: OrthoLevel[];
   roofTexture: RoofTextureMeta;
   buildings: BuildingsMeta;
+  replacements?: BuildingReplacementRef[];
 }
 
 export interface SourceRef {
@@ -79,6 +116,8 @@ export interface PilotManifest {
   sources: Record<string, SourceRef>;
   route: string;
   landmarks: string;
+  heightsPack?: HeightsPackMeta;
+  replacements?: BuildingReplacementRef[];
   chunks: ChunkManifest[];
 }
 
@@ -102,6 +141,7 @@ export interface BuildingsFile {
   schema: string;
   chunk: string;
   buildings: BuildingData[];
+  replacements?: BuildingReplacementRef[];
 }
 
 export interface GameToWorldAffine {
@@ -117,6 +157,8 @@ export interface PassThroughSpec {
   evidence?: string;
   assumedClearanceM: number;
   corridorHalfWidthM: number;
+  /** Optional world-frame XZ centerline; defaults to route.loop when omitted. */
+  centerline?: Vec2[];
 }
 
 export interface RouteFile {

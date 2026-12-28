@@ -4,12 +4,12 @@
  * heading: radians, forward = (sin h, 0, cos h), right = (-cos h, 0, sin h).
  */
 
-export type SurfaceKind = 'terrain' | 'road';
+export type SurfaceKind = 'terrain' | 'road' | 'gravel' | 'parking';
 
 export interface WorldSurfaceSample {
   /** Bare DGM1 height, same SW-NE triangle interpolation as CONTRACT 5.1. */
   terrainY: number;
-  /** Height the tyres rest on: terrainY, plus ROAD_SURFACE_LIFT on a road. */
+  /** Height the tyres rest on: terrainY plus ROAD_SURFACE_LIFT on a road or GRAVEL_SURFACE_LIFT on gravel/parking. */
   driveY: number;
   /** Unit normal of the terrain triangle. */
   normal: [number, number, number];
@@ -21,6 +21,7 @@ export interface WorldSurfaceSample {
 }
 
 export const ROAD_SURFACE_LIFT = 0.06;
+export const GRAVEL_SURFACE_LIFT = 0.04;
 
 /** Synchronous, valid for every manifest tile from boot. null = outside the tiles. */
 export interface HeightSampler {

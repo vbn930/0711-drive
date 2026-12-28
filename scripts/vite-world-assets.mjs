@@ -4,11 +4,13 @@ import path from 'node:path';
 /**
  * Maps static world asset trees into dev server URLs and dist/ build output:
  *   world/pilot/**    <- experiments/campus/fixtures/pilot/
+ *   world/campus/**   <- assets/world/campus/ (optional until generated)
  *   world/textures/** <- experiments/campus/fixtures/textures/
- *   world/derived/**  <- assets/world/
+ *   world/derived/**  <- assets/world/ (excluding nested mount dirs such as campus/)
  */
 const DEFAULT_MOUNTS = [
   { urlPrefix: 'world/pilot', sourceRel: 'experiments/campus/fixtures/pilot' },
+  { urlPrefix: 'world/campus', sourceRel: 'assets/world/campus' },
   { urlPrefix: 'world/textures', sourceRel: 'experiments/campus/fixtures/textures' },
   { urlPrefix: 'world/derived', sourceRel: 'assets/world' },
 ];
@@ -17,6 +19,7 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.i16': 'application/octet-stream',
   '.bin': 'application/octet-stream',
+  '.glb': 'model/gltf-binary',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.png': 'image/png',
@@ -39,16 +42,28 @@ function isSafeRelativePath(relPath) {
   return true;
 }
 
-function copyTreeByteForByte(srcDir, dstDir) {
+function isInsideDir(candidate, dir) {
+  const rel = path.relative(dir, candidate);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+function findNestedMountDirs(sourceDir, allSourceDirs) {
+  return allSourceDirs.filter(
+    (other) => other !== sourceDir && isInsideDir(other, sourceDir),
+  );
+}
+
+function copyTreeByteForByte(srcDir, dstDir, excludedDirs = []) {
   if (!fs.existsSync(srcDir)) return;
   fs.mkdirSync(dstDir, { recursive: true });
   const entries = fs.readdirSync(srcDir, { withFileTypes: true });
   for (const entry of entries) {
     if (entry.name === '.gitkeep') continue;
     const srcPath = path.join(srcDir, entry.name);
+    if (excludedDirs.some((ex) => isInsideDir(srcPath, ex))) continue;
     const dstPath = path.join(dstDir, entry.name);
     if (entry.isDirectory()) {
-      copyTreeByteForByte(srcPath, dstPath);
+      copyTreeByteForByte(srcPath, dstPath, excludedDirs);
     } else if (entry.isFile()) {
       fs.copyFileSync(srcPath, dstPath);
     }
@@ -68,10 +83,15 @@ export function worldAssetsPlugin(mounts = DEFAULT_MOUNTS) {
     },
 
     configureServer(server) {
-      const resolvedMounts = mounts.map((m) => ({
-        prefix: `/${m.urlPrefix.replace(/^\/+|\/+$/g, '')}/`,
-        sourceDir: path.resolve(rootDir, m.sourceRel),
-      }));
+      const allSourceDirs = mounts.map((m) => path.resolve(rootDir, m.sourceRel));
+      const resolvedMounts = mounts.map((m) => {
+        const sourceDir = path.resolve(rootDir, m.sourceRel);
+        return {
+          prefix: `/${m.urlPrefix.replace(/^\/+|\/+$/g, '')}/`,
+          sourceDir,
+          excludedDirs: findNestedMountDirs(sourceDir, allSourceDirs),
+        };
+      });
 
       server.middlewares.use((req, res, next) => {
         if (!req.url || (req.method !== 'GET' && req.method !== 'HEAD')) {
@@ -107,6 +127,11 @@ export function worldAssetsPlugin(mounts = DEFAULT_MOUNTS) {
         if (relCheck.startsWith('..') || path.isAbsolute(relCheck)) {
           res.statusCode = 403;
           res.end('Forbidden');
+          return;
+        }
+        if (mount.excludedDirs.some((ex) => isInsideDir(fullPath, ex))) {
+          res.statusCode = 404;
+          res.end('Not Found');
           return;
         }
 
@@ -145,10 +170,12 @@ export function worldAssetsPlugin(mounts = DEFAULT_MOUNTS) {
     },
 
     writeBundle() {
+      const allSourceDirs = mounts.map((m) => path.resolve(rootDir, m.sourceRel));
       for (const m of mounts) {
         const srcDir = path.resolve(rootDir, m.sourceRel);
         const dstDir = path.resolve(outDir, m.urlPrefix);
-        copyTreeByteForByte(srcDir, dstDir);
+        const excludedDirs = findNestedMountDirs(srcDir, allSourceDirs);
+        copyTreeByteForByte(srcDir, dstDir, excludedDirs);
       }
     },
   };
