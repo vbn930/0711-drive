@@ -1,12 +1,10 @@
 import type { ControlState } from './input.ts';
-import type { RoadNetwork } from '../world/roadNetwork.ts';
 import { SLOPE, type DriveEnvironment, type VehicleGroundState } from '../contracts/drive.ts';
 import { DEFAULT_HALF_LENGTH, resolveBody } from '../physics/body.ts';
 import { followGround } from '../physics/ground.ts';
 
 export const VEHICLE_CONFIG = {
   wheelbase: 2.5,
-  vehicleRadius: 1.02,
   maxForwardSpeed: 55 / 3.6, // 15.2778 m/s (55 km/h)
   maxReverseSpeed: 15 / 3.6, // 4.1667 m/s (15 km/h)
   forwardAccel: 5.4,
@@ -116,23 +114,17 @@ export interface VehicleDynamics {
   parkedHit(pose: VehiclePose): string | null;
 }
 
-/** Off-road v0.2 passes a DriveEnvironment; v0.1 passes the RoadNetwork or null. */
-export function isDriveEnvironment(value: RoadNetwork | DriveEnvironment | null): value is DriveEnvironment {
-  return value !== null && 'world' in value;
-}
-
 export function stepVehicle(
   state: VehicleState,
   input: ControlState,
   dt: number,
-  ground: RoadNetwork | DriveEnvironment | null,
+  /** Null is open flat ground with nothing to hit, for handling tests. */
+  env: DriveEnvironment | null,
   lastSafePoseRef?: { current: VehiclePose | null },
   dynamics?: VehicleDynamics
 ): void {
   const cfg = VEHICLE_CONFIG;
   const subDt = dt / cfg.substeps;
-  const env = isDriveEnvironment(ground) ? ground : null;
-  const roadNetwork = isDriveEnvironment(ground) ? null : ground;
   const start = { x: state.x, z: state.z, heading: state.heading };
 
   // Gravity along the heading for this tick. A pedal must be able to overcome the
@@ -284,8 +276,8 @@ export function stepVehicle(
     // forward = (sin h, cos h), right = (-cos h, sin h)
     const sinH = Math.sin(state.heading);
     const cosH = Math.cos(state.heading);
-    let vx = sinH * state.vLong - cosH * state.vLat;
-    let vz = cosH * state.vLong + sinH * state.vLat;
+    const vx = sinH * state.vLong - cosH * state.vLat;
+    const vz = cosH * state.vLong + sinH * state.vLat;
 
     state.x += vx * subDt;
     state.z += vz * subDt;
@@ -302,33 +294,8 @@ export function stepVehicle(
       }
     }
 
-    // Resolve static barriers and continuous roadside curb bounds
-    if (roadNetwork) {
-      const res = roadNetwork.resolveVehicleCollisions(state.x, state.z, cfg.vehicleRadius);
-      if (res.collided) {
-        state.x = res.x;
-        state.z = res.z;
-        collidedThisStep = true;
-        lastBarrierId = res.barrierId;
-
-        // Remove inward velocity component and apply time-based wall-slide damping (no launch/bounce!)
-        const vn = vx * res.normalX + vz * res.normalZ;
-        if (vn < 0) {
-          vx -= res.normalX * vn;
-          vz -= res.normalZ * vn;
-          // Time-based slide friction (k = 1.5 /s) so grazing a curb slides smoothly instead of stalling
-          const slideDamp = Math.exp(-1.5 * subDt);
-          vx *= slideDamp;
-          vz *= slideDamp;
-          // Project back to body frame
-          state.vLong = vx * sinH + vz * cosH;
-          state.vLat = -vx * cosH + vz * sinH;
-        }
-      }
-    }
-
     // A solid parked car rejects this substep, including rotation. Retain the
-    // last valid road pose so contact cannot push us through another collider.
+    // last valid pose so contact cannot push us through another collider.
     const parkedId = dynamics?.parkedHit(state);
     if (parkedId) {
       state.x = oldX;
@@ -397,38 +364,6 @@ export function stepVehicle(
       state.safeTravelTimer = safe ? state.safeTravelTimer + dt : 0;
       if (safe && state.safeTravelTimer >= 0.55) {
         lastSafePoseRef.current = { x: state.x, z: state.z, heading: state.heading };
-      }
-    }
-  } else if (roadNetwork) {
-    const surface = roadNetwork.querySurface(state.x, state.z);
-    state.roadName = surface.roadName;
-    state.nearestLandmark = surface.nearestLandmark;
-
-    if (lastSafePoseRef) {
-      const sinH = Math.sin(state.heading);
-      const cosH = Math.cos(state.heading);
-      const align = Math.abs(sinH * surface.tangentX + cosH * surface.tangentZ);
-      const clearRoad =
-        surface.isOnRoad &&
-        !surface.inPullOff &&
-        surface.distanceToCenterline < surface.allowedHalfWidth - 0.85 &&
-        state.vLong > 1.8 &&
-        align > 0.78 &&
-        state.slipAngleDeg < 8 &&
-        state.timeSinceCollision > 0.8 &&
-        roadNetwork.hasBarrierClearance(state.x, state.z, state.heading, cfg.vehicleRadius, 6.5, 4.0);
-
-      if (clearRoad) {
-        state.safeTravelTimer += dt;
-        if (state.safeTravelTimer >= 0.55) {
-          lastSafePoseRef.current = {
-            x: state.x,
-            z: state.z,
-            heading: state.heading,
-          };
-        }
-      } else {
-        state.safeTravelTimer = 0;
       }
     }
   }

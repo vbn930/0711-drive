@@ -4,8 +4,8 @@ import extractJsonRaw from '../../data/osm/campus-extract.json';
 import sourceMetaRaw from '../../data/osm/SOURCE.json';
 import type { BuildingData, CampusMapData, Vec2 } from '../../src/types/map.ts';
 import { RoadNetwork } from '../../src/world/roadNetwork.ts';
-import { GameSimulation } from '../../src/sim/simulation.ts';
-import { Fleet, fitsRoad } from '../../src/fleet/fleet.ts';
+import { isPoseClear } from '../../src/physics/index.ts';
+import { setupFleet } from '../physics/setup.ts';
 // @ts-expect-error scripts/build-map-data.mjs is a plain Node ESM build script without .d.ts
 import * as mapBuilderRaw from '../../scripts/build-map-data.mjs';
 
@@ -213,14 +213,11 @@ describe('Campus landmarks and OSM building multipolygons (issue 8)', () => {
     expect(roads.getSpurLength()).toBeCloseTo(187.9, 0);
     expect(mapData.spur.gate.nodeId).toBe('13426687399');
 
-    const sim = new GameSimulation(
-      { x: mapData.spawn.position[0], z: mapData.spawn.position[1], heading: mapData.spawn.heading },
-      roads
-    );
-    const fleet = new Fleet(sim);
+    const { fleet, world, roads: live } = setupFleet();
     expect(fleet.parked).toHaveLength(4);
     for (const parked of fleet.parked) {
-      expect(fitsRoad(roads, parked, parked.car)).toBe(true);
+      expect(live.isOnRoad(parked.x, parked.z)).toBe(true);
+      expect(isPoseClear(world, parked, parked.car.halfLength)).toBe(true);
     }
 
     // Zero trees inside any building polygon (including large multipolygons like ETI and Informatik)

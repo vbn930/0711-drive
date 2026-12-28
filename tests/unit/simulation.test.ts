@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import campusMapRaw from '../../src/data/campus-map.json';
-import type { CampusMapData } from '../../src/types/map.ts';
-import { RoadNetwork } from '../../src/world/roadNetwork.ts';
 import { KeyboardInputManager, type ControlState } from '../../src/sim/input.ts';
 import { FIXED_DT, GameSimulation, MAX_STEPS_PER_FRAME } from '../../src/sim/simulation.ts';
 import { normalizeAngle } from '../../src/sim/vehicle.ts';
-
-const mapData = campusMapRaw as unknown as CampusMapData;
-const roadNetwork = new RoadNetwork(mapData);
+import { createFlatHeightSampler } from '../helpers/fakeWorld.ts';
+import { setup, spawn } from '../physics/setup.ts';
 
 const NEUTRAL: ControlState = {
   throttle: false,
@@ -163,52 +159,15 @@ describe('Vaihingen Drive deterministic vehicle & timing checks', () => {
     expect(spaceSim.currState.vLong).toBeLessThan(coastSim.currState.vLong - 2.0);
   });
 
-  it('Collision: Allmandring gate blocks straight-on and angled max-speed impacts without crossing or NaN', () => {
-    const gate = mapData.spur.gate;
-    // Place car 14 m east of gate facing directly into the gate at max speed (55 km/h)
-    const approachHeading = Math.atan2(-gate.normal[0], -gate.normal[1]);
-    for (const angleOffset of [0, 0.25]) {
-      const startX = gate.position[0] + gate.normal[0] * 8;
-      const startZ = gate.position[1] + gate.normal[1] * 8;
-      const sim = new GameSimulation({ x: startX, z: startZ, heading: approachHeading + angleOffset }, roadNetwork);
-      sim.currState.vLong = 55 / 3.6;
-
-      let hitGate = false;
-      for (let i = 0; i < 120; i++) {
-        sim.stepFixed({ ...NEUTRAL, throttle: true });
-        if (sim.currState.lastBarrierId === 'allmandring_gate') hitGate = true;
-        // Verify car never crosses behind the gate plane
-        const signedAlongGateNormal =
-          (sim.currState.x - gate.position[0]) * gate.normal[0] +
-          (sim.currState.z - gate.position[1]) * gate.normal[1];
-        expect(signedAlongGateNormal).toBeGreaterThanOrEqual(1.0);
-        expect(Number.isFinite(sim.currState.x)).toBe(true);
-        expect(Number.isFinite(sim.currState.z)).toBe(true);
-      }
-      expect(hitGate).toBe(true);
-
-      // Verify car can cleanly back away after colliding
-      const beforeBackX = sim.currState.x;
-      const beforeBackZ = sim.currState.z;
-      for (let i = 0; i < 90; i++) {
-        sim.stepFixed({ ...NEUTRAL, brake: true });
-      }
-      const distBacked = Math.hypot(sim.currState.x - beforeBackX, sim.currState.z - beforeBackZ);
-      expect(distBacked).toBeGreaterThan(2.0);
-    }
-  });
-
   it('Reset & Focus: R restores zeroed pose and suppresses held keys until release + fresh press', () => {
-    const sim = new GameSimulation(
-      { x: mapData.spawn.position[0], z: mapData.spawn.position[1], heading: mapData.spawn.heading },
-      roadNetwork
-    );
+    const { sim } = setup(createFlatHeightSampler(), spawn);
+    sim.lastSafePose.current = { ...spawn };
     const inputMgr = new KeyboardInputManager({
       onReset: () => sim.resetToSafePose(false),
       onTogglePause: () => sim.pause(),
     });
 
-    // Hold steering + throttle, then press R with no lastSafePose
+    // Hold steering + throttle, then press R with the spawn as the saved pose
     inputMgr.handleKeyDown(makeKeyEvent('KeyW'));
     inputMgr.handleKeyDown(makeKeyEvent('KeyA'));
     for (let i = 0; i < 20; i++) sim.stepFixed(inputMgr.getControlState());
@@ -218,7 +177,7 @@ describe('Vaihingen Drive deterministic vehicle & timing checks', () => {
     expect(sim.currState.speedKmh).toBe(0);
     expect(sim.currState.slipAngleDeg).toBe(0);
     expect(sim.currState.steerAngle).toBe(0);
-    expect(sim.currState.x).toBeCloseTo(mapData.spawn.position[0], 2);
+    expect(sim.currState.x).toBeCloseTo(spawn.x, 2);
     expect(sim.cameraSnapRequested).toBe(true);
 
     // Repeat KeyW without releasing must remain suppressed
@@ -278,62 +237,26 @@ describe('Vaihingen Drive deterministic vehicle & timing checks', () => {
     expect(stallSim.accumulator).toBeLessThan(FIXED_DT);
   });
 
-  it('Curb friction (Issue 1): grazing a curb slides smoothly and pulls away cleanly under W + steer', () => {
-    // Use a straight segment of Pfaffenwaldring (loop edge 12) to test 2 deg and 10 deg curb contact
-    const edge = roadNetwork.edges.find((e) => e.kind === 'loop' && e.length > 40)!;
-    const roadHeading = Math.atan2(edge.tx, edge.tz);
-    // Right normal of edge = (-tz, tx); place car just touching the right curb
-    const rightX = -edge.tz;
-    const rightZ = edge.tx;
-    const curbDist = edge.halfWidth + 1.35 - 1.02;
-
-    // 1. 2-degree graze at 48 km/h for 0.2 s: should stay > 30 km/h (before fix: dropped to 0.6 km/h)
-    const grazeX = edge.ax + edge.tx * 5 + rightX * (curbDist - 0.05);
-    const grazeZ = edge.az + edge.tz * 5 + rightZ * (curbDist - 0.05);
-    const sim2 = new GameSimulation({ x: grazeX, z: grazeZ, heading: roadHeading - (2 * Math.PI) / 180 }, roadNetwork);
-    sim2.currState.vLong = 48 / 3.6;
-    for (let i = 0; i < 12; i++) {
-      sim2.stepFixed({ ...NEUTRAL, throttle: true });
-    }
-    const speedAfter2Deg = sim2.currState.speedKmh;
-
-    // 2. 10-degree contact for 1.0 s, then W + steer left to pull away -> exceeds 10 km/h within 1.5 s
-    const sim10 = new GameSimulation({ x: grazeX, z: grazeZ, heading: roadHeading - (10 * Math.PI) / 180 }, roadNetwork);
-    sim10.currState.vLong = 30 / 3.6;
-    for (let i = 0; i < 60; i++) {
-      sim10.stepFixed({ ...NEUTRAL, throttle: true });
-    }
-    for (let i = 0; i < 90; i++) {
-      sim10.stepFixed({ ...NEUTRAL, throttle: true, steerLeft: true });
-    }
-    const speedAfterEscape = sim10.currState.speedKmh;
-
-    console.info(`Issue 1 probe (AFTER): 2deg@0.2s=${speedAfter2Deg.toFixed(2)} km/h, 10deg escape@1.5s=${speedAfterEscape.toFixed(2)} km/h`);
-    expect(speedAfter2Deg).toBeGreaterThan(30);
-    expect(speedAfterEscape).toBeGreaterThan(15);
-  });
-
   it('Pull-off end normal (Issue 3): driving straight from outer pull-off bay has no lateral teleport jump', () => {
-    const sp = mapData.spawn;
-    const sinH = Math.sin(sp.heading);
-    const cosH = Math.cos(sp.heading);
+    const sinH = Math.sin(spawn.heading);
+    const cosH = Math.cos(spawn.heading);
     // Outer bay position (same as ember coupe: 1.6 m forward, 2.65 m right of spawn)
-    const startX = sp.position[0] + sinH * 1.6 - cosH * 2.65;
-    const startZ = sp.position[1] + cosH * 1.6 + sinH * 2.65;
-    const sim = new GameSimulation({ x: startX, z: startZ, heading: sp.heading }, roadNetwork);
-    const wOnly: ControlState = { ...NEUTRAL, throttle: true };
+    const start = {
+      x: spawn.x + sinH * 1.6 - cosH * 2.65,
+      z: spawn.z + cosH * 1.6 + sinH * 2.65,
+      heading: spawn.heading,
+    };
+    const { sim } = setup(createFlatHeightSampler(), start);
 
     let maxLatStep = 0;
     for (let i = 0; i < 180; i++) {
       const px = sim.currState.x;
       const pz = sim.currState.z;
-      sim.stepFixed(wOnly);
-      const dx = sim.currState.x - px;
-      const dz = sim.currState.z - pz;
-      const lat = Math.abs(-dx * cosH + dz * sinH);
+      sim.stepFixed({ ...NEUTRAL, throttle: true });
+      const lat = Math.abs(-(sim.currState.x - px) * cosH + (sim.currState.z - pz) * sinH);
       if (lat > maxLatStep) maxLatStep = lat;
+      expect(sim.currState.colliding).toBe(false);
     }
-    console.info(`Issue 3 probe: maxSingleTickLateralJump=${maxLatStep.toFixed(3)} m`);
     expect(maxLatStep).toBeLessThan(0.35);
   });
 

@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Pose2D } from '../../src/contracts/drive.ts';
-import { FIXED_DT, type GameSimulation } from '../../src/sim/simulation.ts';
-import { normalizeAngle, type VehiclePose, type VehicleState } from '../../src/sim/vehicle.ts';
-import type { ControlState } from '../../src/sim/input.ts';
+import { BODY_DISC_RADIUS, type Pose2D } from '../../src/contracts/drive.ts';
+import { FIXED_DT } from '../../src/sim/simulation.ts';
+import { normalizeAngle } from '../../src/sim/vehicle.ts';
 import { isPoseClear } from '../../src/physics/index.ts';
-import type { RoadEdge } from '../../src/world/roadNetwork.ts';
+import { course, cleanTick, pursue } from './driving.ts';
 import { createGame, parsed, spawn, THROTTLE, worldMap } from './realWorld.ts';
 
 const PWR45 = 'DEBW_5221000Qycz';
@@ -16,68 +15,6 @@ function inRing(ring: number[], x: number, z: number): boolean {
         x < ring[i] + ((ring[j] - ring[i]) * (z - ring[i + 1])) / (ring[j + 1] - ring[i + 1])) inside = !inside;
   }
   return inside;
-}
-
-/** Stations along one road polyline of the world-frame network. */
-function course(network: ReturnType<typeof createGame>['roads']['network'], kind: RoadEdge['kind']) {
-  const edges = network.edges.filter((e) => e.kind === kind);
-  const length = edges.reduce((sum, e) => sum + e.length, 0);
-  function project({ x, z }: VehiclePose) {
-    let station = 0;
-    let offset = Infinity;
-    let start = 0;
-    for (const e of edges) {
-      const dx = x - e.ax;
-      const dz = z - e.az;
-      const t = Math.max(0, Math.min(e.length, dx * e.tx + dz * e.tz));
-      const distance = Math.hypot(dx - t * e.tx, dz - t * e.tz);
-      if (distance < offset) {
-        offset = distance;
-        station = start + t;
-      }
-      start += e.length;
-    }
-    return { station, offset };
-  }
-  function at(station: number): VehiclePose {
-    let t = kind === 'loop' ? ((station % length) + length) % length : Math.max(0, station);
-    for (const e of edges) {
-      if (t <= e.length || e === edges[edges.length - 1]) {
-        t = Math.min(t, e.length);
-        return { x: e.ax + t * e.tx, z: e.az + t * e.tz, heading: Math.atan2(e.tx, e.tz) };
-      }
-      t -= e.length;
-    }
-    throw new Error(`Missing ${kind} road edges`);
-  }
-  return { length, project, at };
-}
-
-function pursue(car: VehicleState, target: VehiclePose, speed: number): ControlState {
-  const error = normalizeAngle(Math.atan2(target.x - car.x, target.z - car.z) - car.heading);
-  return {
-    throttle: car.vLong < speed,
-    brake: car.vLong > speed + 0.2,
-    steerLeft: error > 0.006,
-    steerRight: error < -0.006,
-    handbrake: false,
-  };
-}
-
-/** One tick that fails the test on any contact, invalid state or jump in height. */
-function cleanTick(sim: GameSimulation, input: ControlState, where: string) {
-  const y = sim.currState.y;
-  sim.stepFixed(input);
-  const car = sim.currState;
-  if (car.colliding) {
-    throw new Error(`${where}: contact ${car.lastBarrierId} at x=${car.x.toFixed(2)} z=${car.z.toFixed(2)}`);
-  }
-  if (![car.x, car.z, car.y, car.heading, car.vLong].every(Number.isFinite)) {
-    throw new Error(`${where}: non-finite state ${JSON.stringify(car)}`);
-  }
-  const dy = Math.abs(car.y - y);
-  if (dy > 0.2) throw new Error(`${where}: y jumped ${dy.toFixed(2)} m at x=${car.x} z=${car.z}`);
-  return dy;
 }
 
 describe('I1: the loop and the spur drive cleanly on real terrain and colliders', () => {
@@ -98,31 +35,42 @@ describe('I1: the loop and the spur drive cleanly on real terrain and colliders'
     let ticks = 0;
     let peakDy = 0;
     let lastProgress = 0;
+    let travelled = 0;
+    const laneLimit = meta.mainRoadHalfWidth - BODY_DISC_RADIUS;
 
     while (progress < loop.length && ticks < 360 / FIXED_DT) {
       const ahead = loop.at(station + direction * 14);
       const behind = loop.at(station - direction * 4);
       const sharp = Math.abs(normalizeAngle(ahead.heading - behind.heading)) > 0.8;
       const target = loop.at(station + direction * (sharp ? 4 : 7));
+      const { x: px, z: pz } = sim.currState;
       peakDy = Math.max(peakDy, cleanTick(sim, pursue(sim.currState, target, sharp ? 4 : 10), `lap ${direction}`));
       ticks++;
+      travelled += Math.hypot(sim.currState.x - px, sim.currState.z - pz);
 
       const next = loop.project(sim.currState);
       const delta = direction * (next.station - station);
       progress += delta - Math.round(delta / loop.length) * loop.length;
       station = next.station;
-      if (progress > 15 && next.offset > 3) throw new Error(`left the road at ${progress.toFixed(1)} m`);
+      const merging = progress < 15 && roads.network.querySurface(sim.currState.x, sim.currState.z).inPullOff;
+      if (!merging && (next.offset > laneLimit || !roads.isOnRoad(sim.currState.x, sim.currState.z))) {
+        throw new Error(`left the road at ${progress.toFixed(1)} m, offset ${next.offset.toFixed(2)} m`);
+      }
       if (ticks % 120 === 0) {
         if (progress - lastProgress < 2) throw new Error(`stuck at ${progress.toFixed(1)} m`);
         lastProgress = progress;
       }
       if (pending.length) {
         const [x, z] = pending[0].position;
-        if (Math.hypot(sim.currState.x - x, sim.currState.z - z) <= 4) pending.shift();
+        if (Math.hypot(sim.currState.x - x, sim.currState.z - z) <= laneLimit) pending.shift();
       }
     }
     expect(progress).toBeGreaterThanOrEqual(loop.length);
     expect(pending.map((p) => p.name)).toEqual([]);
+    const [ax, az] = worldMap.spawn.roadAnchor;
+    expect(Math.abs(travelled - loop.length)).toBeLessThan(loop.length * 0.01);
+    expect(Math.hypot(sim.currState.x - ax, sim.currState.z - az)).toBeLessThan(1);
+    expect(Math.abs(normalizeAngle(sim.currState.heading - heading))).toBeLessThan(0.1);
     console.info(`Real lap ${direction}: ${sim.simTime.toFixed(1)} s, peak |dy| ${peakDy.toFixed(3)} m/tick`);
   }, 30_000);
 
@@ -207,5 +155,24 @@ describe('I4: Pfaffenwaldring 45', () => {
       }
     }
     expect(hits).toContain(`building:${PWR45}`);
+  });
+});
+
+describe('Static clearance on real colliders (was the v0.1 map-continuity collision checks)', () => {
+  it('leaves the whole loop, the turning apron and the merge from the pull-off unobstructed', () => {
+    const { world, roads } = createGame();
+    const loop = course(roads.network, 'loop');
+    for (let s = 0; s < loop.length; s += 3) {
+      const p = loop.at(s);
+      expect(world.isClear(p.x, p.z, BODY_DISC_RADIUS), `loop station ${s}`).toBe(true);
+    }
+    const [cx, cz] = worldMap.spur.turningApron.center;
+    expect(world.isClear(cx, cz, BODY_DISC_RADIUS)).toBe(true);
+    const [ax, az] = worldMap.spawn.roadAnchor;
+    for (let t = 0; t <= 1; t += 0.2) {
+      const x = spawn.x + (ax - spawn.x) * t;
+      const z = spawn.z + (az - spawn.z) * t;
+      expect(world.isClear(x, z, BODY_DISC_RADIUS), `merge ${t}`).toBe(true);
+    }
   });
 });

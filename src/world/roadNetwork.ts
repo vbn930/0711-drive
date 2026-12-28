@@ -11,7 +11,6 @@ interface TaperedParkingBay {
   halfWidth: number;
 }
 
-const BAY_EXTRA_WIDTH = 0.52;
 const BAY_SURFACE_EXTRA = 0.75;
 const BAY_FLAT_HALF = 3.0;
 const BAY_TAPER = 6.0;
@@ -29,24 +28,9 @@ export interface RoadEdge {
   kind: 'loop' | 'spur';
 }
 
-export interface BarrierCollider {
-  id: string;
-  label: string;
-  cx: number;
-  cz: number;
-  nx: number;
-  nz: number;
-  tx: number;
-  tz: number;
-  halfWidth: number;
-  halfThickness: number;
-  kind: 'gate' | 'boundary';
-}
-
 export interface SurfaceQuery {
   distanceToCenterline: number;
   allowedHalfWidth: number;
-  curbLimit: number;
   roadName: string;
   nearestX: number;
   nearestZ: number;
@@ -58,77 +42,9 @@ export interface SurfaceQuery {
   nearestLandmark: { name: string; address: string; distance: number } | null;
 }
 
-export interface CollisionResolution {
-  x: number;
-  z: number;
-  collided: boolean;
-  normalX: number;
-  normalZ: number;
-  barrierId: string | null;
-}
-
-function orientedBoxSignedDist(
-  x: number,
-  z: number,
-  cx: number,
-  cz: number,
-  sinH: number,
-  cosH: number,
-  halfLen: number,
-  halfWid: number
-): { dist: number; nx: number; nz: number } {
-  const sx = x - cx;
-  const sz = z - cz;
-  const lf = sx * sinH + sz * cosH;
-  const lr = -sx * cosH + sz * sinH;
-  const clampedF = Math.max(-halfLen, Math.min(halfLen, lf));
-  const clampedR = Math.max(-halfWid, Math.min(halfWid, lr));
-  const df = lf - clampedF;
-  const dr = lr - clampedR;
-  const outDist = Math.hypot(df, dr);
-
-  let inF = 0;
-  let inR = 0;
-  let signed: number;
-
-  if (outDist > 0) {
-    signed = outDist;
-    inF = -df / outDist;
-    inR = -dr / outDist;
-  } else {
-    // Inside box: compute exact distance and inward normal of the nearest face
-    const dFront = halfLen - lf;
-    const dBack = halfLen + lf;
-    const dRight = halfWid - lr;
-    const dLeft = halfWid + lr;
-    const minFace = Math.min(dFront, dBack, dRight, dLeft);
-    signed = -minFace;
-    if (minFace === dFront) {
-      inF = -1;
-      inR = 0;
-    } else if (minFace === dBack) {
-      inF = 1;
-      inR = 0;
-    } else if (minFace === dRight) {
-      inF = 0;
-      inR = -1;
-    } else {
-      inF = 0;
-      inR = 1;
-    }
-  }
-
-  return {
-    dist: signed,
-    nx: inF * sinH - inR * cosH,
-    nz: inF * cosH + inR * sinH,
-  };
-}
-
 export class RoadNetwork {
   readonly map: CampusMapData;
   readonly edges: RoadEdge[] = [];
-  readonly barriers: BarrierCollider[] = [];
   readonly landmarks: { name: string; address: string; x: number; z: number }[] = [];
 
   private readonly pullOffSin: number;
@@ -188,26 +104,6 @@ export class RoadNetwork {
       });
     }
 
-    // Build explicit barrier colliders (Allmandring gate + closed off-route branches)
-    for (const bc of map.branchClosures) {
-      const nLen = Math.hypot(bc.normal[0], bc.normal[1]) || 1;
-      const nx = bc.normal[0] / nLen;
-      const nz = bc.normal[1] / nLen;
-      this.barriers.push({
-        id: bc.id,
-        label: bc.label,
-        cx: bc.position[0],
-        cz: bc.position[1],
-        nx,
-        nz,
-        tx: -nz,
-        tz: nx,
-        halfWidth: bc.width * 0.5,
-        halfThickness: bc.kind === 'gate' ? 1.15 : 0.85,
-        kind: bc.kind,
-      });
-    }
-
     // Collect named landmarks for HUD proximity indicator
     for (const b of map.buildings) {
       if (b.landmarkKey && b.name) {
@@ -238,9 +134,9 @@ export class RoadNetwork {
   }
 
   /**
-   * Registers local verge parking bays on the parking side of the nearest road edge.
-   * Each bay widens the playable curb by 0.52 m over a 6 m flat section with 6 m tapers
-   * on both ends (18 m total), leaving the opposite side of the road untouched.
+   * Registers verge parking bays on the parking side of the nearest road edge.
+   * Each bay widens the road surface by 0.75 m over a 6 m flat section with 6 m
+   * tapers on both ends (18 m total), leaving the opposite side untouched.
    */
   setParkingBays(poses: readonly { x: number; z: number }[]): void {
     this.parkingBays = [];
@@ -344,8 +240,6 @@ export class RoadNetwork {
       }
     }
 
-    const curbMargin = 1.35;
-    let bayCurbExtra = 0;
     let baySurfaceSigned = Infinity;
     for (const bay of this.parkingBays) {
       const dx = x - bay.cx;
@@ -354,7 +248,6 @@ export class RoadNetwork {
       const out = dx * bay.ox + dz * bay.oz;
       if (out > 0 && along < BAY_FLAT_HALF + BAY_TAPER) {
         const t = 1 - Math.max(0, along - BAY_FLAT_HALF) / BAY_TAPER;
-        bayCurbExtra = Math.max(bayCurbExtra, BAY_EXTRA_WIDTH * t);
         baySurfaceSigned = Math.min(baySurfaceSigned, out - (bay.halfWidth + BAY_SURFACE_EXTRA * t));
       }
     }
@@ -376,7 +269,6 @@ export class RoadNetwork {
     return {
       distanceToCenterline: distToCenter,
       allowedHalfWidth,
-      curbLimit: allowedHalfWidth + curbMargin + bayCurbExtra,
       roadName,
       nearestX,
       nearestZ,
@@ -387,238 +279,6 @@ export class RoadNetwork {
       inTurningApron,
       nearestLandmark,
     };
-  }
-
-  /**
-   * Computes exact signed distance outside the playable footprint (asphalt + 1.35 m curb/verge).
-   * Negative or zero means inside playable footprint; positive means penetrating the outer roadside curb/barrier.
-   */
-  private playableFootprintSignedDist(x: number, z: number): { dist: number; nx: number; nz: number } {
-    const curbMargin = 1.35;
-    let bestDist = Infinity;
-    let bestNx = 0;
-    let bestNz = 0;
-
-    // 1. All road edges
-    for (let i = 0; i < this.edges.length; i++) {
-      const e = this.edges[i];
-      const vx = x - e.ax;
-      const vz = z - e.az;
-      const proj = Math.max(0, Math.min(e.length, vx * e.tx + vz * e.tz));
-      const px = e.ax + e.tx * proj;
-      const pz = e.az + e.tz * proj;
-      const dx = x - px;
-      const dz = z - pz;
-      const d = Math.hypot(dx, dz);
-      const signed = d - (e.halfWidth + curbMargin);
-      if (signed < bestDist) {
-        bestDist = signed;
-        if (d > 1e-6) {
-          // Normal points INWARD toward the road centerline
-          bestNx = -dx / d;
-          bestNz = -dz / d;
-        } else {
-          bestNx = 0;
-          bestNz = 0;
-        }
-      }
-    }
-
-    // 2. Spawn pull-off bay (with exact inward normal both outside AND inside box)
-    const pullBox = orientedBoxSignedDist(
-      x,
-      z,
-      this.map.spawn.position[0],
-      this.map.spawn.position[1],
-      this.pullOffSin,
-      this.pullOffCos,
-      this.map.spawn.pullOffLength * 0.5 + 1.2,
-      this.map.spawn.pullOffWidth * 0.5 + curbMargin
-    );
-    if (pullBox.dist < bestDist) {
-      bestDist = pullBox.dist;
-      bestNx = pullBox.nx;
-      bestNz = pullBox.nz;
-    }
-
-    // 3. Allmandring turning apron circle
-    const apron = this.map.spur.turningApron;
-    const adx = x - apron.center[0];
-    const adz = z - apron.center[1];
-    const ad = Math.hypot(adx, adz);
-    const apronSigned = ad - (apron.radius + curbMargin);
-    if (apronSigned < bestDist) {
-      bestDist = apronSigned;
-      if (ad > 1e-6) {
-        bestNx = -adx / ad;
-        bestNz = -adz / ad;
-      }
-    }
-
-    // 4. Local verge parking bays (flat + linear taper, parking side only)
-    const slope = BAY_EXTRA_WIDTH / BAY_TAPER;
-    const invSlopeLen = 1 / Math.hypot(1, slope);
-    for (const bay of this.parkingBays) {
-      const dx = x - bay.cx;
-      const dz = z - bay.cz;
-      const s = dx * bay.tx + dz * bay.tz;
-      const r = dx * bay.ox + dz * bay.oz;
-      if (r <= 0 || Math.abs(s) > BAY_FLAT_HALF + BAY_TAPER + 1.0) continue;
-      const outer = bay.halfWidth + curbMargin + BAY_EXTRA_WIDTH;
-      const dFlat = r - outer;
-      const dPos = (r - outer + slope * (s - BAY_FLAT_HALF)) * invSlopeLen;
-      const dNeg = (r - outer + slope * (-s - BAY_FLAT_HALF)) * invSlopeLen;
-      let baySigned = dFlat;
-      let bNx = -bay.ox;
-      let bNz = -bay.oz;
-      if (dPos >= baySigned && dPos >= dNeg) {
-        baySigned = dPos;
-        bNx = (-slope * bay.tx - bay.ox) * invSlopeLen;
-        bNz = (-slope * bay.tz - bay.oz) * invSlopeLen;
-      } else if (dNeg > baySigned) {
-        baySigned = dNeg;
-        bNx = (slope * bay.tx - bay.ox) * invSlopeLen;
-        bNz = (slope * bay.tz - bay.oz) * invSlopeLen;
-      }
-      if (baySigned < bestDist) {
-        bestDist = baySigned;
-        bestNx = bNx;
-        bestNz = bNz;
-      }
-    }
-
-    return { dist: bestDist, nx: bestNx, nz: bestNz };
-  }
-
-  /**
-   * Resolves vehicle bounding radius against explicit gate/branch barriers AND the continuous roadside curb boundary.
-   * Guarantees the vehicle cannot tunnel past the Allmandring gate or escape the playable footprint.
-   */
-  resolveVehicleCollisions(x: number, z: number, vehicleRadius: number): CollisionResolution {
-    let rx = x;
-    let rz = z;
-    let collided = false;
-    let outNx = 0;
-    let outNz = 0;
-    let barrierId: string | null = null;
-
-    // 1. Explicit gate & branch barriers (e.g., Allmandring motor_vehicle=no gate)
-    for (const b of this.barriers) {
-      const dx = rx - b.cx;
-      const dz = rz - b.cz;
-      const alongT = dx * b.tx + dz * b.tz;
-      const alongN = dx * b.nx + dz * b.nz;
-
-      if (Math.abs(alongT) <= b.halfWidth + vehicleRadius) {
-        // For the Allmandring gate, enforce a strict one-sided half-space wall so the car can never cross behind the gate
-        if (b.kind === 'gate') {
-          const minAllowedN = b.halfThickness + vehicleRadius;
-          if (alongN < minAllowedN) {
-            const push = minAllowedN - alongN;
-            rx += b.nx * push;
-            rz += b.nz * push;
-            collided = true;
-            outNx = b.nx;
-            outNz = b.nz;
-            barrierId = b.id;
-          }
-        } else {
-          // OBB resolution for closed branch boundaries
-          const clampedT = Math.max(-b.halfWidth, Math.min(b.halfWidth, alongT));
-          const clampedN = Math.max(-b.halfThickness, Math.min(b.halfThickness, alongN));
-          const diffT = alongT - clampedT;
-          const diffN = alongN - clampedN;
-          const dist = Math.hypot(diffT, diffN);
-          if (dist < vehicleRadius) {
-            const push = vehicleRadius - dist;
-            let pNx = b.nx;
-            let pNz = b.nz;
-            if (dist > 1e-5) {
-              pNx = (diffT * b.tx + diffN * b.nx) / dist;
-              pNz = (diffT * b.tz + diffN * b.nz) / dist;
-            }
-            rx += pNx * push;
-            rz += pNz * push;
-            collided = true;
-            outNx = pNx;
-            outNz = pNz;
-            barrierId = b.id;
-          }
-        }
-      }
-    }
-
-    // 2. Continuous roadside curb / hedge / boundary containment
-    const bound = this.playableFootprintSignedDist(rx, rz);
-    const penetration = bound.dist + vehicleRadius;
-    if (penetration > 0) {
-      rx += bound.nx * penetration;
-      rz += bound.nz * penetration;
-      collided = true;
-      outNx = bound.nx;
-      outNz = bound.nz;
-      if (!barrierId) barrierId = 'roadside_curb';
-    }
-
-    return {
-      x: rx,
-      z: rz,
-      collided,
-      normalX: outNx,
-      normalZ: outNz,
-      barrierId,
-    };
-  }
-
-  /**
-   * Returns true if the given pose has safe usable clearance from all static barriers
-   * (especially the Allmandring gate), so resetting here won't immediately re-collide on throttle.
-   */
-  hasBarrierClearance(
-    x: number,
-    z: number,
-    heading: number,
-    vehicleRadius: number,
-    minForwardClearance = 6.5,
-    minRadialClearance = 4.0
-  ): boolean {
-    const fx = Math.sin(heading);
-    const fz = Math.cos(heading);
-
-    for (const b of this.barriers) {
-      const dx = x - b.cx;
-      const dz = z - b.cz;
-      const alongT = dx * b.tx + dz * b.tz;
-      const alongN = dx * b.nx + dz * b.nz;
-      const faceGap = alongN - b.halfThickness - vehicleRadius;
-
-      if (Math.abs(alongT) <= b.halfWidth + vehicleRadius + 3.0) {
-        if (b.kind === 'gate') {
-          if (faceGap < minRadialClearance) return false;
-          // If facing toward the gate, require extra usable forward re-acceleration room
-          const facingTowardGate = -(fx * b.nx + fz * b.nz);
-          if (facingTowardGate > 0.1 && faceGap < minForwardClearance) return false;
-        } else {
-          const absFaceGap = Math.abs(alongN) - b.halfThickness - vehicleRadius;
-          if (absFaceGap < minRadialClearance) return false;
-        }
-      }
-
-      // Also sample forward lookahead points along heading to ensure forward path is clear of barriers
-      for (const d of [2.0, 4.0, minForwardClearance]) {
-        const sx = x + fx * d;
-        const sz = z + fz * d;
-        const sdx = sx - b.cx;
-        const sdz = sz - b.cz;
-        const sT = sdx * b.tx + sdz * b.tz;
-        const sN = sdx * b.nx + sdz * b.nz;
-        if (Math.abs(sT) <= b.halfWidth + vehicleRadius) {
-          if (b.kind === 'gate' && sN < b.halfThickness + vehicleRadius) return false;
-          if (b.kind !== 'gate' && Math.abs(sN) < b.halfThickness + vehicleRadius) return false;
-        }
-      }
-    }
-    return true;
   }
 
   /**

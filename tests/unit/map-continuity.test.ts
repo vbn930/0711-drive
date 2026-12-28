@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import campusMapRaw from '../../src/data/campus-map.json';
 import type { CampusMapData } from '../../src/types/map.ts';
 import { RoadNetwork } from '../../src/world/roadNetwork.ts';
-import { createDashedCenterlineGeometry } from '../../src/render/worldBuilder.ts';
+import { createRoadLayer } from '../../src/layers/roadLayer.ts';
+import { createFlatHeightSampler } from '../helpers/fakeWorld.ts';
 
 const mapData = campusMapRaw as unknown as CampusMapData;
 const roadNetwork = new RoadNetwork(mapData);
@@ -20,7 +21,7 @@ describe('Campus Vaihingen map topology & route continuity', () => {
     expect(Math.hypot(first[0] - last[0], first[1] - last[1])).toBeLessThan(0.01);
   });
 
-  it('every point along the loop in both directions is unobstructed and on road', () => {
+  it('every point along the loop is on road', () => {
     const pts = roadNetwork.getLoopPolyline();
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1];
@@ -33,35 +34,24 @@ describe('Campus Vaihingen map topology & route continuity', () => {
         const z = a[1] + (b[1] - a[1]) * t;
         const surf = roadNetwork.querySurface(x, z);
         expect(surf.isOnRoad).toBe(true);
-        const col = roadNetwork.resolveVehicleCollisions(x, z, 1.02);
-        expect(col.collided).toBe(false);
       }
     }
   });
 
-  it('Allmandring spur is ~188 m, traversable to the turning apron, and blocked at the gate', () => {
+  it('Allmandring spur is ~188 m, with the turning apron on road before the gate', () => {
     const spurLen = roadNetwork.getSpurLength();
     expect(spurLen).toBeGreaterThan(170);
     expect(spurLen).toBeLessThan(205);
 
-    // Turning apron center is navigable and clear of gate
     const apron = mapData.spur.turningApron;
     const apronSurf = roadNetwork.querySurface(apron.center[0], apron.center[1]);
     expect(apronSurf.inTurningApron).toBe(true);
+    expect(apronSurf.isOnRoad).toBe(true);
     expect(apronSurf.roadName).toBe('Allmandring');
-    expect(roadNetwork.resolveVehicleCollisions(apron.center[0], apron.center[1], 1.02).collided).toBe(false);
-
-    // Gate position triggers solid allmandring_gate barrier collision
-    const gate = mapData.spur.gate;
-    const gateCol = roadNetwork.resolveVehicleCollisions(gate.position[0], gate.position[1], 1.02);
-    expect(gateCol.collided).toBe(true);
-    expect(gateCol.barrierId).toBe('allmandring_gate');
   });
 
-  it('spawn pull-off is clear of collisions and merges smoothly onto Universitätsstraße', () => {
+  it('spawn pull-off belongs to Universitätsstraße and merges onto it', () => {
     const sp = mapData.spawn;
-    const col = roadNetwork.resolveVehicleCollisions(sp.position[0], sp.position[1], 1.02);
-    expect(col.collided).toBe(false);
     const surf = roadNetwork.querySurface(sp.position[0], sp.position[1]);
     expect(surf.roadName).toBe('Universitätsstraße');
     expect(surf.inPullOff).toBe(true);
@@ -70,7 +60,7 @@ describe('Campus Vaihingen map topology & route continuity', () => {
     for (let t = 0; t <= 1; t += 0.2) {
       const mx = sp.position[0] + (sp.roadAnchor[0] - sp.position[0]) * t;
       const mz = sp.position[1] + (sp.roadAnchor[1] - sp.position[1]) * t;
-      expect(roadNetwork.resolveVehicleCollisions(mx, mz, 1.02).collided).toBe(false);
+      expect(roadNetwork.querySurface(mx, mz).isOnRoad).toBe(true);
     }
   });
 
@@ -86,25 +76,19 @@ describe('Campus Vaihingen map topology & route continuity', () => {
     expect(mapData.subwayEntrances.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('createDashedCenterlineGeometry terminates cleanly on real campus map and float-boundary segments', () => {
-    const loopGeo = createDashedCenterlineGeometry(mapData.loop.points, 0.056);
-    const spurGeo = createDashedCenterlineGeometry(mapData.spur.points, 0.056);
-    expect(loopGeo.getAttribute('position').count).toBeGreaterThan(100);
-    expect(spurGeo.getAttribute('position').count).toBeGreaterThan(20);
-
-    // Regression case: exact floating-point boundaries near dashLen (3.2) and cycle (7.4)
-    const boundaryGeo = createDashedCenterlineGeometry(
-      [
-        [0, 0],
-        [3.1999999999999997, 0],
-        [7.3999999999999995, 0],
-        [100.59999999999999, 0],
-      ],
-      0.056
-    );
-    expect(boundaryGeo.getAttribute('position').count).toBeGreaterThan(16);
-    loopGeo.dispose();
-    spurGeo.dispose();
-    boundaryGeo.dispose();
+  it('dashed centrelines terminate on the real map and on float-boundary segments', () => {
+    const dashVertices = (points: [number, number][], closed: boolean) => {
+      const layer = createRoadLayer([{ points, halfWidth: 3.8, closed, name: 'probe' }], createFlatHeightSampler());
+      const group = layer.mount({ id: 'c_all', originX: -5000, originZ: -5000, size: 10000, stride: 1 })!;
+      const markings = group.getObjectByName('road-markings:c_all') as import('three').Mesh;
+      const count = markings.geometry.getAttribute('position').count;
+      layer.dispose();
+      return count;
+    };
+    expect(dashVertices(mapData.loop.points, true)).toBeGreaterThan(100);
+    expect(dashVertices(mapData.spur.points, false)).toBeGreaterThan(20);
+    // Exact floating-point boundaries near the dash length (3.2) and cycle (7.4).
+    const boundary: [number, number][] = [[0, 0], [3.1999999999999997, 0], [7.3999999999999995, 0], [100.59999999999999, 0]];
+    expect(dashVertices(boundary, false)).toBeGreaterThan(16);
   });
 });

@@ -117,8 +117,8 @@ function parkingBays(fleet: Fleet): THREE.Mesh {
   for (const p of fleet.parked) {
     const ground = fleet.groundAt(p);
     const transform = new THREE.Matrix4().compose(
-      // Off-road, keep the slab's top just about level with the tyres.
-      new THREE.Vector3(p.x, ground.y - (fleet.offRoad ? 0.044 : 0), p.z),
+      // Keep the slab's top just about level with the tyres.
+      new THREE.Vector3(p.x, ground.y - 0.044, p.z),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(-ground.groundPitch, p.heading, -ground.groundRoll, 'YXZ')),
       new THREE.Vector3(1, 1, 1)
     );
@@ -140,7 +140,8 @@ export function createFleetRig(fleet: Fleet): Pick<CarRig, 'root' | 'updateFromS
   root.name = 'CampusFleet';
   const rigs = new Map<CarSpec, CarRig>();
   for (const car of [fleet.active, ...fleet.parked.map(p => p.car)]) {
-    const rig = createFleetCar(car, fleet.offRoad ? 0 : undefined);
+    // The sim already rests the axle on the terrain: no extra clearance.
+    const rig = createFleetCar(car, 0);
     rigs.set(car, rig);
     root.add(rig.root);
   }
