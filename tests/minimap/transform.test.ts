@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import campusMapRaw from '../../src/data/campus-map.json';
 import type { CampusMapData, Vec2 } from '../../src/types/map.ts';
 import {
+  CAMPUS_V03_BOUNDS,
+  chooseScaleBarMeters,
+  computeBoundsTransform,
   computeMinimapTransform,
   headingToMinimapRotation,
   worldToMinimap,
@@ -25,6 +28,38 @@ describe('campus minimap transform', () => {
         expect(v).toBeLessThanOrEqual(SIZE - PAD + 1e-6);
       }
     }
+  });
+
+  it('fits the full 56-chunk v0.3 boundary inside the padded box with north-up uniform scale', () => {
+    const v03 = computeBoundsTransform(CAMPUS_V03_BOUNDS, SIZE, SIZE, PAD);
+    expect(CAMPUS_V03_BOUNDS).toEqual({ minX: -1500, maxX: 250, minZ: -1250, maxZ: 750 });
+    const corners: Vec2[] = [
+      [-1500, -1250],
+      [250, -1250],
+      [250, 750],
+      [-1500, 750],
+    ];
+    for (const [x, z] of corners) {
+      const [cx, cy] = worldToMinimap(v03, x, z);
+      expect(cx).toBeGreaterThanOrEqual(PAD - 1e-6);
+      expect(cx).toBeLessThanOrEqual(SIZE - PAD + 1e-6);
+      expect(cy).toBeGreaterThanOrEqual(PAD - 1e-6);
+      expect(cy).toBeLessThanOrEqual(SIZE - PAD + 1e-6);
+    }
+    const [nwX, nwY] = worldToMinimap(v03, -1500, -1250);
+    const [seX, seY] = worldToMinimap(v03, 250, 750);
+    expect(nwX).toBeLessThan(seX);
+    expect(nwY).toBeLessThan(seY);
+    expect((seX - nwX) / 1750).toBeCloseTo(v03.scale);
+    expect((seY - nwY) / 2000).toBeCloseTo(v03.scale);
+  });
+
+  it('picks readable scale bars for both v0.2 and 56-chunk v0.3 phone sizes', () => {
+    // 128 CSS px phone minimap at DPR 3 = 384 px backing store
+    const v03Phone = computeBoundsTransform(CAMPUS_V03_BOUNDS, 384, 384, 33);
+    expect(chooseScaleBarMeters(v03Phone.scale, 384 * 0.34)).toBe(500);
+    // v0.2 loop at 252 px
+    expect(chooseScaleBarMeters(t.scale, 252 * 0.34)).toBe(200);
   });
 
   it('is north-up, east-right, with one scale on both axes', () => {

@@ -2,15 +2,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import campusMap from '../../src/data/campus-map.json';
 import type { CampusMapData } from '../../src/types/map.ts';
 import { toWorldMap } from '../../src/geo/coords.ts';
-import type { FastTravelDeps } from '../../src/contracts/app.ts';
+import type { DistrictId, FastTravelDeps, FastTravelId } from '../../src/contracts/app.ts';
 import {
   BANNER_MS,
   CAMPUS_DISTRICTS,
   CAMPUS_ZONES,
   createDistrictBanner,
   createDistrictTracker,
+  createEdgeNotice,
   createFastTravelMenu,
   createZoneTracker,
+  EDGE_NOTICE_COOLDOWN_MS,
+  EDGE_NOTICE_MS,
+  EDGE_NOTICE_TEXT,
+  FAST_TRAVEL_GROUPS,
   FAST_TRAVEL_POINTS,
   roadPolylinesFromMap,
   zoneContains,
@@ -23,14 +28,28 @@ const tracker = () => createDistrictTracker(CAMPUS_DISTRICTS, roads);
 /** Inside only the mensa circle / only the informatik circle / outside every zone. */
 const MENSA = [-425, -300] as const;
 const INFO = [-159, -137] as const;
-const NOWHERE = [-700, -700] as const;
+const NOWHERE = [-1600, -1600] as const;
 
 afterEach(() => vi.useRealTimers());
 
-describe('district tracker (U2)', () => {
-  it('has all seven districts and ten banner zones', () => {
-    expect(new Set(CAMPUS_DISTRICTS.map((z) => z.id)).size).toBe(7);
-    expect(new Set(CAMPUS_ZONES.map((z) => z.id)).size).toBe(10);
+describe('district tracker (U2 & U5)', () => {
+  it('has all twelve districts and eighteen banner zones', () => {
+    const expectedIds: DistrictId[] = [
+      'sbahn', 'universitaetsstrasse', 'pfaffenwaldring', 'mensa',
+      'informatik', 'allmandring', 'campuswald',
+      'nwz', 'bibliothek', 'guesthouse',
+      'fraunhofer', 'hdm', 'hlrs', 'dlr_mpa',
+      'arena2036', 'sportzentrum', 'iswa_bandtaele', 'pfaffenwald_west',
+    ];
+    expect(new Set(CAMPUS_DISTRICTS.map((z) => z.id)).size).toBe(12);
+    expect(new Set(CAMPUS_ZONES.map((z) => z.id)).size).toBe(18);
+    expect(new Set(CAMPUS_ZONES.map((z) => z.id))).toEqual(new Set(expectedIds));
+    for (const z of CAMPUS_ZONES) {
+      expect(z.title.length, z.id).toBeGreaterThan(0);
+      expect(z.subtitle.length, z.id).toBeGreaterThan(0);
+      expect(z.shapes.length, z.id).toBeGreaterThan(0);
+      expect(Number.isFinite(z.priority), z.id).toBe(true);
+    }
   });
 
   it('matches road corridors and prefers priority on overlap', () => {
@@ -81,18 +100,39 @@ describe('district tracker (U2)', () => {
     expect(events).toHaveLength(3);
   });
 
-  it('announces the landmark places', () => {
+  it('announces the v0.2 and v0.3 landmark places and resolves overlaps by priority (U5)', () => {
     const t = createZoneTracker(CAMPUS_ZONES, roads);
     expect(t.reset(-296, -116, 0)?.id).toBe('nwz');
     expect(t.reset(-285, -188, 1)?.id).toBe('bibliothek');
     expect(t.reset(9, -260, 2)?.id).toBe('guesthouse');
+    // New v0.3 zones & priority checks on overlapping polygons:
+    // HdM overlaps Allmandring south edge -> HdM wins (20 > 15).
+    expect(t.reset(-500, 200, 3)?.id).toBe('hdm');
+    // Fraunhofer overlaps Allmandring south edge -> Fraunhofer wins (20 > 15).
+    expect(t.reset(-700, 230, 4)?.id).toBe('fraunhofer');
+    // HLRS sits south of Fraunhofer at Nobelstraße 19 -> HLRS (25).
+    expect(t.reset(-820, 520, 5)?.id).toBe('hlrs');
+    // Sportzentrum / Allmandring IV south -> sportzentrum (20 > 15).
+    expect(t.reset(-1050, 380, 6)?.id).toBe('sportzentrum');
+    // Allmandring IV north (outside sportzentrum/fraunhofer/hdm) -> allmandring (15).
+    expect(t.reset(-1050, 20, 7)?.id).toBe('allmandring');
+    // DLR & MPA overrides Campuswald (20 > 5).
+    expect(t.reset(-426, -543, 8)?.id).toBe('dlr_mpa');
+    // ARENA2036 overrides Campuswald (25 > 5).
+    expect(t.reset(-150, -560, 9)?.id).toBe('arena2036');
+    // ISWA overrides Pfaffenwald West (25 > 10 > 5).
+    expect(t.reset(-1456, -890, 10)?.id).toBe('iswa_bandtaele');
+    // Pfaffenwald West overrides Campuswald (10 > 5).
+    expect(t.reset(-1200, -600, 11)?.id).toBe('pfaffenwald_west');
+    // Pfaffenwald North falls into Campuswald (5).
+    expect(t.reset(-476, -809, 12)?.id).toBe('campuswald');
   });
 
-  it('shows the banner for 3 s', () => {
+  it('shows the banner for 3 s for both v0.2 and new v0.3 zones', () => {
     vi.useFakeTimers();
     const dom = createFakeDom();
-    const t = tracker();
-    const banner = createDistrictBanner(dom.hostEl, CAMPUS_DISTRICTS, t);
+    const t = createZoneTracker(CAMPUS_ZONES, roads);
+    const banner = createDistrictBanner(dom.hostEl, CAMPUS_ZONES, t);
     t.reset(...MENSA, 0);
     const root = dom.host.children[0];
     expect(root.children[0].textContent).toBe('Mensa Vaihingen');
@@ -100,6 +140,13 @@ describe('district tracker (U2)', () => {
     expect(root.classList.contains('is-visible')).toBe(true);
     vi.advanceTimersByTime(1);
     expect(root.classList.contains('is-visible')).toBe(false);
+
+    t.reset(-667, 413, 5000);
+    expect(root.children[0].textContent).toBe('Fraunhofer-Institutszentrum');
+    expect(root.classList.contains('is-visible')).toBe(true);
+    vi.advanceTimersByTime(BANNER_MS);
+    expect(root.classList.contains('is-visible')).toBe(false);
+
     banner.dispose();
     expect(dom.host.children).toHaveLength(0);
   });
@@ -122,12 +169,15 @@ function setupMenu(over: Partial<FastTravelDeps> = {}) {
 }
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-describe('fast travel (U3)', () => {
-  it('lists the eight points with the planned seeds', () => {
-    expect(FAST_TRAVEL_POINTS.map((p) => p.id)).toEqual([
+describe('fast travel (U3 & U5)', () => {
+  it('lists all 14 points with the planned seeds inside their districts', () => {
+    const expected: FastTravelId[] = [
       'sbahn', 'nwz', 'informatik', 'mensa', 'bibliothek', 'allmandring', 'guesthouse', 'underpass',
-    ]);
+      'allmandring_west', 'fraunhofer', 'hlrs', 'dlr_mpa', 'iswa', 'pfaffenwald',
+    ];
+    expect(FAST_TRAVEL_POINTS.map((p) => p.id)).toEqual(expected);
     expect(FAST_TRAVEL_POINTS[5].seed).toEqual({ x: -600.1, z: -74.3, heading: -1.53 });
+    expect(FAST_TRAVEL_GROUPS.flatMap((g) => g.ids)).toEqual(expected);
     const t = createZoneTracker(CAMPUS_ZONES, roads);
     for (const [i, p] of FAST_TRAVEL_POINTS.entries()) {
       t.reset(p.seed.x, p.seed.z, i * 30_000);
@@ -169,21 +219,45 @@ describe('fast travel (U3)', () => {
     expect(m.deps.place).not.toHaveBeenCalled();
   });
 
-  it('is keyboard operable and shields the game from keys while open', async () => {
+  it('supports keys 1-9 for the primary nine and arrow keys / click for all 14 (U5)', async () => {
     const m = setupMenu();
     const game = vi.fn();
     m.win.addEventListener('keydown', game);
+
+    // Groups rendered with shortcuts 1-9 on first nine and none on 10-14.
+    expect(m.item('sbahn').dataset.shortcut).toBe('1');
+    expect(m.item('allmandring_west').dataset.shortcut).toBe('9');
+    expect(m.item('fraunhofer').dataset.shortcut).toBeUndefined();
+    expect(m.item('pfaffenwald').dataset.shortcut).toBeUndefined();
+
     m.key('KeyT');
     expect(m.menu.isOpen).toBe(true);
+    // Arrow through all 14 items to reach the last item ('pfaffenwald').
+    for (let i = 0; i < 13; i++) m.key('ArrowDown');
+    expect(m.doc.activeElement).toBe(m.item('pfaffenwald'));
+    // One more ArrowDown focuses Close, then wraps back to sbahn.
     m.key('ArrowDown');
-    expect(m.doc.activeElement).toBe(m.item('nwz'));
+    expect(m.doc.activeElement?.classList.contains('fast-travel-close')).toBe(true);
+    m.key('ArrowDown');
+    expect(m.doc.activeElement).toBe(m.item('sbahn'));
+
     m.key('Escape');
     expect(m.menu.isOpen).toBe(false);
     expect(game).not.toHaveBeenCalled();
+
+    // Key 9 travels to allmandring_west.
     m.key('KeyT');
-    m.key('Digit3');
+    m.key('Digit9');
     await flush();
-    expect(m.deps.place).toHaveBeenCalledOnce();
+    expect(m.deps.place).toHaveBeenCalledWith({ x: -971, z: 403, heading: 0.2 });
+
+    // Click/tap reaches items beyond 9 (e.g. pfaffenwald).
+    m.key('KeyT');
+    m.item('pfaffenwald').dispatch('pointerdown');
+    m.item('pfaffenwald').dispatch('click', { detail: 1 });
+    await flush();
+    expect(m.deps.place).toHaveBeenCalledWith({ x: -475, z: -809, heading: 3.14 });
+
     m.menu.setInputEnabled(false);
     m.key('KeyT');
     expect(m.menu.isOpen).toBe(false);
@@ -201,5 +275,46 @@ describe('fast travel (U3)', () => {
     m.item('mensa').dispatch('click', { detail: 1 });
     await flush();
     expect(m.deps.place).toHaveBeenCalledOnce();
+  });
+});
+
+describe('campus boundary edge notice (U5)', () => {
+  it('shows a non-blocking toast for 2 s on perimeter hits with a 6 s cooldown', () => {
+    vi.useFakeTimers();
+    const dom = createFakeDom();
+    const notice = createEdgeNotice(dom.hostEl);
+    const el = dom.host.children[0];
+    expect(el.textContent).toBe(EDGE_NOTICE_TEXT);
+    expect(el.attributes.role).toBe('status');
+
+    // Non-perimeter barriers do not trigger the toast.
+    expect(notice.update('building', 1000)).toBe(false);
+    expect(notice.update('gate', 1500)).toBe(false);
+    expect(notice.update(null, 1600)).toBe(false);
+    expect(notice.isVisible).toBe(false);
+
+    // First perimeter hit displays for 2 s.
+    expect(notice.update('perimeter', 2000)).toBe(true);
+    expect(notice.isVisible).toBe(true);
+    expect(el.classList.contains('is-visible')).toBe(true);
+
+    vi.advanceTimersByTime(EDGE_NOTICE_MS - 1);
+    expect(notice.isVisible).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(notice.isVisible).toBe(false);
+    expect(el.classList.contains('is-visible')).toBe(false);
+
+    // Within 6 s cooldown: suppressed.
+    expect(EDGE_NOTICE_COOLDOWN_MS).toBe(6_000);
+    expect(notice.update('perimeter', 7_999)).toBe(false);
+    expect(notice.isVisible).toBe(false);
+
+    // At 6 s cooldown boundary: shows again.
+    expect(notice.update('perimeter', 8_000)).toBe(true);
+    expect(notice.isVisible).toBe(true);
+
+    notice.dispose();
+    expect(notice.isVisible).toBe(false);
+    expect(dom.host.children).toHaveLength(0);
   });
 });
