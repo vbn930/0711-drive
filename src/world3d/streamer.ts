@@ -47,6 +47,8 @@ interface LoadedChunkRecord {
 /** A failed chunk waits 1 s before update() retries it, doubling up to 30 s. */
 export const RETRY_BASE_MS = 1_000;
 export const RETRY_MAX_MS = 30_000;
+/** Default timeout before a hung chunk request aborts and enters retry backoff. */
+export const REQUEST_TIMEOUT_MS = 25_000;
 
 interface ChunkFailure {
   message: string;
@@ -58,6 +60,7 @@ interface InFlightLoad {
   token: number;
   orthoRel: string;
   cancelled: boolean;
+  controller: AbortController;
 }
 
 export interface StreamerBudget {
@@ -77,6 +80,19 @@ export function budgetForProfile(profile: QualityProfile): StreamerBudget {
   };
 }
 
+export type LoadChunkDataFn = (
+  manifestUrl: string,
+  chunk: ChunkManifest,
+  signal?: AbortSignal,
+) => Promise<LoadedChunkPayload>;
+
+export type LoadTextureFn = (
+  url: string,
+  profile: QualityProfile,
+  maxAnisotropy: number,
+  signal?: AbortSignal,
+) => Promise<{ texture: THREE.Texture; gpuBytes: number }>;
+
 export interface ChunkStreamerOptions {
   manifestUrl: string;
   manifest: PilotManifest;
@@ -87,14 +103,13 @@ export interface ChunkStreamerOptions {
   maxAnisotropy: number;
   preloadedTerrains?: ReadonlyMap<string, Float32Array>;
   fetchImpl?: FetchLike;
-  loadChunkDataFn?: (
-    manifestUrl: string,
-    chunk: ChunkManifest,
-  ) => Promise<LoadedChunkPayload>;
-  loadTextureFn?: typeof createChunkOrthoTexture;
+  loadChunkDataFn?: LoadChunkDataFn;
+  loadTextureFn?: LoadTextureFn;
   onChunksChanged?: () => void;
   /** Clock for retry backoff, in ms. */
   now?: () => number;
+  /** Timeout per chunk load in ms before aborting (default REQUEST_TIMEOUT_MS). */
+  requestTimeoutMs?: number;
 }
 
 export class ChunkStreamer {
@@ -123,13 +138,11 @@ export class ChunkStreamer {
   private readonly maxAnisotropy: number;
   private readonly preloadedTerrains?: ReadonlyMap<string, Float32Array>;
   private readonly fetchImpl?: FetchLike;
-  private readonly loadChunkDataFn?: (
-    manifestUrl: string,
-    chunk: ChunkManifest,
-  ) => Promise<LoadedChunkPayload>;
-  private readonly loadTextureFn: typeof createChunkOrthoTexture;
+  private readonly loadChunkDataFn?: LoadChunkDataFn;
+  private readonly loadTextureFn: LoadTextureFn;
   private readonly onChunksChanged?: () => void;
   private readonly now: () => number;
+  private readonly requestTimeoutMs: number;
 
   private profile: QualityProfile;
   private disposed = false;
@@ -150,6 +163,7 @@ export class ChunkStreamer {
     this.loadTextureFn = options.loadTextureFn ?? createChunkOrthoTexture;
     this.onChunksChanged = options.onChunksChanged;
     this.now = options.now ?? (() => performance.now());
+    this.requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
 
     this.root.name = 'world-root';
     this.chunksRoot.name = 'world-chunks';
@@ -231,6 +245,7 @@ export class ChunkStreamer {
       if (entry.orthoRel !== desired) {
         entry.cancelled = true;
         this.inFlight.delete(id);
+        entry.controller.abort();
       }
     }
   }
@@ -374,6 +389,7 @@ export class ChunkStreamer {
           continue;
         }
         active.cancelled = true;
+        active.controller.abort();
       } else {
         const failure = this.failed.get(meta.id);
         if (failure && this.now() < failure.retryAt) continue;
@@ -392,16 +408,29 @@ export class ChunkStreamer {
     return base.file;
   }
 
-  private async fetchChunkPayload(meta: ChunkManifest): Promise<LoadedChunkPayload> {
+  private recordFailure(chunkId: string, reason: unknown): void {
+    const msg = reason instanceof Error ? reason.message : String(reason);
+    const attempts = (this.failed.get(chunkId)?.attempts ?? 0) + 1;
+    const delay = Math.min(RETRY_BASE_MS * 2 ** (attempts - 1), RETRY_MAX_MS);
+    this.failed.set(chunkId, { message: msg, attempts, retryAt: this.now() + delay });
+  }
+
+  private async fetchChunkPayload(
+    meta: ChunkManifest,
+    signal: AbortSignal,
+  ): Promise<LoadedChunkPayload> {
     if (this.loadChunkDataFn) {
-      return this.loadChunkDataFn(this.manifestUrl, meta);
+      return this.loadChunkDataFn(this.manifestUrl, meta, signal);
     }
+    const baseFetch = this.fetchImpl ?? fetch.bind(globalThis);
+    const signalFetch: FetchLike = (input, init) =>
+      baseFetch(input, { ...init, signal });
     const preloaded = this.preloadedTerrains?.get(meta.id);
     if (preloaded) {
       const buildings = await loadChunkBuildings(
         this.manifestUrl,
         meta,
-        this.fetchImpl,
+        signalFetch,
       );
       return {
         terrainHeights: preloaded,
@@ -409,7 +438,7 @@ export class ChunkStreamer {
         bytesLoaded: meta.buildings.bytes,
       };
     }
-    return loadChunkData(this.manifestUrl, meta, this.fetchImpl);
+    return loadChunkData(this.manifestUrl, meta, signalFetch);
   }
 
   private makeChunkContext(rec: LoadedChunkRecord): ChunkContext {
@@ -440,13 +469,43 @@ export class ChunkStreamer {
     orthoRel: string,
   ): Promise<void> {
     const loadToken = ++this.nextLoadToken;
+    const controller = new AbortController();
+    const { signal } = controller;
     const entry: InFlightLoad = {
       token: loadToken,
       orthoRel,
       cancelled: false,
+      controller,
     };
     this.inFlight.set(meta.id, entry);
     this.activeLoads++;
+
+    let timedOut = false;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    let removeAbortListener: (() => void) | undefined;
+
+    let abandoned = false;
+    let terrainTexObj: { texture: THREE.Texture; gpuBytes: number } | null = null;
+    let terrainTexDisposed = false;
+    let roofTexObj: { texture: THREE.Texture; gpuBytes: number } | null = null;
+    let roofTexDisposed = false;
+
+    const disposeResolvedTextures = () => {
+      abandoned = true;
+      if (terrainTexObj && !terrainTexDisposed) {
+        terrainTexDisposed = true;
+        terrainTexObj.texture.dispose();
+      }
+      if (roofTexObj && !roofTexDisposed) {
+        roofTexDisposed = true;
+        roofTexObj.texture.dispose();
+      }
+    };
+
+    const isSupersededOrCancelled = () =>
+      this.disposed ||
+      entry.cancelled ||
+      this.inFlight.get(meta.id)?.token !== loadToken;
 
     try {
       const orthoUrl = resolveRelativeUrl(this.manifestUrl, orthoRel);
@@ -454,27 +513,86 @@ export class ChunkStreamer {
       const roofSameAsTerrain = roofRel === orthoRel;
       const roofUrl = resolveRelativeUrl(this.manifestUrl, roofRel);
 
-      const [payloadRes, terrainTexRes, roofTexRes] = await Promise.allSettled([
-        this.fetchChunkPayload(meta),
-        this.loadTextureFn(orthoUrl, this.profile, this.maxAnisotropy),
+      const payloadP = this.fetchChunkPayload(meta, signal);
+      payloadP.catch(() => {});
+
+      const terrainTexP = this.loadTextureFn(
+        orthoUrl,
+        this.profile,
+        this.maxAnisotropy,
+        signal,
+      ).then((res) => {
+        terrainTexObj = res;
+        if (abandoned && !terrainTexDisposed) {
+          terrainTexDisposed = true;
+          res.texture.dispose();
+        }
+        return res;
+      });
+      terrainTexP.catch(() => {});
+
+      const roofTexP: Promise<{ texture: THREE.Texture; gpuBytes: number } | null> =
         roofSameAsTerrain || meta.buildings.count === 0
           ? Promise.resolve(null)
-          : this.loadTextureFn(roofUrl, this.profile, this.maxAnisotropy),
-      ]);
+          : this.loadTextureFn(
+              roofUrl,
+              this.profile,
+              this.maxAnisotropy,
+              signal,
+            ).then((res) => {
+              roofTexObj = res;
+              if (abandoned && !roofTexDisposed) {
+                roofTexDisposed = true;
+                res.texture.dispose();
+              }
+              return res;
+            });
+      roofTexP.catch(() => {});
 
-      const disposeResolvedTextures = () => {
-        if (terrainTexRes.status === 'fulfilled') {
-          terrainTexRes.value.texture.dispose();
+      const abortOrTimeout = new Promise<never>((_, reject) => {
+        const onAbort = () => {
+          disposeResolvedTextures();
+          reject(
+            timedOut
+              ? new Error(
+                  `Chunk ${meta.id} timed out after ${this.requestTimeoutMs} ms`,
+                )
+              : new Error(`Chunk ${meta.id} aborted`),
+          );
+        };
+        if (signal.aborted) {
+          onAbort();
+          return;
         }
-        if (roofTexRes.status === 'fulfilled' && roofTexRes.value !== null) {
-          roofTexRes.value.texture.dispose();
+        signal.addEventListener('abort', onAbort, { once: true });
+        removeAbortListener = () => signal.removeEventListener('abort', onAbort);
+        if (Number.isFinite(this.requestTimeoutMs) && this.requestTimeoutMs > 0) {
+          timeoutId = setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+          }, this.requestTimeoutMs);
         }
-      };
+      });
 
-      const isSupersededOrCancelled = () =>
-        this.disposed ||
-        entry.cancelled ||
-        this.inFlight.get(meta.id)?.token !== loadToken;
+      let settled: [
+        PromiseSettledResult<LoadedChunkPayload>,
+        PromiseSettledResult<{ texture: THREE.Texture; gpuBytes: number }>,
+        PromiseSettledResult<{ texture: THREE.Texture; gpuBytes: number } | null>,
+      ];
+      try {
+        settled = await Promise.race([
+          Promise.allSettled([payloadP, terrainTexP, roofTexP]),
+          abortOrTimeout,
+        ]);
+      } catch (abortErr) {
+        disposeResolvedTextures();
+        if (timedOut && !isSupersededOrCancelled()) {
+          this.recordFailure(meta.id, abortErr);
+        }
+        return;
+      }
+
+      const [payloadRes, terrainTexRes, roofTexRes] = settled;
 
       if (
         payloadRes.status === 'rejected' ||
@@ -491,15 +609,12 @@ export class ChunkStreamer {
                 : roofTexRes.status === 'rejected'
                   ? roofTexRes.reason
                   : 'unknown error';
-          const msg = reason instanceof Error ? reason.message : String(reason);
-          const attempts = (this.failed.get(meta.id)?.attempts ?? 0) + 1;
-          const delay = Math.min(RETRY_BASE_MS * 2 ** (attempts - 1), RETRY_MAX_MS);
-          this.failed.set(meta.id, { message: msg, attempts, retryAt: this.now() + delay });
+          this.recordFailure(meta.id, reason);
         }
         return;
       }
 
-      if (isSupersededOrCancelled()) {
+      if (isSupersededOrCancelled() || this.loaded.has(meta.id)) {
         disposeResolvedTextures();
         return;
       }
@@ -507,11 +622,6 @@ export class ChunkStreamer {
       const payload = payloadRes.value;
       const terrainTex = terrainTexRes.value;
       const roofTex = roofTexRes.value;
-
-      if (this.loaded.has(meta.id)) {
-        disposeResolvedTextures();
-        return;
-      }
 
       const group = new THREE.Group();
       group.name = meta.id;
@@ -521,120 +631,160 @@ export class ChunkStreamer {
         meta.worldPosition[2],
       );
 
+      let terrainGeo: THREE.BufferGeometry | null = null;
       const ownedGeometries: THREE.BufferGeometry[] = [];
       const ownedMaterials: THREE.Material[] = [];
       const buildingMeshes: THREE.Object3D[] = [];
+      const mountedLayers: ChunkLayer[] = [];
+      let addedToScene = false;
 
-      // Terrain mesh
-      const terrainGeo = buildTerrainGeometry(
-        payload.terrainHeights,
-        meta.terrain.width,
-        meta.terrain.height,
-        meta.terrain.spacing,
-        stride,
-        this.manifest.chunkSize,
-        3,
-      );
-      const terrainMat = new THREE.MeshStandardMaterial({
-        map: terrainTex.texture,
-        roughness: 0.94,
-        metalness: 0.0,
-      });
-      const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
-      terrainMesh.name = `${meta.id}_terrain`;
-      terrainMesh.receiveShadow = true;
-      group.add(terrainMesh);
-      ownedMaterials.push(terrainMat);
-
-      // Buildings (1 roof + <=6 wall draw calls)
-      const [wx, , wz] = meta.worldPosition;
-      const loopLocal: Vec3[] = this.route.loop.map((p) => [
-        p[0] - wx,
-        p[1],
-        p[2] - wz,
-      ]);
-
-      const passThroughSpecs: PassThroughSpec[] = this.route.passThrough ?? [];
-      const built = buildChunkBuildingGeometries({
-        buildings: payload.buildings.buildings,
-        roofBoundsLocal: meta.roofTexture.boundsLocal,
-        texturesManifest: this.texturesManifest,
-        passThroughSpecs,
-        loopLocal,
-        sampleTerrainLocalY: (lx, lz) =>
-          sampleTerrainHeight(
-            payload.terrainHeights,
-            meta.terrain.width,
-            meta.terrain.height,
-            meta.terrain.spacing,
-            lx,
-            lz,
-          ),
-      });
-
-      const activeRoofTexture = roofSameAsTerrain
-        ? terrainTex.texture
-        : roofTex?.texture ?? terrainTex.texture;
-
-      if (built.roofGeometry) {
-        const roofMat = new THREE.MeshStandardMaterial({
-          map: activeRoofTexture,
-          roughness: 0.88,
-          metalness: 0.04,
-          side: THREE.FrontSide,
+      try {
+        // Terrain mesh
+        terrainGeo = buildTerrainGeometry(
+          payload.terrainHeights,
+          meta.terrain.width,
+          meta.terrain.height,
+          meta.terrain.spacing,
+          stride,
+          this.manifest.chunkSize,
+          3,
+        );
+        const terrainMat = new THREE.MeshStandardMaterial({
+          map: terrainTex.texture,
+          roughness: 0.94,
+          metalness: 0.0,
         });
-        const roofMesh = new THREE.Mesh(built.roofGeometry, roofMat);
-        roofMesh.name = `${meta.id}_roofs`;
-        roofMesh.castShadow = false;
-        roofMesh.receiveShadow = true;
-        group.add(roofMesh);
-        buildingMeshes.push(roofMesh);
-        ownedGeometries.push(built.roofGeometry);
-        ownedMaterials.push(roofMat);
-      }
+        ownedMaterials.push(terrainMat);
+        const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+        terrainMesh.name = `${meta.id}_terrain`;
+        terrainMesh.receiveShadow = true;
+        group.add(terrainMesh);
 
-      for (const [texKey, wallGeo] of built.wallGeometries.entries()) {
-        const sharedMat =
-          this.facadeLib.materials.get(texKey) ??
-          this.facadeLib.materials.get('facade_tiles');
-        if (!sharedMat) {
-          wallGeo.dispose();
-          continue;
+        // Buildings (1 roof + <=6 wall draw calls)
+        const [wx, , wz] = meta.worldPosition;
+        const loopLocal: Vec3[] = this.route.loop.map((p) => [
+          p[0] - wx,
+          p[1],
+          p[2] - wz,
+        ]);
+
+        const passThroughSpecs: PassThroughSpec[] = this.route.passThrough ?? [];
+        const built = buildChunkBuildingGeometries({
+          buildings: payload.buildings.buildings,
+          roofBoundsLocal: meta.roofTexture.boundsLocal,
+          texturesManifest: this.texturesManifest,
+          passThroughSpecs,
+          loopLocal,
+          sampleTerrainLocalY: (lx, lz) =>
+            sampleTerrainHeight(
+              payload.terrainHeights,
+              meta.terrain.width,
+              meta.terrain.height,
+              meta.terrain.spacing,
+              lx,
+              lz,
+            ),
+        });
+
+        if (built.roofGeometry) ownedGeometries.push(built.roofGeometry);
+        for (const wallGeo of built.wallGeometries.values()) {
+          ownedGeometries.push(wallGeo);
         }
-        const wallMesh = new THREE.Mesh(wallGeo, sharedMat);
-        wallMesh.name = `${meta.id}_walls_${texKey}`;
-        group.add(wallMesh);
-        buildingMeshes.push(wallMesh);
-        ownedGeometries.push(wallGeo);
+
+        const activeRoofTexture = roofSameAsTerrain
+          ? terrainTex.texture
+          : roofTex?.texture ?? terrainTex.texture;
+
+        if (built.roofGeometry) {
+          const roofMat = new THREE.MeshStandardMaterial({
+            map: activeRoofTexture,
+            roughness: 0.88,
+            metalness: 0.04,
+            side: THREE.FrontSide,
+          });
+          ownedMaterials.push(roofMat);
+          const roofMesh = new THREE.Mesh(built.roofGeometry, roofMat);
+          roofMesh.name = `${meta.id}_roofs`;
+          roofMesh.castShadow = false;
+          roofMesh.receiveShadow = true;
+          group.add(roofMesh);
+          buildingMeshes.push(roofMesh);
+        }
+
+        for (const [texKey, wallGeo] of built.wallGeometries.entries()) {
+          const sharedMat =
+            this.facadeLib.materials.get(texKey) ??
+            this.facadeLib.materials.get('facade_tiles');
+          if (!sharedMat) {
+            const idx = ownedGeometries.indexOf(wallGeo);
+            if (idx >= 0) ownedGeometries.splice(idx, 1);
+            wallGeo.dispose();
+            continue;
+          }
+          const wallMesh = new THREE.Mesh(wallGeo, sharedMat);
+          wallMesh.name = `${meta.id}_walls_${texKey}`;
+          group.add(wallMesh);
+          buildingMeshes.push(wallMesh);
+        }
+
+        const rec: LoadedChunkRecord = {
+          meta,
+          group,
+          terrainHeights: payload.terrainHeights,
+          terrainMesh,
+          terrainStride: stride,
+          orthoRel,
+          terrainTexture: terrainTex.texture,
+          roofTexture: roofSameAsTerrain ? null : roofTex?.texture ?? null,
+          roofTextureShared: roofSameAsTerrain || !roofTex,
+          buildingMeshes,
+          ownedMaterials,
+          ownedGeometries,
+          gpuTextureBytes:
+            terrainTex.gpuBytes + (roofTex ? roofTex.gpuBytes : 0),
+        };
+
+        this.chunksRoot.add(group);
+        addedToScene = true;
+        this.loaded.set(meta.id, rec);
+        this.failed.delete(meta.id);
+
+        for (const layer of this.layers) {
+          this.mountLayerOnChunk(layer, rec);
+          mountedLayers.push(layer);
+        }
+
+        this.onChunksChanged?.();
+      } catch (buildErr) {
+        for (const layer of mountedLayers) {
+          const map = this.layerObjects.get(layer.id);
+          const obj = map?.get(meta.id);
+          if (obj) {
+            this.layersRoot.remove(obj);
+            map?.delete(meta.id);
+          }
+          try {
+            layer.unmount(meta.id);
+          } catch {
+            // ignore secondary cleanup failure
+          }
+        }
+        if (addedToScene) {
+          this.chunksRoot.remove(group);
+          this.loaded.delete(meta.id);
+        }
+        terrainGeo?.dispose();
+        for (const geo of ownedGeometries) geo.dispose();
+        for (const mat of ownedMaterials) mat.dispose();
+        disposeResolvedTextures();
+        if (!isSupersededOrCancelled()) {
+          this.recordFailure(meta.id, buildErr);
+        }
+        return;
       }
-
-      const rec: LoadedChunkRecord = {
-        meta,
-        group,
-        terrainHeights: payload.terrainHeights,
-        terrainMesh,
-        terrainStride: stride,
-        orthoRel,
-        terrainTexture: terrainTex.texture,
-        roofTexture: roofSameAsTerrain ? null : roofTex?.texture ?? null,
-        roofTextureShared: roofSameAsTerrain || !roofTex,
-        buildingMeshes,
-        ownedMaterials,
-        ownedGeometries,
-        gpuTextureBytes:
-          terrainTex.gpuBytes + (roofTex ? roofTex.gpuBytes : 0),
-      };
-
-      this.chunksRoot.add(group);
-      this.loaded.set(meta.id, rec);
-      this.failed.delete(meta.id);
-
-      for (const layer of this.layers) {
-        this.mountLayerOnChunk(layer, rec);
-      }
-
-      this.onChunksChanged?.();
     } finally {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+      removeAbortListener?.();
       if (this.inFlight.get(meta.id)?.token === loadToken) {
         this.inFlight.delete(meta.id);
       }
@@ -696,6 +846,7 @@ export class ChunkStreamer {
     this.failed.clear();
     for (const entry of this.inFlight.values()) {
       entry.cancelled = true;
+      entry.controller.abort();
     }
     this.inFlight.clear();
     for (const id of Array.from(this.loaded.keys())) {

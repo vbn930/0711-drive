@@ -710,3 +710,276 @@ describe('F2: fast travel keeps the ground under the car until arrival', () => {
     });
   });
 });
+
+describe('WP0 (W5-W7): mesh-build failures, request timeout/abort, and retry settle check', () => {
+  it('W5 (N1): catches mesh-build exceptions, disposes textures, backs off, and rejects ensureLoaded', async () => {
+    const facadeLib = makeFakeFacadeLib();
+    const textures: ReturnType<typeof makeTrackedTexture>[] = [];
+    const clock = { ms: 0 };
+    let calls = 0;
+    let corrupt = true;
+
+    const streamer = new ChunkStreamer({
+      manifestUrl: '/world/pilot/manifest.json',
+      manifest: { ...manifest, chunks: nwzOnly },
+      route,
+      texturesManifest,
+      facadeLib,
+      profile: 'mobile',
+      maxAnisotropy: 2,
+      now: () => clock.ms,
+      loadChunkDataFn: async (_url, chunk) => {
+        calls++;
+        const payload = loadLocalPayload(chunk.id);
+        if (corrupt) {
+          return {
+            ...payload,
+            buildings: {
+              ...payload.buildings,
+              buildings: [
+                {
+                  ...payload.buildings.buildings[0],
+                  surfaces: null as unknown as typeof payload.buildings.buildings[0]['surfaces'],
+                },
+              ],
+            },
+          };
+        }
+        return payload;
+      },
+      loadTextureFn: async () => {
+        const tracked = makeTrackedTexture();
+        textures.push(tracked);
+        return { texture: tracked.texture, gpuBytes: 64 };
+      },
+    });
+
+    // ensureLoaded rejects cleanly instead of hanging or throwing an unhandled error.
+    await expect(
+      Promise.race([
+        streamer.ensureLoaded(NWZ.x, NWZ.z),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('W5 ensureLoaded hung')), 300)),
+      ]),
+    ).rejects.toThrow(/c_2030_21596:/);
+
+    expect(streamer.loadedCount).toBe(0);
+    expect(streamer.failedCount).toBe(1);
+    expect(calls).toBe(1);
+    expect(textures.length).toBe(2);
+    expect(textures.every((t) => t.getDisposedCount() === 1)).toBe(true);
+
+    // Repeated update() frames before backoff must not cause a request storm.
+    for (clock.ms = 16; clock.ms < RETRY_BASE_MS; clock.ms += 16) {
+      streamer.update(NWZ.x, NWZ.z);
+      await streamer.waitForIdle();
+    }
+    expect(calls).toBe(1);
+
+    // Once healthy and past backoff, update() retries and mounts normally.
+    corrupt = false;
+    clock.ms = RETRY_BASE_MS;
+    streamer.update(NWZ.x, NWZ.z);
+    await streamer.waitForIdle();
+    expect(calls).toBe(2);
+    expect(streamer.loadedCount).toBe(1);
+    expect(streamer.failedCount).toBe(0);
+
+    streamer.disposeAll();
+    facadeLib.dispose();
+  });
+
+  it('W6 (N2): aborts hung chunk requests after timeout, disposes late textures, and recovers', async () => {
+    const facadeLib = makeFakeFacadeLib();
+    const signals: Array<AbortSignal | undefined> = [];
+    const earlyTex = makeTrackedTexture();
+    const lateRoofTex = makeTrackedTexture();
+    const healthyTexA = makeTrackedTexture();
+    const healthyTexB = makeTrackedTexture();
+    const lateRoofDef = createDeferred<{ texture: THREE.Texture; gpuBytes: number }>();
+
+    let attempt = 0;
+    let texCalls = 0;
+
+    const streamer = new ChunkStreamer({
+      manifestUrl: '/world/pilot/manifest.json',
+      manifest: { ...manifest, chunks: nwzOnly },
+      route,
+      texturesManifest,
+      facadeLib,
+      profile: 'mobile',
+      maxAnisotropy: 2,
+      requestTimeoutMs: 40,
+      loadChunkDataFn: async (_url, chunk, signal) => {
+        attempt++;
+        signals.push(signal);
+        if (attempt === 1) {
+          // Simulates a hung request that ignores AbortSignal.
+          return new Promise<LoadedChunkPayload>(() => {});
+        }
+        return loadLocalPayload(chunk.id);
+      },
+      loadTextureFn: async (_url, _profile, _aniso, signal) => {
+        texCalls++;
+        signals.push(signal);
+        if (texCalls === 1) return { texture: earlyTex.texture, gpuBytes: 64 };
+        if (texCalls === 2) return lateRoofDef.promise;
+        const picked = texCalls === 3 ? healthyTexA : healthyTexB;
+        return { texture: picked.texture, gpuBytes: 64 };
+      },
+    });
+
+    await expect(
+      Promise.race([
+        streamer.ensureLoaded(NWZ.x, NWZ.z),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('W6 hung without timeout')), 300)),
+      ]),
+    ).rejects.toThrow(/timed out/i);
+
+    expect(signals[0]?.aborted).toBe(true);
+    expect(streamer.failedCount).toBe(1);
+    expect(streamer.loadedCount).toBe(0);
+    expect(earlyTex.getDisposedCount()).toBe(1);
+
+    // A roof texture resolving after timeout must still be disposed immediately.
+    lateRoofDef.resolve({ texture: lateRoofTex.texture, gpuBytes: 64 });
+    await new Promise<void>((r) => setTimeout(r, 10));
+    expect(lateRoofTex.getDisposedCount()).toBe(1);
+
+    // Next healthy travel clears the failure and loads the chunk.
+    await streamer.ensureLoaded(NWZ.x, NWZ.z);
+    expect(streamer.loadedCount).toBe(1);
+    expect(streamer.failedCount).toBe(0);
+    expect(healthyTexA.getDisposedCount()).toBe(0);
+    expect(healthyTexB.getDisposedCount()).toBe(0);
+
+    streamer.disposeAll();
+    facadeLib.dispose();
+  });
+
+  it('W6 (N2): aborted or superseded chunk does not count as a failure and disposes late textures', async () => {
+    const facadeLib = makeFakeFacadeLib();
+    const firstSignals: Array<AbortSignal | undefined> = [];
+    const lateOrtho1250 = createDeferred<{ texture: THREE.Texture; gpuBytes: number }>();
+    const tracked1250 = makeTrackedTexture();
+    const tracked512 = makeTrackedTexture();
+    const trackedRoof1 = makeTrackedTexture();
+    const trackedRoof2 = makeTrackedTexture();
+
+    let dataCalls = 0;
+    let roofCalls = 0;
+
+    const streamer = new ChunkStreamer({
+      manifestUrl: '/world/pilot/manifest.json',
+      manifest: { ...manifest, chunks: nwzOnly },
+      route,
+      texturesManifest,
+      facadeLib,
+      profile: 'desktop',
+      maxAnisotropy: 4,
+      requestTimeoutMs: 5_000,
+      loadChunkDataFn: async (_url, chunk, signal) => {
+        dataCalls++;
+        if (dataCalls === 1) {
+          firstSignals.push(signal);
+          return new Promise<LoadedChunkPayload>(() => {});
+        }
+        return loadLocalPayload(chunk.id);
+      },
+      loadTextureFn: async (url, _profile, _aniso, signal) => {
+        if (url.includes('ortho_1250')) {
+          firstSignals.push(signal);
+          return lateOrtho1250.promise;
+        }
+        if (url.includes('ortho_512')) {
+          return { texture: tracked512.texture, gpuBytes: 64 };
+        }
+        const picked = roofCalls++ === 0 ? trackedRoof1 : trackedRoof2;
+        return { texture: picked.texture, gpuBytes: 64 };
+      },
+    });
+
+    streamer.update(NWZ.x, NWZ.z);
+    // Switching profile supersedes the in-flight ortho_1250 request.
+    streamer.setProfile('mobile');
+    expect(firstSignals[0]?.aborted).toBe(true);
+    expect(streamer.failedCount).toBe(0);
+
+    // Resolving the superseded texture later disposes it and never records a failure.
+    lateOrtho1250.resolve({ texture: tracked1250.texture, gpuBytes: 128 });
+    await new Promise<void>((r) => setTimeout(r, 10));
+    expect(tracked1250.getDisposedCount()).toBe(1);
+    expect(trackedRoof1.getDisposedCount()).toBe(1);
+    expect(streamer.failedCount).toBe(0);
+
+    // Mobile load succeeds cleanly.
+    await streamer.ensureLoaded(NWZ.x, NWZ.z);
+    expect(streamer.loadedCount).toBe(1);
+    expect(streamer.failedCount).toBe(0);
+    expect(streamer.getLoadedOrthoFile('c_2030_21596')).toBe('chunks/c_2030_21596/ortho_512.jpg');
+
+    streamer.disposeAll();
+    facadeLib.dispose();
+  });
+
+  it('W7 (N3): ensureLoaded waits for a retrying failed chunk while a sibling finishes loading', async () => {
+    const seamChunks = manifest.chunks.filter(
+      (c) => c.id === 'c_2030_21596' || c.id === 'c_2031_21596',
+    );
+    expect(seamChunks).toHaveLength(2);
+
+    const retryADef = createDeferred<LoadedChunkPayload>();
+    const loadBDef = createDeferred<LoadedChunkPayload>();
+    let aAttempts = 0;
+
+    const h = makeHarness({
+      profile: 'mobile',
+      chunks: seamChunks,
+      load: async (id) => {
+        if (id === 'c_2030_21596') {
+          aAttempts++;
+          if (aAttempts === 1) throw new Error('HTTP 503');
+          return retryADef.promise;
+        }
+        return loadBDef.promise;
+      },
+    });
+
+    // Point on the seam between c_2030_21596 and c_2031_21596 (0 m to both).
+    const seam = { x: -250, z: -125 };
+    let settledState: 'pending' | 'resolved' | 'rejected' = 'pending';
+    const travel = h.streamer.ensureLoaded(seam.x, seam.z).then(
+      () => {
+        settledState = 'resolved';
+      },
+      () => {
+        settledState = 'rejected';
+      },
+    );
+
+    const flush = () => new Promise<void>((r) => setTimeout(r, 10));
+
+    // Let A fail once while B is still in flight.
+    await flush();
+    expect(h.streamer.failedCount).toBe(1);
+    expect(settledState).toBe('pending');
+
+    // Backoff elapses and update() starts retrying A while B is still pending.
+    h.clock.ms = RETRY_BASE_MS;
+    h.streamer.update(seam.x, seam.z);
+    expect(aAttempts).toBe(2);
+
+    // B finishes loading while A is actively retrying (failed.has(A) && inFlight.has(A)).
+    // Without `&& !this.inFlight.has(id)` at streamer.ts:283, ensureLoaded rejects here.
+    loadBDef.resolve(loadLocalPayload('c_2031_21596'));
+    await flush();
+    expect(settledState).toBe('pending');
+
+    // A's retry succeeds -> ensureLoaded resolves cleanly.
+    retryADef.resolve(loadLocalPayload('c_2030_21596'));
+    await travel;
+    expect(settledState).toBe('resolved');
+    expect(h.streamer.getLoadedChunkIds()).toEqual(['c_2030_21596', 'c_2031_21596']);
+    expect(h.streamer.failedCount).toBe(0);
+    h.dispose();
+  });
+});
