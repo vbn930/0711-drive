@@ -25,7 +25,6 @@ from PIL import Image
 WORLD_SCRIPTS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = WORLD_SCRIPTS_DIR.parent.parent
 CAMPUS_DIR = REPO_ROOT / "assets" / "world" / "campus"
-WORLD_DIR = REPO_ROOT / "assets" / "world"
 SCHEMA_PATH = WORLD_SCRIPTS_DIR / "schema" / "campus-tile-0.2.schema.json"
 
 EXPECTED_CHUNKS = 56
@@ -35,6 +34,9 @@ MAX_ROADS_BYTES = 260 * 1024
 MAX_VEGETATION_BYTES = 160 * 1024
 MAX_TREES_TOTAL = 5500
 MAX_TREES_PER_CHUNK = 240
+MAX_COLLIDER_GEOM_ERR_M = 0.05
+MAX_COLLIDER_AREA_REL_ERR = 0.01
+MIN_SEG_LEN_M = 0.05
 
 failures: list[str] = []
 passed = 0
@@ -71,14 +73,65 @@ def file_check(base: Path, entry: dict) -> bytes:
     return data
 
 
+def _extract_world_ring_xz(flat_ring: list[float], wx: float, wz: float) -> list[tuple[float, float]]:
+    pts: list[tuple[float, float]] = []
+    for i in range(0, len(flat_ring) - 2, 3):
+        x = round(wx + flat_ring[i], 2)
+        z = round(wz + flat_ring[i + 2], 2)
+        if x == 0.0:
+            x = 0.0
+        if z == 0.0:
+            z = 0.0
+        if not pts or pts[-1][0] != x or pts[-1][1] != z:
+            pts.append((x, z))
+    while len(pts) > 1 and pts[0] == pts[-1]:
+        pts.pop()
+    return pts
+
+
+def _poly_area_xz(pts: np.ndarray) -> float:
+    if len(pts) < 3:
+        return 0.0
+    nxt = np.roll(pts, -1, axis=0)
+    return float(abs(np.sum(pts[:, 0] * nxt[:, 1] - nxt[:, 0] * pts[:, 1])) * 0.5)
+
+
+def _pts_to_segs_min_dist(pts: np.ndarray, seg_a: np.ndarray, seg_b: np.ndarray) -> np.ndarray:
+    """For each point in pts (P, 2), return min Euclidean distance to segments [seg_a, seg_b] (S, 2)."""
+    if len(pts) == 0:
+        return np.empty(0, dtype=float)
+    if len(seg_a) == 0:
+        return np.full(len(pts), np.inf, dtype=float)
+    ab = seg_b - seg_a  # (S, 2)
+    len_sq = np.sum(ab * ab, axis=1)  # (S,)
+    safe_len_sq = np.where(len_sq > 1e-10, len_sq, 1.0)
+    ap = pts[:, None, :] - seg_a[None, :, :]  # (P, S, 2)
+    t = np.sum(ap * ab[None, :, :], axis=2) / safe_len_sq[None, :]  # (P, S)
+    t = np.where(len_sq[None, :] > 1e-10, np.clip(t, 0.0, 1.0), 0.0)
+    proj = seg_a[None, :, :] + t[:, :, None] * ab[None, :, :]
+    d = np.linalg.norm(pts[:, None, :] - proj, axis=2)  # (P, S)
+    return d.min(axis=1)
+
+
+def _undirected_edge_key(a: tuple[float, float], b: tuple[float, float]) -> tuple[tuple[float, float], tuple[float, float]]:
+    return (a, b) if a <= b else (b, a)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--campus", type=Path, default=CAMPUS_DIR)
+    parser.add_argument(
+        "--world-dir",
+        type=Path,
+        default=None,
+        help="Directory holding derived colliders/roads/vegetation.json (defaults to --campus parent)",
+    )
     parser.add_argument("--against-source", action="store_true")
     parser.add_argument("--rebuild", action="store_true")
     args = parser.parse_args()
 
     campus = args.campus.resolve()
+    world_dir = args.world_dir.resolve() if args.world_dir is not None else campus.parent
     schema = load_json(SCHEMA_PATH)
     Draft202012Validator.check_schema(schema)
 
@@ -112,6 +165,7 @@ def main() -> int:
     size = manifest["chunkSize"]
     heights: dict[tuple[int, int], np.ndarray] = {}
     ids_by_chunk: dict[str, set[str]] = {}
+    building_ground_rings: dict[str, list[tuple[list[tuple[float, float]], int]]] = {}
     facing = {"roof": [0, 0], "ground": [0, 0]}
     total_buildings = 0
     total_surfaces = 0
@@ -157,10 +211,16 @@ def main() -> int:
         check(len(items) == chunk["buildings"]["count"], f"{cid} building count")
 
         x0, z0, x1, z1 = roof["boundsLocal"]
+        wx, _, wz = chunk["worldPosition"]
         for b in items:
+            ground_list = building_ground_rings.setdefault(b["id"], [])
             for s in b["surfaces"]:
-                for r in s["rings"]:
+                for ri, r in enumerate(s["rings"]):
                     check(len(r) % 3 == 0, f"{cid} {b['id']} ring triple")
+                    if s["kind"] == "ground":
+                        ring_xz = _extract_world_ring_xz(r, wx, wz)
+                        if len(ring_xz) >= 3:
+                            ground_list.append((ring_xz, 1 if ri == 0 else -1))
                 if s["kind"] == "roof":
                     for r in s["rings"]:
                         pts = np.asarray(r, dtype=float).reshape(-1, 3)
@@ -217,7 +277,7 @@ def main() -> int:
     osm_source = load_json(REPO_ROOT / "data" / "osm" / "SOURCE.json")
     expected_osm_sha = str(osm_source["rawXmlSha256"]).upper()
 
-    colliders_path = WORLD_DIR / "colliders.json"
+    colliders_path = world_dir / "colliders.json"
     colliders_bytes = colliders_path.stat().st_size
     colliders = load_json(colliders_path)
     check(colliders_bytes <= MAX_COLLIDERS_BYTES, f"colliders.json {colliders_bytes} B > {MAX_COLLIDERS_BYTES} B")
@@ -226,7 +286,127 @@ def main() -> int:
     check(len(colliders["perimeter"]["edges"]) == 4, f"expected 4 rectangular perimeter edges, got {len(colliders['perimeter']['edges'])}")
     check(len(colliders["corridors"]) == len(route["passThrough"]), "colliders corridors match passThrough")
 
-    roads_path = WORLD_DIR / "roads.json"
+    # 5b. Geometric fidelity check for colliders.json vs LoD2 ground rings (G2/G3)
+    collider_ids = colliders["ids"]
+    fp_by_id: dict[str, list[tuple[np.ndarray, int]]] = {}
+    for entry in colliders["footprints"]:
+        bid = collider_ids[entry[0]]
+        dst = fp_by_id.setdefault(bid, [])
+        for ri, flat in enumerate(entry[1]):
+            arr = np.asarray(flat, dtype=float).reshape(-1, 2)
+            dst.append((arr, 1 if ri == 0 else -1))
+
+    segs_by_id: dict[str, list[tuple[tuple[float, float], tuple[float, float]]]] = {}
+    for entry in colliders["segments"]:
+        bid = collider_ids[entry[0]]
+        closed = entry[1] == 1
+        coords = entry[2:]
+        pts = [(coords[i], coords[i + 1]) for i in range(0, len(coords) - 1, 2)]
+        dst = segs_by_id.setdefault(bid, [])
+        n_pts = len(pts)
+        for i in range(n_pts if closed else n_pts - 1):
+            dst.append((pts[i], pts[(i + 1) % n_pts]))
+
+    corridors_by_id: dict[str, list[tuple[np.ndarray, np.ndarray, float]]] = {}
+    for pt in route["passThrough"]:
+        cl = np.asarray(pt["centerline"], dtype=float).reshape(-1, 2)
+        if len(cl) >= 2:
+            corridors_by_id.setdefault(pt["buildingId"], []).append(
+                (cl[:-1], cl[1:], float(pt["corridorHalfWidthM"]) + 0.05)
+            )
+
+    worst_fp_err = 0.0
+    worst_wall_err = 0.0
+    worst_area_rel = 0.0
+    geom_failures = 0
+
+    for bid, orig_entries in building_ground_rings.items():
+        simp_entries = fp_by_id.get(bid, [])
+        if len(simp_entries) != len(orig_entries):
+            check(False, f"collider footprint ring count {bid}: {len(simp_entries)} != {len(orig_entries)}")
+            geom_failures += 1
+            continue
+
+        orig_area = 0.0
+        simp_area = 0.0
+        b_fp_err = 0.0
+        for (orig_pts_list, o_sign), (simp_arr, s_sign) in zip(orig_entries, simp_entries):
+            orig_arr = np.asarray(orig_pts_list, dtype=float)
+            orig_area += o_sign * _poly_area_xz(orig_arr)
+            simp_area += s_sign * _poly_area_xz(simp_arr)
+            d_o2s = float(_pts_to_segs_min_dist(orig_arr, simp_arr, np.roll(simp_arr, -1, axis=0)).max())
+            d_s2o = float(_pts_to_segs_min_dist(simp_arr, orig_arr, np.roll(orig_arr, -1, axis=0)).max())
+            b_fp_err = max(b_fp_err, d_o2s, d_s2o)
+
+        area_rel = abs(orig_area - simp_area) / orig_area if orig_area > 1e-6 else 0.0
+        worst_fp_err = max(worst_fp_err, b_fp_err)
+        worst_area_rel = max(worst_area_rel, area_rel)
+
+        # Exterior wall boundary edges (excluding shared interior party edges)
+        edge_counts: dict[tuple[tuple[float, float], tuple[float, float]], int] = {}
+        raw_edges: list[tuple[tuple[tuple[float, float], tuple[float, float]], tuple[float, float], tuple[float, float]]] = []
+        for orig_pts_list, _ in orig_entries:
+            n_r = len(orig_pts_list)
+            for i in range(n_r):
+                a = orig_pts_list[i]
+                b_pt = orig_pts_list[(i + 1) % n_r]
+                if ((b_pt[0] - a[0]) ** 2 + (b_pt[1] - a[1]) ** 2) ** 0.5 < MIN_SEG_LEN_M:
+                    continue
+                k = _undirected_edge_key(a, b_pt)
+                edge_counts[k] = edge_counts.get(k, 0) + 1
+                raw_edges.append((k, a, b_pt))
+
+        seen_keys: set[tuple[tuple[float, float], tuple[float, float]]] = set()
+        boundary_a: list[tuple[float, float]] = []
+        boundary_b: list[tuple[float, float]] = []
+        for k, a, b_pt in raw_edges:
+            if edge_counts[k] > 1 or k in seen_keys:
+                continue
+            seen_keys.add(k)
+            boundary_a.append(a)
+            boundary_b.append(b_pt)
+
+        b_segs = segs_by_id.get(bid, [])
+        b_wall_err = 0.0
+        if boundary_a:
+            ba = np.asarray(boundary_a, dtype=float)
+            bb = np.asarray(boundary_b, dtype=float)
+            orig_wall_verts = np.vstack([ba, bb])
+            cors = corridors_by_id.get(bid)
+            if cors:
+                keep_mask = np.ones(len(orig_wall_verts), dtype=bool)
+                for cl_a, cl_b, half_w in cors:
+                    keep_mask &= _pts_to_segs_min_dist(orig_wall_verts, cl_a, cl_b) > half_w
+                orig_wall_verts = orig_wall_verts[keep_mask]
+
+            if b_segs:
+                sa = np.asarray([s[0] for s in b_segs], dtype=float)
+                sb = np.asarray([s[1] for s in b_segs], dtype=float)
+                if len(orig_wall_verts) > 0:
+                    b_wall_err = max(b_wall_err, float(_pts_to_segs_min_dist(orig_wall_verts, sa, sb).max()))
+                simp_wall_verts = np.vstack([sa, sb])
+                b_wall_err = max(b_wall_err, float(_pts_to_segs_min_dist(simp_wall_verts, ba, bb).max()))
+            elif len(orig_wall_verts) > 0:
+                b_wall_err = float("inf")
+
+        worst_wall_err = max(worst_wall_err, b_wall_err)
+        ok = (
+            b_fp_err <= MAX_COLLIDER_GEOM_ERR_M
+            and b_wall_err <= MAX_COLLIDER_GEOM_ERR_M
+            and area_rel <= MAX_COLLIDER_AREA_REL_ERR
+        )
+        if not ok:
+            geom_failures += 1
+            check(
+                False,
+                f"collider geometry {bid}: fpErr={b_fp_err:.4f}m wallErr={b_wall_err:.4f}m areaErr={area_rel * 100:.2f}%",
+            )
+    check(
+        geom_failures == 0,
+        f"collider geometry: {geom_failures} buildings exceeded {MAX_COLLIDER_GEOM_ERR_M}m / {MAX_COLLIDER_AREA_REL_ERR * 100:.0f}% area",
+    )
+
+    roads_path = world_dir / "roads.json"
     roads_bytes = roads_path.stat().st_size
     roads = load_json(roads_path)
     check(roads_bytes <= MAX_ROADS_BYTES, f"roads.json {roads_bytes} B > {MAX_ROADS_BYTES} B")
@@ -237,7 +417,7 @@ def main() -> int:
     check(any(r.get("surface") == "gravel" for r in roads["roads"]), "roads includes gravel forest tracks")
     check(len(roads["edgeBarriers"]) > 10, f"edgeBarriers count too low: {len(roads['edgeBarriers'])}")
 
-    veg_path = WORLD_DIR / "vegetation.json"
+    veg_path = world_dir / "vegetation.json"
     veg_bytes = veg_path.stat().st_size
     veg = load_json(veg_path)
     check(veg_bytes <= MAX_VEGETATION_BYTES, f"vegetation.json {veg_bytes} B > {MAX_VEGETATION_BYTES} B")
@@ -251,28 +431,36 @@ def main() -> int:
     check(0 < total_trees <= MAX_TREES_TOTAL, f"vegetation total {total_trees} outside 1..{MAX_TREES_TOTAL}")
     check(max_per_chunk <= MAX_TREES_PER_CHUNK, f"vegetation maxPerChunk {max_per_chunk} > {MAX_TREES_PER_CHUNK}")
 
-    for notice_path in (REPO_ROOT / "data/osm/ODbL-NOTICE.md", WORLD_DIR / "ODbL-NOTICE.md"):
+    for notice_path in (REPO_ROOT / "data/osm/ODbL-NOTICE.md", world_dir / "ODbL-NOTICE.md"):
         text = notice_path.read_text(encoding="utf-8")
         check("© OpenStreetMap contributors" in text and "ODbL" in text, f"ODbL notice {notice_path}")
-    world_notice = (WORLD_DIR / "ODbL-NOTICE.md").read_text(encoding="utf-8")
+    world_notice = (world_dir / "ODbL-NOTICE.md").read_text(encoding="utf-8")
     check("dl-de/by-2-0" in world_notice and "www.lgl-bw.de" in world_notice, "world notice LGL attribution")
 
-    # 6. Optional source DGM1 accuracy check
+    # 6. Optional source DGM1 accuracy check (full 101x101 grid per chunk, vectorized)
     if args.against_source:
         sys.path.insert(0, str(WORLD_SCRIPTS_DIR))
         from common import ACTIVE_TILE_KEYS, H0, Terrain
         terrain = Terrain(ACTIVE_TILE_KEYS)
-        rng = np.random.default_rng(25832)
         worst = 0.0
+        total_vertices = 0
         for chunk in chunks:
             grid = heights[(chunk["ix"], chunk["iy"])]
-            rows = rng.integers(0, grid.shape[0], 150)
-            cols = rng.integers(0, grid.shape[1], 150)
+            h_rows, w_cols = grid.shape
             spacing = chunk["terrain"]["spacing"]
-            truth = terrain.sample(chunk["originUtm"][0] + cols * spacing, chunk["originUtm"][1] - rows * spacing) - H0
-            worst = max(worst, float(np.abs(truth - grid[rows, cols]).max()))
+            col_grid, row_grid = np.meshgrid(
+                np.arange(w_cols, dtype=float),
+                np.arange(h_rows, dtype=float),
+            )
+            e_coords = chunk["originUtm"][0] + col_grid.ravel() * spacing
+            n_coords = chunk["originUtm"][1] - row_grid.ravel() * spacing
+            truth = terrain.sample(e_coords, n_coords).reshape(h_rows, w_cols) - H0
+            chunk_err = float(np.abs(truth - grid).max())
+            worst = max(worst, chunk_err)
+            total_vertices += h_rows * w_cols
+            check(chunk_err <= 0.006, f"{chunk['id']} heights.bin differs from 4-cell DGM1 by {chunk_err:.4f} m")
         check(worst <= 0.006, f"heights.bin differs from 4-cell DGM1 by {worst:.4f} m")
-        print(f"against-source: {150 * len(chunks)} random vertices across 56 chunks, max error {worst:.4f} m")
+        print(f"against-source: {total_vertices} vertices across {len(chunks)} chunks, max error {worst:.4f} m")
 
     # 7. Optional full determinism rebuild check
     if args.rebuild:
@@ -315,6 +503,9 @@ def main() -> int:
         "campusBytes": campus_disk,
         "heightsBinBytes": len(heights_raw),
         "collidersBytes": colliders_bytes,
+        "collidersWorstFpErrM": round(worst_fp_err, 4),
+        "collidersWorstWallErrM": round(worst_wall_err, 4),
+        "collidersWorstAreaErrPct": round(worst_area_rel * 100, 3),
         "roadsBytes": roads_bytes,
         "roadsCount": len(roads["roads"]),
         "vegetationBytes": veg_bytes,

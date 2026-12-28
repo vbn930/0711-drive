@@ -256,6 +256,209 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
     expect(nwzFootprints[0].corridor).toBeUndefined();
   });
 
+  it('W3/G2: keeps simplified wall segments and footprints within 0.05 m (bidirectional) and 1% area of LoD2 ground rings across all 1,447 buildings', () => {
+    const raw = JSON.parse(fs.readFileSync(COLLIDERS_PATH, 'utf8')) as unknown;
+    const parsed = parseCollidersFile(raw);
+
+    const round2 = (v: number) => {
+      const r = Math.round(v * 100) / 100;
+      return Object.is(r, -0) ? 0 : r;
+    };
+    const extractRingXZ = (flat: number[], wx: number, wz: number): [number, number][] => {
+      const pts: [number, number][] = [];
+      for (let i = 0; i + 2 < flat.length; i += 3) {
+        const x = round2(wx + flat[i]);
+        const z = round2(wz + flat[i + 2]);
+        const prev = pts[pts.length - 1];
+        if (!prev || prev[0] !== x || prev[1] !== z) pts.push([x, z]);
+      }
+      while (
+        pts.length > 1 &&
+        pts[0][0] === pts[pts.length - 1][0] &&
+        pts[0][1] === pts[pts.length - 1][1]
+      ) {
+        pts.pop();
+      }
+      return pts;
+    };
+    const minDistToRing = (px: number, pz: number, ring: [number, number][]) => {
+      let best = Infinity;
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i];
+        const b = ring[(i + 1) % ring.length];
+        const d = distPointToSegXZ(px, pz, a[0], a[1], b[0], b[1]);
+        if (d < best) best = d;
+      }
+      return best;
+    };
+    const polyArea = (ring: [number, number][]) => {
+      let s = 0;
+      for (let i = 0; i < ring.length; i++) {
+        const [x0, z0] = ring[i];
+        const [x1, z1] = ring[(i + 1) % ring.length];
+        s += x0 * z1 - x1 * z0;
+      }
+      return Math.abs(s) * 0.5;
+    };
+
+    const corridorsByBldg = new Map<string, CampusRoute['passThrough']>();
+    for (const pt of route.passThrough) {
+      const list = corridorsByBldg.get(pt.buildingId) ?? [];
+      list.push(pt);
+      corridorsByBldg.set(pt.buildingId, list);
+    }
+    const fpsByBldg = new Map<string, typeof parsed.footprints>();
+    for (const fp of parsed.footprints) {
+      const list = fpsByBldg.get(fp.id) ?? [];
+      list.push(fp);
+      fpsByBldg.set(fp.id, list);
+    }
+    const segsByBldg = new Map<string, SegmentCollider[]>();
+    for (const c of parsed.colliders) {
+      if (c.shape !== 'segment') continue;
+      const list = segsByBldg.get(c.sourceId) ?? [];
+      list.push(c);
+      segsByBldg.set(c.sourceId, list);
+    }
+
+    let checkedBuildings = 0;
+    let worstFpOrigToSimp = 0;
+    let worstFpSimpToOrig = 0;
+    let worstSegOrigToSimp = 0;
+    let worstSegSimpToOrig = 0;
+    let worstAreaRel = 0;
+
+    for (const chunk of manifest.chunks) {
+      const bFile = JSON.parse(
+        fs.readFileSync(path.join(CAMPUS_DIR, chunk.buildings.file), 'utf8'),
+      ) as {
+        buildings: Array<{
+          id: string;
+          surfaces: Array<{ kind: string; rings: number[][] }>;
+        }>;
+      };
+      const [wx, , wz] = chunk.worldPosition;
+
+      for (const b of bFile.buildings) {
+        checkedBuildings++;
+        const fps = fpsByBldg.get(b.id) ?? [];
+        const segs = segsByBldg.get(b.id) ?? [];
+        const cors = corridorsByBldg.get(b.id) ?? [];
+
+        const origRings: [number, number][][] = [];
+        let origArea = 0;
+        for (const s of b.surfaces) {
+          if (s.kind !== 'ground') continue;
+          for (let ri = 0; ri < s.rings.length; ri++) {
+            const ring = extractRingXZ(s.rings[ri], wx, wz);
+            if (ring.length >= 3) {
+              origRings.push(ring);
+              origArea += (ri === 0 ? 1 : -1) * polyArea(ring);
+            }
+          }
+        }
+
+        const simpRings: [number, number][][] = [];
+        let simpArea = 0;
+        for (const fp of fps) {
+          for (let ri = 0; ri < fp.rings.length; ri++) {
+            const flat = fp.rings[ri];
+            const ring: [number, number][] = [];
+            for (let i = 0; i + 1 < flat.length; i += 2) {
+              ring.push([flat[i], flat[i + 1]]);
+            }
+            simpRings.push(ring);
+            simpArea += (ri === 0 ? 1 : -1) * polyArea(ring);
+          }
+        }
+
+        expect(simpRings.length, `${b.id} footprint ring count`).toBe(origRings.length);
+        for (let k = 0; k < origRings.length; k++) {
+          for (const [px, pz] of origRings[k]) {
+            const d = minDistToRing(px, pz, simpRings[k]);
+            if (d > worstFpOrigToSimp) worstFpOrigToSimp = d;
+            expect(d, `${b.id} fp orig->simp`).toBeLessThanOrEqual(0.05);
+          }
+          for (const [px, pz] of simpRings[k]) {
+            const d = minDistToRing(px, pz, origRings[k]);
+            if (d > worstFpSimpToOrig) worstFpSimpToOrig = d;
+            expect(d, `${b.id} fp simp->orig`).toBeLessThanOrEqual(0.05);
+          }
+        }
+
+        if (origArea > 1e-6) {
+          const areaRel = Math.abs(origArea - simpArea) / origArea;
+          if (areaRel > worstAreaRel) worstAreaRel = areaRel;
+          expect(areaRel, `${b.id} area error`).toBeLessThanOrEqual(0.01);
+        }
+
+        // Exterior wall boundary edges (excluding shared interior party edges)
+        const edgeCounts = new Map<string, number>();
+        const rawEdges: Array<[string, [number, number], [number, number]]> = [];
+        for (const ring of origRings) {
+          for (let i = 0; i < ring.length; i++) {
+            const a = ring[i];
+            const c = ring[(i + 1) % ring.length];
+            if (Math.hypot(c[0] - a[0], c[1] - a[1]) < 0.05) continue;
+            const k1 = `${a[0]},${a[1]}|${c[0]},${c[1]}`;
+            const k2 = `${c[0]},${c[1]}|${a[0]},${a[1]}`;
+            const k = k1 < k2 ? k1 : k2;
+            edgeCounts.set(k, (edgeCounts.get(k) ?? 0) + 1);
+            rawEdges.push([k, a, c]);
+          }
+        }
+        const boundaryEdges: Array<[[number, number], [number, number]]> = [];
+        const seen = new Set<string>();
+        for (const [k, a, c] of rawEdges) {
+          if ((edgeCounts.get(k) ?? 0) > 1 || seen.has(k)) continue;
+          seen.add(k);
+          boundaryEdges.push([a, c]);
+        }
+
+        const inReviewedCorridor = (px: number, pz: number) =>
+          cors.some(
+            (cor) =>
+              minDistToPolylineXZ(px, pz, cor.centerline) <= cor.corridorHalfWidthM + 0.05,
+          );
+
+        for (const [a, c] of boundaryEdges) {
+          for (const [px, pz] of [a, c]) {
+            if (inReviewedCorridor(px, pz)) continue;
+            let best = Infinity;
+            for (const sg of segs) {
+              const d = distPointToSegXZ(px, pz, sg.ax, sg.az, sg.bx, sg.bz);
+              if (d < best) best = d;
+            }
+            if (best > worstSegOrigToSimp) worstSegOrigToSimp = best;
+            expect(best, `${b.id} wall orig->simp`).toBeLessThanOrEqual(0.05);
+          }
+        }
+
+        for (const sg of segs) {
+          for (const [px, pz] of [
+            [sg.ax, sg.az],
+            [sg.bx, sg.bz],
+          ]) {
+            let best = Infinity;
+            for (const [a, c] of boundaryEdges) {
+              const d = distPointToSegXZ(px, pz, a[0], a[1], c[0], c[1]);
+              if (d < best) best = d;
+            }
+            if (best > worstSegSimpToOrig) worstSegSimpToOrig = best;
+            expect(best, `${b.id} wall simp->orig`).toBeLessThanOrEqual(0.05);
+          }
+        }
+      }
+    }
+
+    expect(checkedBuildings).toBe(1447);
+    expect(worstFpOrigToSimp).toBeLessThanOrEqual(0.05);
+    expect(worstFpSimpToOrig).toBeLessThanOrEqual(0.05);
+    expect(worstSegOrigToSimp).toBeLessThanOrEqual(0.05);
+    expect(worstSegSimpToOrig).toBeLessThanOrEqual(0.05);
+    expect(worstAreaRel).toBeLessThanOrEqual(0.01);
+  });
+
   it('builds roads.json deterministically within 260 KiB with ODbL provenance and paved + gravel roads', () => {
     const run1 = buildRoads({ write: false });
     const run2 = buildRoads({ write: false });

@@ -8,6 +8,7 @@ import {
   createVegetationFromData,
   type VegetationAssetV2,
 } from '../../src/layers/vegetationLayer.ts';
+import { FAST_TRAVEL_POINTS } from '../../src/explore/fastTravel.ts';
 import type { ChunkContext } from '../../src/contracts/app.ts';
 import { toWorldMap } from '../../src/geo/coords.ts';
 import type { CampusMapData } from '../../src/types/map.ts';
@@ -99,6 +100,7 @@ describe('Track A — Compact v0.3 Vegetation Builder (S2)', () => {
   });
 
   it('respects 5,500 total cap, 240/chunk cap, chunk bounds, and road/track/building/seed clearances across all 56 chunks', () => {
+    expect(FAST_TRAVEL_SEEDS).toEqual(FAST_TRAVEL_POINTS.map((p) => [p.seed.x, p.seed.z]));
     expect(asset.stats.total).toBeGreaterThan(2000);
     expect(asset.stats.total).toBeLessThanOrEqual(MAX_TREES);
     expect(asset.stats.maxPerChunk).toBeLessThanOrEqual(MAX_TREES_PER_CHUNK);
