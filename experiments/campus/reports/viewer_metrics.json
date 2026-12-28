@@ -1,0 +1,224 @@
+{
+  "desktopChrome1280x720": {
+    "viewport": "1280x720",
+    "spawnStats": {
+      "chunksLoaded": 11,
+      "chunksTotal": 19,
+      "chunksFailed": 0,
+      "drawCalls": 47,
+      "triangles": 148119,
+      "textures": 23,
+      "geometries": 47,
+      "transferBytes": 3799610,
+      "gpuTextureEstimateBytes": 48796415,
+      "firstFrameMs": 468.59999999962747,
+      "fpsP50": 108.69565217391384,
+      "fpsP5": 79.36507936507994,
+      "frameMsP50": 9.199999999999932,
+      "frameMsP95": 12.599999999999909,
+      "contextLost": 0,
+      "cameraMode": "orbit",
+      "profile": "desktop",
+      "comparisonEnabled": false,
+      "tourPlaying": false,
+      "activeBookmark": "spawn",
+      "cameraWorld": [
+        -83.08000000000001,
+        40.90999999999998,
+        -8
+      ],
+      "cameraUtm": [
+        507916.92,
+        5399008,
+        490.90999999999997
+      ]
+    },
+    "nwzStats": {
+      "chunksLoaded": 11,
+      "chunksTotal": 19,
+      "chunksFailed": 0,
+      "drawCalls": 43,
+      "triangles": 204339,
+      "textures": 23,
+      "geometries": 47,
+      "transferBytes": 3799610,
+      "gpuTextureEstimateBytes": 48796415,
+      "firstFrameMs": 468.59999999962747,
+      "fpsP50": 109.89010989010825,
+      "fpsP5": 79.36507936507994,
+      "frameMsP50": 9.100000000000136,
+      "frameMsP95": 12.599999999999909,
+      "contextLost": 0,
+      "cameraMode": "orbit",
+      "profile": "desktop",
+      "comparisonEnabled": false,
+      "tourPlaying": false,
+      "activeBookmark": "nwz",
+      "cameraWorld": [
+        -252.00000000000006,
+        92.00000000000001,
+        33.999999999999986
+      ],
+      "cameraUtm": [
+        507748,
+        5398966,
+        542
+      ]
+    },
+    "topStats": {
+      "chunksLoaded": 19,
+      "chunksTotal": 19,
+      "chunksFailed": 0,
+      "drawCalls": 94,
+      "triangles": 56555,
+      "textures": 41,
+      "geometries": 94,
+      "transferBytes": 5687214,
+      "gpuTextureEstimateBytes": 69410727,
+      "firstFrameMs": 468.59999999962747,
+      "fpsP50": 109.89010989010549,
+      "fpsP5": 78.12500000000028,
+      "frameMsP50": 9.100000000000364,
+      "frameMsP95": 12.799999999999955,
+      "contextLost": 0,
+      "cameraMode": "orbit",
+      "profile": "desktop",
+      "comparisonEnabled": false,
+      "tourPlaying": false,
+      "activeBookmark": "top",
+      "cameraWorld": [
+        -275,
+        920,
+        -370
+      ],
+      "cameraUtm": [
+        507725,
+        5399370,
+        1370
+      ]
+    },
+    "loopStreaming": [
+      {
+        "progress": 0,
+        "chunksLoaded": 10,
+        "geometries": 57,
+        "textures": 25,
+        "drawCalls": 32,
+        "triangles": 98753
+      },
+      {
+        "progress": 0.2,
+        "chunksLoaded": 12,
+        "geometries": 69,
+        "textures": 29,
+        "drawCalls": 24,
+        "triangles": 108203
+      },
+      {
+        "progress": 0.4,
+        "chunksLoaded": 11,
+        "geometries": 44,
+        "textures": 22,
+        "drawCalls": 18,
+        "triangles": 90555
+      },
+      {
+        "progress": 0.6,
+        "chunksLoaded": 9,
+        "geometries": 37,
+        "textures": 20,
+        "drawCalls": 21,
+        "triangles": 87387
+      },
+      {
+        "progress": 0.8,
+        "chunksLoaded": 11,
+        "geometries": 60,
+        "textures": 27,
+        "drawCalls": 28,
+        "triangles": 79681
+      },
+      {
+        "progress": 1,
+        "chunksLoaded": 9,
+        "geometries": 54,
+        "textures": 23,
+        "drawCalls": 26,
+        "triangles": 95515
+      }
+    ],
+    "contextRecovery": {
+      "supported": true,
+      "lostCount": 1,
+      "bannerVisibleDuringLoss": true,
+      "bannerHiddenAfterRestore": true
+    },
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "externalRequests": 0
+  },
+  "measuredAtUtc": "2026-12-28T16:31:53.289Z",
+  "mobileEmulated390x844": {
+    "emulatedOnly": true,
+    "viewport": "390x844",
+    "nwzStats": {
+      "chunksLoaded": 11,
+      "chunksTotal": 19,
+      "chunksFailed": 0,
+      "drawCalls": 27,
+      "triangles": 139775,
+      "textures": 18,
+      "geometries": 32,
+      "transferBytes": 3610027,
+      "gpuTextureEstimateBytes": 41861183,
+      "firstFrameMs": 635.3000000007451,
+      "fpsP50": 109.89010989010825,
+      "fpsP5": 70.42253521126737,
+      "frameMsP50": 9.100000000000136,
+      "frameMsP95": 14.200000000000045,
+      "contextLost": 0,
+      "cameraMode": "orbit",
+      "profile": "mobile",
+      "comparisonEnabled": false,
+      "tourPlaying": false,
+      "activeBookmark": "nwz",
+      "cameraWorld": [
+        -252.00000000000006,
+        92.00000000000001,
+        33.999999999999986
+      ],
+      "cameraUtm": [
+        507748,
+        5398966,
+        542
+      ]
+    },
+    "touchDragCameraDeltaM": 138.39,
+    "ortho1250Requests": 0,
+    "landscape844x390": {
+      "innerW": 844,
+      "innerH": 390,
+      "canvasW": 844,
+      "canvasH": 390,
+      "barLeft": 10,
+      "barRight": 834,
+      "barTop": 328,
+      "barBottom": 382,
+      "barText": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert) · © OpenStreetMap contributors\n          \n          Credits"
+    },
+    "portrait360x640": {
+      "innerW": 360,
+      "innerH": 640,
+      "canvasW": 360,
+      "canvasH": 640,
+      "barLeft": 10,
+      "barRight": 350,
+      "barTop": 578,
+      "barBottom": 632,
+      "barText": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert) · © OpenStreetMap contributors\n          \n          Credits"
+    },
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "externalRequests": 0
+  }
+}
