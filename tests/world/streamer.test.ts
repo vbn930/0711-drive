@@ -1100,33 +1100,43 @@ describe('W9: chunks held only by a fast-travel pin stay hidden until the telepo
 
   it('a pending target adds no detail to what the car sees; hidden chunks get theirs', async () => {
     const car = { x: -145, z: -66 };
-    const near = { x: -450, z: -66 };
-    const far = { x: -600, z: -74 };
-    const h = makeHarness({ profile: 'mobile' });
+    const target = { x: -450, z: -66 };
+    const gate = createDeferred<void>();
+    let hold = false;
+    const h = makeHarness({
+      profile: 'mobile',
+      load: async (id) => {
+        if (hold) await gate.promise;
+        return loadLocalPayload(id);
+      },
+    });
     const { highDetailRadiusM, unloadRadiusM } = budgetForProfile('mobile');
     const expectedAt = (id: string, at: { x: number; z: number }) =>
       distanceFrom(id, at) <= highDetailRadiusM ? 1 : 4;
 
     await h.frame(car.x, car.z);
-    await h.streamer.ensureLoaded(near.x, near.z);
-    await h.streamer.waitForIdle();
     // In view of the car and also under the target.
     const shared = 'c_2030_21596';
-    expect(distanceFrom(shared, near)).toBe(0);
+    expect(distanceFrom(shared, target)).toBe(0);
     expect(distanceFrom(shared, car)).toBeGreaterThan(highDetailRadiusM);
-    h.streamer.update(car.x, car.z);
-    expect(strideOf(h.streamer, shared)).toBe(4);
-    h.streamer.update(near.x, near.z);
-    expect(strideOf(h.streamer, shared)).toBe(1);
+    expect(distanceFrom(shared, car)).toBeLessThanOrEqual(unloadRadiusM);
 
-    await h.frame(car.x, car.z);
-    await h.streamer.ensureLoaded(far.x, far.z);
-    await h.streamer.waitForIdle();
+    hold = true;
+    const travel = h.streamer.ensureLoaded(target.x, target.z);
+    h.streamer.update(car.x, car.z);
+    expect(h.streamer.inFlightCount).toBeGreaterThan(0);
+    expect(strideOf(h.streamer, shared)).toBe(4);
+
+    gate.resolve();
+    await travel;
     const hidden = h.streamer
       .getLoadedChunkIds()
       .filter((id) => distanceFrom(id, car) > unloadRadiusM);
-    expect(hidden.some((id) => expectedAt(id, far) === 1)).toBe(true);
-    for (const id of hidden) expect(strideOf(h.streamer, id), id).toBe(expectedAt(id, far));
+    expect(hidden.some((id) => expectedAt(id, target) === 1)).toBe(true);
+    for (const id of hidden) expect(strideOf(h.streamer, id), id).toBe(expectedAt(id, target));
+
+    h.streamer.update(target.x, target.z);
+    expect(strideOf(h.streamer, shared)).toBe(1);
     h.dispose();
   });
 
