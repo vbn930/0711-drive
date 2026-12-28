@@ -7,7 +7,7 @@ import { collectRenderStats, type RenderStats } from './app/renderStats.ts';
 import { QUALITY, type WorldRuntime } from './contracts/app.ts';
 import { toWorldMap } from './geo/coords.ts';
 import { createWorldRuntime } from './world3d/index.ts';
-import { RoadNetwork } from './world/roadNetwork.ts';
+import { createCollisionWorld, createRoadInfo, withRoadSurface } from './physics/index.ts';
 import { KeyboardInputManager } from './sim/input.ts';
 import { GameSimulation } from './sim/simulation.ts';
 import { Fleet } from './fleet/fleet.ts';
@@ -154,24 +154,20 @@ class DriveApp {
     scene.add(sunLight.target);
     this.disposers.push(() => sunLight.shadow.dispose());
 
-    const roadNetwork = new RoadNetwork(worldMap);
+    // Physics is not streamed: every collider is in place before the fleet parks.
+    const roads = createRoadInfo(worldMap);
+    const collision = createCollisionWorld(withRoadSurface(runtime.heights, roads));
+    collision.add(runtime.colliders);
+    collision.addFootprints(runtime.footprints);
     const sim = new GameSimulation(
       { x: worldMap.spawn.position[0], z: worldMap.spawn.position[1], heading: worldMap.spawn.heading },
-      roadNetwork,
+      { world: collision, roads },
     );
     const fleet = new Fleet(sim);
-    sim.dynamics = fleet;
     const carRig = createFleetRig(fleet);
     scene.add(carRig.root);
 
     const chaseCam = new ChaseCameraController(window.innerWidth / Math.max(1, window.innerHeight));
-
-    const groundY = (x: number, z: number) => runtime.heights.heightAt(x, z) ?? 0;
-    const placeCars = () => {
-      for (const child of carRig.root.children) {
-        if (child.name !== 'parkingBays') child.position.y = groundY(child.position.x, child.position.z) + 0.1;
-      }
-    };
 
     let input: KeyboardInputManager;
 
@@ -226,14 +222,9 @@ class DriveApp {
       hud.update(state);
     };
 
-    const renderCars = (state: typeof sim.currState) => {
-      carRig.updateFromState(state);
-      placeCars();
-    };
-    const lifted = (state: typeof sim.currState) => ({ ...state, y: groundY(state.x, state.z) });
     const snapView = () => {
-      renderCars(sim.currState);
-      chaseCam.update(lifted(sim.currState), 0.016, true, runtime.occluders());
+      carRig.updateFromState(sim.currState);
+      chaseCam.update(sim.currState, 0.016, true, runtime.occluders());
       sim.cameraSnapRequested = false;
       updateHUD(sim.currState);
     };
@@ -285,9 +276,23 @@ class DriveApp {
     const renderStats = (): RenderStats => collectRenderStats(renderer, runtime, profile);
     this.installTestHook({
       ready: Promise.resolve(),
-      getState: () => lifted(sim.getInterpolatedState(1)),
+      getState: () => sim.getInterpolatedState(1),
       getPaused: () => sim.paused,
-      sampleHeight: (x: number, z: number) => runtime.heights.sample(x, z),
+      getLastSafePose: () => sim.lastSafePose.current,
+      getMapMeta: () => worldMap.meta,
+      getAnchors: () => worldMap.anchors,
+      getGatePosition: () => worldMap.spur.gate.position,
+      getFleet: () => ({
+        activeId: fleet.active.id,
+        activeName: fleet.active.name,
+        prompt: sim.paused || hud.isCreditsOpen() ? null : fleet.prompt(),
+        parked: fleet.parked.map((c) => ({ id: c.car.id, name: c.car.name, x: c.x, z: c.z, heading: c.heading })),
+      }),
+      sampleHeight: (x: number, z: number) => collision.heights.sample(x, z),
+      teleport: (x: number, z: number, heading: number) => {
+        sim.teleportTo({ x, z, heading });
+        snapView();
+      },
       getRenderStats: renderStats,
     });
 
@@ -304,9 +309,9 @@ class DriveApp {
 
       const dtSec = Math.max(0, dtMs / 1000);
       const stepRes = sim.advanceFrame(dtSec, input.getControlState());
-      const renderState = lifted(sim.getInterpolatedState(stepRes.alpha));
+      const renderState = sim.getInterpolatedState(stepRes.alpha);
 
-      renderCars(renderState);
+      carRig.updateFromState(renderState);
       runtime.update(renderState.x, renderState.z);
 
       // Keep the sun shadow frustum centred on the player vehicle.
