@@ -1,0 +1,114 @@
+{
+  "provider": "Landesamt für Geoinformation und Landentwicklung Baden-Württemberg (LGL)",
+  "portal": "https://opengeodata.lgl-bw.de/",
+  "catalogueUrl": "https://opengeodata.lgl-bw.de/assets/config/local/odp-products.json",
+  "tileGridUrlTemplate": "https://opengeodata.lgl-bw.de/tiles/vts/2x2Gitter/{z}/{x}/{y}.pbf",
+  "license": {
+    "name": "Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0)",
+    "url": "https://www.govdata.de/dl-de/by-2-0",
+    "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
+    "evidence": "https://opengeodata.lgl-bw.de/assets/config/local/odp-disclaimer-desktop.html and GOVDATA-Datenlizenz_Deutschland.pdf inside every archive"
+  },
+  "retrievedAtUtc": "2026-12-28T20:29:47Z",
+  "userAgent": "campus-geodata-builder/0.3",
+  "tileCells": [
+    "507-5398",
+    "505-5398",
+    "507-5400",
+    "505-5400"
+  ],
+  "cells": {
+    "507-5398": {
+      "dgm1": {
+        "url": "https://opengeodata.lgl-bw.de/data/dgm/dgm1_32_507_5398_2_bw.zip",
+        "bytes": 13174494,
+        "sha256": "115cffc65cc685144b9453635c217a14224a08e5e85f025010212c208903ad22",
+        "serverLastModified": "2026-07-17T21:10:05Z",
+        "format": "XYZ ASCII, 1 m grid, 4 x 1 km members"
+      },
+      "lod2": {
+        "url": "https://opengeodata.lgl-bw.de/data/lod2/LoD2_32_507_5398_2_bw.zip",
+        "bytes": 8108267,
+        "sha256": "de63b8192ae01a560e2442213dbd08e4bb6373e4377ce791578c0e13d6ba73f5",
+        "serverLastModified": "2026-04-20T14:48:32Z",
+        "format": "CityGML 1.0 LoD2, 4 x 1 km members"
+      },
+      "dop20": {
+        "url": "https://opengeodata.lgl-bw.de/data/dop20/dop20rgb_32_507_5398_2_bw.zip",
+        "bytes": 283685125,
+        "sha256": "b7645f813b0f8d02d9c7d739a14e68f566529440547faa92d3107351942dec6b",
+        "serverLastModified": "2026-12-11T22:26:49Z",
+        "format": "GeoTIFF RGB (LZW) + TFW + CSV, 0.2 m, 4 x 1 km members"
+      }
+    },
+    "505-5398": {
+      "dgm1": {
+        "url": "https://opengeodata.lgl-bw.de/data/dgm/dgm1_32_505_5398_2_bw.zip",
+        "bytes": 13255983,
+        "sha256": "8de90b2bd90fdd6b8b04a2421c4b97a3a73c3ae4890b959286724a39f4289fe6",
+        "serverLastModified": "2026-07-17T21:25:35Z",
+        "format": "XYZ ASCII, 1 m grid, 4 x 1 km members"
+      },
+      "lod2": {
+        "url": "https://opengeodata.lgl-bw.de/data/lod2/LoD2_32_505_5398_2_bw.zip",
+        "bytes": 3280144,
+        "sha256": "62074a6e947752ff5191d3c701ac4266d8cf41f8c98fa463dc665ca837de8c8d",
+        "serverLastModified": "2026-04-20T14:46:30Z",
+        "format": "CityGML 1.0 LoD2, 4 x 1 km members"
+      },
+      "dop20": {
+        "url": "https://opengeodata.lgl-bw.de/data/dop20/dop20rgb_32_505_5398_2_bw.zip",
+        "bytes": 268117753,
+        "sha256": "0a3a45d6c4f435240ff61cf88aeaa92e98a86488f53d120432347630dc888896",
+        "serverLastModified": "2026-12-11T22:08:51Z",
+        "format": "GeoTIFF RGB (LZW) + TFW + CSV, 0.2 m, 4 x 1 km members"
+      }
+    },
+    "507-5400": {
+      "dgm1": {
+        "url": "https://opengeodata.lgl-bw.de/data/dgm/dgm1_32_507_5400_2_bw.zip",
+        "bytes": 13108024,
+        "sha256": "6196472efc21fb96a4d1c9fdc063b343262e68494e9d5e4e370023790d202852",
+        "serverLastModified": "2026-07-17T21:10:14Z",
+        "format": "XYZ ASCII, 1 m grid, 4 x 1 km members"
+      },
+      "lod2": {
+        "url": "https://opengeodata.lgl-bw.de/data/lod2/LoD2_32_507_5400_2_bw.zip",
+        "bytes": 492565,
+        "sha256": "4fe9f037cd59099a5cdbd50b775b179769944a02e2aa90e04986cdb5fade93e1",
+        "serverLastModified": "2026-04-20T14:48:32Z",
+        "format": "CityGML 1.0 LoD2, 4 x 1 km members"
+      },
+      "dop20": {
+        "url": "https://opengeodata.lgl-bw.de/data/dop20/dop20rgb_32_507_5400_2_bw.zip",
+        "bytes": 263658846,
+        "sha256": "4dbff4f8109054fa4fa195d19e469fb151375c7d7130ea2833591151c96a9e61",
+        "serverLastModified": "2026-12-11T22:27:06Z",
+        "format": "GeoTIFF RGB (LZW) + TFW + CSV, 0.2 m, 4 x 1 km members"
+      }
+    },
+    "505-5400": {
+      "dgm1": {
+        "url": "https://opengeodata.lgl-bw.de/data/dgm/dgm1_32_505_5400_2_bw.zip",
+        "bytes": 13386938,
+        "sha256": "c883a563fac8b3bbc1396589abf77b5443141fffaa98c85658c5679630bf85bf",
+        "serverLastModified": "2026-07-17T21:25:44Z",
+        "format": "XYZ ASCII, 1 m grid, 4 x 1 km members"
+      },
+      "lod2": {
+        "url": "https://opengeodata.lgl-bw.de/data/lod2/LoD2_32_505_5400_2_bw.zip",
+        "bytes": 516718,
+        "sha256": "602e72f02431b466cb1f5a979ac59073d1422a7fd2e302c4534cb6a388f513be",
+        "serverLastModified": "2026-04-20T14:46:30Z",
+        "format": "CityGML 1.0 LoD2, 4 x 1 km members"
+      },
+      "dop20": {
+        "url": "https://opengeodata.lgl-bw.de/data/dop20/dop20rgb_32_505_5400_2_bw.zip",
+        "bytes": 264486628,
+        "sha256": "5758773da081c7ebd41d86d345161b99e33595236411f0f56754a42679af1646",
+        "serverLastModified": "2026-12-11T22:09:08Z",
+        "format": "GeoTIFF RGB (LZW) + TFW + CSV, 0.2 m, 4 x 1 km members"
+      }
+    }
+  }
+}
