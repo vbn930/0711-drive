@@ -8,7 +8,7 @@ import { QUALITY, mergeControls, type FastTravelId, type RoadPolyline, type Worl
 import { toWorldMap } from './geo/coords.ts';
 import { createWorldRuntime } from './world3d/index.ts';
 import { createPropsLayer, createRoadLayer, createVegetation } from './layers/index.ts';
-import { createCollisionWorld, createRoadInfo, withRoadSurface } from './physics/index.ts';
+import { createCollisionWorld, createRoadInfo, isPoseClear, withRoadSurface } from './physics/index.ts';
 import { KeyboardInputManager } from './sim/input.ts';
 import { GameSimulation } from './sim/simulation.ts';
 import { Fleet } from './fleet/fleet.ts';
@@ -90,6 +90,8 @@ class DriveApp {
     this.dispose();
     document.getElementById('error-overlay')?.classList.add('hidden');
     this.setLoading(true);
+    // The default buffer of 250 entries would undercount transfer after a long tour.
+    performance.setResourceTimingBufferSize(2000);
     try {
       await this.boot();
     } catch (err) {
@@ -351,6 +353,7 @@ class DriveApp {
       () => {
         renderer.setPixelRatio(pixelRatio());
         renderer.setSize(window.innerWidth, window.innerHeight);
+        touch.clear();
         cam.resize(window.innerWidth, window.innerHeight);
       },
       { signal },
@@ -368,6 +371,8 @@ class DriveApp {
       getLastSafePose: () => sim.lastSafePose.current,
       getMapMeta: () => worldMap.meta,
       getAnchors: () => worldMap.anchors,
+      getRoadLoop: () => worldMap.loop.points,
+      getFastTravelPoints: () => FAST_TRAVEL_POINTS,
       getGatePosition: () => worldMap.spur.gate.position,
       getFleet: () => ({
         activeId: fleet.active.id,
@@ -384,6 +389,8 @@ class DriveApp {
       fastTravel: (id: FastTravelId) => travel.travel(id),
       getDistrict: () => tracker.current,
       getCameraMode: () => cam.mode,
+      getCamera: () => ({ ...cam.camera.position, yaw: cam.yaw, pitch: cam.pitch }),
+      isCarClear: () => isPoseClear(collision, sim.currState, fleet.halfLength),
     });
 
     let lastNow = performance.now();

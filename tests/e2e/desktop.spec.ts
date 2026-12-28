@@ -1,0 +1,330 @@
+import { expect, type Page } from '@playwright/test';
+import { CAMPUS_ZONES } from '../../src/explore/districts.ts';
+import { follow, guard, hook, open, settle, shot, state, stats, teleport, test } from './helpers.ts';
+
+/** Start poses found on the committed terrain and colliders (world frame). */
+const GRASS = { x: -364.1, z: 86.7, heading: -3.642 }; // on the road, open slope ahead
+const WALL = { x: -450.9, z: -6.6, heading: -1.304 }; // 22 m short of a building
+const UNDERPASS: [number, number][] = [[-454.45, -230.37], [-448.02, -321.14]];
+
+const speed = (s: any) => Math.abs(s.speedKmh);
+
+async function hold(page: Page, code: string, ms: number) {
+  await page.keyboard.down(code);
+  await page.waitForTimeout(ms);
+  await page.keyboard.up(code);
+}
+
+test('E1 cold start: playable, named 0711 Drive, attributed, at rest @smoke', async ({ page }, info) => {
+  await open(page);
+  await expect(page).toHaveTitle(/0711 Drive/);
+  await expect(page.locator('#canvas-host')).toHaveAttribute('aria-label', /0711 Drive/);
+  const credits = page.locator('.credits-bar');
+  await expect(credits).toBeVisible();
+  for (const text of ['LGL', 'dl-de/by-2-0', 'OpenStreetMap', 'CC0']) await expect(credits).toContainText(text);
+  await expect(page.locator('#hud-speed')).toHaveText('0');
+  await expect(page.locator('#hud-road-name')).toHaveText('Universitätsstraße');
+  await expect(page.locator('#loading-overlay')).toBeHidden();
+  await page.waitForTimeout(800);
+  await shot(page, `${info.project.name}-e1-spawn`);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pause-title')).toHaveText('0711 Drive — Paused');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pause-overlay')).toBeHidden();
+  expect((await stats(page)).chunksFailed).toBe(0);
+});
+
+test('E2 keyboard: off the road onto grass, following the terrain @smoke', async ({ page }, info) => {
+  await open(page);
+  await teleport(page, GRASS.x, GRASS.z, GRASS.heading);
+  expect(await hook(page, (g) => g.sampleHeight(g.getState().x, g.getState().z).kind)).toBe('road');
+  await page.keyboard.down('KeyW');
+  let sawTerrain = false;
+  let peakPitch = 0;
+  let peakGap = 0;
+  let peakSpeed = 0;
+  for (let i = 0; i < 60; i++) {
+    await page.waitForTimeout(100);
+    const sample = await hook(page, (g) => {
+      const s = g.getState();
+      return { s, ground: g.sampleHeight(s.x, s.z) };
+    });
+    peakPitch = Math.max(peakPitch, Math.abs(sample.s.groundPitch));
+    peakGap = Math.max(peakGap, Math.abs(sample.s.y - sample.ground.driveY));
+    peakSpeed = Math.max(peakSpeed, speed(sample.s));
+    sawTerrain ||= sample.ground.kind === 'terrain';
+    expect(sample.s.colliding).toBe(false);
+    if (i === 30) await shot(page, `${info.project.name}-e2-grass-slope`);
+  }
+  await page.keyboard.up('KeyW');
+  console.log(`E2 peak |pitch| ${peakPitch.toFixed(3)} rad, peak |y - ground| ${peakGap.toFixed(3)} m`);
+  expect(sawTerrain).toBe(true);
+  expect(peakSpeed).toBeGreaterThan(25);
+  expect(peakGap).toBeLessThan(0.15);
+  expect(peakPitch).toBeGreaterThan(0.05);
+  expect((await state(page)).colliding).toBe(false);
+});
+
+test('E3 a building stops the car; reverse out and R recovers', async ({ page }, info) => {
+  await open(page);
+  await teleport(page, WALL.x, WALL.z, WALL.heading);
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction(
+    () => {
+      const s = (window as any).__VAIHINGEN_TEST__.getState();
+      return String(s.lastBarrierId).startsWith('building:') && Math.abs(s.speedKmh) < 6;
+    },
+    undefined,
+    { timeout: 12_000 },
+  );
+  await shot(page, `${info.project.name}-e3-wall`);
+  await page.keyboard.up('KeyW');
+  const hit = await state(page);
+  await hold(page, 'KeyS', 1800);
+  const backed = await state(page);
+  expect(backed.gear).toBe('R');
+  expect(Math.hypot(backed.x - hit.x, backed.z - hit.z)).toBeGreaterThan(2.5);
+
+  await page.keyboard.down('KeyW');
+  await page.keyboard.down('KeyA');
+  await page.keyboard.press('KeyR');
+  await page.waitForTimeout(200);
+  const after = await state(page);
+  expect(speed(after)).toBeLessThan(0.2);
+  expect(after.slipAngleDeg).toBeLessThan(0.5);
+  expect(await hook(page, (g) => g.isCarClear())).toBe(true);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.up('KeyA');
+});
+
+test('E4 E switches and returns; C and mouse drag move the camera', async ({ page }, info) => {
+  await open(page);
+  const fleet = () => hook(page, (g) => g.getFleet());
+  const prompt = page.locator('#hud-interact-prompt');
+  expect((await fleet()).activeId).toBe('cobalt');
+  await expect(prompt).toHaveText('[E] 노을 쿠페 탑승');
+
+  // Paused: no prompt, E ignored.
+  await page.keyboard.press('Escape');
+  await expect(prompt).toBeHidden();
+  await page.keyboard.press('KeyE');
+  expect((await fleet()).activeId).toBe('cobalt');
+  await page.keyboard.press('Escape');
+  await expect(prompt).toBeVisible();
+
+  // Holding E switches once.
+  await hold(page, 'KeyE', 450);
+  await page.waitForTimeout(150);
+  expect((await fleet()).activeId).toBe('ember');
+  await expect(prompt).toHaveText('[E] 코발트 해치백 탑승');
+  await shot(page, `${info.project.name}-e4-switched`);
+  await page.keyboard.press('KeyE');
+  await page.waitForTimeout(150);
+  expect((await fleet()).activeId).toBe('cobalt');
+  await page.keyboard.press('KeyE');
+  await page.waitForTimeout(150);
+
+  // Drive off in the coupe; R keeps its identity and does not land on the parked hatch.
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(1400);
+  await expect(prompt).toBeHidden();
+  await page.keyboard.up('KeyW');
+  await hold(page, 'KeyS', 1200);
+  await page.keyboard.press('KeyR');
+  await page.waitForTimeout(200);
+  const parked = await fleet();
+  const car = await state(page);
+  expect(parked.activeId).toBe('ember');
+  expect(speed(car)).toBeLessThan(0.2);
+  const cobalt = parked.parked.find((p: any) => p.id === 'cobalt');
+  expect(Math.hypot(car.x - cobalt.x, car.z - cobalt.z)).toBeGreaterThan(2);
+
+  // Camera modes.
+  await open(page);
+  expect(await hook(page, (g) => g.getCameraMode())).toBe('chase');
+  await page.keyboard.press('KeyC');
+  await page.waitForTimeout(300);
+  expect(await hook(page, (g) => g.getCameraMode())).toBe('hood');
+  await shot(page, `${info.project.name}-e4-hood`);
+  await page.keyboard.press('KeyC');
+  await page.waitForTimeout(300);
+  expect(await hook(page, (g) => g.getCameraMode())).toBe('chase');
+
+  const before = await hook(page, (g) => g.getCamera());
+  await page.mouse.move(640, 330);
+  await page.mouse.down();
+  await page.mouse.move(900, 330, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  const dragged = await hook(page, (g) => g.getCamera());
+  expect(Math.abs(dragged.yaw)).toBeGreaterThan(0.6);
+  expect(Math.hypot(dragged.x - before.x, dragged.z - before.z)).toBeGreaterThan(2);
+  await shot(page, `${info.project.name}-e4-look-side`);
+  // Left alone while driving, the view swings back behind the car.
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(5000);
+  await page.keyboard.up('KeyW');
+  expect(Math.abs((await hook(page, (g) => g.getCamera())).yaw)).toBeLessThan(0.05);
+});
+
+test('E5 fast travel reaches all eight points', async ({ page }, info) => {
+  await open(page);
+  const points: any[] = await hook(page, (g) => g.getFastTravelPoints());
+  expect(points.map((p) => p.id)).toEqual(
+    ['sbahn', 'nwz', 'informatik', 'mensa', 'bibliothek', 'allmandring', 'guesthouse', 'underpass'],
+  );
+  for (const [index, point] of points.entries()) {
+    // Underpass shares the Mensa district, whose banner is still cooling down.
+    if (point.id === 'underpass') await open(page);
+    await page.keyboard.press('KeyT');
+    await expect(page.locator('.fast-travel-overlay')).toBeVisible();
+    if (index === 0) await shot(page, `${info.project.name}-e5-menu`);
+    await page.keyboard.press(`Digit${index + 1}`);
+    await expect(page.locator('.fast-travel-overlay')).toBeHidden();
+    const s = await state(page);
+    expect(speed(s), point.id).toBeLessThan(0.5);
+    expect(Math.hypot(s.x - point.seed.x, s.z - point.seed.z), point.id).toBeLessThanOrEqual(25);
+    expect(await hook(page, (g) => g.getPaused())).toBe(false);
+    await expect.poll(() => hook(page, (g) => g.getDistrict()), { message: point.id }).toBe(point.district);
+    const zone = CAMPUS_ZONES.find((z) => z.id === point.district)!;
+    await expect(page.locator('.district-banner.is-visible .district-banner-title'), point.id).toHaveText(zone.title);
+    await page.waitForTimeout(900);
+    await shot(page, `${info.project.name}-e5-${point.id}`);
+    const render = await stats(page);
+    expect(render.chunksFailed).toBe(0);
+    expect(render.chunksLoaded).toBeGreaterThan(0);
+  }
+});
+
+test('E6 a campus tour loads and unloads chunks without leaking', async ({ page }) => {
+  await open(page);
+  const start = await state(page);
+  const cold = await settle(page);
+  let most = cold.chunksLoaded;
+  // Chunks 350-450 m out stay resident, so what is loaded depends on where the car
+  // came from. Both measurements therefore return to spawn from the same far corner.
+  let far = cold;
+  const returnHome = async () => {
+    await teleport(page, 220, -980, 0);
+    far = await settle(page);
+    await teleport(page, start.x, start.z, start.heading);
+    return settle(page);
+  };
+  const before = await returnHome();
+  for (const id of ['mensa', 'allmandring', 'guesthouse', 'underpass', 'informatik', 'bibliothek', 'allmandring', 'sbahn']) {
+    expect(await hook(page, (g, i) => g.fastTravel(i), id), id).toBe(true);
+    await hold(page, 'KeyW', 1500);
+    const s = await settle(page);
+    most = Math.max(most, s.chunksLoaded);
+    expect(s.chunksFailed).toBe(0);
+  }
+  const after = await returnHome();
+  console.log(`E6 chunks: cold ${cold.chunksLoaded}, spawn ${before.chunksLoaded} -> ${after.chunksLoaded}, ` +
+    `far corner ${far.chunksLoaded}, max ${most} of 19; geometries cold ${cold.geometries}, ${before.geometries} -> ` +
+    `${after.geometries}; textures cold ${cold.textures}, ${before.textures} -> ${after.textures}`);
+  expect(after.chunkIds).toEqual(before.chunkIds);
+  expect(most).toBeLessThan(19);
+  expect(far.chunksLoaded).toBeLessThan(most);
+  expect(far.geometries).toBeLessThan(after.geometries);
+  expect(after.chunksFailed).toBe(0);
+  expect(Math.abs(after.geometries - before.geometries)).toBeLessThanOrEqual(before.geometries * 0.1);
+  expect(Math.abs(after.textures - before.textures)).toBeLessThanOrEqual(before.textures * 0.1);
+});
+
+test('E7 drives through the Pfaffenwaldring 45 underpass', async ({ page }, info) => {
+  await open(page);
+  await teleport(page, UNDERPASS[0][0], UNDERPASS[0][1], 3.078);
+  await settle(page);
+  let contact: string | null = null;
+  let shotTaken = 0;
+  await follow(page, UNDERPASS, {
+    speed: 8,
+    done: (s) => s.z < -312,
+    onState: async (s) => {
+      if (s.colliding) contact = s.lastBarrierId;
+      if (s.z < -243 && shotTaken === 0) (shotTaken = 1), await shot(page, `${info.project.name}-e7-underpass-entry`);
+      if (s.z < -262 && shotTaken === 1) (shotTaken = 2), await shot(page, `${info.project.name}-e7-underpass-inside`);
+    },
+  });
+  expect(contact).toBeNull();
+});
+
+test('E7 the Allmandring gate blocks and can be driven around', async ({ page }, info) => {
+  await open(page);
+  const gate = await hook(page, (g) => g.getGatePosition());
+  const [nx, nz] = [0.9883, -0.1525];
+  const at = (along: number, across: number): [number, number] =>
+    [gate[0] + nx * along - nz * across, gate[1] + nz * along + nx * across];
+  const ahead = (s: any) => (s.x - gate[0]) * nx + (s.z - gate[1]) * nz;
+  await teleport(page, ...at(20, 0), Math.atan2(-nx, -nz));
+  await settle(page);
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction(
+    () => {
+      const s = (window as any).__VAIHINGEN_TEST__.getState();
+      return s.lastBarrierId === 'prop:gate:allmandring_gate' && Math.abs(s.speedKmh) < 3;
+    },
+    undefined,
+    { timeout: 10_000 },
+  );
+  await page.keyboard.up('KeyW');
+  expect(ahead(await state(page))).toBeGreaterThan(1);
+  await shot(page, `${info.project.name}-e7-gate-blocked`);
+
+  await hold(page, 'KeyS', 2200);
+  await follow(page, [at(5, 8), at(-5, 8), at(-14, 0)], { speed: 3.5, done: (s) => ahead(s) < -9 }, 'waypoints');
+  await shot(page, `${info.project.name}-e7-gate-passed`);
+});
+
+test('E8 without WebGL2 the error screen offers a retry', async ({ page, context }, info) => {
+  const other = await context.newPage();
+  const problems = await guard(other);
+  await other.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      return type.startsWith('webgl') ? null : (original as any).call(this, type, ...rest);
+    } as typeof original;
+  });
+  await other.goto('/');
+  await expect(other.locator('#error-overlay')).toBeVisible();
+  await expect(other.locator('#error-title')).toContainText('WebGL2');
+  await expect(other.locator('#btn-retry')).toBeVisible();
+  await shot(other, `${info.project.name}-e8-no-webgl2`);
+  expect(problems).toEqual([]);
+  await other.close();
+  await open(page);
+});
+
+test('E8 focus loss pauses and releases input; credits never resume a paused game', async ({ page }) => {
+  await open(page);
+  const paused = () => hook(page, (g) => g.getPaused());
+  const position = async () => {
+    const s = await state(page);
+    return [s.x, s.z];
+  };
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(400);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.waitForTimeout(120);
+  expect(await paused()).toBe(true);
+  const frozen = await position();
+  await page.keyboard.up('KeyW');
+  await page.waitForTimeout(600);
+  expect(await position()).toEqual(frozen);
+  await page.click('#btn-resume');
+  await page.waitForTimeout(350);
+  expect(await paused()).toBe(false);
+  expect((await state(page)).throttle ?? false).toBe(false);
+
+  await page.click('#btn-credits');
+  expect(await paused()).toBe(true);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.click('#btn-close-credits');
+  await expect(page.locator('#pause-overlay')).toBeVisible();
+  expect(await paused()).toBe(true);
+  const held = await position();
+  await hold(page, 'KeyW', 400);
+  expect(await position()).toEqual(held);
+  await page.click('#btn-resume');
+  expect(await paused()).toBe(false);
+});

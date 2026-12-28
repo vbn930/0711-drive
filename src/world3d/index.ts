@@ -117,6 +117,8 @@ export async function createWorldRuntimeWithExtras(
 
     stats() {
       return {
+        chunkIds: streamer.getLoadedChunkIds(),
+        pending: streamer.inFlightCount,
         chunksLoaded: streamer.loadedCount,
         chunksTotal: streamer.totalCount,
         chunksFailed: streamer.failedCount,

@@ -67,7 +67,7 @@ export interface WorldRuntime {
   setProfile(profile: QualityProfile): void;
   /** Building meshes for camera obstruction tests. */
   occluders(): THREE.Object3D[];
-  stats(): { chunksLoaded: number; chunksTotal: number; chunksFailed: number; gpuTextureBytes: number };
+  stats(): { chunkIds: string[]; pending: number; chunksLoaded: number; chunksTotal: number; chunksFailed: number; gpuTextureBytes: number };
   dispose(): void;
 }
 

@@ -11,6 +11,8 @@ export interface RenderStats {
   transferBytes: number;
   /** Same resources before any content encoding. */
   decodedBytes: number;
+  chunkIds: string[];
+  pending: number;
   chunksLoaded: number;
   chunksFailed: number;
   /** World textures only (orthophotos, roofs, facades). */
@@ -43,6 +45,8 @@ export function collectRenderStats(
     geometries: renderer.info.memory.geometries,
     transferBytes,
     decodedBytes,
+    chunkIds: stats.chunkIds,
+    pending: stats.pending,
     chunksLoaded: stats.chunksLoaded,
     chunksFailed: stats.chunksFailed,
     worldTextureBytes: stats.gpuTextureBytes,
