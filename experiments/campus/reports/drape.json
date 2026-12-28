@@ -1,0 +1,155 @@
+{
+ "area": [
+  507250,
+  5398750,
+  508250,
+  5400000
+ ],
+ "orthoGsdM": 0.2,
+ "buildingsTested": 673,
+ "roofRegistration": {
+  "allRoofs": {
+   "samples": 121609,
+   "shiftEastM": 0.0,
+   "shiftNorthM": 0.2,
+   "peakOverZeroShift": 1.09,
+   "peakOverMedian": 2.458
+  },
+  "tile_507_5398": {
+   "samples": 27897,
+   "shiftEastM": 0.0,
+   "shiftNorthM": 0.2,
+   "peakOverZeroShift": 1.085,
+   "peakOverMedian": 2.213
+  },
+  "tile_507_5399": {
+   "samples": 64364,
+   "shiftEastM": 0.0,
+   "shiftNorthM": 0.2,
+   "peakOverZeroShift": 1.096,
+   "peakOverMedian": 2.661
+  },
+  "tile_508_5398": {
+   "samples": 1900,
+   "shiftEastM": -0.2,
+   "shiftNorthM": 0.2,
+   "peakOverZeroShift": 1.183,
+   "peakOverMedian": 2.225
+  },
+  "tile_508_5399": {
+   "samples": 27448,
+   "shiftEastM": 0.0,
+   "shiftNorthM": 0.2,
+   "peakOverZeroShift": 1.077,
+   "peakOverMedian": 2.139
+  },
+  "largestBuildings": [
+   {
+    "id": "DEBW_5221000Qxmf",
+    "addresses": [
+     "Pfaffenwaldring 47"
+    ],
+    "samples": 1106,
+    "shiftEastM": 0.4,
+    "shiftNorthM": 0.2,
+    "peakOverZeroShift": 1.358,
+    "peakOverMedian": 3.761
+   },
+   {
+    "id": "DEBW_5221000QfLx",
+    "addresses": [
+     "Pfaffenwaldring 32A"
+    ],
+    "samples": 723,
+    "shiftEastM": 0.6,
+    "shiftNorthM": 0.4,
+    "peakOverZeroShift": 1.422,
+    "peakOverMedian": 7.451
+   },
+   {
+    "id": "DEBW_5221000QxmU",
+    "addresses": [
+     "Pfaffenwaldring"
+    ],
+    "samples": 637,
+    "shiftEastM": -1.4,
+    "shiftNorthM": 1.8,
+    "peakOverZeroShift": 5.961,
+    "peakOverMedian": 4.325
+   },
+   {
+    "id": "DEBW_5221000Qfvo",
+    "addresses": [
+     "Pfaffenwaldring 57, 57A"
+    ],
+    "samples": 3073,
+    "shiftEastM": 0.0,
+    "shiftNorthM": 0.6,
+    "peakOverZeroShift": 1.036,
+    "peakOverMedian": 2.389
+   },
+   {
+    "id": "DEBW_522JR00002C",
+    "addresses": [
+     "Pfaffenwaldring 19"
+    ],
+    "samples": 695,
+    "shiftEastM": 0.0,
+    "shiftNorthM": 0.2,
+    "peakOverZeroShift": 1.547,
+    "peakOverMedian": 6.428
+   },
+   {
+    "id": "DEBW_5221000QfQm",
+    "addresses": [
+     "Pfaffenwaldring 55"
+    ],
+    "samples": 2755,
+    "shiftEastM": -0.2,
+    "shiftNorthM": 0.2,
+    "peakOverZeroShift": 1.092,
+    "peakOverMedian": 2.337
+   },
+   {
+    "id": "DEBW_5221000QfxH",
+    "addresses": [
+     "Universitätsstraße 38"
+    ],
+    "samples": 588,
+    "shiftEastM": 0.0,
+    "shiftNorthM": 0.2,
+    "peakOverZeroShift": 1.173,
+    "peakOverMedian": 4.981
+   },
+   {
+    "id": "DEBW_5221000Qycz",
+    "addresses": [
+     "Pfaffenwaldring 45"
+    ],
+    "samples": 2599,
+    "shiftEastM": -0.2,
+    "shiftNorthM": 0.4,
+    "peakOverZeroShift": 1.239,
+    "peakOverMedian": 2.323
+   }
+  ],
+  "controlMovedEast1.4North-1.0": {
+   "samples": 121599,
+   "shiftEastM": -1.4,
+   "shiftNorthM": 1.2,
+   "peakOverZeroShift": 2.443,
+   "peakOverMedian": 2.449
+  }
+ },
+ "roofOverflowBeyondOwnChunk": {
+  "buildings": 673,
+  "crossing": 73,
+  "p95M": 5.7,
+  "maxM": 55.2
+ },
+ "routeCentrelineFromAbove": {
+  "samples": 2552,
+  "vegetationLikeShare": 0.017,
+  "darkShadowShare": 0.0
+ }
+}

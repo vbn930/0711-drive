@@ -1,0 +1,161 @@
+{
+ "source": "https://api.openstreetmap.org/api/0.6/map?bbox=9.091,48.742,9.112,48.754",
+ "retrievedAtUtc": "2026-12-28T16:14:02Z",
+ "sha256": "ea28ca96d60604ba5edd36509b5aa06aefa280ef39f136aef296b04d4ae3372f",
+ "license": "ODbL 1.0",
+ "attribution": "© OpenStreetMap contributors",
+ "includes": "ways tagged building or building:part, and building multipolygon relations",
+ "bbox": {
+  "buildings": 621,
+  "tags": {
+   "building:levels": {
+    "count": 468,
+    "percent": 75.4
+   },
+   "building:material": {
+    "count": 8,
+    "percent": 1.3
+   },
+   "building:colour": {
+    "count": 57,
+    "percent": 9.2
+   },
+   "building:facade:material": {
+    "count": 0,
+    "percent": 0.0
+   },
+   "building:facade:colour": {
+    "count": 0,
+    "percent": 0.0
+   },
+   "roof:shape": {
+    "count": 391,
+    "percent": 63.0
+   },
+   "roof:material": {
+    "count": 4,
+    "percent": 0.6
+   },
+   "roof:colour": {
+    "count": 8,
+    "percent": 1.3
+   },
+   "roof:levels": {
+    "count": 335,
+    "percent": 53.9
+   },
+   "height": {
+    "count": 5,
+    "percent": 0.8
+   },
+   "amenity": {
+    "count": 8,
+    "percent": 1.3
+   },
+   "name": {
+    "count": 89,
+    "percent": 14.3
+   },
+   "addr:housenumber": {
+    "count": 468,
+    "percent": 75.4
+   }
+  }
+ },
+ "insideGameLoop": {
+  "buildings": 129,
+  "tags": {
+   "building:levels": {
+    "count": 78,
+    "percent": 60.5
+   },
+   "building:material": {
+    "count": 7,
+    "percent": 5.4
+   },
+   "building:colour": {
+    "count": 21,
+    "percent": 16.3
+   },
+   "building:facade:material": {
+    "count": 0,
+    "percent": 0.0
+   },
+   "building:facade:colour": {
+    "count": 0,
+    "percent": 0.0
+   },
+   "roof:shape": {
+    "count": 40,
+    "percent": 31.0
+   },
+   "roof:material": {
+    "count": 0,
+    "percent": 0.0
+   },
+   "roof:colour": {
+    "count": 3,
+    "percent": 2.3
+   },
+   "roof:levels": {
+    "count": 23,
+    "percent": 17.8
+   },
+   "height": {
+    "count": 3,
+    "percent": 2.3
+   },
+   "amenity": {
+    "count": 2,
+    "percent": 1.6
+   },
+   "name": {
+    "count": 37,
+    "percent": 28.7
+   },
+   "addr:housenumber": {
+    "count": 64,
+    "percent": 49.6
+   }
+  }
+ },
+ "valuesInsideGameLoop": {
+  "building": {
+   "university": 38,
+   "yes": 16,
+   "apartments": 6,
+   "roof": 5,
+   "service": 5,
+   "garages": 3,
+   "office": 2,
+   "elevator": 2,
+   "construction": 2,
+   "sports_hall": 1,
+   "school": 1,
+   "kindergarten": 1
+  },
+  "building:material": {
+   "concrete": 7
+  },
+  "building:colour": {
+   "lightgrey": 5,
+   "silver": 5,
+   "white": 3,
+   "grey": 3,
+   "tan": 2,
+   "orange": 2,
+   "brown": 1
+  },
+  "roof:shape": {
+   "flat": 29,
+   "hipped": 6,
+   "many": 3,
+   "gabled": 2
+  },
+  "roof:material": {},
+  "amenity": {
+   "kindergarten": 1,
+   "shelter": 1
+  }
+ }
+}
