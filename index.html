@@ -2,13 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232563eb'/%3E%3Cpath d='M7 20l3-8h12l3 8v4h-3v-2H10v2H7v-4zm4-6l-1.5 4h13L21 14H11z' fill='%23fff'/%3E%3C/svg%3E" />
-    <title>Vaihingen Drive — Universität Stuttgart Campus Free Drive</title>
+    <title>0711 Drive — Universität Stuttgart Campus Vaihingen</title>
   </head>
   <body>
     <div id="app">
-      <div id="canvas-host" aria-label="Vaihingen Drive 3D viewport"></div>
+      <div id="canvas-host" aria-label="0711 Drive 3D viewport"></div>
 
       <!-- Compact, unobstructed HUD -->
       <div id="hud" class="hud" aria-live="polite">
@@ -26,6 +26,8 @@
             <span><kbd>Space</kbd> Handbrake</span>
             <span><kbd>E</kbd> Switch Car</span>
             <span><kbd>R</kbd> Reset</span>
+            <span><kbd>C</kbd> Camera</span>
+            <span><kbd>T</kbd> Fast travel</span>
             <span><kbd>Esc</kbd> Pause</span>
           </div>
           <button id="btn-pause" class="hud-btn" type="button" aria-label="Pause game">Pause</button>
@@ -35,12 +37,16 @@
 
         <div class="hud-bottom-left">
           <div class="credits-bar">
+            <span>Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)</span>
+            <span class="sep">·</span>
             <a
               id="osm-link"
               href="https://www.openstreetmap.org/copyright"
               target="_blank"
               rel="noopener noreferrer"
             >© OpenStreetMap contributors</a>
+            <span class="sep">·</span>
+            <span>Textures CC0</span>
             <span class="sep">·</span>
             <button id="btn-credits" class="link-btn" type="button">Credits</button>
           </div>
@@ -63,7 +69,7 @@
       <!-- Pause Overlay -->
       <div id="pause-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
         <div class="modal-card">
-          <h1 id="pause-title">Vaihingen Drive — Paused</h1>
+          <h1 id="pause-title">0711 Drive — Paused</h1>
           <p class="modal-sub">Universität Stuttgart · Campus Vaihingen (일시정지)</p>
           <div class="modal-grid">
             <div><strong>Accelerate / Brake / Reverse</strong><br />W / S or ↑ / ↓</div>
@@ -71,6 +77,8 @@
             <div><strong>Handbrake / Drift</strong><br />Space</div>
             <div><strong>Switch Parked Car</strong><br />E (when stopped nearby)</div>
             <div><strong>Recover / Reset</strong><br />R</div>
+            <div><strong>Camera / Free look</strong><br />C / drag</div>
+            <div><strong>Fast travel</strong><br />T</div>
           </div>
           <div class="modal-actions">
             <button id="btn-resume" class="primary-btn" type="button">Resume Driving</button>
@@ -84,19 +92,34 @@
         <div class="modal-card">
           <h2 id="credits-title">Credits &amp; Map Attribution</h2>
           <p>
-            <strong>Vaihingen Drive</strong> is an original solo browser driving game set on the
-            Universität Stuttgart Campus Vaihingen road loop (~2.50 km) and Allmandring spur.
+            <strong>0711 Drive</strong> is an original free-drive browser game set on the
+            Universität Stuttgart Campus Vaihingen. Code, vehicle models and props are original.
           </p>
+          <h3>Terrain, buildings and orthophotos</h3>
           <p>
-            Road topology, building footprints, transit locations, and woodland extents are derived from
-            OpenStreetMap data:
-            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
-              © OpenStreetMap contributors
-            </a>
-            (ODbL 1.0). All 3D vehicle models, low-poly landmarks, materials, and game code are original.
+            Datenquelle: LGL, www.lgl-bw.de,
+            <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener noreferrer">dl-de/by-2-0</a> (Daten verändert):
+            DGM1 terrain cropped, resampled to 2.5 m and re-encoded; LoD2 buildings re-projected,
+            textured with generic facades, turned into collision outlines and opened for the
+            Pfaffenwaldring 45 passage; DOP20 orthophotos cropped, resampled and JPEG-compressed.
+          </p>
+          <h3>Roads, places and trees</h3>
+          <p>
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> (ODbL 1.0).
+            Roads, stops and tree data are re-projected and simplified. OpenStreetMap tree mapping is
+            incomplete, so trees inside mapped woods are placed synthetically.
+          </p>
+          <h3>Facade textures (CC0 1.0, resized to 512 px)</h3>
+          <p>
+            ambientCG: <a href="https://ambientcg.com/a/Facade001" target="_blank" rel="noopener noreferrer">Facade001</a>,
+            <a href="https://ambientcg.com/a/Facade006" target="_blank" rel="noopener noreferrer">Facade006</a>,
+            <a href="https://ambientcg.com/a/Facade018A" target="_blank" rel="noopener noreferrer">Facade018A</a>.
+            Poly Haven: <a href="https://polyhaven.com/a/rectangular_facade_tiles" target="_blank" rel="noopener noreferrer">rectangular_facade_tiles</a>,
+            <a href="https://polyhaven.com/a/red_brick_plaster_patch_02" target="_blank" rel="noopener noreferrer">red_brick_plaster_patch_02</a>,
+            <a href="https://polyhaven.com/a/corrugated_iron" target="_blank" rel="noopener noreferrer">corrugated_iron</a>.
           </p>
           <p class="modal-sub">
-            한국어 안내: W/S 또는 ↑/↓ 가속·제동·후진, A/D 또는 ←/→ 조향, Space 사이드브레이크, 정차 시 E 근처 차량 탑승, R 복구, Esc 일시정지.
+            한국어 안내: W/S 또는 ↑/↓ 가속·제동·후진, A/D 또는 ←/→ 조향, Space 사이드브레이크, 정차 시 E 근처 차량 탑승, R 복구, C 카메라, T 빠른 이동, Esc 일시정지.
           </p>
           <div class="modal-actions">
             <button id="btn-close-credits" class="primary-btn" type="button">Close</button>
@@ -104,11 +127,16 @@
         </div>
       </div>
 
+      <div id="loading-overlay" class="loading-overlay" role="status">
+        <div class="loading-spinner" aria-hidden="true"></div>
+        <div>0711 Drive — loading Campus Vaihingen…</div>
+      </div>
+
       <!-- Error / WebGL2 Unavailable Screen -->
       <div id="error-overlay" class="overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="error-title">
         <div class="modal-card error-card">
           <h1 id="error-title">Unable to start 3D view</h1>
-          <p id="error-message">WebGL2 is required to render Vaihingen Drive.</p>
+          <p id="error-message">WebGL2 is required to render 0711 Drive.</p>
           <div class="modal-actions">
             <button id="btn-retry" class="primary-btn" type="button">Retry</button>
           </div>

@@ -90,6 +90,44 @@ describe('W4: ChunkStreamer hysteresis, ensureLoaded, layers, mobile profile, an
     facadeLib.dispose();
   });
 
+  it('keeps an ensureLoaded target resident while update() follows the car elsewhere', async () => {
+    const facadeLib = makeFakeFacadeLib();
+    const gate = createDeferred<void>();
+    const streamer = new ChunkStreamer({
+      manifestUrl: '/world/pilot/manifest.json',
+      manifest,
+      route,
+      texturesManifest,
+      facadeLib,
+      profile: 'mobile',
+      maxAnisotropy: 2,
+      loadChunkDataFn: async (_url, chunk) => {
+        await gate.promise;
+        return loadLocalPayload(chunk.id);
+      },
+      loadTextureFn: async () => ({ texture: new THREE.Texture(), gpuBytes: 64 }),
+    });
+
+    // Fast travel: target on Allmandring while the car stays at spawn, > 450 m away.
+    let resolved = false;
+    const travel = streamer.ensureLoaded(-600, -74).then(() => {
+      resolved = true;
+    });
+    streamer.update(-145, -66); // a frame at the old car position
+    gate.resolve();
+    await streamer.waitForIdle();
+    await travel;
+    expect(resolved).toBe(true);
+    expect(streamer.getLoadedChunkIds()).toContain('c_2029_21596');
+
+    // Once resolved the pin is gone and the old area unloads normally.
+    streamer.update(-145, -66);
+    expect(streamer.getLoadedChunkIds()).not.toContain('c_2029_21596');
+
+    streamer.disposeAll();
+    facadeLib.dispose();
+  });
+
   it('never requests ortho_1250 on mobile profile across all 19 chunks', async () => {
     const facadeLib = makeFakeFacadeLib();
     const requestedUrls: string[] = [];

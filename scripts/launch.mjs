@@ -1,4 +1,4 @@
-// Windows launcher used by start-vaihingen-drive.cmd / .ps1:
+// Windows launcher used by start-0711-drive.cmd (start-vaihingen-drive.cmd / .ps1 call it):
 // install (if needed) -> fresh build -> loopback server -> verify -> open browser.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const HOST = '127.0.0.1';
 const DEFAULT_PORT = 4173;
 const PORT_ATTEMPTS = 20;
-const GAME_TITLE = '<title>Vaihingen Drive';
+const GAME_TITLE = '<title>0711 Drive';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 class LaunchError extends Error {}
@@ -115,7 +115,9 @@ async function fetchBytes(url) {
 // The server must answer with this game, and in preview mode with the files just built.
 async function verify(url, dev) {
   const html = (await fetchBytes(url)).toString('utf8');
-  if (!html.includes(GAME_TITLE)) throw new LaunchError(`${url} 이(가) Vaihingen Drive를 제공하지 않습니다.`);
+  if (!html.includes(GAME_TITLE)) throw new LaunchError(`${url} 이(가) 0711 Drive를 제공하지 않습니다.`);
+  // The 3D campus is streamed from world/, so a server without it is useless.
+  await fetchBytes(new URL('world/pilot/manifest.json', url));
   if (dev) return;
   const dist = path.join(root, 'dist');
   if (html !== readFileSync(path.join(dist, 'index.html'), 'utf8')) {

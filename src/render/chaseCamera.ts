@@ -28,11 +28,12 @@ export class ChaseCameraController {
   }
 
   update(
-    state: VehicleState,
+    state: VehicleState & { y?: number },
     dt: number,
     snap: boolean,
     occluders: THREE.Object3D[]
   ): void {
+    const y = state.y ?? 0;
     const sinH = Math.sin(state.heading);
     const cosH = Math.cos(state.heading);
 
@@ -41,11 +42,11 @@ export class ChaseCameraController {
     const desiredBoom = 6.2 + (this.reducedMotion ? 0 : speedNorm * 0.65);
     const desiredHeight = 3.05 + (this.reducedMotion ? 0 : speedNorm * 0.2);
 
-    const anchor = new THREE.Vector3(state.x, 1.25, state.z);
+    const anchor = new THREE.Vector3(state.x, y + 1.25, state.z);
     const backDir = new THREE.Vector3(-sinH, 0, -cosH).normalize();
     const rawTargetPos = new THREE.Vector3(
       state.x + backDir.x * desiredBoom,
-      desiredHeight,
+      y + desiredHeight,
       state.z + backDir.z * desiredBoom
     );
 
@@ -76,14 +77,14 @@ export class ChaseCameraController {
     const boomScale = this.currentBoom / desiredBoom;
     const targetPos = new THREE.Vector3(
       state.x + backDir.x * this.currentBoom,
-      1.25 + (desiredHeight - 1.25) * boomScale,
+      y + 1.25 + (desiredHeight - 1.25) * boomScale,
       state.z + backDir.z * this.currentBoom
     );
 
     const lookAhead = 5.5 + speedNorm * 5.0;
     const targetLookAt = new THREE.Vector3(
       state.x + sinH * lookAhead,
-      1.25,
+      y + 1.25,
       state.z + cosH * lookAhead
     );
 

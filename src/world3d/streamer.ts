@@ -96,6 +96,8 @@ export class ChunkStreamer {
   private readonly failed = new Map<string, string>();
   private readonly idleWaiters: Array<() => void> = [];
   private readonly settleWaiters: Array<() => void> = [];
+  /** Targets of pending ensureLoaded calls; update() keeps their chunks resident. */
+  private readonly pins = new Set<{ x: number; z: number }>();
 
   private readonly layers: ChunkLayer[] = [];
   private readonly layerObjects = new Map<string, Map<string, THREE.Object3D>>();
@@ -261,9 +263,14 @@ export class ChunkStreamer {
       return Promise.resolve();
     }
 
+    // The frame loop keeps calling update() at the car while this waits (fast
+    // travel). Pin the target so those calls neither unload nor cancel it.
+    const pin = { x, z };
+    this.pins.add(pin);
     return new Promise((resolve) => {
       const check = () => {
         if (!isSatisfied()) return;
+        this.pins.delete(pin);
         const idx = this.settleWaiters.indexOf(check);
         if (idx >= 0) this.settleWaiters.splice(idx, 1);
         resolve();
@@ -288,44 +295,31 @@ export class ChunkStreamer {
    */
   update(focusX: number, focusZ: number): void {
     const budget = budgetForProfile(this.profile);
+    const distanceTo = (meta: ChunkManifest): number => {
+      let best = distanceToChunkXZ(focusX, focusZ, meta.worldPosition, this.manifest.chunkSize);
+      for (const pin of this.pins) {
+        best = Math.min(best, distanceToChunkXZ(pin.x, pin.z, meta.worldPosition, this.manifest.chunkSize));
+      }
+      return best;
+    };
 
     // 1. Unload far chunks
     for (const [id, rec] of Array.from(this.loaded.entries())) {
-      const dist = distanceToChunkXZ(
-        focusX,
-        focusZ,
-        rec.meta.worldPosition,
-        this.manifest.chunkSize,
-      );
-      if (dist > budget.unloadRadiusM) {
+      if (distanceTo(rec.meta) > budget.unloadRadiusM) {
         this.unloadChunk(id);
       }
     }
     for (const [id, entry] of this.inFlight.entries()) {
       const meta = this.manifest.chunks.find((c) => c.id === id);
       if (!meta) continue;
-      const dist = distanceToChunkXZ(
-        focusX,
-        focusZ,
-        meta.worldPosition,
-        this.manifest.chunkSize,
-      );
-      if (dist > budget.unloadRadiusM) {
+      if (distanceTo(meta) > budget.unloadRadiusM) {
         entry.cancelled = true;
       }
     }
 
     // 2. Sort candidate chunks nearest-first and load / update LOD
     const candidates = this.manifest.chunks
-      .map((meta) => ({
-        meta,
-        dist: distanceToChunkXZ(
-          focusX,
-          focusZ,
-          meta.worldPosition,
-          this.manifest.chunkSize,
-        ),
-      }))
+      .map((meta) => ({ meta, dist: distanceTo(meta) }))
       .sort((a, b) => a.dist - b.dist);
 
     for (const { meta, dist } of candidates) {
@@ -671,6 +665,7 @@ export class ChunkStreamer {
 
   disposeAll(): void {
     this.generation++;
+    this.pins.clear();
     for (const entry of this.inFlight.values()) {
       entry.cancelled = true;
     }

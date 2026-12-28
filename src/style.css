@@ -166,11 +166,6 @@ body,
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 }
 
-@media (min-width: 800px) {
-  .interact-prompt {
-    bottom: 12px;
-  }
-}
 
 .hud-bottom-left {
   position: absolute;
@@ -406,5 +401,78 @@ body,
   }
   .speed-value {
     font-size: 30px;
+  }
+}
+
+/* v0.2: always-visible attribution wraps instead of covering the speed card. */
+.hud-bottom-left {
+  max-width: calc(100vw - 230px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.credits-bar {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.has-touch-controls .hud-bottom-left {
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  bottom: 6px;
+  max-width: calc(100vw - 20px);
+}
+
+.has-touch-controls .credits-bar {
+  font-size: 11px;
+  padding: 3px 8px;
+}
+
+.has-touch-controls .credits-bar a,
+.has-touch-controls .credits-bar .link-btn {
+  font-size: 11px;
+}
+
+.has-touch-controls .nav-card {
+  min-width: 0;
+  max-width: 220px;
+}
+
+.modal-card {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.modal-card h3 {
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: #1e293b;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  padding: 20px;
+}
+
+.loading-spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 4px solid rgba(255, 255, 255, 0.2);
+  border-top-color: var(--accent);
+  animation: loading-spin 0.9s linear infinite;
+}
+
+@keyframes loading-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
