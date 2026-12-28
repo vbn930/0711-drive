@@ -15,7 +15,6 @@ export interface QualitySettings {
   unloadRadiusM: number;
   highDetailRadiusM: number;
   useHighResOrtho: boolean;
-  treeDrawRadiusM: number;
   fogNearM: number;
   fogFarM: number;
 }
@@ -24,12 +23,12 @@ export const QUALITY: Record<QualityProfile, QualitySettings> = {
   desktop: {
     profile: 'desktop', dprCap: 1.5, shadows: true, antialias: true,
     loadRadiusM: 350, unloadRadiusM: 450, highDetailRadiusM: 250, useHighResOrtho: true,
-    treeDrawRadiusM: 300, fogNearM: 180, fogFarM: 420,
+    fogNearM: 180, fogFarM: 420,
   },
   mobile: {
     profile: 'mobile', dprCap: 1.5, shadows: false, antialias: false,
     loadRadiusM: 250, unloadRadiusM: 340, highDetailRadiusM: 100, useHighResOrtho: false,
-    treeDrawRadiusM: 160, fogNearM: 130, fogFarM: 300,
+    fogNearM: 130, fogFarM: 300,
   },
 };
 
