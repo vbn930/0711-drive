@@ -2,9 +2,10 @@ import { parseCollidersFile, type ParsedColliders } from './colliders.ts';
 import { decodeTerrainI16 } from './terrain.ts';
 import {
   SUPPORTED_TEXTURES_SCHEMA,
-  SUPPORTED_TILE_SCHEMA,
+  SUPPORTED_TILE_SCHEMAS,
   type BuildingsFile,
   type ChunkManifest,
+  type HeightsPackMeta,
   type LandmarksFile,
   type PilotManifest,
   type RouteFile,
@@ -20,14 +21,20 @@ export function resolveRelativeUrl(baseFileUrl: string, relPath: string): string
   return baseDir + cleanRel;
 }
 
+function isSupportedTileSchema(schema: unknown): boolean {
+  return (SUPPORTED_TILE_SCHEMAS as readonly unknown[]).includes(schema);
+}
+
+const TILE_SCHEMA_LIST = SUPPORTED_TILE_SCHEMAS.join('" or "');
+
 export function validateManifest(raw: unknown): PilotManifest {
   if (!raw || typeof raw !== 'object') {
     throw new Error('Invalid manifest: expected JSON object');
   }
   const m = raw as Partial<PilotManifest>;
-  if (m.schema !== SUPPORTED_TILE_SCHEMA) {
+  if (!isSupportedTileSchema(m.schema)) {
     throw new Error(
-      `Unsupported campus-tile schema "${String(m.schema)}"; expected "${SUPPORTED_TILE_SCHEMA}"`,
+      `Unsupported campus-tile schema "${String(m.schema)}"; expected "${TILE_SCHEMA_LIST}"`,
     );
   }
   if (m.crs !== 'EPSG:25832') {
@@ -58,8 +65,20 @@ export function validateTexturesManifest(raw: unknown): TexturesManifest {
   return t as TexturesManifest;
 }
 
-async function fetchJson<T>(url: string, fetchImpl: FetchLike): Promise<T> {
-  const res = await fetchImpl(url);
+function request(
+  url: string,
+  fetchImpl: FetchLike,
+  signal?: AbortSignal,
+): Promise<Response> {
+  return fetchImpl(url, signal ? { signal } : undefined);
+}
+
+async function fetchJson<T>(
+  url: string,
+  fetchImpl: FetchLike,
+  signal?: AbortSignal,
+): Promise<T> {
+  const res = await request(url, fetchImpl, signal);
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} loading ${url}`);
   }
@@ -69,8 +88,9 @@ async function fetchJson<T>(url: string, fetchImpl: FetchLike): Promise<T> {
 async function fetchArrayBuffer(
   url: string,
   fetchImpl: FetchLike,
+  signal?: AbortSignal,
 ): Promise<ArrayBuffer> {
-  const res = await fetchImpl(url);
+  const res = await request(url, fetchImpl, signal);
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} loading ${url}`);
   }
@@ -106,10 +126,10 @@ export async function loadPilotBootstrap(
     fetchJson<LandmarksFile>(landmarksUrl, fetchImpl),
   ]);
 
-  if (route.schema !== SUPPORTED_TILE_SCHEMA) {
+  if (!isSupportedTileSchema(route.schema)) {
     throw new Error(`Unsupported route schema "${route.schema}"`);
   }
-  if (landmarks.schema !== SUPPORTED_TILE_SCHEMA) {
+  if (!isSupportedTileSchema(landmarks.schema)) {
     throw new Error(`Unsupported landmarks schema "${landmarks.schema}"`);
   }
 
@@ -132,23 +152,89 @@ export async function loadCollidersFile(
 }
 
 /**
- * Boot-load all manifest terrain heightfields (19 x 20.4 kB = ~388 kB total)
- * so physics and height queries are synchronous from frame 0.
+ * Boot-load every manifest terrain heightfield, one request per chunk, so
+ * physics and height queries are synchronous from frame 0. v0.3 manifests carry
+ * a `heightsPack` instead: see `loadBootTerrains`.
  */
 export async function loadAllTerrains(
   manifestUrl: string,
   chunks: readonly ChunkManifest[],
   fetchImpl: FetchLike = fetch.bind(globalThis),
+  signal?: AbortSignal,
 ): Promise<Map<string, Float32Array>> {
   const result = new Map<string, Float32Array>();
   await Promise.all(
     chunks.map(async (chunk) => {
       const url = resolveRelativeUrl(manifestUrl, chunk.terrain.file);
-      const buf = await fetchArrayBuffer(url, fetchImpl);
+      const buf = await fetchArrayBuffer(url, fetchImpl, signal);
       result.set(chunk.id, decodeTerrainI16(buf, chunk.terrain));
     }),
   );
   return result;
+}
+
+/**
+ * Split `heights.bin` into one heightfield per chunk. Records follow
+ * `pack.chunkOrder`; the pack must cover exactly the manifest chunks and match
+ * their grid, otherwise ground and physics would be silently misplaced.
+ */
+export function decodeHeightsPack(
+  buffer: ArrayBuffer,
+  pack: HeightsPackMeta,
+  chunks: readonly ChunkManifest[],
+): Map<string, Float32Array> {
+  const fail = (reason: string): never => {
+    throw new Error(`Invalid heights pack ${pack.file}: ${reason}`);
+  };
+  if (pack.encoding !== 'int16-le') fail(`unsupported encoding "${String(pack.encoding)}"`);
+  if (!Number.isFinite(pack.scale) || !Number.isFinite(pack.offset)) {
+    fail('scale and offset must be finite');
+  }
+  const order = pack.chunkOrder;
+  if (!Array.isArray(order) || order.length !== pack.chunkCount) {
+    fail('chunkOrder does not list chunkCount chunks');
+  }
+  if (order.length !== chunks.length || new Set(order).size !== order.length) {
+    fail(`expected each of the ${chunks.length} manifest chunks exactly once`);
+  }
+  const byId = new Map(chunks.map((c) => [c.id, c]));
+  const recordBytes = pack.gridWidth * pack.gridHeight * 2;
+  const expected = recordBytes * order.length;
+  if (buffer.byteLength !== expected || pack.bytes !== expected) {
+    fail(`expected ${expected} bytes, got ${buffer.byteLength} (manifest says ${pack.bytes})`);
+  }
+
+  const grid = {
+    width: pack.gridWidth,
+    height: pack.gridHeight,
+    scale: pack.scale,
+    offset: pack.offset,
+  };
+  const result = new Map<string, Float32Array>();
+  order.forEach((id, i) => {
+    const chunk = byId.get(id);
+    if (!chunk) fail(`unknown chunk "${id}"`);
+    const { width, height, spacing } = chunk!.terrain;
+    if (width !== pack.gridWidth || height !== pack.gridHeight || spacing !== pack.spacing) {
+      fail(`chunk ${id} has a different terrain grid`);
+    }
+    result.set(id, decodeTerrainI16(buffer.slice(i * recordBytes, (i + 1) * recordBytes), grid));
+  });
+  return result;
+}
+
+/** All boot heightfields: one `heights.bin` request when the manifest has a pack. */
+export async function loadBootTerrains(
+  manifestUrl: string,
+  manifest: PilotManifest,
+  fetchImpl: FetchLike = fetch.bind(globalThis),
+  signal?: AbortSignal,
+): Promise<Map<string, Float32Array>> {
+  const pack = manifest.heightsPack;
+  if (!pack) return loadAllTerrains(manifestUrl, manifest.chunks, fetchImpl, signal);
+  const url = resolveRelativeUrl(manifestUrl, pack.file);
+  const buffer = await fetchArrayBuffer(url, fetchImpl, signal);
+  return decodeHeightsPack(buffer, pack, manifest.chunks);
 }
 
 export interface LoadedChunkPayload {
@@ -161,10 +247,11 @@ export async function loadChunkBuildings(
   manifestUrl: string,
   chunk: ChunkManifest,
   fetchImpl: FetchLike = fetch.bind(globalThis),
+  signal?: AbortSignal,
 ): Promise<BuildingsFile> {
   const buildingsUrl = resolveRelativeUrl(manifestUrl, chunk.buildings.file);
-  const buildings = await fetchJson<BuildingsFile>(buildingsUrl, fetchImpl);
-  if (buildings.schema !== SUPPORTED_TILE_SCHEMA) {
+  const buildings = await fetchJson<BuildingsFile>(buildingsUrl, fetchImpl, signal);
+  if (!isSupportedTileSchema(buildings.schema)) {
     throw new Error(
       `Chunk ${chunk.id}: unsupported buildings schema "${buildings.schema}"`,
     );
@@ -176,11 +263,12 @@ export async function loadChunkData(
   manifestUrl: string,
   chunk: ChunkManifest,
   fetchImpl: FetchLike = fetch.bind(globalThis),
+  signal?: AbortSignal,
 ): Promise<LoadedChunkPayload> {
   const terrainUrl = resolveRelativeUrl(manifestUrl, chunk.terrain.file);
   const [terrainBuf, buildings] = await Promise.all([
-    fetchArrayBuffer(terrainUrl, fetchImpl),
-    loadChunkBuildings(manifestUrl, chunk, fetchImpl),
+    fetchArrayBuffer(terrainUrl, fetchImpl, signal),
+    loadChunkBuildings(manifestUrl, chunk, fetchImpl, signal),
   ]);
 
   const terrainHeights = decodeTerrainI16(terrainBuf, chunk.terrain);
@@ -204,13 +292,14 @@ export async function loadChunksResilient(
   manifestUrl: string,
   chunks: ChunkManifest[],
   fetchImpl: FetchLike = fetch.bind(globalThis),
+  signal?: AbortSignal,
 ): Promise<BatchChunkLoadResult> {
   const loaded = new Map<string, LoadedChunkPayload>();
   const failed = new Map<string, string>();
   await Promise.all(
     chunks.map(async (chunk) => {
       try {
-        const data = await loadChunkData(manifestUrl, chunk, fetchImpl);
+        const data = await loadChunkData(manifestUrl, chunk, fetchImpl, signal);
         loaded.set(chunk.id, data);
       } catch (err) {
         failed.set(
