@@ -360,6 +360,52 @@ test('E8 focus loss pauses and releases input; credits never resume a paused gam
   expect(await paused()).toBe(false);
 });
 
+test('E8 pause quality control switches Low, High and Auto and survives reload', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => localStorage.removeItem('0711-drive:quality'));
+  await open(page);
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pause-overlay')).toBeVisible();
+  const btn = (mode: 'auto' | 'low' | 'medium' | 'high') =>
+    page.locator(`#pause-quality-slot .quality-btn[data-quality="${mode}"]`);
+  await expect(btn('auto')).toHaveAttribute('aria-checked', 'true');
+
+  // Choose Low -> level 0, shadows off, survives reload.
+  await btn('low').click();
+  await expect(btn('low')).toHaveAttribute('aria-checked', 'true');
+  expect(await hook(page, (g) => g.getQualityMode())).toBe('low');
+  expect(await hook(page, (g) => g.getQualityLevel().level)).toBe(0);
+  expect((await stats(page)).shadows).toBe(false);
+
+  await open(page);
+  expect(await hook(page, (g) => g.getQualityMode())).toBe('low');
+  expect(await hook(page, (g) => g.getQualityLevel().level)).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(btn('low')).toHaveAttribute('aria-checked', 'true');
+
+  // Choose High -> level 3, shadows on, survives reload.
+  await btn('high').click();
+  await expect(btn('high')).toHaveAttribute('aria-checked', 'true');
+  expect(await hook(page, (g) => g.getQualityMode())).toBe('high');
+  expect(await hook(page, (g) => g.getQualityLevel().level)).toBe(3);
+
+  await open(page);
+  expect(await hook(page, (g) => g.getQualityMode())).toBe('high');
+  expect(await hook(page, (g) => g.getQualityLevel().level)).toBe(3);
+  await page.keyboard.press('Escape');
+  await expect(btn('high')).toHaveAttribute('aria-checked', 'true');
+
+  // Choose Auto -> survives reload.
+  await btn('auto').click();
+  await expect(btn('auto')).toHaveAttribute('aria-checked', 'true');
+  await open(page);
+  expect(await hook(page, (g) => g.getQualityMode())).toBe('auto');
+  await page.keyboard.press('Escape');
+  await expect(btn('auto')).toHaveAttribute('aria-checked', 'true');
+  await page.evaluate(() => localStorage.removeItem('0711-drive:quality'));
+});
+
 test('E9 boundary driving stops cleanly at all four edges and shows the edge notice', async ({ page }, info) => {
   await open(page);
   const edges = [

@@ -29,6 +29,7 @@ import {
 import { createTouchControls } from './ui/touch/index.ts';
 import { HudController, type HudCallbacks } from './ui/hud.ts';
 import { createOrientationGuard } from './ui/orientationGuard.ts';
+import { mountQualityControl } from './ui/qualityControl.ts';
 import { mountCampusMinimap } from './ui/campusMinimap.ts';
 
 declare global {
@@ -218,6 +219,10 @@ class DriveApp {
     };
     applyQuality(qualityCtrl.getActiveSettings());
     this.disposers.push(qualityCtrl.onLevelChange(applyQuality));
+    const qualitySlot = document.getElementById('pause-quality-slot');
+    if (qualitySlot) {
+      this.disposers.push(mountQualityControl(qualitySlot, qualityCtrl).dispose);
+    }
     // --- end v0.3 render & quality wiring ---
 
     // Physics is not streamed: every collider is in place before the fleet parks.
@@ -487,7 +492,7 @@ class DriveApp {
         if (this.frameTimesMs.length >= 36_000) this.frameTimesMs.splice(0, 12_000);
         this.frameTimesMs.push(dtMs);
       }
-      qualityCtrl.recordFrame(dtMs, now, sim.paused || document.hidden || travel.isOpen);
+      qualityCtrl.recordFrame(dtMs, now, sim.paused || document.hidden || travel.isOpen || orientationGuard.isBlocked);
 
       const dtSec = Math.max(0, dtMs / 1000);
       const stepRes = sim.advanceFrame(dtSec, mergeControls(input.getControlState(), touch.read()));

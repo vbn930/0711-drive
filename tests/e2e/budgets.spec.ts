@@ -4,14 +4,7 @@ import path from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { OUT_DIR, follow, hook, open, settle, state, stats, teleport, test } from './helpers.ts';
 
-const SPOTS = {
-  spawn: null,
-  nwz: { x: -296, z: -116, heading: -1.45 },
-  underpass: { x: -454.4, z: -231.5, heading: 3.08 },
-  allmandring_west: { x: -1088.5, z: 256.1, heading: 1.78 },
-  fraunhofer: { x: -667, z: 413, heading: -1.3 },
-  pfaffenwald: { x: -476, z: -809, heading: 3.14 },
-} as const;
+const SPOT_IDS = ['spawn', 'nwz', 'underpass', 'allmandring_west', 'fraunhofer', 'pfaffenwald'] as const;
 
 const LIMITS = {
   desktop: { drawCalls: 200, triangles: 500_000, textureMiB: 150, playableMiB: 6.0, tourMiB: 15.0, playableS: 3.0 },
@@ -30,9 +23,19 @@ async function measure(page: Page, profile: 'desktop' | 'mobile') {
   const playableS = (await page.evaluate(() => performance.now())) / 1000;
   const playableMiB = await transferred();
 
+  const points: Array<{ id: string; seed: { x: number; z: number; heading: number } }> = await hook(
+    page,
+    (g) => g.getFastTravelPoints(),
+  );
+  const seedById = new Map(points.map((p) => [p.id, p.seed]));
+
   const spots: Record<string, { drawCalls: number; triangles: number; textureMiB: number }> = {};
-  for (const [name, pose] of Object.entries(SPOTS)) {
-    if (pose) await teleport(page, pose.x, pose.z, pose.heading);
+  for (const name of SPOT_IDS) {
+    if (name !== 'spawn') {
+      const pose = seedById.get(name);
+      expect(pose, `fastTravel seed for ${name}`).toBeDefined();
+      await teleport(page, pose!.x, pose!.z, pose!.heading);
+    }
     const s = await settle(page);
     expect(s.profile).toBe(profile);
     expect(s.drawCalls).toBeGreaterThan(0);
