@@ -148,17 +148,67 @@ test.describe('Campus Vaihingen Standalone 3D Viewer', () => {
       path: path.join(REPORTS_DIR, 'viewer_desktop_top.png'),
     });
 
-    // S5: Comparison Mode showing game "Informatik" (Ammonitenweg 11) vs real U38
+    // S5: Comparison Mode framed from elevated compare view so BOTH misplaced
+    // Game "Informatik" (Ammonitenweg 11) and real U38 + 224.6 m arc are in frame (M5)
     await page.evaluate(async () => {
-      window.__campus!.setView('spawn');
+      window.__campus!.setView('compare');
       window.__campus!.setComparison(true);
       await new Promise((r) => setTimeout(r, 400));
       await window.__campus!.waitForIdle(15_000);
     });
-    await waitFrames(page, 18);
+    await waitFrames(page, 20);
+
+    const compareCheck = await page.evaluate(() => {
+      const pins = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('.landmark-pin'),
+      );
+      const findPin = (substr: string) => {
+        const el = pins.find((p) => (p.textContent ?? '').includes(substr));
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return {
+          visible: getComputedStyle(el).display !== 'none',
+          left: Math.round(r.left),
+          top: Math.round(r.top),
+          right: Math.round(r.right),
+          bottom: Math.round(r.bottom),
+        };
+      };
+      return {
+        viewportW: window.innerWidth,
+        viewportH: window.innerHeight,
+        gameInformatik: findPin('Ammonitenweg 11'),
+        realInformatik: findPin('Informatik12.5m') ?? findPin('12.5m'),
+        northBuildingBaseYBeforeTop:
+          window.__campus!.getComparisonBaseY('106957055'),
+      };
+    });
+    expect(compareCheck.gameInformatik?.visible).toBe(true);
+    expect(compareCheck.gameInformatik!.left).toBeGreaterThanOrEqual(0);
+    expect(compareCheck.gameInformatik!.right).toBeLessThanOrEqual(
+      compareCheck.viewportW,
+    );
+    expect(compareCheck.gameInformatik!.top).toBeGreaterThanOrEqual(0);
+    expect(compareCheck.gameInformatik!.bottom).toBeLessThanOrEqual(
+      compareCheck.viewportH,
+    );
+    expect(compareCheck.realInformatik?.visible).toBe(true);
+
     await page.screenshot({
       path: path.join(REPORTS_DIR, 'viewer_desktop_compare.png'),
     });
+
+    // M2: Moving to top view loads northern chunk c_2029_21599 and refreshes comparison baseY
+    await page.evaluate(async () => {
+      window.__campus!.setView('top');
+      await window.__campus!.waitForIdle(15_000);
+      await new Promise((r) => setTimeout(r, 100));
+    });
+    const northBaseYAfterTop = await page.evaluate(() =>
+      window.__campus!.getComparisonBaseY('106957055'),
+    );
+    expect(northBaseYAfterTop).not.toBeNull();
+    expect(northBaseYAfterTop!).toBeGreaterThan(15.0);
     await page.evaluate(() => window.__campus!.setComparison(false));
 
     // E6: Dynamic chunk load/unload around the 2.5 km campus loop + memory leak bound
@@ -187,7 +237,26 @@ test.describe('Campus Vaihingen Standalone 3D Viewer', () => {
         triangles: st.triangles,
       });
     }
+
+    // M4: Stopping Tour at north loop must keep camera in place without snapping back
+    await page.evaluate(async () => {
+      window.__campus!.setTour(true, 0.45);
+      await new Promise((r) => setTimeout(r, 150));
+    });
+    const camBeforeStop = await page.evaluate(
+      () => window.__campus!.stats().cameraWorld,
+    );
     await page.evaluate(() => window.__campus!.setTour(false));
+    await waitFrames(page, 12);
+    const camAfterStop = await page.evaluate(
+      () => window.__campus!.stats().cameraWorld,
+    );
+    const tourStopDriftM = Math.hypot(
+      camAfterStop[0] - camBeforeStop[0],
+      camAfterStop[1] - camBeforeStop[1],
+      camAfterStop[2] - camBeforeStop[2],
+    );
+    expect(tourStopDriftM).toBeLessThan(5.0);
 
     const maxLoopGeos = Math.max(...loopSnapshots.map((s) => s.geometries));
     const maxLoopTexs = Math.max(...loopSnapshots.map((s) => s.textures));
@@ -233,11 +302,16 @@ test.describe('Campus Vaihingen Standalone 3D Viewer', () => {
     expect(pageErrors).toEqual([]);
     expect(externalRequests).toEqual([]);
 
-    recordMetric('desktopChrome1280x720', {
-      viewport: '1280x720',
+    recordMetric('desktopChrome1920x1080', {
+      viewport: '1920x1080',
       spawnStats,
       nwzStats,
       topStats,
+      compareCheck: {
+        ...compareCheck,
+        northBuildingBaseYAfterTop: northBaseYAfterTop,
+      },
+      tourStopDriftM: Number(tourStopDriftM.toFixed(3)),
       loopStreaming: loopSnapshots,
       contextRecovery: ctxResult,
       consoleErrors: consoleErrors.length,
@@ -332,6 +406,7 @@ test.describe('Campus Vaihingen Standalone 3D Viewer', () => {
       touchPoints: [],
     });
     await client.detach();
+    await page.waitForTimeout(120);
     await waitFrames(page, 12);
 
     const afterTouch = await page.evaluate(() => ({

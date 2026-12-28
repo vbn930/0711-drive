@@ -1,6 +1,14 @@
-import { defineConfig } from '@playwright/test';
+import fs from 'node:fs';
+import { defineConfig, devices, webkit } from '@playwright/test';
 
 const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1:4180';
+const hasWebkitBinary = (() => {
+  try {
+    return fs.existsSync(webkit.executablePath());
+  } catch {
+    return false;
+  }
+})();
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -22,7 +30,7 @@ export default defineConfig({
       name: 'desktop-chrome',
       use: {
         channel: 'chrome',
-        viewport: { width: 1280, height: 720 },
+        viewport: { width: 1920, height: 1080 },
         deviceScaleFactor: 1,
         launchOptions: {
           args: ['--use-gl=angle', '--enable-webgl', '--ignore-gpu-blocklist'],
@@ -44,6 +52,17 @@ export default defineConfig({
         },
       },
     },
+    ...(hasWebkitBinary
+      ? [
+          {
+            name: 'iphone-14-webkit',
+            use: {
+              ...devices['iPhone 14'],
+              browserName: 'webkit' as const,
+            },
+          },
+        ]
+      : []),
   ],
   webServer: process.env.E2E_NO_SERVER
     ? undefined

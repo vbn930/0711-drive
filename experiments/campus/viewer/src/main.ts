@@ -168,11 +168,13 @@ window.__campus = {
   setComparison: () => {},
   setTour: () => {},
   setProfile: () => {},
+  getComparisonBaseY: () => null,
   waitForIdle: () => readyPromise,
 };
 
 async function boot(): Promise<void> {
   const bootStartMs = performance.now();
+  const appRoot = document.getElementById('app') as HTMLElement;
   const canvas = document.getElementById('viewer-canvas') as HTMLCanvasElement;
   const markerLayer = document.getElementById('marker-layer') as HTMLElement;
   const hudRoot = document.getElementById('hud-root') as HTMLElement;
@@ -189,11 +191,15 @@ async function boot(): Promise<void> {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
 
+  const getViewportSize = () => ({
+    width: Math.max(1, canvas.clientWidth || appRoot.clientWidth || window.innerWidth),
+    height: Math.max(1, canvas.clientHeight || appRoot.clientHeight || window.innerHeight),
+  });
+
   const applyRendererSize = () => {
     const maxDpr = profile === 'mobile' ? 1.5 : 2;
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-    const width = Math.max(1, window.innerWidth);
-    const height = Math.max(1, window.innerHeight);
+    const { width, height } = getViewportSize();
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
     perspCamera.aspect = width / height;
@@ -219,9 +225,10 @@ async function boot(): Promise<void> {
   scene.add(fillLight);
 
   // Perspective + Orthographic cameras
+  const initSize = getViewportSize();
   const perspCamera = new THREE.PerspectiveCamera(
     52,
-    Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight),
+    initSize.width / initSize.height,
     0.5,
     4000,
   );
@@ -273,6 +280,16 @@ async function boot(): Promise<void> {
     renderer.capabilities.getMaxAnisotropy(),
   );
 
+  let comparisonRefreshQueued = false;
+  const scheduleComparisonRefresh = () => {
+    if (!comparisonEnabled || !cachedGameMap || comparisonRefreshQueued) return;
+    comparisonRefreshQueued = true;
+    queueMicrotask(() => {
+      comparisonRefreshQueued = false;
+      rebuildComparisonIfNeeded();
+    });
+  };
+
   const streamer = new ChunkStreamer({
     manifestUrl: bootstrap.manifestUrl,
     manifest,
@@ -281,9 +298,11 @@ async function boot(): Promise<void> {
     facadeLib,
     profile,
     maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
+    onChunksChanged: scheduleComparisonRefresh,
   });
   scene.add(streamer.root);
-  scene.add(buildRouteRibbon(route));
+  const routeRibbon = buildRouteRibbon(route);
+  scene.add(routeRibbon);
 
   const bookmarks = buildBookmarks(route, landmarks.landmarks);
   const routeSampler = new RouteSampler(route.loop);
@@ -294,6 +313,7 @@ async function boot(): Promise<void> {
   let activeBookmark: BookmarkKey | null = 'spawn';
   let comparisonEnabled = false;
   let comparisonLayer: ComparisonLayer | null = null;
+  let comparisonBuiltSignature = '';
   let comparisonLoading = false;
   let cachedGameMap: GameMapData | null = null;
   let tourPlaying = false;
@@ -451,7 +471,8 @@ async function boot(): Promise<void> {
       cameraMode = 'orbit';
       controls.enabled = false;
       orthoHalfWidth = bm.orthoHalfWidth ?? 560;
-      updateOrthoFrustum(window.innerWidth, window.innerHeight);
+      const vp = getViewportSize();
+      updateOrthoFrustum(vp.width, vp.height);
       orthoCamera.position.set(...bm.position);
       orthoCamera.up.set(0, 0, -1); // North up, East right (matches overlay_loop.jpg)
       orthoCamera.lookAt(...bm.target);
@@ -484,6 +505,32 @@ async function boot(): Promise<void> {
     hud.update(getStats());
   };
 
+  const rebuildComparisonIfNeeded = () => {
+    if (!comparisonEnabled || !cachedGameMap) return;
+    const sig = streamer.getLoadedChunkIds().join(',');
+    if (comparisonLayer && comparisonBuiltSignature === sig) {
+      comparisonLayer.group.visible = true;
+      return;
+    }
+    if (comparisonLayer) {
+      scene.remove(comparisonLayer.group);
+      comparisonLayer.dispose();
+      comparisonLayer = null;
+    }
+    comparisonLayer = buildComparisonLayer(
+      cachedGameMap,
+      route,
+      landmarks.landmarks,
+      sampleTerrainFallback,
+    );
+    comparisonLayer.group.visible = comparisonEnabled;
+    comparisonBuiltSignature = sig;
+    scene.add(comparisonLayer.group);
+    // Keep misplaced Game "Informatik" marker aligned to true DGM1 terrain height
+    const misGroundY = sampleTerrainFallback(misInfoX, misInfoZ);
+    gameInfoMarker.worldPos.set(misInfoX, misGroundY + 21, misInfoZ);
+  };
+
   const setComparison = async (enabled: boolean) => {
     comparisonEnabled = enabled;
     if (!enabled) {
@@ -491,33 +538,27 @@ async function boot(): Promise<void> {
         comparisonLayer.group.visible = false;
       }
       gameInfoMarker.el.style.display = 'none';
+      hud.update(getStats());
       return;
     }
-    if (comparisonLayer) {
-      comparisonLayer.group.visible = true;
+    if (cachedGameMap) {
+      rebuildComparisonIfNeeded();
+      hud.update(getStats());
       return;
     }
     if (comparisonLoading) return;
     comparisonLoading = true;
     try {
-      if (!cachedGameMap) {
-        const res = await fetch('/data/game-map.json');
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        cachedGameMap = (await res.json()) as GameMapData;
-      }
-      comparisonLayer = buildComparisonLayer(
-        cachedGameMap,
-        route,
-        landmarks.landmarks,
-        sampleTerrainFallback,
-      );
-      comparisonLayer.group.visible = comparisonEnabled;
-      scene.add(comparisonLayer.group);
+      const res = await fetch('/data/game-map.json');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      cachedGameMap = (await res.json()) as GameMapData;
+      rebuildComparisonIfNeeded();
     } catch (err) {
       console.warn('[campus-viewer] comparison map failed:', err);
       comparisonEnabled = false;
     } finally {
       comparisonLoading = false;
+      hud.update(getStats());
     }
   };
 
@@ -540,7 +581,15 @@ async function boot(): Promise<void> {
       streamer.update(sample.pos[0], sample.pos[2]);
     } else if (!useOrtho) {
       controls.enabled = cameraMode === 'orbit';
+      // Sync OrbitControls target ahead of current camera view so stopping Tour never snaps back (M4)
+      if (cameraMode === 'orbit') {
+        const dir = new THREE.Vector3();
+        perspCamera.getWorldDirection(dir);
+        controls.target.copy(perspCamera.position).addScaledVector(dir, 35);
+        controls.update();
+      }
     }
+    hud.update(getStats());
   };
 
   const setProfile = (nextProfile: QualityProfile) => {
@@ -549,6 +598,7 @@ async function boot(): Promise<void> {
     streamer.setProfile(profile);
     const focus = useOrtho ? orthoCamera.position : controls.target;
     streamer.update(focus.x, focus.z);
+    hud.update(getStats());
   };
 
   const stepStreet = (meters: number) => {
@@ -646,10 +696,30 @@ async function boot(): Promise<void> {
     keysDown.delete(e.key.toLowerCase());
   });
 
-  // Resize & orientationchange (TEST_PLAN E4)
+  // Resize, ResizeObserver on #app (100dvh), and orientationchange (M4 / TEST_PLAN E4)
   window.addEventListener('resize', applyRendererSize);
   window.addEventListener('orientationchange', () => {
     setTimeout(applyRendererSize, 60);
+  });
+  const resizeObserver =
+    typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => applyRendererSize())
+      : null;
+  resizeObserver?.observe(appRoot);
+
+  // Release GPU resources cleanly on page teardown
+  window.addEventListener('pagehide', () => {
+    resizeObserver?.disconnect();
+    streamer.disposeAll();
+    facadeLib.dispose();
+    comparisonLayer?.dispose();
+    routeRibbon.traverse((obj) => {
+      if (obj instanceof THREE.Line) {
+        obj.geometry.dispose();
+        if (obj.material instanceof THREE.Material) obj.material.dispose();
+      }
+    });
+    renderer.dispose();
   });
 
   // WebGL context lost / restored (TEST_PLAN E7)
@@ -731,14 +801,15 @@ async function boot(): Promise<void> {
     },
     setTour: (playing, progress) => setTour(playing, progress),
     setProfile: (p) => setProfile(p),
+    getComparisonBaseY: (buildingId) =>
+      comparisonLayer?.baseYByBuildingId.get(buildingId) ?? null,
     waitForIdle: (timeoutMs = 15_000) => streamer.waitForIdle(timeoutMs),
   };
 
   // Projected landmark markers update
   const projVec = new THREE.Vector3();
   const updateMarkers = (cam: THREE.Camera) => {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const { width: w, height: h } = getViewportSize();
     for (const m of markers) {
       if (m.isMismatch && !comparisonEnabled) {
         m.el.style.display = 'none';
@@ -756,9 +827,11 @@ async function boot(): Promise<void> {
         m.el.style.display = 'none';
         continue;
       }
-      const sx = (projVec.x * 0.5 + 0.5) * w;
+      const rawSx = (projVec.x * 0.5 + 0.5) * w;
       const sy = (-projVec.y * 0.5 + 0.5) * h;
       m.el.style.display = 'inline-flex';
+      const halfPinW = Math.min((m.el.offsetWidth || 100) * 0.5, w * 0.45);
+      const sx = Math.max(halfPinW + 8, Math.min(w - halfPinW - 8, rawSx));
       m.el.style.left = `${sx.toFixed(1)}px`;
       m.el.style.top = `${sy.toFixed(1)}px`;
     }
