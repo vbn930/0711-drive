@@ -7,3 +7,7 @@ cache/
 *.xyz
 *.tif
 *.tfw
+viewer/node_modules/
+viewer/dist/
+viewer/test-results/
+viewer/playwright-report/
