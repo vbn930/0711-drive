@@ -4,6 +4,10 @@ export const EDGE_NOTICE_MS = 2_000;
 export const EDGE_NOTICE_COOLDOWN_MS = 6_000;
 export const EDGE_NOTICE_TEXT = 'Campus boundary';
 
+export function isBoundaryBarrier(barrierId: string | null | undefined): boolean {
+  return barrierId === 'perimeter' || (typeof barrierId === 'string' && barrierId.startsWith('prop:edge-barrier:'));
+}
+
 export interface EdgeNotice {
   /** Call with state.lastBarrierId and current timestamp in ms; returns true when shown. */
   update(barrierId: string | null | undefined, timeMs: number): boolean;
@@ -52,7 +56,7 @@ export function createEdgeNotice(host: HTMLElement, text = EDGE_NOTICE_TEXT): Ed
     },
     trigger,
     update(barrierId, timeMs) {
-      return barrierId === 'perimeter' ? trigger(timeMs) : false;
+      return isBoundaryBarrier(barrierId) ? trigger(timeMs) : false;
     },
     dispose() {
       if (disposed) return;

@@ -9,7 +9,7 @@ export const BANNER_MS = 3000;
 export function createZoneBanner<Id extends string>(
   host: HTMLElement,
   zones: readonly ZoneDef<Id>[],
-  tracker: Pick<ZoneTracker<Id>, 'onEnter'>,
+  tracker: Pick<ZoneTracker<Id>, 'onEnter' | 'onChange'>,
 ): { dispose(): void } {
   const doc = host.ownerDocument;
   const root = doc.createElement('div');
@@ -24,20 +24,34 @@ export function createZoneBanner<Id extends string>(
   host.append(root);
 
   let timer: ReturnType<typeof setTimeout> | null = null;
-  const unsubscribe = tracker.onEnter((event) => {
+  const hide = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    root.classList.remove('is-visible');
+  };
+
+  const unsubscribeEnter = tracker.onEnter((event) => {
     const zone = zones.find((z) => z.id === event.id);
     if (!zone) return;
     title.textContent = zone.title;
     subtitle.textContent = zone.subtitle;
     root.classList.add('is-visible');
     if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(() => root.classList.remove('is-visible'), BANNER_MS);
+    timer = setTimeout(hide, BANNER_MS);
+  });
+
+  // R7: hide stale banner when the current zone changes without an announcement.
+  const unsubscribeChange = tracker.onChange?.((_current, announced) => {
+    if (!announced) hide();
   });
 
   return {
     dispose() {
-      unsubscribe();
-      if (timer !== null) clearTimeout(timer);
+      unsubscribeEnter();
+      unsubscribeChange?.();
+      hide();
       root.remove();
     },
   };

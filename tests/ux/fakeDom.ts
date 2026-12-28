@@ -40,8 +40,10 @@ export class FakeTarget {
 export class FakeElement extends FakeTarget {
   children: FakeElement[] = [];
   parent: FakeElement | null = null;
+  id = '';
   className = '';
   textContent = '';
+  innerHTML = '';
   type = '';
   hidden = false;
   dataset: Record<string, string> = {};
@@ -95,8 +97,15 @@ export class FakeElement extends FakeTarget {
 
 export class FakeWindow extends FakeTarget {
   location = { search: '' };
+  innerWidth = 844;
+  innerHeight = 390;
   coarse = false;
-  matchMedia = () => ({ matches: this.coarse });
+  anyFine = false;
+  matchMedia = (query = '') => {
+    if (query.includes('any-pointer: fine')) return { matches: this.anyFine };
+    if (query.includes('orientation: portrait')) return { matches: this.innerHeight > this.innerWidth };
+    return { matches: this.coarse };
+  };
 }
 
 export class FakeDocument extends FakeTarget {
@@ -106,6 +115,9 @@ export class FakeDocument extends FakeTarget {
   documentElement: FakeElement = new FakeElement(this);
   createElement() {
     return new FakeElement(this);
+  }
+  querySelectorAll() {
+    return [];
   }
 }
 

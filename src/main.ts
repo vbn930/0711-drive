@@ -28,6 +28,7 @@ import {
 } from './explore/index.ts';
 import { createTouchControls } from './ui/touch/index.ts';
 import { HudController, type HudCallbacks } from './ui/hud.ts';
+import { createOrientationGuard } from './ui/orientationGuard.ts';
 import { mountCampusMinimap } from './ui/campusMinimap.ts';
 
 declare global {
@@ -100,6 +101,11 @@ class DriveApp {
     const stale = () => generation !== this.generation;
     const host = document.getElementById('canvas-host')!;
     host.innerHTML = '';
+
+    // Landscape-only guard (v0.3-fix-ui): mount immediately so portrait phones see the notice while loading.
+    const appEl = document.getElementById('app')!;
+    const orientationGuard = createOrientationGuard(appEl);
+    this.disposers.push(() => orientationGuard.dispose());
 
     const mapData = validateCampusMap(campusMapRaw);
     const download = document.getElementById('campus-data') as HTMLAnchorElement;
@@ -239,7 +245,6 @@ class DriveApp {
     const cam = createCameraController(window.innerWidth / Math.max(1, window.innerHeight)) as ExploreCameraController;
     this.disposers.push(cam.attach(renderer.domElement));
 
-    const appEl = document.getElementById('app')!;
     const tracker = createZoneTracker(CAMPUS_ZONES, roadPolylinesFromMap(worldMap));
     const banner = createZoneBanner(appEl, CAMPUS_ZONES, tracker);
     this.disposers.push(() => banner.dispose());
@@ -248,9 +253,9 @@ class DriveApp {
 
     let input: KeyboardInputManager;
 
-    /** The game runs only while no pause, credits or fast-travel overlay is open. */
+    /** The game runs only while no pause, credits, fast-travel or portrait-rotate overlay is open. */
     const syncModal = () => {
-      const overlayOpen = hud.isPauseOpen() || hud.isCreditsOpen();
+      const overlayOpen = hud.isPauseOpen() || hud.isCreditsOpen() || orientationGuard.isBlocked;
       const modal = overlayOpen || travel.isOpen;
       if (modal && !sim.paused) sim.pause();
       else if (!modal && sim.paused) sim.resume();
@@ -390,6 +395,21 @@ class DriveApp {
     });
     this.disposers.push(() => touch.dispose());
 
+    // Landscape-only guard wiring (v0.3-fix-ui)
+    orientationGuard.setHandlers({
+      onEnterPortrait: () => {
+        travel.close();
+        input.clearAllOnFocusLoss();
+        touch.clear();
+        syncModal();
+      },
+      onExitPortrait: ({ started }) => {
+        if (started) hud.setPaused(true);
+        syncModal();
+        orientationGuard.tryLockLandscape();
+      },
+    });
+
     // Pause cleanly on tab hide or window blur (no hidden displacement or time catch-up)
     const listeners = new AbortController();
     const { signal } = listeners;
@@ -489,6 +509,7 @@ class DriveApp {
       updateHUD(renderState);
       renderer.info.reset();
       renderer.render(scene, cam.camera);
+      if (!sim.paused && !orientationGuard.isBlocked) orientationGuard.markStarted();
       if (firstFrame) {
         qualityCtrl.setSuspended('loading', false, now);
         this.setLoading(false);

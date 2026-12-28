@@ -18,6 +18,8 @@ export interface ZoneTracker<Id extends string> {
   update(x: number, z: number, timeMs: number): ZoneEnterEvent<Id> | null;
   readonly current: Id | null;
   onEnter(listener: (event: ZoneEnterEvent<Id>) => void): () => void;
+  /** Fired whenever `current` changes; `announced` is false when silent (null or in cooldown). */
+  onChange?(listener: (current: Id | null, announced: boolean) => void): () => void;
   reset(x: number, z: number, timeMs: number): ZoneEnterEvent<Id> | null;
 }
 
@@ -73,6 +75,7 @@ export function createZoneTracker<Id extends string>(
 ): ZoneTracker<Id> {
   const byPriority = [...zones].sort((a, b) => b.priority - a.priority);
   const listeners = new Set<(event: ZoneEnterEvent<Id>) => void>();
+  const changeListeners = new Set<(current: Id | null, announced: boolean) => void>();
   const visited = new Set<Id>();
   const announcedAt = new Map<Id, number>();
   let current: ZoneDef<Id> | null = null;
@@ -86,12 +89,19 @@ export function createZoneTracker<Id extends string>(
     pending = null;
     if (zone === current) return null;
     current = zone;
-    if (!zone) return null;
+    if (!zone) {
+      changeListeners.forEach((listener) => listener(null, false));
+      return null;
+    }
     const last = announcedAt.get(zone.id);
-    if (last !== undefined && timeMs - last < DISTRICT_TIMING.cooldownMs) return null;
+    if (last !== undefined && timeMs - last < DISTRICT_TIMING.cooldownMs) {
+      changeListeners.forEach((listener) => listener(zone.id, false));
+      return null;
+    }
     const event = { id: zone.id, firstVisit: !visited.has(zone.id), timeMs };
     visited.add(zone.id);
     announcedAt.set(zone.id, timeMs);
+    changeListeners.forEach((listener) => listener(zone.id, true));
     listeners.forEach((listener) => listener(event));
     return event;
   }
@@ -122,6 +132,10 @@ export function createZoneTracker<Id extends string>(
     onEnter(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    onChange(listener) {
+      changeListeners.add(listener);
+      return () => changeListeners.delete(listener);
     },
   };
 }
