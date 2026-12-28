@@ -2,8 +2,24 @@ import './explore.css';
 import type { CreateFastTravelMenu, FastTravelId, FastTravelPoint } from '../contracts/app.ts';
 
 export const FAST_TRAVEL_MAX_RADIUS_M = 25;
+export const FAST_TRAVEL_SHORTCUT_COUNT = 9;
 
-/** Seeds from docs/v0.2-plan.md; the ClearPoseFinder result is the actual arrival pose. */
+export interface FastTravelGroupDef {
+  readonly id: string;
+  readonly title: string;
+  readonly ids: readonly FastTravelId[];
+}
+
+export const FAST_TRAVEL_GROUPS: readonly FastTravelGroupDef[] = [
+  { id: 'core', title: 'Core Campus', ids: ['sbahn', 'nwz', 'informatik', 'mensa', 'bibliothek'] },
+  { id: 'residences', title: 'Residences & Ring', ids: ['allmandring', 'guesthouse', 'underpass', 'allmandring_west'] },
+  { id: 'institutes', title: 'Institutes & Forest', ids: ['fraunhofer', 'hlrs', 'dlr_mpa', 'iswa', 'pfaffenwald'] },
+];
+
+/**
+ * 14 fast-travel seeds (8 v0.2 + 6 v0.3 from docs/v0.3-plan.md §5.1).
+ * The ClearPoseFinder result is the actual arrival pose.
+ */
 export const FAST_TRAVEL_POINTS: readonly FastTravelPoint[] = [
   { id: 'sbahn', label: 'S-Bahn Universität', district: 'sbahn', seed: { x: -185, z: -45, heading: 0 } },
   { id: 'nwz', label: 'NWZ I / II', district: 'nwz', seed: { x: -296, z: -116, heading: -1.45 } },
@@ -13,6 +29,12 @@ export const FAST_TRAVEL_POINTS: readonly FastTravelPoint[] = [
   { id: 'allmandring', label: 'Allmandring', district: 'allmandring', seed: { x: -600.1, z: -74.3, heading: -1.53 } },
   { id: 'guesthouse', label: 'Campus Guesthouse', district: 'guesthouse', seed: { x: 9, z: -260, heading: 0.07 } },
   { id: 'underpass', label: 'Pfaffenwaldring 45 underpass', district: 'mensa', seed: { x: -454.4, z: -231.5, heading: 3.08 } },
+  { id: 'allmandring_west', label: 'Allmandring IV & Sportzentrum', district: 'sportzentrum', seed: { x: -972, z: 403, heading: 0.2 } },
+  { id: 'fraunhofer', label: 'Fraunhofer / Nobelstraße', district: 'fraunhofer', seed: { x: -667, z: 413, heading: -1.3 } },
+  { id: 'hlrs', label: 'HLRS', district: 'hlrs', seed: { x: -845, z: 499, heading: -1.3 } },
+  { id: 'dlr_mpa', label: 'DLR & MPA', district: 'dlr_mpa', seed: { x: -426, z: -543, heading: 0 } },
+  { id: 'iswa', label: 'ISWA / Bandtäle', district: 'iswa_bandtaele', seed: { x: -1421, z: -768, heading: 0.3 } },
+  { id: 'pfaffenwald', label: 'Pfaffenwald Forest Trail', district: 'campuswald', seed: { x: -476, z: -809, heading: 3.14 } },
 ];
 
 export interface ExploreFastTravelMenu {
@@ -50,11 +72,15 @@ export const createFastTravelMenu: CreateFastTravelMenu = (host, points, deps, o
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');
   panel.setAttribute('aria-label', 'Fast travel');
-  const list = el('div', 'fast-travel-list');
-  const status = el('div', 'fast-travel-status');
-  status.setAttribute('role', 'status');
+  const header = el('div', 'fast-travel-header');
+  const title = el('h2', 'fast-travel-title', 'Fast travel');
   const closeButton = el('button', 'fast-travel-close', 'Close');
   closeButton.type = 'button';
+  header.append(title, closeButton);
+
+  const groupsHost = el('div', 'fast-travel-groups');
+  const status = el('div', 'fast-travel-status');
+  status.setAttribute('role', 'status');
 
   // A tap that opened the panel may still produce a click under the finger; only accept
   // clicks that started inside the panel, or keyboard activation (detail 0).
@@ -72,16 +98,46 @@ export const createFastTravelMenu: CreateFastTravelMenu = (host, points, deps, o
     );
   };
 
-  const buttons = points.map((point, index) => {
-    const button = el('button', 'fast-travel-item', `${index + 1}. ${point.label}`);
-    button.type = 'button';
-    button.dataset.id = point.id;
-    onActivate(button, () => void travel(point.id));
-    list.append(button);
-    return button;
-  });
+  const shortcutIndex = new Map<FastTravelId, number>();
+  points.slice(0, FAST_TRAVEL_SHORTCUT_COUNT).forEach((p, idx) => shortcutIndex.set(p.id, idx + 1));
+
+  const assigned = new Set<FastTravelId>();
+  const grouped: { id: string; title: string; items: FastTravelPoint[] }[] = [];
+  for (const def of FAST_TRAVEL_GROUPS) {
+    const items = def.ids
+      .map((id) => points.find((p) => p.id === id))
+      .filter((p): p is FastTravelPoint => p !== undefined);
+    if (items.length) {
+      items.forEach((p) => assigned.add(p.id));
+      grouped.push({ id: def.id, title: def.title, items });
+    }
+  }
+  const rest = points.filter((p) => !assigned.has(p.id));
+  if (rest.length) grouped.push({ id: 'other', title: 'Other', items: rest });
+
+  const buttons: HTMLButtonElement[] = [];
+  for (const group of grouped) {
+    const section = el('section', 'fast-travel-group');
+    section.dataset.group = group.id;
+    const heading = el('h3', 'fast-travel-group-title', group.title);
+    const list = el('div', 'fast-travel-list');
+    for (const point of group.items) {
+      const key = shortcutIndex.get(point.id);
+      const label = key !== undefined ? `${key}. ${point.label}` : point.label;
+      const button = el('button', 'fast-travel-item', label);
+      button.type = 'button';
+      button.dataset.id = point.id;
+      if (key !== undefined) button.dataset.shortcut = String(key);
+      onActivate(button, () => void travel(point.id));
+      list.append(button);
+      buttons.push(button);
+    }
+    section.append(heading, list);
+    groupsHost.append(section);
+  }
+
   onActivate(closeButton, () => close());
-  panel.append(el('h2', 'fast-travel-title', 'Fast travel'), list, status, closeButton);
+  panel.append(header, groupsHost, status);
   overlay.append(panel);
   host.append(overlay);
 
@@ -156,7 +212,9 @@ export const createFastTravelMenu: CreateFastTravelMenu = (host, points, deps, o
             : 0;
       if (step !== 0) {
         e.preventDefault();
-        focusables[(Math.max(at, 0) + step + focusables.length) % focusables.length].focus();
+        const next = focusables[(Math.max(at, 0) + step + focusables.length) % focusables.length];
+        next.focus();
+        next.scrollIntoView?.({ block: 'nearest' });
       } else if (e.code === 'Escape' || (e.code === 'KeyT' && !e.repeat)) {
         e.preventDefault();
         close();

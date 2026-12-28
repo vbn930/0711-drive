@@ -2,7 +2,7 @@ import type { DistrictZone } from '../contracts/app.ts';
 
 export type ZoneDef<Id extends string> = Omit<DistrictZone, 'id'> & { id: Id };
 
-/** The seven area districts (docs/v0.2-plan.md, world x/z). */
+/** Area districts covering the 56-chunk v0.3 Vaihingen campus (world x/z). */
 export const CAMPUS_DISTRICTS: readonly DistrictZone[] = [
   {
     id: 'sbahn',
@@ -29,14 +29,49 @@ export const CAMPUS_DISTRICTS: readonly DistrictZone[] = [
     shapes: [{ type: 'circle', x: -159, z: -137, r: 60 }],
   },
   {
+    id: 'fraunhofer',
+    title: 'Fraunhofer-Institutszentrum',
+    subtitle: 'IPA · IGB · IAO · IBP · Nobelstraße',
+    priority: 20,
+    shapes: [{ type: 'polygon', points: [[-958, 210], [-595, 210], [-595, 470], [-958, 470]] }],
+  },
+  {
+    id: 'hdm',
+    title: 'Hochschule der Medien',
+    subtitle: 'HdM · Nobelstraße & Schranne',
+    priority: 20,
+    shapes: [{ type: 'polygon', points: [[-580, 130], [-340, 130], [-340, 340], [-580, 340]] }],
+  },
+  {
+    id: 'dlr_mpa',
+    title: 'DLR & MPA',
+    subtitle: 'Pfaffenwaldring Nord',
+    priority: 20,
+    shapes: [{ type: 'polygon', points: [[-740, -770], [-250, -770], [-250, -350], [-740, -350]] }],
+  },
+  {
+    id: 'sportzentrum',
+    title: 'Allmandring IV & Sportzentrum',
+    subtitle: 'Allmandring 28–30',
+    priority: 20,
+    shapes: [{ type: 'polygon', points: [[-1230, 240], [-960, 240], [-960, 480], [-1230, 480]] }],
+  },
+  {
     id: 'allmandring',
     title: 'Allmandring',
     subtitle: 'Student residences',
     priority: 15,
     shapes: [
-      { type: 'polygon', points: [[-760, -180], [-550, -180], [-550, -70], [-760, -70]] },
+      { type: 'polygon', points: [[-1200, -180], [-470, -180], [-470, 240], [-1200, 240]] },
       { type: 'corridor', road: 'Allmandring', halfWidthM: 25 },
     ],
+  },
+  {
+    id: 'pfaffenwald_west',
+    title: 'Pfaffenwald West',
+    subtitle: 'Katzenbachseekanal · Waldwege',
+    priority: 10,
+    shapes: [{ type: 'polygon', points: [[-1500, -1250], [-1000, -1250], [-1000, -180], [-1500, -180]] }],
   },
   {
     id: 'campuswald',
@@ -44,6 +79,7 @@ export const CAMPUS_DISTRICTS: readonly DistrictZone[] = [
     subtitle: 'Pfaffenwald',
     priority: 5,
     shapes: [
+      { type: 'polygon', points: [[-1500, -1250], [250, -1250], [250, -500], [-1500, -500]] },
       { type: 'polygon', points: [[-423, -606], [-54, -606], [-54, -464], [-423, -464]] },
       { type: 'polygon', points: [[150, -245], [250, -245], [250, 0], [150, 0]] },
     ],
@@ -86,7 +122,28 @@ export const CAMPUS_PLACES: readonly DistrictZone[] = [
     priority: 25,
     shapes: [{ type: 'circle', x: 9, z: -260, r: 40 }],
   },
+  {
+    id: 'hlrs',
+    title: 'HLRS',
+    subtitle: 'Höchstleistungsrechenzentrum · Nobelstraße 19',
+    priority: 25,
+    shapes: [{ type: 'polygon', points: [[-900, 470], [-750, 470], [-750, 600], [-900, 600]] }],
+  },
+  {
+    id: 'arena2036',
+    title: 'ARENA2036',
+    subtitle: 'Forschungscampus · Pfaffenwaldring 19',
+    priority: 25,
+    shapes: [{ type: 'polygon', points: [[-250, -680], [-40, -680], [-40, -440], [-250, -440]] }],
+  },
+  {
+    id: 'iswa_bandtaele',
+    title: 'ISWA · Bandtäle',
+    subtitle: 'Siedlungswasserbau · Bandtäle 2',
+    priority: 25,
+    shapes: [{ type: 'polygon', points: [[-1500, -1000], [-1250, -1000], [-1250, -680], [-1500, -680]] }],
+  },
 ];
 
-/** All ten banner zones: the districts and the landmark places. */
+/** All eighteen banner zones: the twelve districts and six landmark places. */
 export const CAMPUS_ZONES: readonly DistrictZone[] = [...CAMPUS_DISTRICTS, ...CAMPUS_PLACES];
