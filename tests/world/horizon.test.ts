@@ -8,12 +8,14 @@ import {
   decodeHeightsPack,
   HORIZON_DROP_M,
   HORIZON_EXTENT_M,
+  HORIZON_LIP_M,
 } from '../../src/world3d/index.ts';
 import { campusFixture } from './campusFixture.ts';
 import { loadAllRealTerrains, manifest } from './fixtures.ts';
 
 interface Triangle {
   p: THREE.Vector3[];
+  normal: THREE.Vector3;
   normalY: number;
 }
 
@@ -26,7 +28,7 @@ function triangles(mesh: THREE.Mesh): Triangle[] {
     const normal = new THREE.Vector3()
       .subVectors(p[1], p[0])
       .cross(new THREE.Vector3().subVectors(p[2], p[0]));
-    out.push({ p, normalY: normal.y });
+    out.push({ p, normal, normalY: normal.y });
   }
   return out;
 }
@@ -62,8 +64,19 @@ describe('W11: horizon apron', () => {
     expect(Array.isArray(apron.mesh.material)).toBe(false);
 
     const list = triangles(apron.mesh);
-    expect(list.length).toBeLessThan(2_000);
-    expect(list.every((t) => t.normalY > 0)).toBe(true);
+    expect(list.length).toBeLessThan(3_100);
+    // Ground faces up; the only other faces are the upright lip along the edge.
+    const lip = list.filter((t) => Math.abs(t.normalY) < 1e-6);
+    expect(list.every((t) => t.normalY > 0 || Math.abs(t.normalY) < 1e-6)).toBe(true);
+    let lipLength = 0;
+    for (const { p, normal } of lip) {
+      // It faces the tiles, from the rectangle's rim.
+      const centre = new THREE.Vector3((p[0].x + p[1].x + p[2].x) / 3, 0, (p[0].z + p[1].z + p[2].z) / 3);
+      expect(normal.x * (-625 - centre.x) + normal.z * (-250 - centre.z)).toBeGreaterThan(0);
+      lipLength += normal.length() / HORIZON_LIP_M / 2;
+    }
+    // Two triangles per segment, so their areas add up to perimeter x depth.
+    expect(lipLength).toBeCloseTo(2 * (1750 + 2000), 0);
 
     let inner = 0;
     let outer = 0;
@@ -76,7 +89,8 @@ describe('W11: horizon apron', () => {
         const offset = Math.max(Math.abs(v.x - x), Math.abs(v.z - z));
         if (offset === 0) {
           inner++;
-          expect(v.y).toBeCloseTo(sampler.heightAt(x, z)!, 3);
+          const below = sampler.heightAt(x, z)! - v.y;
+          expect(Math.min(Math.abs(below), Math.abs(below - HORIZON_LIP_M))).toBeLessThan(1e-3);
         } else {
           outer++;
           expect(offset).toBeCloseTo(HORIZON_EXTENT_M, 6);
@@ -105,7 +119,15 @@ describe('W11: horizon apron', () => {
   it('fills the missing v0.2 south-east cell and leaves the loaded tiles clear', () => {
     const apron = createHorizonApron(manifest.chunks, loadAllRealTerrains(), manifest.chunkSize);
     const list = triangles(apron.mesh);
-    expect(list.every((t) => t.normalY > 0)).toBe(true);
+    expect(list.every((t) => t.normalY > -1e-6)).toBe(true);
+    // The patch has its own lip on the two sides that touch a tile (west, north).
+    const lipArea = (x: number, z: number) =>
+      list.filter(
+        ({ p, normalY }) =>
+          Math.abs(normalY) < 1e-6 && p.every((v) => (x === 0 ? v.x === 0 : v.z === 0) && v.x >= 0 && v.x <= 250 && v.z >= 0 && v.z <= z),
+      ).length;
+    expect(lipArea(0, 250)).toBe(50);
+    expect(lipArea(250, 0)).toBe(50);
     for (const [x, z] of [[3, 2], [126, 123], [247, 244]]) {
       expect(covering(list, x, z), `${x},${z}`).toBe(1);
     }
