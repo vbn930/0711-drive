@@ -152,8 +152,8 @@ function pushQuad(
     n3[0], n3[1], n3[2],
   );
   acc.uvs.push(u0, v0, u1, v0, u0, v1, u1, v1);
-  // Upward-facing (+Y) CCW winding
-  acc.indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+  // p0/p1 are left/right of one station and p2/p3 of the next; this order faces +Y.
+  acc.indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
 }
 
 function buildGeometryFromAccumulator(acc: MeshAccumulator): THREE.BufferGeometry | null {

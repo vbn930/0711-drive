@@ -113,6 +113,41 @@ describe('Track C — Road Layer (S1)', () => {
     layer.dispose();
   });
 
+  it('winds every ribbon triangle upward so it is not backface-culled from above', () => {
+    // A closed ring visits every heading, so a direction-dependent winding cannot pass.
+    const road: RoadPolyline = {
+      name: 'Ring',
+      halfWidth: 3.8,
+      closed: true,
+      points: Array.from({ length: 24 }, (_, i): [number, number] => {
+        const a = (i / 24) * Math.PI * 2;
+        return [Math.cos(a) * 60, Math.sin(a) * 60];
+      }),
+    };
+
+    const layer = createRoadLayer([road], createFlatHeightSampler({ y: 2 }));
+    const obj = layer.mount({ id: 'c_ring', originX: -125, originZ: -125, size: 250, stride: 1 });
+    const meshes = collectMeshes(obj!);
+    expect(meshes).toHaveLength(3);
+
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    for (const mesh of meshes) {
+      const pos = mesh.geometry.getAttribute('position');
+      const index = mesh.geometry.getIndex()!;
+      let downward = 0;
+      for (let i = 0; i < index.count; i += 3) {
+        a.fromBufferAttribute(pos, index.getX(i));
+        b.fromBufferAttribute(pos, index.getX(i + 1));
+        c.fromBufferAttribute(pos, index.getX(i + 2));
+        if (b.sub(a).cross(c.sub(a)).y <= 0) downward += 1;
+      }
+      expect(downward, mesh.name).toBe(0);
+    }
+    layer.dispose();
+  });
+
   it('conforms to real DGM1 pilot terrain elevation within 0.04..0.10 m', () => {
     const heights = createRealChunkDgm1Sampler();
     const road: RoadPolyline = {
