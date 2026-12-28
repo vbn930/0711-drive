@@ -970,7 +970,6 @@ export class ChunkStreamer {
     this.disposed = true;
     this.pins.clear();
     this.failed.clear();
-    this.prepareQueue.clear();
     for (const entry of this.inFlight.values()) {
       entry.cancelled = true;
       entry.controller.abort();

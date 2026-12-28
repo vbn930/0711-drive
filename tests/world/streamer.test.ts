@@ -1261,7 +1261,8 @@ describe('GPU preparation of hidden chunks', () => {
     t.h.streamer.update(target.x, target.z);
     while (t.clock.queue.length > 0) t.clock.run();
     await t.travel;
-    expect(t.gpu.uploaded.size).toBe(0);
+    // Not even a texture: the normal render uploads what is visible.
+    expect(t.gpu.log).toEqual([]);
     t.h.dispose();
 
     const second = await travelling();
