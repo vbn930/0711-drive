@@ -1,0 +1,106 @@
+/**
+ * World frame = campus-tile/0.1 world: metres, right-handed, Y up.
+ * x = E - 508000 (east), z = 5399000 - N (south), y = NHN - 450.
+ * heading: radians, forward = (sin h, 0, cos h), right = (-cos h, 0, sin h).
+ */
+
+export type SurfaceKind = 'terrain' | 'road';
+
+export interface WorldSurfaceSample {
+  /** Bare DGM1 height, same SW-NE triangle interpolation as CONTRACT 5.1. */
+  terrainY: number;
+  /** Height the tyres rest on: terrainY, plus ROAD_SURFACE_LIFT on a road. */
+  driveY: number;
+  /** Unit normal of the terrain triangle. */
+  normal: [number, number, number];
+  /** Rise over run of that triangle, >= 0. */
+  grade: number;
+  kind: SurfaceKind;
+  /** e.g. "c_2030_21596". */
+  chunkId: string;
+}
+
+export const ROAD_SURFACE_LIFT = 0.06;
+
+/** Synchronous, valid for every manifest tile from boot. null = outside the tiles. */
+export interface HeightSampler {
+  sample(x: number, z: number): WorldSurfaceSample | null;
+  /** terrainY only; allocation-free hot path. */
+  heightAt(x: number, z: number): number | null;
+  /** True if the disc lies fully inside the union of manifest tiles. */
+  contains(x: number, z: number, radius: number): boolean;
+}
+
+export type ColliderKind = 'building' | 'tree' | 'prop';
+
+interface ColliderBase {
+  /** LoD2 id, OSM node id, or prop id. */
+  sourceId: string;
+  kind: ColliderKind;
+}
+
+/** One wall segment. Solid from both sides. */
+export interface SegmentCollider extends ColliderBase {
+  shape: 'segment';
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+}
+
+export interface CircleCollider extends ColliderBase {
+  shape: 'circle';
+  x: number;
+  z: number;
+  radius: number;
+}
+
+export type StaticCollider = SegmentCollider | CircleCollider;
+
+/** Ground footprint, used only to reject poses that start inside a building. */
+export interface BuildingFootprint {
+  id: string;
+  /** First ring outer, rest holes; flat [x0, z0, x1, z1, ...]. */
+  rings: number[][];
+  /**
+   * Pass-through (PWR 45): wall segments inside the corridor are already removed
+   * from the colliders, and points inside the corridor do not count as "inside".
+   */
+  corridor?: { centerline: [number, number][]; halfWidthM: number };
+}
+
+export const BLOCKING = {
+  /** Uphill rise/run along the motion that acts as a wall. */
+  maxClimbGrade: 0.7,
+  /** Downhill rise/run along the motion that acts as a wall. */
+  maxDropGrade: 1.0,
+  /** Distance over which the along-motion grade is measured. */
+  gradeProbeM: 1.0,
+  /** Inset from the outer tile edge. */
+  perimeterInsetM: 2,
+} as const;
+
+export type BlockerId = 'perimeter' | 'cliff' | `${ColliderKind}:${string}`;
+
+export interface Contact {
+  /** Corrected position of the queried circle centre. */
+  x: number;
+  z: number;
+  /** Unit normal pointing out of the obstacle. */
+  normalX: number;
+  normalZ: number;
+  blocker: BlockerId;
+}
+
+export interface CollisionWorld {
+  readonly heights: HeightSampler;
+  add(colliders: readonly StaticCollider[]): void;
+  addFootprints(footprints: readonly BuildingFootprint[]): void;
+  /**
+   * Push a circle moving from (fromX, fromZ) to (toX, toZ) out of colliders,
+   * cliffs and the perimeter. null = no contact.
+   */
+  resolveCircle(fromX: number, fromZ: number, toX: number, toZ: number, radius: number): Contact | null;
+  /** No collider within radius, not inside a footprint, inside the tiles, grade <= maxGrade. */
+  isClear(x: number, z: number, radius: number, maxGrade?: number): boolean;
+}

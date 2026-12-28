@@ -1,0 +1,52 @@
+import type { CollisionWorld } from './world.ts';
+
+export interface Pose2D {
+  x: number;
+  z: number;
+  heading: number;
+}
+
+/** Road metadata for HUD text and the road/terrain kind. No collision. */
+export interface RoadInfo {
+  isOnRoad(x: number, z: number): boolean;
+  describe(x: number, z: number): {
+    roadName: string;
+    nearestLandmark: { name: string; address: string; distance: number } | null;
+  };
+}
+
+export interface DriveEnvironment {
+  world: CollisionWorld;
+  roads: RoadInfo;
+}
+
+/** Added to the existing VehicleState by the physics track. */
+export interface VehicleGroundState {
+  /** driveY under the car centre. */
+  y: number;
+  /** Radians, positive = nose up. Render with rotation.x = -groundPitch. */
+  groundPitch: number;
+  /** Radians, positive = right side up. Render with rotation.z = -groundRoll. */
+  groundRoll: number;
+}
+
+export const SLOPE = {
+  gravity: 9.81,
+  /** Arcade scale applied to the along-heading gravity component. */
+  gravityScale: 0.6,
+  /** With no pedal and |vLong| below this, the car holds still on any slope. */
+  restHoldSpeed: 0.6,
+} as const;
+
+/** Three discs along the car axis; offsets = [-(halfLength - r), 0, +(halfLength - r)]. */
+export const BODY_DISC_RADIUS = 1.02;
+
+export const SLIDE = {
+  /** Tangential speed removed per unit of normal speed removed. */
+  impactFriction: 0.3,
+  /** Continuous contact drag, 1/s. */
+  contactDrag: 0.25,
+} as const;
+
+/** Nearest clear pose by outward spiral from the seed; null if none within maxRadiusM. */
+export type ClearPoseFinder = (seed: Pose2D, halfLength: number, maxRadiusM?: number) => Pose2D | null;

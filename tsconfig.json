@@ -15,5 +15,18 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "tests/unit", "tests/minimap", "tests/drive-regression", "tests/fleet"]
+  "include": [
+    "src",
+    "tests/unit",
+    "tests/minimap",
+    "tests/drive-regression",
+    "tests/fleet",
+    "tests/helpers",
+    "tests/geo",
+    "tests/world",
+    "tests/physics",
+    "tests/scenery",
+    "tests/ux",
+    "tests/integration"
+  ]
 }
