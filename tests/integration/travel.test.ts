@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { CAMPUS_ZONES } from '../../src/explore/districts.ts';
+import { createZoneTracker } from '../../src/explore/districtTracker.ts';
 import { FAST_TRAVEL_POINTS } from '../../src/explore/fastTravel.ts';
+import { roadPolylinesFromMap } from '../../src/explore/roads.ts';
 import { offset } from '../../src/fleet/fleet.ts';
-import { createGame, heights, keys, THROTTLE } from './realWorld.ts';
+import { createGame, heights, keys, THROTTLE, worldMap } from './realWorld.ts';
 
 /** The starter hatch and the SUV, which is the longest car and the slowest to pull away. */
 const CARS = [
@@ -21,10 +24,17 @@ function gameIn(id: string) {
   return game;
 }
 
-describe('I2: every fast travel point resolves to a usable pose', () => {
-  const cases = FAST_TRAVEL_POINTS.flatMap((p) => CARS.map((car) => [p.id, car.id, p.seed, car.halfLength] as const));
+describe('I2 / I5: all 14 fast travel points resolve to usable, named-district poses on the 56-chunk world', () => {
+  const cases = FAST_TRAVEL_POINTS.flatMap((p) =>
+    CARS.map((car) => [p.id, p.district, car.id, p.seed, car.halfLength] as const),
+  );
+  const tracker = createZoneTracker(CAMPUS_ZONES, roadPolylinesFromMap(worldMap));
 
-  it.each(cases)('%s in %s: within 25 m, clear, level, and 2 s of throttle without contact', (_point, carId, seed, halfLength) => {
+  it('registers all 14 fast travel points', () => {
+    expect(FAST_TRAVEL_POINTS).toHaveLength(14);
+  });
+
+  it.each(cases)('%s in %s: within 25 m, clear, level, in district, and 2 s of throttle without contact', (_point, district, carId, seed, halfLength) => {
     const { sim, world, fleet } = gameIn(carId);
     expect(fleet.active.id).toBe(carId);
     expect(fleet.halfLength).toBe(halfLength);
@@ -33,6 +43,8 @@ describe('I2: every fast travel point resolves to a usable pose', () => {
     expect(Math.hypot(pose.x - seed.x, pose.z - seed.z)).toBeLessThanOrEqual(25);
     expect(world.isClear(pose.x, pose.z, 1.02, 0.15)).toBe(true);
     expect(heights.sample(pose.x, pose.z)!.grade).toBeLessThanOrEqual(0.15);
+    tracker.reset(pose.x, pose.z, 0);
+    expect(tracker.current).toBe(district);
     sim.teleportTo(pose);
     for (let i = 0; i < 120; i++) {
       sim.stepFixed(THROTTLE);

@@ -56,11 +56,11 @@ export const FAST_TRAVEL_SEEDS = [
   [-600.1, -74.3],
   [9, -260],
   [-454.4, -231.5],
-  [-972, 403], // allmandring_west
+  [-1088.5, 256.1], // allmandring_west
   [-667, 413], // fraunhofer
   [-845, 499], // hlrs
   [-426, -543], // dlr_mpa
-  [-1421, -768], // iswa
+  [-1445, -835], // iswa
   [-476, -809], // pfaffenwald
 ];
 

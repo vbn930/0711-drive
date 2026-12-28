@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ROAD_SURFACE_LIFT } from '../../src/contracts/world.ts';
 import {
@@ -7,6 +9,7 @@ import {
   loadBootTerrains,
   loadChunkData,
   type HeightsPackMeta,
+  type PilotManifest,
   sampleTerrainHeight,
   sampleTerrainTriangle,
   TerrainHeightSampler,
@@ -316,5 +319,49 @@ describe('W8: heights.bin decodes every chunk from one request', () => {
     expect(decode({ chunkOrder: ['c_0_0', ...rest] })).toThrow(/unknown chunk "c_0_0"/);
     expect(decode({ chunkOrder: rest })).toThrow(/chunkCount/);
     expect(decode({ spacing: 10 })).toThrow(new RegExp(`${first} has a different terrain grid`));
+  });
+
+  it('W2/W8 (real 56-chunk campus): fills the SE cell, spans x -1500..250 z -1250..750, and keeps all 97 seams <= 0.011 m', () => {
+    const campusDir = path.resolve('assets/world/campus');
+    const campusManifest = JSON.parse(
+      fs.readFileSync(path.join(campusDir, 'manifest.json'), 'utf8'),
+    ) as PilotManifest;
+    expect(campusManifest.chunks).toHaveLength(56);
+    const raw = fs.readFileSync(path.join(campusDir, campusManifest.heightsPack!.file));
+    const buf = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+    const terrains = decodeHeightsPack(buf, campusManifest.heightsPack!, campusManifest.chunks);
+    const sampler = createTerrainHeightSampler(campusManifest.chunks, terrains, campusManifest.chunkSize);
+
+    // Previously missing SE cell c_2032_21595 is now valid ground.
+    expect(sampler.heightAt(125, 125)).not.toBeNull();
+    expect(sampler.contains(125, 125, 5)).toBe(true);
+
+    // Rectangular 7x8 bounds: inside 2 m from corners, outside beyond all 4 edges.
+    expect(sampler.contains(-1498, -1248, 2)).toBe(true);
+    expect(sampler.contains(248, 748, 2)).toBe(true);
+    expect(sampler.contains(-1501, 0, 0)).toBe(false);
+    expect(sampler.contains(251, 0, 0)).toBe(false);
+    expect(sampler.contains(-500, -1251, 0)).toBe(false);
+    expect(sampler.contains(-500, 751, 0)).toBe(false);
+
+    // All 97 internal seams continuous within 0.011 m.
+    const origins = new Set(campusManifest.chunks.map((c) => `${c.worldPosition[0]},${c.worldPosition[2]}`));
+    let seams = 0;
+    for (const chunk of campusManifest.chunks) {
+      const [ox, , oz] = chunk.worldPosition;
+      if (origins.has(`${ox + 250},${oz}`)) {
+        seams++;
+        for (let z = oz + 1.25; z < oz + 250; z += 5) {
+          expect(Math.abs(sampler.heightAt(ox + 250 - 1e-4, z)! - sampler.heightAt(ox + 250 + 1e-4, z)!)).toBeLessThan(0.011);
+        }
+      }
+      if (origins.has(`${ox},${oz + 250}`)) {
+        seams++;
+        for (let x = ox + 1.25; x < ox + 250; x += 5) {
+          expect(Math.abs(sampler.heightAt(x, oz + 250 - 1e-4)! - sampler.heightAt(x, oz + 250 + 1e-4)!)).toBeLessThan(0.011);
+        }
+      }
+    }
+    expect(seams).toBe(97);
   });
 });

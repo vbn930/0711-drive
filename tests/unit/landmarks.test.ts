@@ -200,10 +200,11 @@ describe('Campus landmarks and OSM building multipolygons (issue 8)', () => {
     const rebuilt = mapBuilder.buildMapDataFromExtract({ nodes, ways, relations });
     expect(JSON.stringify(rebuilt)).toBe(JSON.stringify(campusMapRaw));
 
-    // Attribution & source metadata remain intact
+    // Attribution & source metadata remain intact (SOURCE.json now pins the expanded v0.3 OSM extract;
+    // campus-extract.json above still reproduces campus-map.json byte-for-byte).
     expect(sourceMeta.license).toBe('ODbL 1.0');
     expect(sourceMeta.rawXmlSha256).toBe(
-      '8EE210D2D0BCF59937358E0987063CC145D9842B7767554D19081C2ABF0C3FAF'
+      '7B518C1A26DCFA49BACF708DD9D861415CE785B6E476E8C602EB9655689C91B6'
     );
   });
 

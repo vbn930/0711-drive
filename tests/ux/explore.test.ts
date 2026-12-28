@@ -249,7 +249,7 @@ describe('fast travel (U3 & U5)', () => {
     m.key('KeyT');
     m.key('Digit9');
     await flush();
-    expect(m.deps.place).toHaveBeenCalledWith({ x: -971, z: 403, heading: 0.2 });
+    expect(m.deps.place).toHaveBeenCalledWith({ x: -1087.5, z: 256.1, heading: 1.78 });
 
     // Click/tap reaches items beyond 9 (e.g. pfaffenwald).
     m.key('KeyT');

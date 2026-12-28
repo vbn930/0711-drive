@@ -4,7 +4,8 @@ import { FIXED_DT } from '../../src/sim/simulation.ts';
 import { normalizeAngle } from '../../src/sim/vehicle.ts';
 import { isPoseClear } from '../../src/physics/index.ts';
 import { course, cleanTick, pursue } from './driving.ts';
-import { createGame, parsed, spawn, THROTTLE, worldMap } from './realWorld.ts';
+import { campusRoads, createGame, parsed, spawn, THROTTLE, worldMap } from './realWorld.ts';
+import routeJson from '../../assets/world/campus/route.json';
 
 const PWR45 = 'DEBW_5221000Qycz';
 
@@ -98,7 +99,8 @@ it('clears the sharp bank south of the loop at speed without sinking through its
   const { sim, world } = createGame({ x: -364.1, z: 86.7, heading: -3.642 });
   let peakGrade = 0;
   let gap = 0;
-  for (let tick = 0; tick < 420; tick++) {
+  // 480 ticks (8 s): v0.3 off-road terrain speed settles at ~47.5 km/h vs 55 km/h in v0.2.
+  for (let tick = 0; tick < 480; tick++) {
     cleanTick(sim, THROTTLE, 'bank');
     const { x, y, z } = sim.currState;
     const surface = world.heights.sample(x, z)!;
@@ -190,6 +192,81 @@ describe('Static clearance on real colliders (was the v0.1 map-continuity collis
       const x = spawn.x + (ax - spawn.x) * t;
       const z = spawn.z + (az - spawn.z) * t;
       expect(world.isClear(x, z, BODY_DISC_RADIUS), `merge ${t}`).toBe(true);
+    }
+  });
+});
+
+describe('I6: v0.3 expanded drives — Allmandring, Nobelstraße, Pfaffenwald forest track, and 5 passages', () => {
+  function drivePolyline(points: [number, number][], targetSpeed: number, label: string) {
+    const startH = Math.atan2(points[1][0] - points[0][0], points[1][1] - points[0][1]);
+    const { sim, world, roads } = createGame({ x: points[0][0], z: points[0][1], heading: startH });
+    let travelled = 0;
+    let peakDy = 0;
+    let gravelTicks = 0;
+    let wp = 1;
+    const end = points[points.length - 1];
+
+    for (let tick = 0; tick < 180 / FIXED_DT; tick++) {
+      const { x: px, z: pz } = sim.currState;
+      while (wp < points.length - 1 && Math.hypot(points[wp][0] - px, points[wp][1] - pz) < 6) wp++;
+      const target = { x: points[wp][0], z: points[wp][1] };
+      peakDy = Math.max(peakDy, cleanTick(sim, pursue(sim.currState, target, targetSpeed), label));
+      travelled += Math.hypot(sim.currState.x - px, sim.currState.z - pz);
+      if (roads.surfaceAt?.(sim.currState.x, sim.currState.z) === 'gravel') gravelTicks++;
+      if (Math.hypot(sim.currState.x - end[0], sim.currState.z - end[1]) < 8) break;
+    }
+    return { travelled, peakDy, gravelTicks, state: sim.currState, world };
+  }
+
+  it('drives >= 400 m cleanly along Pfaffenrainweg forest gravel track with zero contact', () => {
+    const polyLen = (pts: [number, number][]) =>
+      pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+    const track = campusRoads.roads
+      .filter((r) => r.surface === 'gravel' && r.name === 'Pfaffenrainweg')
+      .sort((a, b) => polyLen(b.points) - polyLen(a.points))[0]!;
+    expect(track).toBeDefined();
+    const res = drivePolyline(track.points, 8, 'pfaffenrainweg');
+    expect(res.travelled).toBeGreaterThanOrEqual(400);
+    expect(res.gravelTicks).toBeGreaterThan(200);
+    expect(res.peakDy).toBeLessThanOrEqual(0.2);
+  });
+
+  it('drives cleanly along Nobelstraße between Fraunhofer and HLRS', () => {
+    const nobel = campusRoads.roads
+      .filter((r) => r.name === 'Nobelstraße' && r.surface === 'road')
+      .sort((a, b) => b.points.length - a.points.length)[0]!;
+    expect(nobel).toBeDefined();
+    const res = drivePolyline(nobel.points, 8, 'nobelstrasse');
+    expect(res.travelled).toBeGreaterThan(100);
+    expect(res.peakDy).toBeLessThanOrEqual(0.2);
+  });
+
+  it('drives cleanly along Allmandring west residential road', () => {
+    const allm = campusRoads.roads
+      .filter((r) => r.name === 'Allmandring' && r.surface === 'road')
+      .sort((a, b) => b.points.length - a.points.length)[0]!;
+    expect(allm).toBeDefined();
+    const res = drivePolyline(allm.points, 7, 'allmandring');
+    expect(res.travelled).toBeGreaterThan(100);
+    expect(res.peakDy).toBeLessThanOrEqual(0.2);
+  });
+
+  it('keeps all 5 campus building passages unobstructed along their centerlines', () => {
+    const { world } = createGame();
+    expect(routeJson.passThrough).toHaveLength(5);
+    for (const spec of routeJson.passThrough) {
+      const line = spec.centerline as [number, number][];
+      expect(line.length).toBeGreaterThanOrEqual(2);
+      for (let i = 1; i < line.length; i++) {
+        const [ax, az] = line[i - 1];
+        const [bx, bz] = line[i];
+        const steps = Math.max(2, Math.ceil(Math.hypot(bx - ax, bz - az) / 2));
+        for (let s = 0; s <= steps; s++) {
+          const x = ax + ((bx - ax) * s) / steps;
+          const z = az + ((bz - az) * s) / steps;
+          expect(world.isClear(x, z, BODY_DISC_RADIUS), `${spec.buildingId} (${spec.address}) @ ${x.toFixed(1)},${z.toFixed(1)}`).toBe(true);
+        }
+      }
     }
   });
 });
