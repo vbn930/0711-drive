@@ -48,9 +48,9 @@ TEXTURES = {
                       None, (20.0, 35.0), "PBRProcedural"),
     "punched_brick": ("ambientCG", "Facade018A", "https://ambientcg.com/get?file=Facade018A_1K-JPG.zip",
                       None, (19.0, 19.0), "PBRProcedural"),
-    "facade_tiles": ("Poly Haven", "rectangular_facade_tiles",
-                     "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rectangular_facade_tiles/"
-                     "rectangular_facade_tiles_diff_1k.jpg", None, (2.0, 2.0), "photo scan"),
+    "facade_tiles": ("Poly Haven", "plastered_wall_02",
+                     "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall_02/"
+                     "plastered_wall_02_diff_1k.jpg", None, (3.0, 3.0), "photo scan"),
     "red_brick": ("Poly Haven", "red_brick_plaster_patch_02",
                   "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_brick_plaster_patch_02/"
                   "red_brick_plaster_patch_02_diff_1k.jpg", None, (1.5, 1.5), "photo scan"),

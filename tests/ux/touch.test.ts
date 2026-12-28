@@ -97,12 +97,16 @@ describe('touch controls (U1)', () => {
     for (const name of ['switch', 'reset', 'camera', 'travel', 'pause']) {
       down(t.btn(name), 2);
       up(t.btn(name), 2);
+      // Chromium can dispatch a second touch click with detail 0 after pointerup.
+      t.btn(name).dispatch('click', { detail: 0, pointerType: 'touch' });
+      t.btn(name).dispatch('click', { detail: 0, sourceCapabilities: { firesTouchEvents: true } });
+      t.btn(name).dispatch('click', { detail: 0, pointerId: 2 });
     }
     down(t.btn('reset'), 3);
     up(t.btn('reset'), 3, 'pointercancel');
     const { onLook: _, ...actions } = t.callbacks;
     for (const fn of Object.values(actions)) expect(fn).toHaveBeenCalledTimes(1);
-    t.btn('reset').dispatch('click', { detail: 0 });
+    t.btn('reset').dispatch('click', { detail: 0, pointerType: '', pointerId: -1 });
     t.btn('reset').dispatch('click', { detail: 1 });
     expect(t.callbacks.onReset).toHaveBeenCalledTimes(2);
     expect(t.controls.read().throttle).toBe(true);

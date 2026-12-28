@@ -262,6 +262,7 @@ class DriveApp {
     const syncModal = () => {
       const overlayOpen = hud.isPauseOpen() || hud.isCreditsOpen() || orientationGuard.isBlocked;
       const modal = overlayOpen || travel.isOpen;
+      qualityCtrl.setSuspended('modal', modal);
       if (modal && !sim.paused) sim.pause();
       else if (!modal && sim.paused) sim.resume();
       cam.setInputEnabled(!modal);
@@ -419,7 +420,10 @@ class DriveApp {
     const listeners = new AbortController();
     const { signal } = listeners;
     this.disposers.push(() => listeners.abort());
-    document.addEventListener('visibilitychange', () => document.hidden && pauseGame(true), { signal });
+    document.addEventListener('visibilitychange', () => {
+      qualityCtrl.setSuspended('visibility', document.hidden, performance.now());
+      if (document.hidden) pauseGame(true);
+    }, { signal });
     window.addEventListener('blur', () => pauseGame(true), { signal });
     window.addEventListener(
       'resize',
@@ -435,7 +439,12 @@ class DriveApp {
     await runtime.ensureLoaded(sim.currState.x, sim.currState.z);
     if (stale()) return;
     snapView();
+    const spawnState = sim.currState;
+    sunLight.position.set(spawnState.x + 55, spawnState.y + 92, spawnState.z + 38);
+    sunLight.target.position.set(spawnState.x, spawnState.y, spawnState.z);
+    sunLight.target.updateMatrixWorld();
     await warmupSceneShaders(renderer, scene, cam.camera, {
+      primeShadowPass: quality.shadows && !qualityCtrl.getActiveSettings().shadows,
       extraMaterials: [
         ...runtime.sharedMaterials().map((material) => ({ material })),
         ...props.warmupMaterials,

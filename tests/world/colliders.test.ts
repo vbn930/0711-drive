@@ -98,6 +98,37 @@ function minDistToPolylineXZ(px: number, pz: number, line: [number, number][]): 
   return best;
 }
 
+type PointXZ = [number, number];
+
+// Include both endpoints (the previous check) and sample edge interiors at a
+// bounded interval. Short edges still get interior samples, so a shortcut
+// between vertices on another edge cannot slip through an endpoint-only check.
+function* sampleSegmentXZ(a: PointXZ, b: PointXZ): Iterable<PointXZ> {
+  const steps = Math.max(8, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.25));
+  for (let i = 0; i <= steps; i++) {
+    if (i === 0) yield a;
+    else if (i === steps) yield b;
+    else yield [a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps];
+  }
+}
+
+function* sampleRingXZ(ring: PointXZ[]): Iterable<PointXZ> {
+  for (let i = 0; i < ring.length; i++) {
+    yield* sampleSegmentXZ(ring[i], ring[(i + 1) % ring.length]);
+  }
+}
+
+function minDistToRing(px: number, pz: number, ring: PointXZ[]): number {
+  let best = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    const d = distPointToSegXZ(px, pz, a[0], a[1], b[0], b[1]);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
 describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static colliders', () => {
   const manifest = JSON.parse(
     fs.readFileSync(path.join(CAMPUS_DIR, 'manifest.json'), 'utf8'),
@@ -256,6 +287,20 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
     expect(nwzFootprints[0].corridor).toBeUndefined();
   });
 
+  it('G2: samples edge interiors to detect a wrong connection between otherwise identical vertices', () => {
+    const square: PointXZ[] = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    const crossed: PointXZ[] = [square[0], square[2], square[1], square[3]];
+    // Every vertex occurs in both rings, so the former vertex-only test passes.
+    for (const [from, to] of [[square, crossed], [crossed, square]]) {
+      expect(Math.max(...from.map(([x, z]) => minDistToRing(x, z, to)))).toBe(0);
+      let worst = 0;
+      for (const [x, z] of sampleRingXZ(from)) {
+        worst = Math.max(worst, minDistToRing(x, z, to));
+      }
+      expect(worst).toBeGreaterThan(0.05);
+    }
+  });
+
   it('W3/G2: keeps simplified wall segments and footprints within 0.05 m (bidirectional) and 1% area of LoD2 ground rings across all 1,447 buildings', () => {
     const raw = JSON.parse(fs.readFileSync(COLLIDERS_PATH, 'utf8')) as unknown;
     const parsed = parseCollidersFile(raw);
@@ -280,16 +325,6 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
         pts.pop();
       }
       return pts;
-    };
-    const minDistToRing = (px: number, pz: number, ring: [number, number][]) => {
-      let best = Infinity;
-      for (let i = 0; i < ring.length; i++) {
-        const a = ring[i];
-        const b = ring[(i + 1) % ring.length];
-        const d = distPointToSegXZ(px, pz, a[0], a[1], b[0], b[1]);
-        if (d < best) best = d;
-      }
-      return best;
     };
     const polyArea = (ring: [number, number][]) => {
       let s = 0;
@@ -374,15 +409,15 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
 
         expect(simpRings.length, `${b.id} footprint ring count`).toBe(origRings.length);
         for (let k = 0; k < origRings.length; k++) {
-          for (const [px, pz] of origRings[k]) {
+          for (const [px, pz] of sampleRingXZ(origRings[k])) {
             const d = minDistToRing(px, pz, simpRings[k]);
             if (d > worstFpOrigToSimp) worstFpOrigToSimp = d;
-            expect(d, `${b.id} fp orig->simp`).toBeLessThanOrEqual(0.05);
+            if (!(d <= 0.05)) expect(d, `${b.id} fp orig->simp`).toBeLessThanOrEqual(0.05);
           }
-          for (const [px, pz] of simpRings[k]) {
+          for (const [px, pz] of sampleRingXZ(simpRings[k])) {
             const d = minDistToRing(px, pz, origRings[k]);
             if (d > worstFpSimpToOrig) worstFpSimpToOrig = d;
-            expect(d, `${b.id} fp simp->orig`).toBeLessThanOrEqual(0.05);
+            if (!(d <= 0.05)) expect(d, `${b.id} fp simp->orig`).toBeLessThanOrEqual(0.05);
           }
         }
 
@@ -422,7 +457,7 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
           );
 
         for (const [a, c] of boundaryEdges) {
-          for (const [px, pz] of [a, c]) {
+          for (const [px, pz] of sampleSegmentXZ(a, c)) {
             if (inReviewedCorridor(px, pz)) continue;
             let best = Infinity;
             for (const sg of segs) {
@@ -430,22 +465,19 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
               if (d < best) best = d;
             }
             if (best > worstSegOrigToSimp) worstSegOrigToSimp = best;
-            expect(best, `${b.id} wall orig->simp`).toBeLessThanOrEqual(0.05);
+            if (!(best <= 0.05)) expect(best, `${b.id} wall orig->simp`).toBeLessThanOrEqual(0.05);
           }
         }
 
         for (const sg of segs) {
-          for (const [px, pz] of [
-            [sg.ax, sg.az],
-            [sg.bx, sg.bz],
-          ]) {
+          for (const [px, pz] of sampleSegmentXZ([sg.ax, sg.az], [sg.bx, sg.bz])) {
             let best = Infinity;
             for (const [a, c] of boundaryEdges) {
               const d = distPointToSegXZ(px, pz, a[0], a[1], c[0], c[1]);
               if (d < best) best = d;
             }
             if (best > worstSegSimpToOrig) worstSegSimpToOrig = best;
-            expect(best, `${b.id} wall simp->orig`).toBeLessThanOrEqual(0.05);
+            if (!(best <= 0.05)) expect(best, `${b.id} wall simp->orig`).toBeLessThanOrEqual(0.05);
           }
         }
       }

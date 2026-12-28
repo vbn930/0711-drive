@@ -68,6 +68,73 @@ describe('shaderWarmup (R1a)', () => {
     mat.dispose();
   });
 
+  it('continues shader compilation after an eager texture upload throws and disposes all proxies', async () => {
+    const scene = new THREE.Scene();
+    const texture = new THREE.Texture();
+    const mat = new THREE.MeshStandardMaterial({ map: texture });
+    const disposeMaterial = vi.spyOn(mat, 'dispose');
+    const disposeTexture = vi.spyOn(texture, 'dispose');
+    let proxyGeometryDisposals = 0;
+    let proxyInstanceDisposals = 0;
+    const compiler: ShaderCompiler = {
+      initTexture: vi.fn(() => { throw new Error('injected upload failure'); }),
+      compile: vi.fn((root: THREE.Object3D) => {
+        root.traverse((object) => {
+          if (object instanceof THREE.InstancedMesh) {
+            object.geometry.addEventListener('dispose', () => proxyGeometryDisposals++);
+            object.addEventListener('dispose', () => proxyInstanceDisposals++);
+          }
+        });
+        return new Set<THREE.Material>();
+      }),
+    };
+    const result = await warmupSceneShaders(compiler, scene, new THREE.PerspectiveCamera(), {
+      extraMaterials: [{ material: mat, instanced: true }],
+    });
+    expect(result.method).toBe('compile');
+    expect(compiler.initTexture).toHaveBeenCalledWith(texture);
+    expect(compiler.compile).toHaveBeenCalledTimes(1);
+    expect(scene.children).toHaveLength(0);
+    expect(proxyGeometryDisposals).toBe(1);
+    expect(proxyInstanceDisposals).toBe(1);
+    expect(disposeMaterial).not.toHaveBeenCalled();
+    expect(disposeTexture).not.toHaveBeenCalled();
+    mat.dispose();
+    texture.dispose();
+  });
+
+  it('primes the ordinary and instanced depth variants once before Low boot completes and restores the shadow flag', async () => {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera();
+    const mat = new THREE.MeshStandardMaterial();
+    const shadowMap = { enabled: true, needsUpdate: false, autoUpdate: false };
+    const casterKinds: boolean[] = [];
+    const compiler: ShaderCompiler = {
+      compile: vi.fn(),
+      shadowMap,
+      render: vi.fn((root: THREE.Object3D) => {
+        expect(shadowMap.needsUpdate).toBe(true);
+        expect(shadowMap.autoUpdate).toBe(false);
+        root.traverse((object) => {
+          if (object instanceof THREE.Mesh && object.castShadow) {
+            casterKinds.push(object instanceof THREE.InstancedMesh);
+            expect(object.frustumCulled).toBe(false);
+          }
+        });
+      }),
+    };
+    const result = await warmupSceneShaders(compiler, scene, camera, {
+      primeShadowPass: true,
+      extraMaterials: [{ material: mat }, { material: mat, instanced: true }],
+    });
+    expect(result.method).toBe('compile');
+    expect(compiler.render).toHaveBeenCalledOnce();
+    expect(casterKinds).toEqual([false, true]);
+    expect(shadowMap.needsUpdate).toBe(false);
+    expect(scene.children).toHaveLength(0);
+    mat.dispose();
+  });
+
   it('falls back to synchronous compile when compileAsync is absent or rejects', async () => {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera();

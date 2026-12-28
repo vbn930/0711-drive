@@ -1,4 +1,5 @@
 import './touch.css';
+import { isNonPointerActivation } from '../pointerActivation.ts';
 import type { CreateTouchControls, TouchControls } from '../../contracts/app.ts';
 import type { ControlState } from '../../sim/input.ts';
 
@@ -123,7 +124,7 @@ export const createTouchControls: CreateTouchControls = (host, canvas, callbacks
     node.addEventListener('pointercancel', cancel, { signal });
     node.addEventListener('lostpointercapture', cancel, { signal });
     // Keyboard and switch access.
-    node.addEventListener('click', (e) => (e as MouseEvent).detail === 0 && action(), { signal });
+    node.addEventListener('click', (e) => isNonPointerActivation(e as MouseEvent) && action(), { signal });
   };
 
   const steer = group('touch-steer');

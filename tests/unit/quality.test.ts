@@ -169,6 +169,9 @@ describe('Automatic quality controller (src/app/quality.ts)', () => {
     now = feedFrames(ctrl, now + 600, 4_000, 26);
     expect(ctrl.getLevel()).toBe(2);
 
+    ctrl.setMode('auto'); // Re-selecting Auto must preserve level and oscillation backoff.
+    expect(ctrl.getLevel()).toBe(2);
+
     // Another 12 s of 16.7 ms vsync is NO LONGER enough to upgrade (anti-oscillation backoff).
     now = feedFrames(ctrl, now + 600, 12_000, 16.7);
     expect(ctrl.getLevel()).toBe(2);
@@ -234,6 +237,66 @@ describe('Automatic quality controller (src/app/quality.ts)', () => {
     // Fast travel flag passed directly as suspended=true -> ignored.
     now = feedFrames(ctrl, now, 6_000, 55, true);
     expect(ctrl.getLevel()).toBe(3);
+  });
+
+  it('adapts sustained extreme frame durations down to the lowest level', () => {
+    const ctrl = createQualityController({ profile: 'desktop', storage: null, nowMs: 0 });
+    const seen: number[] = [];
+    ctrl.onLevelChange((spec) => seen.push(spec.level));
+    feedFrames(ctrl, 0, 30_000, 200); // 5 FPS, not an isolated hiccup
+    expect(ctrl.getLevel()).toBe(0);
+    expect(seen).toEqual([2, 1, 0]);
+  });
+
+  it('discards isolated long frames without counting them toward the slow hold', () => {
+    const ctrl = createQualityController({ profile: 'desktop', storage: null, nowMs: 0, downgradeHoldMs: 2_000, graceMs: 0 });
+    let now = feedFrames(ctrl, 0, 500, 25);
+    ctrl.recordFrame(1_000, now += 1_000);
+    now = feedFrames(ctrl, now, 1_475, 25);
+    expect(ctrl.getLevel()).toBe(3);
+    feedFrames(ctrl, now, 25, 25);
+    expect(ctrl.getLevel()).toBe(2);
+  });
+
+  it('does not count grace toward the hold after any level transition', () => {
+    const ctrl = createQualityController({ profile: 'desktop', storage: null, nowMs: 0 });
+    let now = feedFrames(ctrl, 0, 4_975, 25);
+    expect(ctrl.getLevel()).toBe(3);
+    now = feedFrames(ctrl, now, 25, 25);
+    expect(ctrl.getLevel()).toBe(2);
+    now = feedFrames(ctrl, now, 4_975, 25);
+    expect(ctrl.getLevel()).toBe(2);
+    now = feedFrames(ctrl, now, 25, 25);
+    expect(ctrl.getLevel()).toBe(1);
+    now = feedFrames(ctrl, now, 4_975, 25);
+    expect(ctrl.getLevel()).toBe(1);
+    feedFrames(ctrl, now, 25, 25);
+    expect(ctrl.getLevel()).toBe(0);
+  });
+
+  it('starts fresh grace on resume from frame suspension or explicit nested reasons', () => {
+    for (const explicit of [false, true]) {
+      const ctrl = createQualityController({ profile: 'desktop', storage: null, nowMs: 0, downgradeHoldMs: 2_000, graceMs: 1_000 });
+      let now = feedFrames(ctrl, 0, 2_000, 25); // 1 s accepted pressure, no downgrade yet
+      expect(ctrl.getLevel()).toBe(3);
+      if (explicit) {
+        ctrl.setSuspended('pause', true, now);
+        ctrl.setSuspended('hidden', true, now);
+      }
+      now = feedFrames(ctrl, now, 4_000, 100, !explicit);
+      if (explicit) {
+        ctrl.setSuspended('pause', false, now);
+        now = feedFrames(ctrl, now, 4_000, 100);
+        expect(ctrl.getLevel()).toBe(3);
+        ctrl.setSuspended('hidden', false, now);
+      } else {
+        ctrl.recordFrame(100, now += 100); // first resumed frame
+      }
+      now = feedFrames(ctrl, now, 2_975, 25);
+      expect(ctrl.getLevel()).toBe(3);
+      feedFrames(ctrl, now, 25, 25);
+      expect(ctrl.getLevel()).toBe(2);
+    }
   });
 
   it('manual modes lock the level and ignore frame times', () => {

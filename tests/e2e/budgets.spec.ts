@@ -102,6 +102,7 @@ test.describe('desktop', () => {
     console.log(`FRAMES desktop chrome ${browser.version()} ${JSON.stringify(r)}`);
     fs.writeFileSync(path.join(OUT_DIR, 'frames-desktop.json'), JSON.stringify(r, null, 2));
     expect(r.metres).toBeGreaterThan(450);
+    expect(r.count, '60 s desktop frame samples').toBeGreaterThan(100);
     expect(r.medianMs).toBeLessThanOrEqual(22);
     expect(r.p95Ms).toBeLessThanOrEqual(34);
     expect(r.p99Ms).toBeLessThanOrEqual(45);
@@ -163,6 +164,7 @@ test.describe('desktop', () => {
     );
     console.log(`FIRST-VISIT desktop ${JSON.stringify({ metres: Math.round(metres), ...firstVisitFrames, lateLinks: lateDuringVisit.length })}`);
     expect(lateDuringVisit, 'late WebGL shader program links after boot').toEqual([]);
+    expect(firstVisitFrames.count, 'first-visit frame samples').toBeGreaterThan(0);
     expect(firstVisitFrames.p99Ms).toBeLessThanOrEqual(50);
     expect(firstVisitFrames.maxMs).toBeLessThanOrEqual(140);
 
@@ -193,6 +195,39 @@ test.describe('desktop', () => {
       () => (window as any).__GL_LATE_LINKS__,
     );
     expect(allLateLinks, 'late WebGL shader program links including quality switches').toEqual([]);
+  });
+
+  test('R10: saved Low startup then High causes zero additional shader links', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('0711-drive:quality', 'low');
+      (window as any).__GL_LINKS__ = 0;
+      const origLink = WebGL2RenderingContext.prototype.linkProgram;
+      WebGL2RenderingContext.prototype.linkProgram = function (program: WebGLProgram) {
+        (window as any).__GL_LINKS__++;
+        return origLink.call(this, program);
+      };
+    });
+    const rendered = () => page.evaluate(() => new Promise<void>((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    const links = () => page.evaluate(() => (window as any).__GL_LINKS__ as number);
+    await open(page);
+    await rendered();
+    expect(await hook(page, (g) => g.getQualityMode())).toBe('low');
+    expect((await stats(page)).shadows).toBe(false);
+    expect((await stats(page)).drawCalls).toBeGreaterThan(0);
+    const bootLinks = await links();
+    expect(bootLinks, 'WebGL interception observed boot links').toBeGreaterThan(0);
+    await hook(page, (g) => g.setQualityMode('high'));
+    await rendered();
+    expect(await hook(page, (g) => g.getQualityMode())).toBe('high');
+    expect((await stats(page)).shadows).toBe(true);
+    expect((await stats(page)).drawCalls).toBeGreaterThan(0);
+    // Observe real shadow/render passes, not only the synchronous mode update.
+    await page.waitForTimeout(500);
+    await rendered();
+    const highLinks = await links();
+    console.log(`R10 saved Low → High links ${bootLinks} → ${highLinks}, delta ${highLinks - bootLinks}`);
+    expect(highLinks, 'Low startup → High additional shader links').toBe(bootLinks);
   });
 });
 
@@ -254,6 +289,9 @@ test.describe('mobile emulation (landscape 844x390)', () => {
 
       const key = `${fromId}_to_${toId}`;
       results[key] = { peakDraws, peakTris, peakTexMiB: +peakTexMiB.toFixed(1), samples };
+      expect(samples, `${key} transition samples`).toBeGreaterThan(0);
+      expect(peakDraws, `${key} observed rendered draws`).toBeGreaterThan(0);
+      expect(peakTris, `${key} observed rendered triangles`).toBeGreaterThan(0);
       expect(peakDraws, `${key} peak draws`).toBeLessThanOrEqual(LIMITS.mobile.drawCalls);
       expect(peakTris, `${key} peak triangles`).toBeLessThanOrEqual(LIMITS.mobile.triangles);
       expect(peakTexMiB, `${key} peak texture MiB`).toBeLessThanOrEqual(LIMITS.mobile.textureMiB);

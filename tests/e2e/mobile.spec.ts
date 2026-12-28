@@ -127,6 +127,11 @@ test('M3 a drag looks around; every action button works', async ({ page }) => {
   await shot(page, 'mobile-m3-hood');
   await tap('camera');
   expect(await hook(page, (g) => g.getCameraMode())).toBe('chase');
+  await control(page, 'camera').focus();
+  await page.keyboard.press('Enter');
+  expect(await hook(page, (g) => g.getCameraMode())).toBe('hood');
+  await page.keyboard.press('Enter');
+  expect(await hook(page, (g) => g.getCameraMode())).toBe('chase');
 
   await tap('pause');
   expect(await hook(page, (g) => g.getPaused())).toBe(true);
@@ -134,8 +139,17 @@ test('M3 a drag looks around; every action button works', async ({ page }) => {
   await page.locator('#btn-resume').tap();
   expect(await hook(page, (g) => g.getPaused())).toBe(false);
 
+  const beforeTravel = await state(page);
   await tap('travel');
   await expect(page.locator('.fast-travel-overlay')).toBeVisible();
+  // The opening MAP pointer can emit another click on a newly visible destination.
+  await page.evaluate(() => document.querySelector('.fast-travel-item[data-id="informatik"]')!.dispatchEvent(
+    new PointerEvent('click', { bubbles: true, detail: 0, pointerType: 'touch', pointerId: 5 }),
+  ));
+  await page.waitForTimeout(200);
+  await expect(page.locator('.fast-travel-overlay')).toBeVisible();
+  const afterOpen = await state(page);
+  expect([afterOpen.x, afterOpen.z]).toEqual([beforeTravel.x, beforeTravel.z]);
   await shot(page, 'mobile-m3-fast-travel');
   await page.locator('.fast-travel-item[data-id="informatik"]').tap();
   await expect(page.locator('.fast-travel-overlay')).toBeHidden();
@@ -340,7 +354,10 @@ test('M7 R3 pause/credits visibility and R9 zero overlaps across landscape sizes
         titleEl.textContent = title;
         const br = banner.getBoundingClientRect();
         if (titleEl.scrollWidth > titleEl.clientWidth + 0.5) issues.push(`clipped-x:${title}`);
-        if (titleEl.scrollHeight > titleEl.clientHeight + 0.5) issues.push(`clipped-y:${title}`);
+        // Both properties round fractional line heights to integer CSS pixels differently.
+        const tolerance = getComputedStyle(titleEl).overflowY === 'visible'
+          && !Number.isInteger(titleEl.getBoundingClientRect().height) ? 1 : 0;
+        if (titleEl.scrollHeight > titleEl.clientHeight + tolerance) issues.push(`clipped-y:${title}`);
         if (hit(br, nav)) issues.push(`overlaps-nav:${title}`);
         if (hit(br, speedCard)) issues.push(`overlaps-speed:${title}`);
         if (hit(br, notice)) issues.push(`overlaps-notice:${title}`);

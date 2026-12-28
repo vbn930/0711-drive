@@ -12,6 +12,8 @@ export interface WarmupShadersOptions {
   extraMaterials?: readonly WarmupMaterialSpec[];
   /** Maximum time in ms to wait for compileAsync before continuing (default 1200). */
   timeoutMs?: number;
+  /** Prime depth programs with one real shadow pass when booting with shadows paused. */
+  primeShadowPass?: boolean;
 }
 
 export interface WarmupShadersResult {
@@ -23,6 +25,8 @@ export interface WarmupShadersResult {
 export type ShaderCompiler = Pick<THREE.WebGLRenderer, 'compile'> & {
   compileAsync?: THREE.WebGLRenderer['compileAsync'];
   initTexture?: THREE.WebGLRenderer['initTexture'];
+  render?: THREE.WebGLRenderer['render'];
+  shadowMap?: Pick<THREE.WebGLRenderer['shadowMap'], 'enabled' | 'needsUpdate'>;
 };
 
 export const DEFAULT_WARMUP_TIMEOUT_MS = 1_200;
@@ -73,37 +77,55 @@ export async function warmupSceneShaders(
   let triGeo: THREE.BufferGeometry | null = null;
   const instancedProxies: THREE.InstancedMesh[] = [];
 
-  if (extraMaterials.length > 0) {
-    triGeo = createUnitTriangleGeometry();
-    const identity = new THREE.Matrix4();
-    for (const spec of extraMaterials) {
-      let mesh: THREE.Mesh;
-      if (spec.instanced) {
-        const inst = new THREE.InstancedMesh(triGeo, spec.material, 1);
-        inst.setMatrixAt(0, identity);
-        inst.instanceMatrix.needsUpdate = true;
-        instancedProxies.push(inst);
-        mesh = inst;
-      } else {
-        mesh = new THREE.Mesh(triGeo, spec.material);
-      }
-      mesh.receiveShadow = Boolean(spec.receiveShadow);
-      mesh.castShadow = Boolean(spec.castShadow);
-      mesh.frustumCulled = false;
-      warmupGroup.add(mesh);
-    }
-    scene.add(warmupGroup);
-    if (typeof renderer.initTexture === 'function') {
-      for (const spec of extraMaterials) {
-        const map = (spec.material as THREE.MeshStandardMaterial).map;
-        if (map) renderer.initTexture(map);
-      }
-    }
-  }
-
   let method: WarmupShadersResult['method'] = 'compile';
   let timerId: ReturnType<typeof setTimeout> | undefined;
   try {
+    if (extraMaterials.length > 0) {
+      triGeo = createUnitTriangleGeometry();
+      const identity = new THREE.Matrix4();
+      const primedCasterKinds = new Set<boolean>();
+      for (const spec of extraMaterials) {
+        let mesh: THREE.Mesh;
+        if (spec.instanced) {
+          const inst = new THREE.InstancedMesh(triGeo, spec.material, 1);
+          inst.setMatrixAt(0, identity);
+          inst.instanceMatrix.needsUpdate = true;
+          instancedProxies.push(inst);
+          mesh = inst;
+        } else {
+          mesh = new THREE.Mesh(triGeo, spec.material);
+        }
+        mesh.receiveShadow = Boolean(spec.receiveShadow);
+        mesh.castShadow = Boolean(spec.castShadow);
+        const map = (spec.material as THREE.MeshStandardMaterial).map;
+        // The current car and tree casters are opaque and untextured. Prime
+        // their ordinary and instanced depth variants even if no tree is in
+        // the initial shadow frustum. These proxies exist only during boot.
+        const instanced = Boolean(spec.instanced);
+        if (options.primeShadowPass && !map && !spec.material.transparent &&
+            !primedCasterKinds.has(instanced)) {
+          mesh.castShadow = true;
+          primedCasterKinds.add(instanced);
+        }
+        mesh.frustumCulled = false;
+        warmupGroup.add(mesh);
+      }
+      scene.add(warmupGroup);
+      if (typeof renderer.initTexture === 'function') {
+        for (const spec of extraMaterials) {
+          const map = (spec.material as THREE.MeshStandardMaterial).map;
+          // An optional eager upload may fail; shader warm-up is still useful.
+          if (map) {
+            try {
+              renderer.initTexture(map);
+            } catch {
+              // The first normal render can retry the upload.
+            }
+          }
+        }
+      }
+    }
+
     if (typeof renderer.compileAsync === 'function') {
       const compilePromise = Promise.resolve(renderer.compileAsync(scene, camera)).then(
         () => 'compileAsync' as const,
@@ -121,6 +143,20 @@ export async function warmupSceneShaders(
     } else {
       renderer.compile(scene, camera);
       method = 'compile';
+    }
+
+    // compile() only visits the surface materials; Three creates its internal
+    // depth materials when the shadow pass actually runs. A saved Low mode
+    // skips that pass at startup, so warm it once behind the loading overlay.
+    const shadowMap = renderer.shadowMap;
+    if (options.primeShadowPass && shadowMap?.enabled && renderer.render) {
+      const needsUpdate = shadowMap.needsUpdate;
+      try {
+        shadowMap.needsUpdate = true;
+        renderer.render(scene, camera);
+      } finally {
+        shadowMap.needsUpdate = needsUpdate;
+      }
     }
   } catch {
     try {

@@ -299,12 +299,22 @@ describe('fast travel (U3 & U5)', () => {
     const m = setupMenu();
     m.menu.open();
     m.item('mensa').dispatch('click', { detail: 1 });
+    m.item('mensa').dispatch('click', { detail: 0, pointerType: 'touch' });
+    m.item('mensa').dispatch('click', { detail: 0, sourceCapabilities: { firesTouchEvents: true } });
+    m.item('mensa').dispatch('pointerdown', { pointerId: 2 });
+    m.item('mensa').dispatch('pointercancel', { pointerId: 2 });
+    m.item('mensa').dispatch('click', { detail: 0, pointerType: 'touch' });
     await flush();
     expect(m.deps.place).not.toHaveBeenCalled();
+    expect(m.menu.isOpen).toBe(true);
     m.item('mensa').dispatch('pointerdown');
     m.item('mensa').dispatch('click', { detail: 1 });
     await flush();
     expect(m.deps.place).toHaveBeenCalledOnce();
+    m.menu.open();
+    m.item('mensa').dispatch('click', { detail: 0, pointerType: '', pointerId: -1 });
+    await flush();
+    expect(m.deps.place).toHaveBeenCalledTimes(2);
   });
 });
 

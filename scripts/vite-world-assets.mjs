@@ -169,6 +169,15 @@ export function worldAssetsPlugin(mounts = DEFAULT_MOUNTS) {
       });
     },
 
+    // Bundle the complete MIT notice distributed with the exact installed dependency.
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'THREE-LICENSE.txt',
+        source: fs.readFileSync(path.resolve(rootDir, 'node_modules/three/LICENSE')),
+      });
+    },
+
     writeBundle() {
       const allSourceDirs = mounts.map((m) => path.resolve(rootDir, m.sourceRel));
       for (const m of mounts) {

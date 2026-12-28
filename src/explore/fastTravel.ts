@@ -1,4 +1,5 @@
 import './explore.css';
+import { isNonPointerActivation } from '../ui/pointerActivation.ts';
 import type { CreateFastTravelMenu, FastTravelId, FastTravelPoint } from '../contracts/app.ts';
 
 export const FAST_TRAVEL_MAX_RADIUS_M = 25;
@@ -87,10 +88,11 @@ export const createFastTravelMenu: CreateFastTravelMenu = (host, points, deps, o
   let armed: HTMLElement | null = null;
   const onActivate = (button: HTMLElement, action: () => void) => {
     button.addEventListener('pointerdown', () => (armed = button), { signal });
+    button.addEventListener('pointercancel', () => { if (armed === button) armed = null; }, { signal });
     button.addEventListener(
       'click',
       (e) => {
-        const valid = (e as MouseEvent).detail === 0 || armed === button;
+        const valid = isOpen && (isNonPointerActivation(e as MouseEvent) || armed === button);
         armed = null;
         if (valid) action();
       },

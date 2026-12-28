@@ -7,6 +7,12 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 
 const root = fileURLToPath(new URL('../dist/world/', import.meta.url));
+const bundledThreeLicense = readFileSync(new URL('../dist/THREE-LICENSE.txt', import.meta.url));
+const installedThreeLicense = readFileSync(new URL('../node_modules/three/LICENSE', import.meta.url));
+assert.deepEqual(bundledThreeLicense, installedThreeLicense, 'Three.js MIT notice missing or changed');
+console.log('THREE-LICENSE.txt	Three.js MIT licence (full notice)');
+const creditsHtml = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
+const creditsDoc = readFileSync(new URL('../experiments/campus/ATTRIBUTION.md', import.meta.url), 'utf8');
 const read = (file) => readFileSync(path.join(root, file));
 const json = (file) => JSON.parse(read(file));
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -53,6 +59,8 @@ const textures = Object.values(json('textures/textures.json').textures);
 assert.equal(textures.length, 6);
 for (const texture of textures) {
   assert.equal(texture.license, 'CC0 1.0');
+  assert.ok(creditsHtml.includes(texture.assetPage), `Missing or stale game credit for ${texture.asset}`);
+  assert.ok(creditsDoc.includes(texture.assetPage), `Missing or stale attribution document credit for ${texture.asset}`);
   register('textures', texture, [texture.provider, texture.asset, texture.license].join(' '));
 }
 assert.equal(json('derived/roads.json').license, 'ODbL 1.0');

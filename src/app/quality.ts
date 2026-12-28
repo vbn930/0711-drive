@@ -70,7 +70,7 @@ const OSCILLATION_WINDOW_MS = 30_000;
 const MAX_UPGRADE_HOLD_MS = 60_000;
 const WINDOW_DURATION_MS = 1_000;
 const MIN_WINDOW_SAMPLES = 8;
-/** Single frame longer than this is treated as an isolated hiccup/tab-resume spike. */
+/** Long frames are provisional until a second consecutive long frame confirms sustained load. */
 const SINGLE_HICCUP_MS = 150;
 
 const VALID_MODES: readonly QualityMode[] = ['auto', 'low', 'medium', 'high'];
@@ -185,7 +185,10 @@ export function createQualityController(
   const suspendReasons = new Set<string>();
 
   let graceUntilMs = (options.nowMs ?? 0) + graceMs;
-  let windowStartMs: number | null = null;
+  let windowDurationMs = 0;
+  let pendingHiccupMs = 0;
+  let consecutiveLongFrames = false;
+  let frameSuspended = false;
   let windowSamples: number[] = [];
   let slowAccumMs = 0;
   let calmAccumMs = 0;
@@ -194,8 +197,10 @@ export function createQualityController(
   let lastDowngradeAtMs = -Infinity;
 
   function resetWindow(): void {
-    windowStartMs = null;
+    windowDurationMs = 0;
     windowSamples = [];
+    pendingHiccupMs = 0;
+    consecutiveLongFrames = false;
     slowAccumMs = 0;
     calmAccumMs = 0;
   }
@@ -217,20 +222,19 @@ export function createQualityController(
     },
 
     setMode(next: QualityMode): void {
-      if (!isQualityMode(next)) return;
-      const changed = next !== mode;
+      if (!isQualityMode(next) || next === mode) return;
       mode = next;
       writeSavedMode(storage, storageKey, mode);
       resetWindow();
       currentUpgradeHoldMs = baseUpgradeHoldMs;
+      lastUpgradeAtMs = -Infinity;
+      lastDowngradeAtMs = -Infinity;
       if (mode === 'auto') {
         applyLevel(maxLevel);
       } else {
         applyLevel(fixedLevelForMode(mode));
       }
-      if (changed) {
-        for (const cb of [...modeListeners]) cb(mode);
-      }
+      for (const cb of [...modeListeners]) cb(mode);
     },
 
     onChange(cb: (m: QualityMode) => void): () => void {
@@ -269,29 +273,51 @@ export function createQualityController(
     },
 
     recordFrame(dtMs: number, nowMs: number, suspended = false): void {
-      if (mode !== 'auto') return;
-      if (suspended || suspendReasons.size > 0) {
+      if (suspended) {
+        frameSuspended = true;
         resetWindow();
         return;
       }
-      if (!Number.isFinite(dtMs) || dtMs <= 0) return;
-      if (nowMs < graceUntilMs) return;
-      // Ignore single extreme hiccups (GC pause, OS stall, tab switch edge).
-      if (dtMs > SINGLE_HICCUP_MS) return;
+      if (frameSuspended) {
+        frameSuspended = false;
+        resetWindow();
+        graceUntilMs = Math.max(graceUntilMs, nowMs + graceMs);
+        // The first resumed frame may include time spent suspended.
+        return;
+      }
+      if (mode !== 'auto' || suspendReasons.size > 0) return;
+      if (!Number.isFinite(dtMs) || dtMs <= 0 || !Number.isFinite(nowMs)) return;
+      if (nowMs - dtMs < graceUntilMs) return;
 
-      if (windowStartMs === null) {
-        windowStartMs = nowMs;
+      // Discard isolated GC/OS stalls without hiding sustained low FPS.
+      if (dtMs > SINGLE_HICCUP_MS) {
+        if (!consecutiveLongFrames && pendingHiccupMs === 0) {
+          pendingHiccupMs = dtMs;
+          return;
+        }
+        if (pendingHiccupMs > 0) {
+          windowSamples.push(pendingHiccupMs);
+          windowDurationMs += pendingHiccupMs;
+          pendingHiccupMs = 0;
+        }
+        consecutiveLongFrames = true;
+      } else {
+        pendingHiccupMs = 0;
+        consecutiveLongFrames = false;
       }
       windowSamples.push(dtMs);
+      windowDurationMs += dtMs;
 
-      const elapsed = nowMs - windowStartMs;
+      // Count only accepted sample durations, excluding grace, suspended time
+      // and isolated hiccups from the pressure holds.
+      const elapsed = windowDurationMs;
       if (elapsed < WINDOW_DURATION_MS || windowSamples.length < MIN_WINDOW_SAMPLES) {
         return;
       }
 
       const med = percentile(windowSamples, 0.5);
       const p90 = percentile(windowSamples, 0.9);
-      windowStartMs = nowMs;
+      windowDurationMs = 0;
       windowSamples = [];
 
       if (med > slowThresholdMs) {
@@ -303,7 +329,7 @@ export function createQualityController(
             currentUpgradeHoldMs = Math.min(MAX_UPGRADE_HOLD_MS, currentUpgradeHoldMs * 2);
           }
           lastDowngradeAtMs = nowMs;
-          slowAccumMs = 0;
+          resetWindow();
           graceUntilMs = nowMs + graceMs;
           applyLevel(activeLevel - 1);
         }
@@ -313,7 +339,7 @@ export function createQualityController(
         const cooldownElapsed = nowMs - lastDowngradeAtMs >= baseUpgradeHoldMs;
         if (cooldownElapsed && calmAccumMs >= currentUpgradeHoldMs && activeLevel < maxLevel) {
           lastUpgradeAtMs = nowMs;
-          calmAccumMs = 0;
+          resetWindow();
           graceUntilMs = nowMs + graceMs;
           applyLevel(activeLevel + 1);
         }

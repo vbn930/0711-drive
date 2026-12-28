@@ -25,7 +25,7 @@
 | `glass_ribbon.jpg` | ambientCG [Facade006](https://ambientcg.com/a/Facade006) | 절차 생성 |
 | `glass_curtain.jpg` | ambientCG [Facade001](https://ambientcg.com/a/Facade001) | 절차 생성 |
 | `punched_brick.jpg` | ambientCG [Facade018A](https://ambientcg.com/a/Facade018A) | 절차 생성 |
-| `facade_tiles.jpg` | Poly Haven [rectangular_facade_tiles](https://polyhaven.com/a/rectangular_facade_tiles) | 사진 스캔 |
+| `facade_tiles.jpg` | Poly Haven [plastered_wall_02](https://polyhaven.com/a/plastered_wall_02) | 사진 스캔 |
 | `red_brick.jpg` | Poly Haven [red_brick_plaster_patch_02](https://polyhaven.com/a/red_brick_plaster_patch_02) | 사진 스캔 |
 | `metal_cladding.jpg` | Poly Haven [corrugated_iron](https://polyhaven.com/a/corrugated_iron) | 사진 스캔 |
 
