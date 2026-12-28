@@ -1,16 +1,18 @@
 .district-banner {
   position: fixed;
-  right: calc(18px + env(safe-area-inset-right, 0px));
+  right: calc(18px + var(--safe-right));
   bottom: 104px;
   z-index: 12;
   max-width: min(360px, 70vw);
-  padding: 8px 4px 8px 24px;
+  padding: 8px 14px;
+  border-radius: 8px;
   text-align: right;
   color: #fff;
   border-bottom: 3px solid #f59e0b;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
-  background: linear-gradient(to left, rgba(15, 23, 42, 0.72), rgba(15, 23, 42, 0));
+  background: rgba(15, 23, 42, 0.8);
   pointer-events: none;
+  will-change: transform, opacity;
   opacity: 0;
   transform: translateX(32px);
   transition: opacity 0.35s ease, transform 0.35s ease;
@@ -28,25 +30,37 @@
   font-size: 13px;
   color: #cbd5e1;
 }
-/* Touch layout: the bottom corners belong to the controls. */
+/* Touch landscape layout: top-center slot clear of road card, speed card, and edge notice. */
 .has-touch-controls .district-banner {
+  top: calc(10px + var(--safe-top));
+  left: 50%;
   right: auto;
-  left: calc(12px + env(safe-area-inset-left, 0px));
   bottom: auto;
-  top: 232px;
-  max-width: calc(100vw - 90px);
+  width: max-content;
+  max-width: min(
+    230px,
+    calc(100vw - 380px - 2 * max(var(--safe-left), var(--safe-right)))
+  );
+  padding: 5px 12px;
+  text-align: center;
+  transform: translateX(-50%) translateY(-12px);
 }
-@media (max-height: 500px) {
-  .has-touch-controls .district-banner {
-    top: 12px;
-    left: 50%;
-    width: max-content;
-    max-width: 260px;
-    transform: translateX(-50%) translateY(-12px);
-  }
-  .has-touch-controls .district-banner.is-visible {
-    transform: translateX(-50%);
-  }
+.has-touch-controls .district-banner.is-visible {
+  transform: translateX(-50%);
+}
+.has-touch-controls .district-banner-title {
+  font-size: 15px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.has-touch-controls .district-banner-subtitle {
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 @media (prefers-reduced-motion: reduce) {
   .district-banner,
@@ -57,7 +71,7 @@
 .edge-notice {
   position: fixed;
   left: 50%;
-  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(64px + var(--safe-bottom));
   z-index: 12;
   padding: 6px 14px;
   font-size: 13px;
@@ -78,17 +92,14 @@
   transform: translateX(-50%);
 }
 .has-touch-controls .edge-notice {
-  bottom: calc(var(--touch-bottom-reserve, 80px) + 12px + env(safe-area-inset-bottom, 0px));
+  bottom: auto;
+  top: calc(60px + var(--safe-top));
+  padding: 4px 12px;
+  font-size: 12px;
+  transform: translateX(-50%) translateY(-8px);
 }
-@media (max-height: 500px) {
-  .has-touch-controls .edge-notice {
-    bottom: auto;
-    top: 56px;
-    transform: translateX(-50%) translateY(-8px);
-  }
-  .has-touch-controls .edge-notice.is-visible {
-    transform: translateX(-50%);
-  }
+.has-touch-controls .edge-notice.is-visible {
+  transform: translateX(-50%);
 }
 .fast-travel-overlay {
   position: fixed;
@@ -97,7 +108,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px 12px calc(var(--touch-bottom-reserve, 80px) + env(safe-area-inset-bottom, 0px));
+  padding: 12px 12px calc(var(--touch-bottom-reserve, 80px) + var(--safe-bottom));
   background: rgba(15, 23, 42, 0.65);
 }
 .fast-travel-overlay[hidden] {
@@ -194,22 +205,46 @@
 .fast-travel-status:empty {
   display: none;
 }
-@media (max-height: 500px) and (min-width: 650px) {
+@media (max-height: 500px) and (min-width: 600px) {
   .fast-travel-overlay {
-    padding: 8px 12px calc(44px + env(safe-area-inset-bottom, 0px));
+    padding: calc(6px + var(--safe-top))
+      calc(10px + var(--safe-right))
+      calc(34px + var(--safe-bottom))
+      calc(10px + var(--safe-left));
   }
   .fast-travel-panel {
-    width: min(640px, 100%);
-    padding: 10px 14px;
+    width: min(820px, 100%);
+    padding: 8px 12px;
   }
   .fast-travel-header {
-    margin-bottom: 8px;
+    margin-bottom: 6px;
+  }
+  .fast-travel-title {
+    font-size: 16px;
   }
   .fast-travel-groups {
-    gap: 10px;
+    gap: 6px;
+  }
+  .fast-travel-group {
+    gap: 4px;
+  }
+  .fast-travel-group-title {
+    font-size: 10px;
   }
   .fast-travel-list {
-    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .fast-travel-item {
+    padding: 4px 8px;
+    font-size: 12px;
+    line-height: 1.2;
+    display: flex;
+    align-items: center;
+  }
+}
+@media (max-height: 500px) and (min-width: 740px) {
+  .fast-travel-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

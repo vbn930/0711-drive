@@ -1,6 +1,6 @@
 /* --touch-bottom-reserve keeps the controls above the persistent attribution bar. */
 .touch-controls {
-  --bottom: calc(var(--touch-bottom-reserve, 80px) + env(safe-area-inset-bottom, 0px));
+  --bottom: calc(var(--touch-bottom-reserve, 42px) + var(--safe-bottom));
   position: fixed;
   inset: 0;
   z-index: 15;
@@ -18,28 +18,29 @@
   gap: 8px;
 }
 .touch-steer {
-  left: calc(12px + env(safe-area-inset-left, 0px));
+  left: calc(10px + var(--safe-left));
   bottom: var(--bottom);
 }
 .touch-pedals {
-  right: calc(12px + env(safe-area-inset-right, 0px));
+  right: calc(10px + var(--safe-right));
   bottom: var(--bottom);
   align-items: flex-end;
 }
 .touch-actions {
-  right: calc(12px + env(safe-area-inset-right, 0px));
-  bottom: calc(var(--bottom) + 92px);
-  flex-direction: column;
+  right: calc(10px + var(--safe-right));
+  bottom: calc(var(--bottom) + 84px);
+  flex-direction: row;
+  gap: 6px;
 }
 .touch-btn {
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  font: 700 13px system-ui, sans-serif;
+  min-width: 46px;
+  height: 46px;
+  padding: 0 7px;
+  font: 700 12px system-ui, sans-serif;
   color: #fff;
-  background: rgba(15, 23, 42, 0.62);
+  background: rgba(15, 23, 42, 0.68);
   border: 2px solid rgba(255, 255, 255, 0.35);
-  border-radius: 14px;
+  border-radius: 13px;
   pointer-events: auto;
   touch-action: none;
 }
@@ -48,38 +49,103 @@
   border-color: #93c5fd;
 }
 .touch-steer .touch-btn {
-  width: 68px;
-  height: 68px;
+  width: 64px;
+  height: 64px;
+  padding: 0;
   font-size: 22px;
 }
 .touch-pedals .touch-btn {
-  width: 64px;
-  height: 68px;
+  width: 62px;
+  height: 64px;
+  padding: 0;
 }
 .touch-pedals .touch-btn[data-control='throttle'] {
-  height: 84px;
+  height: 76px;
 }
-@media (max-height: 500px) {
+@media (max-height: 360px) {
   .touch-controls {
-    --bottom: calc(var(--touch-bottom-reserve, 56px) + env(safe-area-inset-bottom, 0px));
+    --bottom: calc(var(--touch-bottom-reserve, 36px) + var(--safe-bottom));
   }
   .touch-actions {
-    flex-direction: row;
+    bottom: calc(var(--bottom) + 76px);
+  }
+  .touch-btn {
+    min-width: 44px;
+    height: 44px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+  .touch-steer .touch-btn {
+    width: 58px;
+    height: 58px;
+  }
+  .touch-pedals .touch-btn {
+    width: 56px;
+    height: 58px;
+  }
+  .touch-pedals .touch-btn[data-control='throttle'] {
+    height: 68px;
+  }
+  .has-touch-controls #hud-minimap {
+    width: 84px !important;
+    height: 84px !important;
   }
 }
-/* Keep the v0.1 HUD clear of the controls. */
+@media (max-height: 330px) {
+  .touch-controls {
+    --bottom: calc(var(--touch-bottom-reserve, 44px) + var(--safe-bottom));
+  }
+  .has-touch-controls #hud-minimap {
+    width: 74px !important;
+    height: 74px !important;
+  }
+  .touch-steer .touch-btn {
+    width: 52px;
+    height: 52px;
+  }
+  .touch-pedals .touch-btn {
+    width: 52px;
+    height: 52px;
+  }
+  .touch-pedals .touch-btn[data-control='throttle'] {
+    height: 62px;
+  }
+  .touch-actions {
+    bottom: calc(var(--bottom) + 68px);
+  }
+}
+/* Keep the HUD clear of the touch controls and safe-area insets (no zoom scaling!). */
 .has-touch-controls .hud-top-right {
   display: none;
 }
 .has-touch-controls .hud-bottom-right {
-  top: calc(14px + env(safe-area-inset-top, 0px));
-  right: calc(12px + env(safe-area-inset-right, 0px));
+  top: calc(10px + var(--safe-top));
+  right: calc(10px + var(--safe-right));
   bottom: auto;
-  zoom: 0.75;
+}
+.has-touch-controls .speed-card {
+  padding: 5px 10px;
+  gap: 8px;
+  border-radius: 10px;
+}
+.has-touch-controls .gear-badge {
+  width: 24px;
+  height: 24px;
+  font-size: 13px;
+  border-radius: 6px;
+}
+.has-touch-controls .speed-value {
+  font-size: 26px;
+  min-width: 34px;
+}
+.has-touch-controls .speed-unit {
+  font-size: 11px;
 }
 .has-touch-controls .interact-prompt {
-  top: 50%;
+  top: calc(96px + var(--safe-top));
   bottom: auto;
-  max-width: 60vw;
+  padding: 5px 12px;
+  font-size: 13px;
+  max-width: min(260px, 50vw);
   text-align: center;
 }

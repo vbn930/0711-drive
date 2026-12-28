@@ -233,4 +233,56 @@ describe('campus minimap v0.3 roads asset & static caching', () => {
 
     minimap.dispose();
   });
+
+  it('thins narrow unnamed service roads on compact phone minimaps while keeping them on desktop (R10)', () => {
+    const narrowUnnamedOnly: CampusRoadsAsset = {
+      schema: 'campus-roads/0.1',
+      attribution: 'synthetic',
+      license: 'ODbL 1.0',
+      sourceSha256: '0'.repeat(64),
+      roads: [
+        {
+          name: '',
+          halfWidth: 1.5,
+          closed: false,
+          surface: 'road',
+          points: [[-400, -100], [-300, -100]],
+        },
+        {
+          name: 'Universitätsstraße',
+          halfWidth: 3.5,
+          closed: false,
+          surface: 'road',
+          points: [[-500, 0], [-100, 0]],
+        },
+      ],
+      parkingAreas: [],
+      edgeBarriers: [],
+    };
+
+    // Compact phone minimap (< 130 CSS px): narrow unnamed service road is skipped.
+    env = createFakeCanvasEnv();
+    env.target.clientWidth = 104;
+    env.target.clientHeight = 104;
+    const phoneMap = mountCampusMinimap(env.target as unknown as HTMLElement, worldMap, {
+      roadsAsset: narrowUnnamedOnly,
+    });
+    const phoneStrokes = env.strokesByCanvas.get(env.createdCanvases[0])!;
+    expect(phoneStrokes.some((s) => s.strokeStyle === MINIMAP_PALETTE.minorRoadFill)).toBe(false);
+    expect(phoneStrokes.some((s) => s.strokeStyle === MINIMAP_PALETTE.mainRoadFill)).toBe(true);
+    phoneMap.dispose();
+    env.restore();
+
+    // Desktop minimap (>= 130 CSS px): narrow unnamed service road IS drawn.
+    env = createFakeCanvasEnv();
+    env.target.clientWidth = 160;
+    env.target.clientHeight = 160;
+    const desktopMap = mountCampusMinimap(env.target as unknown as HTMLElement, worldMap, {
+      roadsAsset: narrowUnnamedOnly,
+    });
+    const desktopStrokes = env.strokesByCanvas.get(env.createdCanvases[0])!;
+    expect(desktopStrokes.some((s) => s.strokeStyle === MINIMAP_PALETTE.minorRoadFill)).toBe(true);
+    expect(desktopStrokes.some((s) => s.strokeStyle === MINIMAP_PALETTE.mainRoadFill)).toBe(true);
+    desktopMap.dispose();
+  });
 });

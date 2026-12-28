@@ -133,8 +133,8 @@ export const createTouchControls: CreateTouchControls = (host, canvas, callbacks
   holdButton(pedals, 'brake', 'BRAKE', 'Brake and reverse');
   holdButton(pedals, 'throttle', 'GAS', 'Accelerate');
   const actions = group('touch-actions');
-  tapButton(actions, 'switch', 'E', 'Switch car', () => callbacks.onSwitchCar());
-  tapButton(actions, 'reset', 'R', 'Recover car', () => callbacks.onReset());
+  tapButton(actions, 'switch', 'CAR', 'Switch car', () => callbacks.onSwitchCar());
+  tapButton(actions, 'reset', 'RESET', 'Recover car', () => callbacks.onReset());
   tapButton(actions, 'camera', 'CAM', 'Toggle camera', () => callbacks.onToggleCamera());
   tapButton(actions, 'travel', 'MAP', 'Fast travel', () => callbacks.onFastTravel());
   tapButton(actions, 'pause', 'II', 'Pause', () => callbacks.onPause());

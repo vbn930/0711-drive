@@ -150,6 +150,36 @@ describe('district tracker (U2 & U5)', () => {
     banner.dispose();
     expect(dom.host.children).toHaveLength(0);
   });
+
+  it('hides the banner when the current zone changes without an announcement (R7)', () => {
+    vi.useFakeTimers();
+    const dom = createFakeDom();
+    const t = createZoneTracker(CAMPUS_ZONES, roads);
+    const banner = createDistrictBanner(dom.hostEl, CAMPUS_ZONES, t);
+    const root = dom.host.children[0];
+
+    // Mensa -> ISWA -> Mensa within 20 s cooldown: ISWA banner must hide on return to Mensa.
+    t.reset(...MENSA, 0);
+    expect(root.children[0].textContent).toBe('Mensa Vaihingen');
+    expect(root.classList.contains('is-visible')).toBe(true);
+
+    t.reset(-1456, -890, 1000);
+    expect(root.children[0].textContent).toBe('ISWA · Bandtäle');
+    expect(root.classList.contains('is-visible')).toBe(true);
+
+    expect(t.reset(...MENSA, 2000)).toBeNull();
+    expect(t.current).toBe('mensa');
+    expect(root.classList.contains('is-visible')).toBe(false);
+
+    // Leaving all zones (current -> null) also hides an active banner.
+    t.reset(-667, 413, 3000);
+    expect(root.classList.contains('is-visible')).toBe(true);
+    t.reset(...NOWHERE, 4000);
+    expect(t.current).toBeNull();
+    expect(root.classList.contains('is-visible')).toBe(false);
+
+    banner.dispose();
+  });
 });
 
 function setupMenu(over: Partial<FastTravelDeps> = {}) {
@@ -312,6 +342,14 @@ describe('campus boundary edge notice (U5)', () => {
     // At 6 s cooldown boundary: shows again.
     expect(notice.update('perimeter', 8_000)).toBe(true);
     expect(notice.isVisible).toBe(true);
+
+    // R5: road-end barriers (`prop:edge-barrier:*`) also trigger the boundary notice.
+    vi.advanceTimersByTime(EDGE_NOTICE_MS);
+    expect(notice.isVisible).toBe(false);
+    expect(notice.update('prop:edge-barrier:12', 14_000)).toBe(true);
+    expect(notice.isVisible).toBe(true);
+    expect(notice.update('prop:edge-barrier:12', 15_000)).toBe(false);
+    expect(notice.update('prop:edge-barrier:0', 20_000)).toBe(true);
 
     notice.dispose();
     expect(notice.isVisible).toBe(false);

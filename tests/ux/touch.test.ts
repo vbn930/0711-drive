@@ -121,6 +121,15 @@ describe('touch controls (U1)', () => {
     expect(t.callbacks.onLook).not.toHaveBeenCalled();
   });
 
+  it('uses words/icons instead of keyboard letters E and R on touch buttons', () => {
+    const t = setup();
+    expect(t.btn('switch').textContent).toBe('CAR');
+    expect(t.btn('reset').textContent).toBe('RESET');
+    expect(t.btn('switch').textContent).not.toBe('E');
+    expect(t.btn('reset').textContent).not.toBe('R');
+    t.controls.dispose();
+  });
+
   it('shows for coarse pointers or ?touch=1 and disposes cleanly', () => {
     const t = setup(false);
     const root = t.host.children[0];

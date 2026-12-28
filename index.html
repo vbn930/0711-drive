@@ -70,16 +70,21 @@
       <!-- Pause Overlay -->
       <div id="pause-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
         <div class="modal-card">
-          <h1 id="pause-title">0711 Drive — Paused</h1>
-          <p class="modal-sub">Universität Stuttgart · Campus Vaihingen (일시정지)</p>
-          <div class="modal-grid">
-            <div><strong>Accelerate / Brake / Reverse</strong><br />W / S or ↑ / ↓</div>
-            <div><strong>Steer</strong><br />A / D or ← / →</div>
-            <div><strong>Handbrake / Drift</strong><br />Space</div>
-            <div><strong>Switch Parked Car</strong><br />E (when stopped nearby)</div>
-            <div><strong>Recover / Reset</strong><br />R</div>
-            <div><strong>Camera / Free look</strong><br />C / drag</div>
-            <div><strong>Fast travel</strong><br />T</div>
+          <div class="modal-header">
+            <h1 id="pause-title">0711 Drive — Paused</h1>
+            <p class="modal-sub">Universität Stuttgart · Campus Vaihingen (일시정지)</p>
+          </div>
+          <div class="modal-body">
+            <div class="modal-grid">
+              <div><strong>Accelerate / Brake / Reverse</strong><br />W / S or ↑ / ↓</div>
+              <div><strong>Steer</strong><br />A / D or ← / →</div>
+              <div><strong>Handbrake / Drift</strong><br />Space</div>
+              <div><strong>Switch Parked Car</strong><br />E (when stopped nearby)</div>
+              <div><strong>Recover / Reset</strong><br />R</div>
+              <div><strong>Camera / Free look</strong><br />C / drag</div>
+              <div><strong>Fast travel</strong><br />T</div>
+            </div>
+            <div id="pause-quality-slot" class="quality-slot"></div>
           </div>
           <div class="modal-actions">
             <button id="btn-resume" class="primary-btn" type="button">Resume Driving</button>
@@ -91,41 +96,45 @@
       <!-- Credits & Attribution Modal -->
       <div id="credits-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="credits-title">
         <div class="modal-card">
-          <h2 id="credits-title">Credits &amp; Map Attribution</h2>
-          <p>
-            <strong>0711 Drive</strong> is an original free-drive browser game set on the
-            Universität Stuttgart Campus Vaihingen. Code, vehicle models and props are original.
-          </p>
-          <h3>Terrain, buildings and orthophotos</h3>
-          <p>
-            Datenquelle: LGL, www.lgl-bw.de,
-            <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener noreferrer">dl-de/by-2-0</a> (Daten verändert):
-            DGM1 terrain cropped, resampled to 2.5 m and re-encoded; LoD2 buildings re-projected,
-            textured with generic facades, turned into collision outlines and opened for the
-            five campus road passages; DOP20 orthophotos cropped, resampled and JPEG-compressed.
-          </p>
-          <h3>Roads, places and trees</h3>
-          <p>
-            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> (ODbL 1.0).
-            Roads, stops and tree data are re-projected and simplified. OpenStreetMap tree mapping is
-            incomplete, so trees inside mapped woods are placed synthetically.
-            <a href="./world/derived/ODbL-NOTICE.md" target="_blank" rel="noopener noreferrer">Data and licence notice</a>
-            · <a id="campus-data" download="campus-map.json">Campus map (JSON)</a>
-            · <a href="./world/derived/roads.json" download>Road data (JSON)</a>
-            · <a href="./world/derived/vegetation.json" download>Tree data (JSON)</a>
-          </p>
-          <h3>Facade textures (CC0 1.0, resized to 512 px)</h3>
-          <p>
-            ambientCG: <a href="https://ambientcg.com/a/Facade001" target="_blank" rel="noopener noreferrer">Facade001</a>,
-            <a href="https://ambientcg.com/a/Facade006" target="_blank" rel="noopener noreferrer">Facade006</a>,
-            <a href="https://ambientcg.com/a/Facade018A" target="_blank" rel="noopener noreferrer">Facade018A</a>.
-            Poly Haven: <a href="https://polyhaven.com/a/rectangular_facade_tiles" target="_blank" rel="noopener noreferrer">rectangular_facade_tiles</a>,
-            <a href="https://polyhaven.com/a/red_brick_plaster_patch_02" target="_blank" rel="noopener noreferrer">red_brick_plaster_patch_02</a>,
-            <a href="https://polyhaven.com/a/corrugated_iron" target="_blank" rel="noopener noreferrer">corrugated_iron</a>.
-          </p>
-          <p class="modal-sub">
-            한국어 안내: W/S 또는 ↑/↓ 가속·제동·후진, A/D 또는 ←/→ 조향, Space 사이드브레이크, 정차 시 E 근처 차량 탑승, R 복구, C 카메라, T 빠른 이동, Esc 일시정지.
-          </p>
+          <div class="modal-header">
+            <h2 id="credits-title">Credits &amp; Map Attribution</h2>
+          </div>
+          <div class="modal-body">
+            <p>
+              <strong>0711 Drive</strong> is an original free-drive browser game set on the
+              Universität Stuttgart Campus Vaihingen. Code, vehicle models and props are original.
+            </p>
+            <h3>Terrain, buildings and orthophotos</h3>
+            <p>
+              Datenquelle: LGL, www.lgl-bw.de,
+              <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener noreferrer">dl-de/by-2-0</a> (Daten verändert):
+              DGM1 terrain cropped, resampled to 2.5 m and re-encoded; LoD2 buildings re-projected,
+              textured with generic facades, turned into collision outlines and opened for the
+              five campus road passages; DOP20 orthophotos cropped, resampled and JPEG-compressed.
+            </p>
+            <h3>Roads, places and trees</h3>
+            <p>
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> (ODbL 1.0).
+              Roads, stops and tree data are re-projected and simplified. OpenStreetMap tree mapping is
+              incomplete, so trees inside mapped woods are placed synthetically.
+              <a href="./world/derived/ODbL-NOTICE.md" target="_blank" rel="noopener noreferrer">Data and licence notice</a>
+              · <a id="campus-data" download="campus-map.json">Campus map (JSON)</a>
+              · <a href="./world/derived/roads.json" download>Road data (JSON)</a>
+              · <a href="./world/derived/vegetation.json" download>Tree data (JSON)</a>
+            </p>
+            <h3>Facade textures (CC0 1.0, resized to 512 px)</h3>
+            <p>
+              ambientCG: <a href="https://ambientcg.com/a/Facade001" target="_blank" rel="noopener noreferrer">Facade001</a>,
+              <a href="https://ambientcg.com/a/Facade006" target="_blank" rel="noopener noreferrer">Facade006</a>,
+              <a href="https://ambientcg.com/a/Facade018A" target="_blank" rel="noopener noreferrer">Facade018A</a>.
+              Poly Haven: <a href="https://polyhaven.com/a/rectangular_facade_tiles" target="_blank" rel="noopener noreferrer">rectangular_facade_tiles</a>,
+              <a href="https://polyhaven.com/a/red_brick_plaster_patch_02" target="_blank" rel="noopener noreferrer">red_brick_plaster_patch_02</a>,
+              <a href="https://polyhaven.com/a/corrugated_iron" target="_blank" rel="noopener noreferrer">corrugated_iron</a>.
+            </p>
+            <p class="modal-sub modal-kbd-hint">
+              한국어 안내: W/S 또는 ↑/↓ 가속·제동·후진, A/D 또는 ←/→ 조향, Space 사이드브레이크, 정차 시 E 근처 차량 탑승, R 복구, C 카메라, T 빠른 이동, Esc 일시정지.
+            </p>
+          </div>
           <div class="modal-actions">
             <button id="btn-close-credits" class="primary-btn" type="button">Close</button>
           </div>
