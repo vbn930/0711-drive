@@ -27,15 +27,20 @@ export function offset(p: VehiclePose, forward: number, right: number): VehicleP
 }
 
 // Mapped straight segments, away from junctions, signs, shelters, trees and facades.
-// 4.06 m from the centre leaves the normal lane centre (1.90 m) passable.
-function campusCars(roads: RoadNetwork): ParkedCar[] {
+// 4.55 m from the centre leaves 0.51 m between mirrors at the 1.90 m lane centre
+// (it was 4.06 m / 2 cm). RoadNetwork.setParkingBays widens the playable strip
+// locally by 0.52 m (flat 6 m, then a 6 m taper) so these cars stay on the road.
+// Without that API the cars keep the old, narrower offset so they stay reachable.
+const WIDENED_VERGE = 0.75, LEGACY_VERGE = 0.26;
+type BayRoads = RoadNetwork & { setParkingBays?: (poses: readonly VehiclePose[]) => void };
+function campusCars(roads: RoadNetwork, widened: boolean): ParkedCar[] {
   const { position: [x, z], heading } = roads.map.spawn;
   function verge(index: number) {
     const [x, z] = roads.map.loop.points[index];
     const [x2, z2] = roads.map.loop.points[index + 1];
     return offset({
       x: (x + x2) / 2, z: (z + z2) / 2, heading: Math.atan2(x2 - x, z2 - z),
-    }, 0, roads.map.meta.mainRoadHalfWidth + 0.26);
+    }, 0, roads.map.meta.mainRoadHalfWidth + (widened ? WIDENED_VERGE : LEGACY_VERGE));
   }
   return [
     { ...offset({ x, z, heading }, 1.6, 2.65), car: {
@@ -95,7 +100,10 @@ export class Fleet {
     if (!sim.roadNetwork) throw new Error('Fleet requires campus roads');
     this.roads = sim.roadNetwork;
     this.entry = sim.spawnPose;
-    this.slots = campusCars(this.roads);
+    const bayRoads: BayRoads = this.roads;
+    this.slots = campusCars(this.roads, typeof bayRoads.setParkingBays === 'function');
+    // The first car already has the spawn pull-off. Extend only the other three verges.
+    bayRoads.setParkingBays?.(this.slots.slice(1));
   }
 
   get active(): CarSpec { return this.current; }
@@ -178,19 +186,55 @@ export class Fleet {
     return true;
   }
 
+  private hasRunout(p: VehiclePose): boolean {
+    // Check enough space for one second of acceleration even in the coupe.
+    for (let d = 0.5; d <= 3.5; d += 0.5) {
+      if (this.parkedHit(offset(p, d, 0))) return false;
+    }
+    return true;
+  }
+
+  private nearbyRecovery(anchor: VehiclePose): VehiclePose | null {
+    // The simulation can save a clear pose one tick before bumper contact.
+    // Back up along that road and return toward the lane centre, so holding
+    // throttle again won't lead straight back into the same parked vehicle.
+    const road = this.roads.querySurface(anchor.x, anchor.z);
+    if (road.inTurningApron || road.inPullOff || road.distanceToCenterline > road.curbLimit) return null;
+    const { tangentX: tx, tangentZ: tz, nearestX: x, nearestZ: z } = road;
+    const sign = Math.sin(anchor.heading) * tx + Math.cos(anchor.heading) * tz < 0 ? -1 : 1;
+    const centre = { x, z, heading: Math.atan2(sign * tx, sign * tz) };
+    const lateral = sign * ((anchor.z - z) * tx - (anchor.x - x) * tz);
+    const lane = road.allowedHalfWidth / 2;
+    // Nearest first. The wide ladder keeps recovery local when the first few
+    // metres are blocked (a junction, another car) instead of reaching the spawn.
+    for (const back of [4, 5, 6, 8, 10, 12, 16, 20, 25]) {
+      const p = offset(centre, -back, Math.max(-lane, Math.min(lane, lateral)));
+      if (this.validPose(p, this.current) && !this.parkedHit(p) && this.hasRunout(p) &&
+          fitsRoad(this.roads, offset(p, 3.5, 0), this.current)) return p;
+    }
+    return null;
+  }
+
   reset(forceSpawn = false): VehiclePose {
     // The starter may now be parked at spawn. Keep its exact pose and try
     // the rest of the pull-off, then the current car's vacated entry space.
-    const { spawnPose, lastSafePose } = this.sim;
-    const candidates = [
-      ...(forceSpawn ? [] : [lastSafePose.current]),
-      spawnPose, offset(spawnPose, 6, 0), offset(spawnPose, -6, 0), this.entry,
-    ];
-    const clear = candidates.filter((p): p is VehiclePose =>
-      !!p && !this.parkedHit(p) && this.validPose(p, this.current));
-    // A saved sample from just before impact can be technically clear but
-    // leave no space to pull away. Prefer a short unobstructed run-out.
-    const safe = clear.find(p => !this.parkedHit(offset(p, 1, 0)) && !this.parkedHit(offset(p, 2.5, 0))) ?? clear[0];
+    const { spawnPose, lastSafePose, currState } = this.sim;
+    // A shoulder approach may never record a road save. Only use the impact
+    // location while still beside that car, never a stale lastBarrierId.
+    const atBumper = !forceSpawn && this.slots.some(p =>
+      currState.lastBarrierId === 'parked:' + p.car.id && Math.hypot(currState.x - p.x, currState.z - p.z) <= 5.2);
+    const saved = lastSafePose.current;
+    const clear = (p: VehiclePose) => !this.parkedHit(p) && this.validPose(p, this.current);
+    let safe: VehiclePose | null = null;
+    if (!forceSpawn && saved && (!atBumper || Math.hypot(saved.x - currState.x, saved.z - currState.z) <= 10)) {
+      if (clear(saved) && this.hasRunout(saved)) safe = saved;
+      else if (this.validPose(saved, this.current)) safe = this.nearbyRecovery(saved);
+    }
+    if (!safe && atBumper) safe = this.nearbyRecovery(currState);
+    if (!safe) {
+      const candidates = [spawnPose, offset(spawnPose, 6, 0), offset(spawnPose, -6, 0), this.entry].filter(clear);
+      safe = candidates.find(p => this.hasRunout(p)) ?? candidates[0];
+    }
     if (!safe) throw new Error('No safe fleet reset pose');
     lastSafePose.current = safe;
     return this.sim.resetToSafePose();

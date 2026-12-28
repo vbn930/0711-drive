@@ -1,5 +1,20 @@
 import type { CampusMapData, Vec2 } from '../types/map.ts';
 
+interface TaperedParkingBay {
+  cx: number;
+  cz: number;
+  tx: number;
+  tz: number;
+  ox: number;
+  oz: number;
+  halfWidth: number;
+}
+
+const BAY_EXTRA_WIDTH = 0.52;
+const BAY_SURFACE_EXTRA = 0.75;
+const BAY_FLAT_HALF = 3.0;
+const BAY_TAPER = 6.0;
+
 export interface RoadEdge {
   ax: number;
   az: number;
@@ -49,14 +64,6 @@ export interface CollisionResolution {
   normalX: number;
   normalZ: number;
   barrierId: string | null;
-}
-
-export interface ParkingBay {
-  x: number;
-  z: number;
-  heading: number;
-  halfLength: number;
-  halfWidth: number;
 }
 
 function orientedBoxSignedDist(
@@ -122,10 +129,10 @@ export class RoadNetwork {
   readonly edges: RoadEdge[] = [];
   readonly barriers: BarrierCollider[] = [];
   readonly landmarks: { name: string; address: string; x: number; z: number }[] = [];
-  readonly extraBays: ParkingBay[] = [];
 
   private readonly pullOffSin: number;
   private readonly pullOffCos: number;
+  private parkingBays: TaperedParkingBay[] = [];
 
   constructor(map: CampusMapData) {
     this.map = map;
@@ -230,6 +237,45 @@ export class RoadNetwork {
   }
 
   /**
+   * Registers local verge parking bays on the parking side of the nearest road edge.
+   * Each bay widens the playable curb by 0.52 m over a 6 m flat section with 6 m tapers
+   * on both ends (18 m total), leaving the opposite side of the road untouched.
+   */
+  setParkingBays(poses: readonly { x: number; z: number }[]): void {
+    this.parkingBays = [];
+    for (const p of poses) {
+      let bestDist = Infinity;
+      let bestEdge: RoadEdge | null = null;
+      let bestPx = 0;
+      let bestPz = 0;
+      for (const e of this.edges) {
+        const vx = p.x - e.ax;
+        const vz = p.z - e.az;
+        const proj = Math.max(0, Math.min(e.length, vx * e.tx + vz * e.tz));
+        const px = e.ax + e.tx * proj;
+        const pz = e.az + e.tz * proj;
+        const dist = Math.hypot(p.x - px, p.z - pz);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestEdge = e;
+          bestPx = px;
+          bestPz = pz;
+        }
+      }
+      if (!bestEdge || bestDist < 1e-4) continue;
+      this.parkingBays.push({
+        cx: bestPx,
+        cz: bestPz,
+        tx: bestEdge.tx,
+        tz: bestEdge.tz,
+        ox: (p.x - bestPx) / bestDist,
+        oz: (p.z - bestPz) / bestDist,
+        halfWidth: bestEdge.halfWidth,
+      });
+    }
+  }
+
+  /**
    * Computes signed distance to the nearest navigable surface (negative = inside asphalt,
    * positive = outside asphalt) and road metadata.
    */
@@ -298,7 +344,21 @@ export class RoadNetwork {
     }
 
     const curbMargin = 1.35;
-    const effectiveSigned = Math.min(bestSignedDist, pullOffDist - 0.1, apronSigned);
+    let bayCurbExtra = 0;
+    let baySurfaceSigned = Infinity;
+    for (const bay of this.parkingBays) {
+      const dx = x - bay.cx;
+      const dz = z - bay.cz;
+      const along = Math.abs(dx * bay.tx + dz * bay.tz);
+      const out = dx * bay.ox + dz * bay.oz;
+      if (out > 0 && along < BAY_FLAT_HALF + BAY_TAPER) {
+        const t = 1 - Math.max(0, along - BAY_FLAT_HALF) / BAY_TAPER;
+        bayCurbExtra = Math.max(bayCurbExtra, BAY_EXTRA_WIDTH * t);
+        baySurfaceSigned = Math.min(baySurfaceSigned, out - (bay.halfWidth + BAY_SURFACE_EXTRA * t));
+      }
+    }
+
+    const effectiveSigned = Math.min(bestSignedDist, pullOffDist - 0.1, apronSigned, baySurfaceSigned);
     const isOnRoad = effectiveSigned <= 0.15;
 
     // Nearest landmark within 120 m
@@ -315,7 +375,7 @@ export class RoadNetwork {
     return {
       distanceToCenterline: distToCenter,
       allowedHalfWidth,
-      curbLimit: allowedHalfWidth + curbMargin,
+      curbLimit: allowedHalfWidth + curbMargin + bayCurbExtra,
       roadName,
       nearestX,
       nearestZ,
@@ -380,26 +440,6 @@ export class RoadNetwork {
       bestNz = pullBox.nz;
     }
 
-    // 2b. Optional roadside parking bays (supports wider bay clearance for parked fleet cars)
-    for (let i = 0; i < this.extraBays.length; i++) {
-      const bay = this.extraBays[i];
-      const bayBox = orientedBoxSignedDist(
-        x,
-        z,
-        bay.x,
-        bay.z,
-        Math.sin(bay.heading),
-        Math.cos(bay.heading),
-        bay.halfLength,
-        bay.halfWidth
-      );
-      if (bayBox.dist < bestDist) {
-        bestDist = bayBox.dist;
-        bestNx = bayBox.nx;
-        bestNz = bayBox.nz;
-      }
-    }
-
     // 3. Allmandring turning apron circle
     const apron = this.map.spur.turningApron;
     const adx = x - apron.center[0];
@@ -411,6 +451,38 @@ export class RoadNetwork {
       if (ad > 1e-6) {
         bestNx = -adx / ad;
         bestNz = -adz / ad;
+      }
+    }
+
+    // 4. Local verge parking bays (flat + linear taper, parking side only)
+    const slope = BAY_EXTRA_WIDTH / BAY_TAPER;
+    const invSlopeLen = 1 / Math.hypot(1, slope);
+    for (const bay of this.parkingBays) {
+      const dx = x - bay.cx;
+      const dz = z - bay.cz;
+      const s = dx * bay.tx + dz * bay.tz;
+      const r = dx * bay.ox + dz * bay.oz;
+      if (r <= 0 || Math.abs(s) > BAY_FLAT_HALF + BAY_TAPER + 1.0) continue;
+      const outer = bay.halfWidth + curbMargin + BAY_EXTRA_WIDTH;
+      const dFlat = r - outer;
+      const dPos = (r - outer + slope * (s - BAY_FLAT_HALF)) * invSlopeLen;
+      const dNeg = (r - outer + slope * (-s - BAY_FLAT_HALF)) * invSlopeLen;
+      let baySigned = dFlat;
+      let bNx = -bay.ox;
+      let bNz = -bay.oz;
+      if (dPos >= baySigned && dPos >= dNeg) {
+        baySigned = dPos;
+        bNx = (-slope * bay.tx - bay.ox) * invSlopeLen;
+        bNz = (-slope * bay.tz - bay.oz) * invSlopeLen;
+      } else if (dNeg > baySigned) {
+        baySigned = dNeg;
+        bNx = (slope * bay.tx - bay.ox) * invSlopeLen;
+        bNz = (slope * bay.tz - bay.oz) * invSlopeLen;
+      }
+      if (baySigned < bestDist) {
+        bestDist = baySigned;
+        bestNx = bNx;
+        bestNz = bNz;
       }
     }
 
@@ -546,10 +618,6 @@ export class RoadNetwork {
       }
     }
     return true;
-  }
-
-  addParkingBay(bay: ParkingBay): void {
-    this.extraBays.push(bay);
   }
 
   /**

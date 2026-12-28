@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import raw from '../../src/data/campus-map.json';
-import { Fleet, fitsRoad, offset, overlaps } from '../../src/fleet/fleet.ts';
+import { Fleet, fitsRoad, offset, overlaps, type ParkedCar } from '../../src/fleet/fleet.ts';
 import { createFleetCar, createFleetRig } from '../../src/fleet/render.ts';
 import { KeyboardInputManager } from '../../src/sim/input.ts';
 import { FIXED_DT, GameSimulation } from '../../src/sim/simulation.ts';
@@ -69,6 +69,116 @@ describe('Campus parking', () => {
     }
   });
 
+  it.each(['mint', 'sun', 'iris'])('keeps at least 40 cm beside %s while allowing E from the lane', id => {
+    const { fleet, input, sim, place, down, roads } = setup();
+    const p = fleet.parked.find(q => q.car.id === id)!;
+    const surface = roads.querySurface(p.x, p.z);
+    const lane = map.meta.mainRoadHalfWidth / 2;
+    const toLane = lane - surface.distanceToCenterline;
+    expect(surface.isOnRoad).toBe(true);
+    expect(surface.curbLimit).toBeGreaterThan(surface.distanceToCenterline + 1.07);
+    for (const sign of [-1, 1]) {
+      // Widening is local and only on the parking side of the road.
+      const outside = offset(p, sign * 12, 0);
+      expect(roads.resolveVehicleCollisions(outside.x, outside.z, VEHICLE_CONFIG.vehicleRadius).collided).toBe(true);
+      const taper = offset(p, sign * 7.5, 0);
+      const contact = roads.resolveVehicleCollisions(taper.x, taper.z, VEHICLE_CONFIG.vehicleRadius);
+      expect(contact.collided).toBe(true);
+      expect(Math.hypot(contact.normalX, contact.normalZ)).toBeCloseTo(1);
+      // The push-back always points toward the road, never into the verge.
+      expect(contact.normalX * (p.x - surface.nearestX) + contact.normalZ * (p.z - surface.nearestZ)).toBeLessThan(0);
+    }
+    const opposite = offset(p, 0, -2 * surface.distanceToCenterline);
+    expect(roads.resolveVehicleCollisions(opposite.x, opposite.z, VEHICLE_CONFIG.vehicleRadius).collided).toBe(true);
+    place(offset(p, -10, toLane + 0.4));
+    sim.currState.vLong = VEHICLE_CONFIG.maxForwardSpeed;
+    down('KeyW');
+    for (let tick = 0; tick < 80; tick++) {
+      sim.stepFixed(input.getControlState());
+      expect(sim.currState.colliding).toBe(false);
+    }
+    input.handleKeyUp({ code: 'KeyW' });
+    place(offset(p, 0, toLane));
+    expect(fleet.target()).toBe(p);
+    expect(fleet.trySwitch(input)).toBe(true);
+    expect(fleet.active.id).toBe(id);
+    expect(fleet.parkedHit(sim.currState)).toBeNull();
+    expect(fleet.trySwitch(input)).toBe(true);
+    expect(fleet.active.id).toBe('cobalt');
+  });
+
+  // Lane-centre gap (m) between a same-heading player and the parked car, found by
+  // sweeping the player toward the car until the real overlap test first fires.
+  function laneGap(roads: RoadNetwork, fleet: Fleet, p: ParkedCar) {
+    const s = roads.querySurface(p.x, p.z);
+    const right = (p.x - s.nearestX) * -Math.cos(p.heading) + (p.z - s.nearestZ) * Math.sin(p.heading) > 0 ? 1 : -1;
+    for (let t = map.meta.mainRoadHalfWidth / 2; t < s.distanceToCenterline + 1; t += 0.001) {
+      const q = offset(p, 0, right * (t - s.distanceToCenterline));
+      if (fleet.parkedHit(q)) return t - map.meta.mainRoadHalfWidth / 2;
+    }
+    return Infinity;
+  }
+
+  it.each(['mint', 'sun', 'iris'])('leaves a measured gap of at least 40 cm at the lane centre beside %s', id => {
+    const { fleet, roads } = setup();
+    const p = fleet.parked.find(q => q.car.id === id)!;
+    expect(laneGap(roads, fleet, p)).toBeGreaterThanOrEqual(0.4);
+    expect(laneGap(roads, fleet, p)).toBeLessThan(0.8);
+  });
+
+  it.each(['mint', 'sun', 'iris'])('drives past %s along the lane centre at full speed in both directions', id => {
+    for (const reverse of [false, true]) {
+      const { fleet, roads, sim, input, place, down } = setup();
+      const p = fleet.parked.find(q => q.car.id === id)!;
+      const s = roads.querySurface(p.x, p.z);
+      const lane = map.meta.mainRoadHalfWidth / 2;
+      const right = (p.x - s.nearestX) * -Math.cos(p.heading) + (p.z - s.nearestZ) * Math.sin(p.heading) > 0 ? 1 : -1;
+      // The reverse run uses the same bay-side lane, driven the other way (car on the left).
+      const start = offset(p, reverse ? 25 : -25, right * (lane - s.distanceToCenterline));
+      place({ x: start.x, z: start.z, heading: p.heading + (reverse ? Math.PI : 0) });
+      sim.currState.vLong = VEHICLE_CONFIG.maxForwardSpeed;
+      down('KeyW');
+      for (let tick = 0; tick < 240 && !sim.currState.colliding; tick++) sim.stepFixed(input.getControlState());
+      expect(sim.currState.colliding).toBe(false);
+      expect(Math.hypot(sim.currState.x - p.x, sim.currState.z - p.z)).toBeGreaterThan(20);
+    }
+  });
+
+  it('tapers the widened strip smoothly, only on the parking side, and returns to the stock curb', () => {
+    const { fleet, roads } = setup();
+    const limit = VEHICLE_CONFIG.vehicleRadius;
+    for (const id of ['mint', 'sun', 'iris']) {
+      const p = fleet.parked.find(q => q.car.id === id)!;
+      const s = roads.querySurface(p.x, p.z);
+      const right = (p.x - s.nearestX) * -Math.cos(p.heading) + (p.z - s.nearestZ) * Math.sin(p.heading) > 0 ? 1 : -1;
+      // Furthest centre distance from the centreline that is still collision free at along-road f.
+      const reach = (f: number, side: number) => {
+        let t = 3;
+        for (; t < 7; t += 0.005) {
+          const q = offset(p, f, side > 0 ? right * (t - s.distanceToCenterline) : -right * (s.distanceToCenterline + t));
+          if (roads.resolveVehicleCollisions(q.x, q.z, limit).collided) break;
+        }
+        return t - 0.005;
+      };
+      const stock = map.meta.mainRoadHalfWidth + 1.35 - limit;
+      let previous = Infinity;
+      for (let f = 0; f <= 14; f += 0.5) {
+        for (const sign of [-1, 1]) {
+          const here = reach(sign * f, 1);
+          expect(here).toBeGreaterThanOrEqual(stock - 0.01);
+          // The curb never steps by more than the 5 degree taper allows.
+          expect(Math.abs(here - reach(sign * (f + 0.5), 1))).toBeLessThan(0.06);
+          expect(reach(sign * f, -1)).toBeCloseTo(stock, 1);
+        }
+        const now = reach(f, 1);
+        expect(now).toBeLessThanOrEqual(previous + 0.006);
+        previous = now;
+        if (f <= 3) expect(now).toBeGreaterThanOrEqual(s.distanceToCenterline + 0.05);
+        if (f >= 9.5) expect(now).toBeCloseTo(stock, 1);
+      }
+    }
+  });
+
   it('approaches and drives away from each bay using its own acceleration and persistent identity', () => {
     for (let i = 0; i < 4; i++) {
       const { fleet, input, sim, place, down } = setup();
@@ -83,7 +193,14 @@ describe('Campus parking', () => {
       down('KeyW');
       sim.stepFixed(input.getControlState());
       expect(sim.currState.vLong).toBeCloseTo(p.car.forwardAccel * FIXED_DT);
-      for (let j = 0; j < 80; j++) sim.stepFixed(input.getControlState());
+      // Pulling out of a verge bay is a normal manoeuvre: steer toward the road, which is
+      // on the left of every bay car, before the widened strip tapers away.
+      if (i) down('KeyA');
+      for (let j = 0; j < 80; j++) {
+        if (i && j === 20) input.handleKeyUp({ code: 'KeyA' });
+        sim.stepFixed(input.getControlState());
+        expect(sim.currState.colliding).toBe(false);
+      }
       expect(sim.currState.vLong).toBeGreaterThan(6);
       expect(sim.currState.colliding).toBe(false);
     }
@@ -215,6 +332,62 @@ describe('E interaction and reset', () => {
     const safe = fleet.reset();
     expect(fleet.parkedHit(offset(safe, 2.5, 0))).toBeNull();
     expect(sim.getInterpolatedState(0)).toMatchObject(safe);
+  });
+
+  it.each(['mint', 'sun', 'iris'].flatMap(id => [[id, false], [id, true]]))('R restores a local road pose behind the last save after hitting %s (reverse approach = %s)', (id, reverse) => {
+    const { fleet, roads, input, sim, place, down } = setup();
+    const p = fleet.parked.find(q => q.car.id === id)!;
+    const distance = roads.querySurface(p.x, p.z).distanceToCenterline;
+    place({ ...offset(p, reverse ? 30 : -30, 2.6 - distance), heading: p.heading + (reverse ? Math.PI : 0) });
+    const parked = [...fleet.parked];
+    down('KeyW');
+    for (let i = 0; i < 300 && !sim.currState.colliding; i++) sim.stepFixed(input.getControlState());
+    const impact = sim.currState;
+    expect(impact.lastBarrierId).toBe('parked:' + id);
+    const saved = sim.lastSafePose.current!;
+    expect(saved).toBeTruthy();
+    expect(fleet.parkedHit(offset(saved, 1, 0))).toBe('parked:' + id);
+    down('KeyR');
+    const safe = sim.lastSafePose.current!;
+    const back = (saved.x - safe.x) * Math.sin(saved.heading) + (saved.z - safe.z) * Math.cos(saved.heading);
+    expect(back).toBeGreaterThanOrEqual(3);
+    expect(Math.hypot(safe.x - impact.x, safe.z - impact.z)).toBeLessThan(9);
+    expect(fitsRoad(roads, safe, fleet.active)).toBe(true);
+    expect(fleet.parkedHit(safe)).toBeNull();
+    expect(sim.getInterpolatedState(0)).toMatchObject({ ...safe, vLong: 0, vLat: 0 });
+    expect(input.getControlState().throttle).toBe(false);
+    input.handleKeyUp({ code: 'KeyW' });
+    down('KeyW');
+    for (let i = 0; i < 180; i++) {
+      sim.stepFixed(input.getControlState());
+      expect(sim.currState.colliding).toBe(false);
+    }
+    expect(Math.hypot(sim.currState.x - safe.x, sim.currState.z - safe.z)).toBeGreaterThan(18);
+    expect(fleet.parked).toEqual(parked);
+    expect(fleet.active.id).toBe('cobalt');
+  });
+
+  it.each([false, true])('handles an opposite-direction shoulder impact with stale save = %s', stale => {
+    const { fleet, roads, sim, place, input, down } = setup();
+    expect(fleet.trySwitch(input)).toBe(true);
+    const p = fleet.parked.find(q => q.car.id === 'mint')!;
+    const distance = roads.querySurface(p.x, p.z).distanceToCenterline;
+    const approach = offset(p, 14, 3.15 - distance);
+    approach.heading += Math.PI;
+    place(approach);
+    if (!stale) sim.lastSafePose.current = null;
+    down('KeyW');
+    for (let i = 0; i < 180 && !sim.currState.colliding; i++) sim.stepFixed(input.getControlState());
+    expect(sim.currState.lastBarrierId).toBe('parked:mint');
+    const safe = fleet.reset();
+    expect(Math.hypot(safe.x - p.x, safe.z - p.z)).toBeLessThan(12);
+    expect(Math.cos(safe.heading - approach.heading)).toBeCloseTo(1);
+    expect(fleet.active.id).toBe('ember');
+    expect(fleet.parkedHit(safe)).toBeNull();
+    expect(fitsRoad(roads, safe, fleet.active)).toBe(true);
+    const forced = fleet.reset(true);
+    expect(Math.hypot(forced.x - spawn.x, forced.z - spawn.z)).toBeLessThan(7);
+    expect(fleet.parkedHit(forced)).toBeNull();
   });
 
   it('stops at a parked bumper at max speed without penetration and allows reversing away', () => {

@@ -2,16 +2,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
 
 const RAW_XML_PATH = path.resolve('data/osm/campus-raw.osm.xml');
 const EXTRACT_PATH = path.resolve('data/osm/campus-extract.json');
 const SOURCE_PATH = path.resolve('data/osm/SOURCE.json');
 const OUTPUT_MAP_PATH = path.resolve('src/data/campus-map.json');
 
-const ORIGIN_LAT = 48.7478;
-const ORIGIN_LON = 9.1050;
-const SCALE_X = 73322;
-const SCALE_Z = -111195;
+export const ORIGIN_LAT = 48.7478;
+export const ORIGIN_LON = 9.1050;
+export const SCALE_X = 73322;
+export const SCALE_Z = -111195;
 
 const LOOP_WAY_IDS = [
   '287716231', '1138766954', '356963671', '356963670', '337472854',
@@ -21,7 +22,25 @@ const LOOP_WAY_IDS = [
 const SPUR_WAY_ID = '4443115';
 const GATE_NODE_ID = '13426687399';
 
-function project(lat, lon) {
+const LANDMARK_WAYS = {
+  '23691955': { key: 'internationales_zentrum', name: 'Internationales Zentrum', address: 'Pfaffenwaldring 60', height: 13.5, style: 'iz' },
+  '23691949': { key: 'nwz_ii', name: 'Naturwissenschaftliches Zentrum II', address: 'Pfaffenwaldring 57', height: 32, style: 'nwz' },
+  '23691950': { key: 'nwz_i', name: 'NWZ I Chemie', address: 'Pfaffenwaldring 55', height: 27, style: 'nwz' },
+  '23691951': { key: 'audimax', name: 'Hörsaalzentrum / Audimax', address: 'Pfaffenwaldring 53', height: 11.5, style: 'audimax' },
+  '455293193': { key: 'haus_der_studierenden', name: 'Haus der Studierenden', address: 'Pfaffenwaldring 5c', height: 21, style: 'student' },
+  '143344326': { key: 'fzi', name: 'Forschungszentrum Informatik', address: 'Pfaffenwaldring 5b', height: 12.5, style: 'campus_blue' },
+};
+
+const LANDMARK_RELATIONS = {
+  '2922269': {
+    key: 'informatik',
+    name: 'Fachbereich Informatik',
+    address: 'Universitätsstraße 38',
+    style: 'informatik',
+  },
+};
+
+export function project(lat, lon) {
   return [
     +(SCALE_X * (lon - ORIGIN_LON)).toFixed(2),
     +(SCALE_Z * (lat - ORIGIN_LAT)).toFixed(2),
@@ -74,14 +93,42 @@ function polygonArea(poly) {
   return Math.abs(area) * 0.5;
 }
 
-function polygonCentroid(poly) {
+export function polygonCentroid(poly) {
+  let doubleArea = 0;
   let cx = 0;
   let cz = 0;
-  for (const [x, z] of poly) {
-    cx += x;
-    cz += z;
+  for (let i = 0; i < poly.length; i++) {
+    const [x1, z1] = poly[i];
+    const [x2, z2] = poly[(i + 1) % poly.length];
+    const cross = x1 * z2 - x2 * z1;
+    doubleArea += cross;
+    cx += (x1 + x2) * cross;
+    cz += (z1 + z2) * cross;
   }
-  return [+(cx / poly.length).toFixed(2), +(cz / poly.length).toFixed(2)];
+  if (Math.abs(doubleArea) >= 1e-6) {
+    return [+(cx / (3 * doubleArea)).toFixed(2), +(cz / (3 * doubleArea)).toFixed(2)];
+  }
+  let vx = 0;
+  let vz = 0;
+  for (const [x, z] of poly) {
+    vx += x;
+    vz += z;
+  }
+  return [+(vx / poly.length).toFixed(2), +(vz / poly.length).toFixed(2)];
+}
+
+function polygonBounds(poly) {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const [x, z] of poly) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  return [minX, maxX, minZ, maxZ];
 }
 
 function simplifyRing(ring, minDist = 1.5) {
@@ -98,7 +145,96 @@ function simplifyRing(ring, minDist = 1.5) {
   return out.length >= 3 ? out : ring;
 }
 
-function parseRawOsmXml(xml) {
+function decodeXmlEntities(str) {
+  if (!str.includes('&')) return str;
+  return str
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+export function isBuildingTag(value) {
+  return typeof value === 'string' && value.length > 0 && value !== 'no';
+}
+
+export function isBuildingMultipolygon(rel, ways) {
+  if (!rel?.tags || rel.tags.type !== 'multipolygon') return false;
+  if (isBuildingTag(rel.tags.building)) return true;
+  for (const mem of rel.members || []) {
+    if (mem.type === 'way' && mem.role === 'outer') {
+      const w = ways.get(mem.ref);
+      if (w && isBuildingTag(w.tags?.building)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Stitches OSM multipolygon member ways (closed ways or open segments) into closed node-ID rings.
+ * Each returned ring omits the duplicate closing node ID. Unclosed chains are safely discarded.
+ */
+export function assembleMultipolygonRings(memberWays) {
+  const closedRings = [];
+  const openSegments = [];
+
+  for (const w of memberWays) {
+    if (!w?.nds || w.nds.length < 2) continue;
+    if (w.nds.length >= 4 && w.nds[0] === w.nds[w.nds.length - 1]) {
+      closedRings.push(w.nds.slice(0, -1));
+    } else if (w.nds[0] !== w.nds[w.nds.length - 1]) {
+      openSegments.push([...w.nds]);
+    }
+  }
+
+  while (openSegments.length > 0) {
+    let chain = openSegments.shift();
+    let extended = true;
+    while (extended && chain[0] !== chain[chain.length - 1]) {
+      extended = false;
+      for (let i = 0; i < openSegments.length; i++) {
+        const seg = openSegments[i];
+        const chainStart = chain[0];
+        const chainEnd = chain[chain.length - 1];
+        const segStart = seg[0];
+        const segEnd = seg[seg.length - 1];
+
+        if (segStart === chainEnd) {
+          chain = chain.concat(seg.slice(1));
+          openSegments.splice(i, 1);
+          extended = true;
+          break;
+        }
+        if (segEnd === chainEnd) {
+          chain = chain.concat(seg.slice(0, -1).reverse());
+          openSegments.splice(i, 1);
+          extended = true;
+          break;
+        }
+        if (segEnd === chainStart) {
+          chain = seg.slice(0, -1).concat(chain);
+          openSegments.splice(i, 1);
+          extended = true;
+          break;
+        }
+        if (segStart === chainStart) {
+          chain = seg.slice(1).reverse().concat(chain);
+          openSegments.splice(i, 1);
+          extended = true;
+          break;
+        }
+      }
+    }
+    if (chain.length >= 4 && chain[0] === chain[chain.length - 1]) {
+      closedRings.push(chain.slice(0, -1));
+    }
+  }
+
+  return closedRings;
+}
+
+export function parseRawOsmXml(xml) {
   const nodes = new Map();
   const nodeRe = /<node\s+id="(\d+)"[^>]*lat="([^"]+)"[^>]*lon="([^"]+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/node>)/g;
   let m;
@@ -107,7 +243,7 @@ function parseRawOsmXml(xml) {
     if (m[5]) {
       const tagRe = /<tag k="([^"]+)" v="([^"]*)"\/>/g;
       let tm;
-      while ((tm = tagRe.exec(m[5]))) tags[tm[1]] = tm[2];
+      while ((tm = tagRe.exec(m[5]))) tags[tm[1]] = decodeXmlEntities(tm[2]);
     }
     nodes.set(m[1], {
       id: m[1],
@@ -127,38 +263,86 @@ function parseRawOsmXml(xml) {
     const tags = {};
     const tagRe = /<tag k="([^"]+)" v="([^"]*)"\/>/g;
     let tm;
-    while ((tm = tagRe.exec(m[2]))) tags[tm[1]] = tm[2];
+    while ((tm = tagRe.exec(m[2]))) tags[tm[1]] = decodeXmlEntities(tm[2]);
     ways.set(m[1], { id: m[1], nds, tags });
   }
-  return { nodes, ways };
+
+  const relations = new Map();
+  const relRe = /<relation\s+id="(\d+)"[^>]*>([\s\S]*?)<\/relation>/g;
+  while ((m = relRe.exec(xml))) {
+    const members = [];
+    const memRe = /<member\s+type="([^"]+)"\s+ref="(\d+)"\s+role="([^"]*)"\/>/g;
+    let mm;
+    while ((mm = memRe.exec(m[2]))) {
+      members.push({ type: mm[1], ref: mm[2], role: mm[3] });
+    }
+    const tags = {};
+    const tagRe = /<tag k="([^"]+)" v="([^"]*)"\/>/g;
+    let tm;
+    while ((tm = tagRe.exec(m[2]))) tags[tm[1]] = decodeXmlEntities(tm[2]);
+    relations.set(m[1], { id: m[1], members, tags });
+  }
+
+  return { nodes, ways, relations };
+}
+
+function numericIdSort(a, b) {
+  return Number(a.id) - Number(b.id);
+}
+
+function inExtractBbox(lat, lon) {
+  const [fx, fz] = project(lat, lon);
+  return fx >= -520 && fx <= 560 && fz >= -560 && fz <= 650;
 }
 
 function loadExtract() {
-  if (fs.existsSync(RAW_XML_PATH)) {
-    const xmlBuf = fs.readFileSync(RAW_XML_PATH);
+  const rawXmlPath = process.env.OSM_RAW_XML_PATH ? path.resolve(process.env.OSM_RAW_XML_PATH) : RAW_XML_PATH;
+  if (fs.existsSync(rawXmlPath)) {
+    const xmlBuf = fs.readFileSync(rawXmlPath);
     const sha256 = crypto.createHash('sha256').update(xmlBuf).digest('hex').toUpperCase();
-    const { nodes, ways } = parseRawOsmXml(xmlBuf.toString('utf8'));
+    const { nodes, ways, relations } = parseRawOsmXml(xmlBuf.toString('utf8'));
 
     const keepWayIds = new Set([...LOOP_WAY_IDS, SPUR_WAY_ID]);
-    const buildingWays = [];
-    const woodWays = [];
+    const keepRelationIds = new Set();
 
     for (const w of ways.values()) {
       if (w.nds.length < 3) continue;
       const first = nodes.get(w.nds[0]);
       if (!first) continue;
-      const [fx, fz] = project(first.lat, first.lon);
-      if (fx < -520 || fx > 560 || fz < -560 || fz > 650) continue;
+      if (!inExtractBbox(first.lat, first.lon)) continue;
 
-      if (w.tags.building && w.nds[0] === w.nds[w.nds.length - 1]) {
+      if (isBuildingTag(w.tags.building) && w.nds[0] === w.nds[w.nds.length - 1]) {
         keepWayIds.add(w.id);
-        buildingWays.push(w.id);
       } else if (
         (w.tags.natural === 'wood' || w.tags.landuse === 'forest') &&
         w.nds[0] === w.nds[w.nds.length - 1]
       ) {
         keepWayIds.add(w.id);
-        woodWays.push(w.id);
+      }
+    }
+
+    for (const rel of relations.values()) {
+      if (!isBuildingMultipolygon(rel, ways)) continue;
+      const outerWays = rel.members
+        .filter((mem) => mem.type === 'way' && mem.role === 'outer')
+        .map((mem) => ways.get(mem.ref))
+        .filter(Boolean);
+      const outerRings = assembleMultipolygonRings(outerWays);
+      if (outerRings.length === 0) continue;
+
+      const hasNodeInBbox = outerRings.some((ring) =>
+        ring.some((nid) => {
+          const n = nodes.get(nid);
+          return n ? inExtractBbox(n.lat, n.lon) : false;
+        })
+      );
+      if (!hasNodeInBbox) continue;
+
+      keepRelationIds.add(rel.id);
+      for (const mem of rel.members) {
+        if (mem.type === 'way' && (mem.role === 'outer' || mem.role === 'inner') && ways.has(mem.ref)) {
+          keepWayIds.add(mem.ref);
+        }
       }
     }
 
@@ -181,8 +365,9 @@ function loadExtract() {
     }
 
     const extract = {
-      nodes: [...keepNodeIds].map((id) => nodes.get(id)).filter(Boolean),
-      ways: [...keepWayIds].map((id) => ways.get(id)).filter(Boolean),
+      nodes: [...keepNodeIds].map((id) => nodes.get(id)).filter(Boolean).sort(numericIdSort),
+      ways: [...keepWayIds].map((id) => ways.get(id)).filter(Boolean).sort(numericIdSort),
+      relations: [...keepRelationIds].map((id) => relations.get(id)).filter(Boolean).sort(numericIdSort),
     };
 
     fs.mkdirSync(path.dirname(EXTRACT_PATH), { recursive: true });
@@ -203,13 +388,16 @@ function loadExtract() {
       buildScript: 'scripts/build-map-data.mjs',
     };
     fs.writeFileSync(SOURCE_PATH, JSON.stringify(sourceMeta, null, 2) + '\n');
-    console.log(`Saved compact extract (${(fs.statSync(EXTRACT_PATH).size / 1024).toFixed(1)} KB) and SOURCE.json`);
+    console.log(
+      `Saved compact extract (${(fs.statSync(EXTRACT_PATH).size / 1024).toFixed(1)} KB, ${extract.relations.length} building relations) and SOURCE.json`
+    );
   }
 
   const raw = JSON.parse(fs.readFileSync(EXTRACT_PATH, 'utf8'));
   const nodes = new Map(raw.nodes.map((n) => [n.id, n]));
   const ways = new Map(raw.ways.map((w) => [w.id, w]));
-  return { nodes, ways };
+  const relations = new Map((raw.relations || []).map((r) => [r.id, r]));
+  return { nodes, ways, relations };
 }
 
 function assembleLoop(nodes, ways) {
@@ -252,8 +440,6 @@ function assembleLoop(nodes, ways) {
     throw new Error(`Loop did not close cleanly; ended at ${currentNodeId}`);
   }
 
-  // Remove duplicate closing point (points[points.length - 1] == points[0])
-  // but keep segment indices referring to closed ring modulo points.length
   let totalLength = 0;
   for (let i = 1; i < points.length; i++) {
     totalLength += dist2D(points[i - 1], points[i]);
@@ -306,13 +492,6 @@ function assembleSpur(nodes, ways) {
 }
 
 function computeSpawnOnTransitFrontage(loop) {
-  // Transit frontage anchor is around (48.74447, 9.10668) -> x ≈ 123, z ≈ 370
-  // Find the point along Universitätsstraße (way 1045533742 or 287716232 or 382351596) near x ≈ 75..150
-  // Away from bus stops at (36, 409.6) and (111.7, 387.4) and away from junction.
-  // Let's sample a point on way 21398662 or 382351596 around x ≈ 160, z ≈ 340, OR between the two bus stops?
-  // Wait: let's inspect the segment near x ≈ 74, z ≈ 397 (between bus stop 1 at 111.7 and bus stop 2 at 36.0)
-  // Actually let's place the authored pull-off on the north-west (right-hand) side of Universitätsstraße
-  // around (x ≈ 148, z ≈ 364) facing southwest along the road, with clear sightline to transit frontage & bus stops!
   let bestDist = Infinity;
   let bestPt = [0, 0];
   let bestHeading = 0;
@@ -332,16 +511,12 @@ function computeSpawnOnTransitFrontage(loop) {
       bestHeading = Math.atan2(b[0] - a[0], b[1] - a[1]);
     }
   }
-  // Right-hand side normal when facing (sin(h), cos(h)):
-  // Forward = (sin h, cos h). In X-right, Z-south (Y-up):
-  // Right vector = (-cos h, sin h) because cross(forward, up) = (cos h * 1, 0, -sin h * 1)? Wait:
-  // forward = (fx, 0, fz), up = (0, 1, 0). forward x up = (-fz, 0, fx).
   const fx = Math.sin(bestHeading);
   const fz = Math.cos(bestHeading);
   const rightX = -fz;
   const rightZ = fx;
 
-  // Offset pull-off center 4.8 m to the right of road centerline (road half-width = 3.8 m, pull-off adds 4.5 m bay)
+  // Offset pull-off center 4.6 m to the right of road centerline (road half-width = 3.8 m, pull-off adds 5.5 m bay)
   const spawnX = +(bestPt[0] + rightX * 4.6).toFixed(2);
   const spawnZ = +(bestPt[1] + rightZ * 4.6).toFixed(2);
 
@@ -354,8 +529,146 @@ function computeSpawnOnTransitFrontage(loop) {
   };
 }
 
-function buildMap() {
-  const { nodes, ways } = loadExtract();
+function computeBuildingHeight(tags, idDigits, landmarkSpec) {
+  if (landmarkSpec && typeof landmarkSpec.height === 'number') {
+    return landmarkSpec.height;
+  }
+  const levels = parseFloat(tags['building:levels'] || '0');
+  if (levels > 0) {
+    return Math.min(34, Math.max(5.5, +(levels * 3.6).toFixed(1)));
+  }
+  const numericTail = parseInt(String(idDigits).replace(/\D/g, '').slice(-2) || '0', 10);
+  return +(7.5 + (numericTail % 4) * 3.2).toFixed(1);
+}
+
+export function extractBuildings({ nodes, ways, relations, loopPoints, spurPoints, spawnPosition, apronCenter }) {
+  const buildings = [];
+  const multipolygonMemberWayIds = new Set();
+
+  function minRoadDist(pt) {
+    return Math.min(
+      pointToPolylineDist(pt, loopPoints),
+      pointToPolylineDist(pt, spurPoints),
+      dist2D(pt, spawnPosition),
+      dist2D(pt, apronCenter)
+    );
+  }
+
+  function makeBuildingEntry({ id, idDigits, tags, nodeIds, landmarkSpec }) {
+    const ring = nodeIds
+      .map((nid) => {
+        const n = nodes.get(nid);
+        return n ? project(n.lat, n.lon) : null;
+      })
+      .filter(Boolean);
+    if (ring.length < 3) return null;
+
+    const simp = simplifyRing(ring, 1.8);
+    const area = polygonArea(simp);
+    if (area < 30) return null;
+
+    const center = polygonCentroid(simp);
+    const roadDist = minRoadDist(center);
+    if (!landmarkSpec && roadDist > 165) return null;
+
+    // Make sure no vertex encroaches onto the road surface
+    let minVertDist = Infinity;
+    for (const pt of simp) {
+      const d = Math.min(
+        pointToPolylineDist(pt, loopPoints),
+        pointToPolylineDist(pt, spurPoints)
+      );
+      if (d < minVertDist) minVertDist = d;
+    }
+    if (!landmarkSpec && minVertDist < 7.0) return null;
+
+    const height = computeBuildingHeight(tags, idDigits, landmarkSpec);
+    let landmarkKey = landmarkSpec?.key || null;
+    let displayName = landmarkSpec?.name || tags.name || '';
+    let address =
+      landmarkSpec?.address ||
+      (tags['addr:street'] ? `${tags['addr:street']} ${tags['addr:housenumber'] || ''}`.trim() : '');
+    let style = landmarkSpec?.style || (height > 20 ? 'campus_tall' : height > 12 ? 'campus_mid' : 'campus_low');
+
+    if (
+      !landmarkKey &&
+      tags['addr:street'] === 'Universitätsstraße' &&
+      tags['addr:housenumber'] === '38'
+    ) {
+      landmarkKey = 'informatik';
+      displayName = tags.name || 'Fachbereich Informatik';
+      address = 'Universitätsstraße 38';
+      style = 'informatik';
+    }
+
+    return {
+      id,
+      name: displayName,
+      address,
+      landmarkKey,
+      height,
+      style,
+      center,
+      polygon: simp,
+    };
+  }
+
+  // 1. Building multipolygon relations (outer rings stitched; all outer/inner member ways deduplicated)
+  for (const rel of relations.values()) {
+    if (!isBuildingMultipolygon(rel, ways)) continue;
+
+    const outerWays = rel.members
+      .filter((mem) => mem.type === 'way' && mem.role === 'outer')
+      .map((mem) => ways.get(mem.ref))
+      .filter(Boolean);
+    const outerRings = assembleMultipolygonRings(outerWays);
+    if (outerRings.length === 0) continue;
+
+    for (const mem of rel.members) {
+      if (mem.type === 'way' && (mem.role === 'outer' || mem.role === 'inner')) {
+        multipolygonMemberWayIds.add(mem.ref);
+      }
+    }
+
+    const mergedTags = {};
+    for (const ow of outerWays) {
+      Object.assign(mergedTags, ow.tags || {});
+    }
+    Object.assign(mergedTags, rel.tags || {});
+
+    const lm = LANDMARK_RELATIONS[rel.id] || null;
+    for (let ringIdx = 0; ringIdx < outerRings.length; ringIdx++) {
+      const entry = makeBuildingEntry({
+        id: outerRings.length === 1 ? `rel:${rel.id}` : `rel:${rel.id}:${ringIdx}`,
+        idDigits: rel.id,
+        tags: mergedTags,
+        nodeIds: outerRings[ringIdx],
+        landmarkSpec: ringIdx === 0 ? lm : null,
+      });
+      if (entry) buildings.push(entry);
+    }
+  }
+
+  // 2. Standalone closed building ways (skipping any way already represented by a building multipolygon)
+  for (const w of ways.values()) {
+    if (!isBuildingTag(w.tags?.building)) continue;
+    if (multipolygonMemberWayIds.has(w.id)) continue;
+    if (w.nds.length < 4 || w.nds[0] !== w.nds[w.nds.length - 1]) continue;
+
+    const entry = makeBuildingEntry({
+      id: w.id,
+      idDigits: w.id,
+      tags: w.tags,
+      nodeIds: w.nds.slice(0, -1),
+      landmarkSpec: LANDMARK_WAYS[w.id] || null,
+    });
+    if (entry) buildings.push(entry);
+  }
+
+  return { buildings, multipolygonMemberWayIds };
+}
+
+export function buildMapDataFromExtract({ nodes, ways, relations = new Map() }) {
   const loop = assembleLoop(nodes, ways);
   const spur = assembleSpur(nodes, ways);
   const spawn = computeSpawnOnTransitFrontage(loop);
@@ -373,116 +686,23 @@ function buildMap() {
     transitFrontage: { name: 'Universität S-Bahn & Bus', nodeId: '3034741424', position: project(48.74447, 9.10668) },
   };
 
-  // Named landmark overrides & recognition
-  const LANDMARK_WAYS = {
-    '23691955': { key: 'internationales_zentrum', name: 'Internationales Zentrum', address: 'Pfaffenwaldring 60', height: 13.5, style: 'iz' },
-    '23691949': { key: 'nwz_ii', name: 'Naturwissenschaftliches Zentrum II', address: 'Pfaffenwaldring 57', height: 32, style: 'nwz' },
-    '23691950': { key: 'nwz_i', name: 'NWZ I Chemie', address: 'Pfaffenwaldring 55', height: 27, style: 'nwz' },
-    '23691951': { key: 'audimax', name: 'Hörsaalzentrum / Audimax', address: 'Pfaffenwaldring 53', height: 11.5, style: 'audimax' },
-    '455293193': { key: 'haus_der_studierenden', name: 'Haus der Studierenden', address: 'Pfaffenwaldring 5c', height: 21, style: 'student' },
-    '143344326': { key: 'fzi', name: 'Forschungszentrum Informatik', address: 'Pfaffenwaldring 5b', height: 12.5, style: 'campus_blue' },
-  };
+  const { buildings } = extractBuildings({
+    nodes,
+    ways,
+    relations,
+    loopPoints: loop.points,
+    spurPoints: spur.points,
+    spawnPosition: spawn.position,
+    apronCenter: spur.turningApron.center,
+  });
 
-  const buildings = [];
-  const allRoadPts = [loop.points, spur.points];
-
-  function minRoadDist(pt) {
-    return Math.min(
-      pointToPolylineDist(pt, loop.points),
-      pointToPolylineDist(pt, spur.points),
-      dist2D(pt, spawn.position),
-      dist2D(pt, spur.turningApron.center)
+  if (!buildings.some((b) => b.landmarkKey === 'informatik')) {
+    throw new Error(
+      'Missing required Informatik (Universitätsstraße 38, OSM relation 2922269) building in extract; refusing to promote another building.'
     );
   }
 
-  for (const w of ways.values()) {
-    if (!w.tags.building) continue;
-    if (w.nds.length < 4 || w.nds[0] !== w.nds[w.nds.length - 1]) continue;
-
-    const ring = w.nds.slice(0, -1).map((id) => {
-      const n = nodes.get(id);
-      return n ? project(n.lat, n.lon) : null;
-    }).filter(Boolean);
-    if (ring.length < 3) continue;
-
-    const simp = simplifyRing(ring, 1.8);
-    const area = polygonArea(simp);
-    if (area < 30) continue;
-
-    const center = polygonCentroid(simp);
-    const roadDist = minRoadDist(center);
-    const lm = LANDMARK_WAYS[w.id];
-    if (!lm && roadDist > 165) continue;
-
-    // Make sure no vertex encroaches onto the road surface
-    let minVertDist = Infinity;
-    for (const pt of simp) {
-      const d = Math.min(
-        pointToPolylineDist(pt, loop.points),
-        pointToPolylineDist(pt, spur.points)
-      );
-      if (d < minVertDist) minVertDist = d;
-    }
-    if (!lm && minVertDist < 7.0) continue;
-
-    const levels = parseFloat(w.tags['building:levels'] || '0');
-    const height = lm
-      ? lm.height
-      : levels > 0
-        ? Math.min(34, Math.max(5.5, +(levels * 3.6).toFixed(1)))
-        : +(7.5 + (parseInt(w.id.slice(-2), 10) % 4) * 3.2).toFixed(1);
-
-    // Check for Informatik at Universitätsstraße 38 (south side of transit frontage)
-    let landmarkKey = lm?.key || null;
-    let displayName = lm?.name || w.tags.name || '';
-    let address = lm?.address || (w.tags['addr:street'] ? `${w.tags['addr:street']} ${w.tags['addr:housenumber'] || ''}`.trim() : '');
-    let style = lm?.style || (height > 20 ? 'campus_tall' : height > 12 ? 'campus_mid' : 'campus_low');
-
-    if (!landmarkKey && (w.tags['addr:street'] === 'Universitätsstraße' && w.tags['addr:housenumber'] === '38')) {
-      landmarkKey = 'informatik';
-      displayName = 'Informatik';
-      address = 'Universitätsstraße 38';
-      style = 'informatik';
-    }
-
-    buildings.push({
-      id: w.id,
-      name: displayName,
-      address,
-      landmarkKey,
-      height,
-      style,
-      center,
-      polygon: simp,
-    });
-  }
-
-  // Ensure Informatik (Universitätsstraße 38) landmark exists on the south side of Universitätsstraße near transit frontage
-  if (!buildings.some((b) => b.landmarkKey === 'informatik')) {
-    // Check if there is an existing building near x: 10..95, z: 445..520 to promote, else add authored winged Informatik massing
-    const existingInfo = buildings.find((b) => b.center[0] > 5 && b.center[0] < 130 && b.center[1] > 435 && b.center[1] < 535);
-    if (existingInfo) {
-      existingInfo.landmarkKey = 'informatik';
-      existingInfo.name = 'Informatik (Universitätsstraße 38)';
-      existingInfo.address = 'Universitätsstraße 38';
-      existingInfo.height = Math.max(existingInfo.height, 16.5);
-      existingInfo.style = 'informatik';
-    } else {
-      buildings.push({
-        id: 'authored_informatik_38',
-        name: 'Informatik (Universitätsstraße 38)',
-        address: 'Universitätsstraße 38',
-        landmarkKey: 'informatik',
-        height: 16.5,
-        style: 'informatik',
-        center: [62, 468],
-        polygon: [
-          [26, 454], [98, 434], [108, 466], [82, 474], [88, 496],
-          [56, 505], [48, 480], [34, 484],
-        ],
-      });
-    }
-  }
+  const allRoadPts = [loop.points, spur.points];
 
   // Woods / Forest polygons
   const woods = [];
@@ -506,15 +726,20 @@ function buildMap() {
     return seed / 0x100000000;
   };
 
+  const buildingBounds = buildings.map((b) => ({
+    polygon: b.polygon,
+    bounds: polygonBounds(b.polygon),
+  }));
+
   const trees = [];
   function isClearForTree(x, z, minRoad = 10.5) {
     if (pointToPolylineDist([x, z], loop.points) < minRoad) return false;
     if (pointToPolylineDist([x, z], spur.points) < minRoad) return false;
     if (dist2D([x, z], spawn.position) < 15) return false;
     if (dist2D([x, z], spur.turningApron.center) < 16) return false;
-    for (const b of buildings) {
-      if (Math.abs(x - b.center[0]) < 55 && Math.abs(z - b.center[1]) < 55) {
-        if (pointInPolygon([x, z], b.polygon)) return false;
+    for (const { polygon, bounds } of buildingBounds) {
+      if (x >= bounds[0] && x <= bounds[1] && z >= bounds[2] && z <= bounds[3]) {
+        if (pointInPolygon([x, z], polygon)) return false;
       }
     }
     return true;
@@ -522,13 +747,7 @@ function buildMap() {
 
   // 1. Sample trees inside OSM wood polygons
   for (const wood of woods) {
-    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    for (const [x, z] of wood.polygon) {
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (z < minZ) minZ = z;
-      if (z > maxZ) maxZ = z;
-    }
+    const [minX, maxX, minZ, maxZ] = polygonBounds(wood.polygon);
     const step = 16;
     for (let x = Math.max(-460, minX); x <= Math.min(500, maxX); x += step) {
       for (let z = Math.max(-480, minZ); z <= Math.min(590, maxZ); z += step) {
@@ -637,7 +856,7 @@ function buildMap() {
     },
   ];
 
-  const mapData = {
+  return {
     meta: {
       version: 1,
       name: 'Universität Stuttgart — Campus Vaihingen',
@@ -665,6 +884,11 @@ function buildMap() {
     signs,
     branchClosures,
   };
+}
+
+export function buildMap() {
+  const extract = loadExtract();
+  const mapData = buildMapDataFromExtract(extract);
 
   fs.mkdirSync(path.dirname(OUTPUT_MAP_PATH), { recursive: true });
   const jsonStr = JSON.stringify(mapData);
@@ -672,12 +896,16 @@ function buildMap() {
   const gzBytes = zlib.gzipSync(jsonStr).length;
 
   console.log(`Built ${OUTPUT_MAP_PATH}`);
-  console.log(`  Loop length: ${mapData.meta.loopLengthMeters} m (${loop.points.length} vertices, ${loop.segments.length} ways)`);
-  console.log(`  Spur length: ${mapData.meta.spurLengthMeters} m (${spur.points.length} vertices)`);
-  console.log(`  Spawn: [${spawn.position.join(', ')}] heading=${spawn.heading} rad`);
-  console.log(`  Buildings: ${buildings.length}, Landmarks: ${buildings.filter((b) => b.landmarkKey).map((b) => b.landmarkKey).join(', ')}`);
-  console.log(`  Woods: ${woods.length}, Trees: ${trees.length}, Bus stops: ${busStops.length}, Subway: ${subwayEntrances.length}`);
+  console.log(`  Loop length: ${mapData.meta.loopLengthMeters} m (${mapData.loop.points.length} vertices, ${mapData.loop.segments.length} ways)`);
+  console.log(`  Spur length: ${mapData.meta.spurLengthMeters} m (${mapData.spur.points.length} vertices)`);
+  console.log(`  Spawn: [${mapData.spawn.position.join(', ')}] heading=${mapData.spawn.heading} rad`);
+  console.log(`  Buildings: ${mapData.buildings.length}, Landmarks: ${mapData.buildings.filter((b) => b.landmarkKey).map((b) => b.landmarkKey).join(', ')}`);
+  console.log(`  Woods: ${mapData.woods.length}, Trees: ${mapData.trees.length}, Bus stops: ${mapData.busStops.length}, Subway: ${mapData.subwayEntrances.length}`);
   console.log(`  Payload size: ${(jsonStr.length / 1024).toFixed(1)} KB raw, ${(gzBytes / 1024).toFixed(1)} KB gzipped`);
+  return mapData;
 }
 
-buildMap();
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  buildMap();
+}

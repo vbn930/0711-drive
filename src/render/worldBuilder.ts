@@ -441,12 +441,18 @@ export function buildCampusWorld(map: CampusMapData): WorldVisuals {
         '#f8fafc',
         '#38bdf8'
       );
-      const signMat = new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide });
-      const signBoard = new THREE.Mesh(new THREE.PlaneGeometry(14, 5.2), signMat);
-      signBoard.position.set(b.center[0], b.height + accentHeight + 3.6, b.center[1]);
-      // Face roughly toward the campus road loop center
-      signBoard.lookAt(0, b.height + accentHeight + 3.6, 150);
-      root.add(signBoard);
+      const signMat = new THREE.MeshBasicMaterial({ map: signTex });
+      const signGroup = new THREE.Group();
+      signGroup.position.set(b.center[0], b.height + accentHeight + 3.6, b.center[1]);
+      signGroup.lookAt(0, b.height + accentHeight + 3.6, 150);
+      const signFront = new THREE.Mesh(new THREE.PlaneGeometry(14, 5.2), signMat);
+      signFront.position.z = 0.08;
+      signGroup.add(signFront);
+      const signBack = new THREE.Mesh(new THREE.PlaneGeometry(14, 5.2), signMat);
+      signBack.position.z = -0.08;
+      signBack.rotation.y = Math.PI;
+      signGroup.add(signBack);
+      root.add(signGroup);
     }
   }
 
