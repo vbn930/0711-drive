@@ -110,9 +110,10 @@ export function createBroadleafTreeGeometry(): THREE.BufferGeometry {
   const colors: number[] = [];
 
   // Open 5-sided tapered trunk (extends 0.15 m below y=0 so sloped terrain never exposes bottom)
-  const trunk = new THREE.CylinderGeometry(0.22, 0.35, 3.35, 5, 1, true);
-  trunk.translate(0, 1.525, 0);
-  appendColoredGeometry(trunk, 0x563f2a, 0x74563a, -0.15, 3.2, positions, normals, colors);
+  // The flat bottom of the scaled icosahedron is at 3.63 m.
+  const trunk = new THREE.CylinderGeometry(0.22, 0.35, 4.15, 5, 1, true);
+  trunk.translate(0, 1.925, 0);
+  appendColoredGeometry(trunk, 0x563f2a, 0x74563a, -0.15, 4, positions, normals, colors);
 
   // 20-triangle icosahedron canopy
   const canopy = new THREE.IcosahedronGeometry(2.65, 0);

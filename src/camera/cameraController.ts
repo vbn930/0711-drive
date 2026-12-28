@@ -15,8 +15,9 @@ export const CAMERA = {
   clearance: 0.5,
   /** Minimum height of the pivot-to-camera line above terrain. */
   lineClearance: 0.3,
-  hoodUp: 1.15,
-  hoodForward: 0.6,
+  // Clear the windscreen and the SUV bonnet, which sits 1.2 m above the road.
+  hoodUp: 1.48,
+  hoodForward: 1.14,
   pitchMin: -0.25,
   pitchMax: 0.9,
   recenterDelayS: 2.5,

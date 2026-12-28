@@ -512,7 +512,13 @@ export function buildChunkBuildingGeometries(
     const [tintR, tintG, tintB] = buildingAccentTint(building);
 
     for (const surface of building.surfaces) {
-      if (surface.kind === 'ground') continue;
+      // LoD2 has no ceiling inside a passage cut out of a solid. Lift the
+      // downward-facing footprint panels next to the road to form its soffit.
+      // Reuse the wall batch so this costs no additional draw call.
+      const soffit = surface.kind === 'ground';
+      if (soffit && (!passSpec || !parseAndCleanRing(surface.rings[0]).some(
+        (p) => minDistanceToPolylineXZ(p.x, p.z, loopLocal) <= passSpec.corridorHalfWidthM,
+      ))) continue;
 
       if (surface.kind === 'roof') {
         const tri = triangulatePolygon3D(surface.rings);
@@ -542,7 +548,7 @@ export function buildChunkBuildingGeometries(
         continue;
       }
 
-      const ringSets = passSpec
+      const ringSets = passSpec && !soffit
         ? clipWallSurfaceForPassThrough(
             surface.rings,
             passSpec,
@@ -569,8 +575,10 @@ export function buildChunkBuildingGeometries(
 
         for (let i = 0; i < vCount; i++) {
           const lx = tri.positions[i * 3];
-          const ly = tri.positions[i * 3 + 1];
           const lz = tri.positions[i * 3 + 2];
+          const ly = soffit && passSpec
+            ? sampleTerrainLocalY(lx, lz) + passSpec.assumedClearanceM
+            : tri.positions[i * 3 + 1];
           acc.positions.push(lx, ly, lz);
           acc.normals.push(
             tri.normals[i * 3],

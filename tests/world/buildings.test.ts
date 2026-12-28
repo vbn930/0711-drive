@@ -111,17 +111,22 @@ describe('Building geometry builder, roof UVs, facade rules, and M3 underpass cl
     const wallGeo = built.wallGeometries.get('glass_curtain')!;
     expect(wallGeo).toBeDefined();
     const pos = wallGeo.getAttribute('position');
+    const normals = wallGeo.getAttribute('normal');
+    let ceilingVertices = 0;
     let verticesInCorridorLow = 0;
     for (let i = 0; i < pos.count; i++) {
       const lx = pos.getX(i);
       const ly = pos.getY(i);
       const lz = pos.getZ(i);
+      if (lx > 40 && lx < 56 && lz > 205 && lz < 249 && normals.getY(i) < -0.99 &&
+          Math.abs(ly - sampleY(lx, lz) - passSpec.assumedClearanceM) < 0.01) ceilingVertices++;
       if (lx > 45.5 && lx < 51.5 && lz > 206 && lz < 246) {
         const terrY = sampleY(lx, lz);
         if (ly < terrY + 4.3) verticesInCorridorLow++;
       }
     }
     expect(verticesInCorridorLow).toBe(0);
+    expect(ceilingVertices).toBeGreaterThanOrEqual(4);
     built.roofGeometry?.dispose();
     wallGeo.dispose();
   });

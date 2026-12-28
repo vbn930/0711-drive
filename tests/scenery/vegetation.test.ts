@@ -173,6 +173,10 @@ describe('Track C — Vegetation Builder & Instanced Tree Layer (S2)', () => {
     const coniferTris = coniferGeo.getAttribute('position').count / 3;
     expect(broadleafTris).toBeLessThanOrEqual(32);
     expect(coniferTris).toBeLessThanOrEqual(32);
+    // The first ten triangles form the trunk. Its top should enter the crown.
+    const position = broadleafGeo.getAttribute('position');
+    const ys = Array.from({ length: position.count }, (_, i) => position.getY(i));
+    expect(Math.max(...ys.slice(0, 30))).toBeGreaterThan(Math.min(...ys.slice(30)));
     broadleafGeo.dispose();
     coniferGeo.dispose();
 
