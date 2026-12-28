@@ -1,8 +1,5 @@
-// @ts-expect-error @types/node is intentionally not installed in this browser-only repo
 import fs from 'node:fs';
-// @ts-expect-error @types/node is intentionally not installed in this browser-only repo
 import path from 'node:path';
-// @ts-expect-error @types/node is intentionally not installed in this browser-only repo
 import { fileURLToPath } from 'node:url';
 import {
   decodeTerrainI16,
