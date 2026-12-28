@@ -6,19 +6,21 @@ import type {
   WorldRuntimeOptions,
 } from '../contracts/app.ts';
 import { createTerrainHeightSampler } from './heightSampler.ts';
+import { createHorizonApron } from './horizon.ts';
 import {
-  loadAllTerrains,
+  loadBootTerrains,
   loadCollidersFile,
   loadPilotBootstrap,
   type FetchLike,
 } from './loader.ts';
-import { createFacadeMaterialLibrary } from './materials.ts';
+import { createFacadeMaterialLibrary, type GpuPreparer } from './materials.ts';
 import { ChunkStreamer } from './streamer.ts';
 
 export * from './buildings.ts';
 export * from './colliders.ts';
 export * from './coords.ts';
 export * from './heightSampler.ts';
+export * from './horizon.ts';
 export * from './loader.ts';
 export * from './materials.ts';
 export * from './streamer.ts';
@@ -34,24 +36,35 @@ export interface CreateWorldRuntimeExtras {
   isRoad?: (x: number, z: number) => boolean;
 }
 
+export interface PreparableWorldRuntime extends WorldRuntime {
+  /**
+   * Call once, after the renderer and scene exist. Fast-travel destinations are
+   * then uploaded to the GPU while still hidden, and `ensureLoaded` resolves
+   * only after that. null turns preparation off.
+   */
+  setGpuPreparer(preparer: GpuPreparer | null): void;
+}
+
 /**
- * Boot-loads manifest, route, all 19 DGM1 terrain heightfields, static building
+ * Boot-loads manifest, route, every DGM1 terrain heightfield, static building
  * colliders/footprints, and shared CC0 facade materials, then returns a
- * `WorldRuntime` with a 250 m hysteresis visual chunk streamer and layer host.
+ * `WorldRuntime` with a 250 m hysteresis visual chunk streamer, the horizon
+ * apron, and a layer host.
  */
-export const createWorldRuntime: CreateWorldRuntime = async (
+export const createWorldRuntime = async (
   options: WorldRuntimeOptions,
-): Promise<WorldRuntime> => {
+): Promise<PreparableWorldRuntime> => {
   return createWorldRuntimeWithExtras(options);
 };
+createWorldRuntime satisfies CreateWorldRuntime;
 
 export async function createWorldRuntimeWithExtras(
   options: WorldRuntimeOptions,
   extras: CreateWorldRuntimeExtras = {},
-): Promise<WorldRuntime> {
+): Promise<PreparableWorldRuntime> {
   const fetchImpl = extras.fetchImpl ?? fetch.bind(globalThis);
   const base = ensureTrailingSlash(options.assetBase);
-  const manifestUrl = new URL('pilot/manifest.json', base).href;
+  const manifestUrl = new URL(options.manifestRel ?? 'pilot/manifest.json', base).href;
   const texturesUrl = new URL('textures/textures.json', base).href;
   const collidersUrl = new URL('derived/colliders.json', base).href;
 
@@ -61,7 +74,7 @@ export async function createWorldRuntimeWithExtras(
   ]);
 
   const [terrainsByChunkId, facadeLib] = await Promise.all([
-    loadAllTerrains(manifestUrl, bootstrap.manifest.chunks, fetchImpl),
+    loadBootTerrains(manifestUrl, bootstrap.manifest, fetchImpl),
     createFacadeMaterialLibrary(
       texturesUrl,
       bootstrap.texturesManifest,
@@ -89,6 +102,13 @@ export async function createWorldRuntimeWithExtras(
     fetchImpl,
   });
 
+  const horizon = createHorizonApron(
+    bootstrap.manifest.chunks,
+    terrainsByChunkId,
+    bootstrap.manifest.chunkSize,
+  );
+  streamer.root.add(horizon.mesh);
+
   return {
     root: streamer.root,
     heights,
@@ -111,6 +131,10 @@ export async function createWorldRuntimeWithExtras(
       streamer.setProfile(profile);
     },
 
+    setGpuPreparer(preparer: GpuPreparer | null): void {
+      streamer.setGpuPreparer(preparer);
+    },
+
     occluders() {
       return streamer.occluders();
     },
@@ -128,6 +152,7 @@ export async function createWorldRuntimeWithExtras(
 
     dispose(): void {
       streamer.disposeAll();
+      horizon.dispose();
       facadeLib.dispose();
     },
   };
