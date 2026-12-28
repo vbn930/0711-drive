@@ -170,3 +170,44 @@ test('M5 the mobile profile skips hi-res orthophotos, shadows and high pixel rat
   expect(urls.some((u) => u.includes('ortho_512'))).toBe(true);
   expect(urls.filter((u) => u.includes('ortho_1250'))).toEqual([]);
 });
+
+test('M6 14-item fast travel menu scrolls cleanly in portrait and landscape and reaches new spots', async ({ page }) => {
+  const urls: string[] = [];
+  page.on('request', (r) => urls.push(r.url()));
+  await open(page);
+
+  const checkMenu = async (viewport: { width: number; height: number }, targetId: string, expectedDistrict: string, tag: string) => {
+    await page.setViewportSize(viewport);
+    await page.waitForTimeout(250);
+    await control(page, 'travel').tap();
+    await expect(page.locator('.fast-travel-overlay')).toBeVisible();
+    await expect(page.locator('.fast-travel-item')).toHaveCount(14);
+
+    // Every button meets 44x44 px and panel stays clear of credits bar.
+    const sizes = await page.locator('.fast-travel-item').evaluateAll((nodes) =>
+      nodes.map((n) => {
+        const r = n.getBoundingClientRect();
+        return { id: (n as HTMLElement).dataset.id!, w: r.width, h: r.height };
+      }),
+    );
+    for (const s of sizes) expect(Math.min(s.w, s.h), `${tag}:${s.id}`).toBeGreaterThanOrEqual(44);
+    const panel = (await page.locator('.fast-travel-panel').boundingBox())!;
+    const credits = (await page.locator('.credits-bar').boundingBox())!;
+    expect(panel.y + panel.height, `${tag} panel above credits`).toBeLessThanOrEqual(credits.y + 1);
+    expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
+
+    const item = page.locator(`.fast-travel-item[data-id="${targetId}"]`);
+    await item.scrollIntoViewIfNeeded();
+    await shot(page, `mobile-m6-${tag}-menu`);
+    await item.tap();
+    await expect(page.locator('.fast-travel-overlay')).toBeHidden();
+    await expect.poll(() => hook(page, (g) => g.getDistrict()), { message: tag }).toBe(expectedDistrict);
+    await expect(page.locator('.district-banner.is-visible')).toBeVisible();
+    await settle(page);
+    await shot(page, `mobile-m6-${tag}-${targetId}`);
+  };
+
+  await checkMenu(PORTRAIT, 'fraunhofer', 'fraunhofer', 'portrait');
+  await checkMenu(LANDSCAPE, 'pfaffenwald', 'campuswald', 'landscape');
+  expect(urls.filter((u) => u.includes('ortho_1250'))).toEqual([]);
+});

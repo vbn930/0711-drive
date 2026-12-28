@@ -6,6 +6,7 @@ import {
   createBroadleafTreeGeometry,
   createConiferTreeGeometry,
   createVegetationFromData,
+  type VegetationAssetV2,
 } from '../../src/layers/vegetationLayer.ts';
 import type { ChunkContext } from '../../src/contracts/app.ts';
 import { toWorldMap } from '../../src/geo/coords.ts';
@@ -260,7 +261,7 @@ describe('Track A — Compact v0.3 Vegetation Builder (S2)', () => {
     coniferGeo.dispose();
 
     const heights = createRampHeightSampler({ slopeX: 0.03, slopeZ: -0.02, baseY: 4.0 });
-    const bundle = createVegetationFromData(asset, heights, 'mobile');
+    const bundle = createVegetationFromData(asset as unknown as VegetationAssetV2, heights, 'mobile');
 
     expect(bundle.colliders.length).toBe(asset.stats.total);
     for (const col of bundle.colliders) {

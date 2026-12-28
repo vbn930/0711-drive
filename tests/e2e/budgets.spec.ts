@@ -1,4 +1,4 @@
-/** docs/v0.2-plan.md §5.3: measured at four spots, desktop and emulated mobile. */
+/** docs/v0.3-plan.md §3.4 & §6.2: B-SPOT (6 spots + 56-chunk tour) and B-PEAK (mobile fast-travel transition). */
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, type Page } from '@playwright/test';
@@ -8,15 +8,17 @@ const SPOTS = {
   spawn: null,
   nwz: { x: -296, z: -116, heading: -1.45 },
   underpass: { x: -454.4, z: -231.5, heading: 3.08 },
-  forestEdge: { x: -238, z: -470, heading: 0 },
+  allmandring_west: { x: -1088.5, z: 256.1, heading: 1.78 },
+  fraunhofer: { x: -667, z: 413, heading: -1.3 },
+  pfaffenwald: { x: -476, z: -809, heading: 3.14 },
 } as const;
 
 const LIMITS = {
-  desktop: { drawCalls: 200, triangles: 500_000, textureMiB: 150, playableMiB: 6, tourMiB: 7, playableS: 3 },
-  mobile: { drawCalls: 120, triangles: 250_000, textureMiB: 96, playableMiB: 5, tourMiB: 6.5, playableS: 5 },
+  desktop: { drawCalls: 200, triangles: 500_000, textureMiB: 150, playableMiB: 6.0, tourMiB: 15.0, playableS: 3.0 },
+  mobile: { drawCalls: 120, triangles: 250_000, textureMiB: 96, playableMiB: 5.0, tourMiB: 14.0, playableS: 5.0 },
 } as const;
 
-const manifest = JSON.parse(fs.readFileSync(path.resolve('experiments/campus/fixtures/pilot/manifest.json'), 'utf8')) as {
+const manifest = JSON.parse(fs.readFileSync(path.resolve('assets/world/campus/manifest.json'), 'utf8')) as {
   chunks: { id: string; worldPosition: [number, number, number] }[];
 };
 const MiB = 1024 * 1024;
@@ -62,7 +64,7 @@ async function measure(page: Page, profile: 'desktop' | 'mobile') {
   }
   expect.soft(playableS, 'time to playable (s)').toBeLessThanOrEqual(limit.playableS);
   expect.soft(playableMiB, 'transfer to playable (MiB)').toBeLessThanOrEqual(limit.playableMiB);
-  expect.soft(tourMiB, 'transfer after touring all chunks (MiB)').toBeLessThanOrEqual(limit.tourMiB);
+  expect.soft(tourMiB, 'transfer after touring all 56 chunks (MiB)').toBeLessThanOrEqual(limit.tourMiB);
 }
 
 /** 60 s of real keyboard driving round the loop. */
@@ -88,7 +90,7 @@ async function drive60s(page: Page) {
 }
 
 test.describe('desktop', () => {
-  test('budgets at four spots and over a full tour', async ({ page }) => {
+  test('B-SPOT: budgets at six spots and over a full 56-chunk tour', async ({ page }) => {
     await measure(page, 'desktop');
   });
 
@@ -105,8 +107,69 @@ test.describe('desktop', () => {
 test.describe('mobile emulation', () => {
   test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 
-  test('budgets at four spots and over a full tour', async ({ page }) => {
+  test('B-SPOT: budgets at six spots and over a full 56-chunk tour', async ({ page }) => {
     await measure(page, 'mobile');
+  });
+
+  test('B-PEAK: mobile fast-travel transition stays within 120 draws, 250k tris, and 96 MiB textures', async ({ page }) => {
+    await open(page);
+    let delayMs = 0;
+    await page.route('**/world/campus/chunks/**', async (route) => {
+      if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
+      await route.continue();
+    });
+
+    const pairs: Array<[string, string]> = [
+      ['fraunhofer', 'pfaffenwald'],
+      ['allmandring_west', 'guesthouse'],
+    ];
+    const results: Record<string, { peakDraws: number; peakTris: number; peakTexMiB: number; samples: number }> = {};
+
+    for (const [fromId, toId] of pairs) {
+      delayMs = 0;
+      expect(await hook(page, (g, id) => g.fastTravel(id), fromId)).toBe(true);
+      await settle(page);
+
+      delayMs = 1_200;
+      let peakDraws = 0;
+      let peakTris = 0;
+      let peakTexMiB = 0;
+      let samples = 0;
+      let done = false;
+
+      const travelPromise = hook(page, (g, id) => g.fastTravel(id), toId).finally(() => {
+        done = true;
+      });
+
+      while (!done) {
+        const snap = await hook(page, (g) => {
+          const st = g.getState();
+          return {
+            stats: g.getRenderStats(),
+            ground: g.sampleHeight(st.x, st.z),
+          };
+        });
+        expect(snap.ground, `${fromId}->${toId} ground under car`).not.toBeNull();
+        expect(snap.stats.chunksLoaded, `${fromId}->${toId} resident chunks`).toBeGreaterThan(0);
+        peakDraws = Math.max(peakDraws, snap.stats.drawCalls);
+        peakTris = Math.max(peakTris, snap.stats.triangles);
+        peakTexMiB = Math.max(peakTexMiB, snap.stats.worldTextureBytes / MiB);
+        samples++;
+        await page.waitForTimeout(100);
+      }
+      expect(await travelPromise).toBe(true);
+      await settle(page);
+
+      const key = `${fromId}_to_${toId}`;
+      results[key] = { peakDraws, peakTris, peakTexMiB: +peakTexMiB.toFixed(1), samples };
+      expect(peakDraws, `${key} peak draws`).toBeLessThanOrEqual(LIMITS.mobile.drawCalls);
+      expect(peakTris, `${key} peak triangles`).toBeLessThanOrEqual(LIMITS.mobile.triangles);
+      expect(peakTexMiB, `${key} peak texture MiB`).toBeLessThanOrEqual(LIMITS.mobile.textureMiB);
+    }
+
+    await page.unroute('**/world/campus/chunks/**');
+    console.log(`B-PEAK mobile ${JSON.stringify(results)}`);
+    fs.writeFileSync(path.join(OUT_DIR, 'budgets-mobile-peak.json'), JSON.stringify(results, null, 2));
   });
 
   // Report only: a desktop GPU says nothing about a phone's frame rate.

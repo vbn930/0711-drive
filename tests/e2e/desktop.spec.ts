@@ -168,13 +168,15 @@ test('E4 E switches and returns; C and mouse drag move the camera', async ({ pag
   expect(Math.abs((await hook(page, (g) => g.getCamera())).yaw)).toBeLessThan(0.05);
 });
 
-test('E5 fast travel reaches all eight points', async ({ page }, info) => {
+test('E5 fast travel reaches the eight core points via 1-8 shortcuts', async ({ page }, info) => {
   await open(page);
   const points: any[] = await hook(page, (g) => g.getFastTravelPoints());
-  expect(points.map((p) => p.id)).toEqual(
+  expect(points).toHaveLength(14);
+  const core = points.slice(0, 8);
+  expect(core.map((p) => p.id)).toEqual(
     ['sbahn', 'nwz', 'informatik', 'mensa', 'bibliothek', 'allmandring', 'guesthouse', 'underpass'],
   );
-  for (const [index, point] of points.entries()) {
+  for (const [index, point] of core.entries()) {
     // Underpass shares the Mensa district, whose banner is still cooling down.
     if (point.id === 'underpass') await open(page);
     await page.keyboard.press('KeyT');
@@ -198,39 +200,62 @@ test('E5 fast travel reaches all eight points', async ({ page }, info) => {
   }
 });
 
-test('E6 a campus tour loads and unloads chunks without leaking', async ({ page }) => {
+test('E6-v03 a full 56-chunk campus tour loads and unloads chunks without leaking', async ({ page }) => {
+  const manifest = JSON.parse(
+    (await import('node:fs')).readFileSync((await import('node:path')).resolve('assets/world/campus/manifest.json'), 'utf8'),
+  ) as { chunks: { id: string; worldPosition: [number, number, number] }[] };
+  expect(manifest.chunks).toHaveLength(56);
+
   await open(page);
   const start = await state(page);
   const cold = await settle(page);
   let most = cold.chunksLoaded;
-  // Chunks 350-450 m out stay resident, so what is loaded depends on where the car
-  // came from. Both measurements therefore return to spawn from the same far corner.
   let far = cold;
   const returnHome = async () => {
-    await teleport(page, 220, -980, 0);
+    await teleport(page, -1475, -1225, 0);
     far = await settle(page);
     await teleport(page, start.x, start.z, start.heading);
     return settle(page);
   };
   const before = await returnHome();
-  for (const id of ['mensa', 'allmandring', 'guesthouse', 'underpass', 'informatik', 'bibliothek', 'allmandring', 'sbahn']) {
-    expect(await hook(page, (g, i) => g.fastTravel(i), id), id).toBe(true);
-    await hold(page, 'KeyW', 1500);
-    const s = await settle(page);
-    most = Math.max(most, s.chunksLoaded);
-    expect(s.chunksFailed).toBe(0);
-  }
-  const after = await returnHome();
-  console.log(`E6 chunks: cold ${cold.chunksLoaded}, spawn ${before.chunksLoaded} -> ${after.chunksLoaded}, ` +
-    `far corner ${far.chunksLoaded}, max ${most} of 19; geometries cold ${cold.geometries}, ${before.geometries} -> ` +
-    `${after.geometries}; textures cold ${cold.textures}, ${before.textures} -> ${after.textures}`);
+
+  const runTour = async () => {
+    for (const chunk of manifest.chunks) {
+      await teleport(page, chunk.worldPosition[0] + 125, chunk.worldPosition[2] + 125, 0);
+      const s = await settle(page);
+      expect(s.chunkIds).toContain(chunk.id);
+      most = Math.max(most, s.chunksLoaded);
+    }
+    for (const id of ['allmandring_west', 'fraunhofer', 'hlrs', 'dlr_mpa', 'iswa', 'pfaffenwald']) {
+      expect(await hook(page, (g, i) => g.fastTravel(i), id), id).toBe(true);
+      await hold(page, 'KeyW', 600);
+      const s = await settle(page);
+      most = Math.max(most, s.chunksLoaded);
+      expect(s.chunksFailed).toBe(0);
+    }
+    return returnHome();
+  };
+
+  // Pass 1 visits every chunk + new destinations (also warms frustum-culled shared boot geometries/textures).
+  const afterFirst = await runTour();
+  // Pass 2 repeats the full 56-chunk tour and must leak neither geometries nor textures.
+  const after = await runTour();
+  console.log(
+    `E6-v03 chunks: cold ${cold.chunksLoaded}, spawn ${before.chunksLoaded} -> ${afterFirst.chunksLoaded} -> ${after.chunksLoaded}, ` +
+      `far corner ${far.chunksLoaded}, max ${most} of 56; geometries cold ${cold.geometries}, ${before.geometries} -> ${afterFirst.geometries} -> ` +
+      `${after.geometries}; textures cold ${cold.textures}, ${before.textures} -> ${afterFirst.textures} -> ${after.textures}`,
+  );
   expect(after.chunkIds).toEqual(before.chunkIds);
-  expect(most).toBeLessThan(19);
+  expect(most).toBeLessThan(56);
   expect(far.chunksLoaded).toBeLessThan(most);
   expect(far.geometries).toBeLessThan(after.geometries);
   expect(after.chunksFailed).toBe(0);
-  expect(Math.abs(after.geometries - before.geometries)).toBeLessThanOrEqual(before.geometries * 0.1);
-  expect(Math.abs(after.textures - before.textures)).toBeLessThanOrEqual(before.textures * 0.1);
+  // Bounded one-time upload of shared boot-time assets across all 56 chunks on pass 1:
+  expect(afterFirst.geometries - before.geometries).toBeLessThanOrEqual(12);
+  expect(afterFirst.textures - before.textures).toBeLessThanOrEqual(4);
+  // Steady-state full 56-chunk tour (pass 2 vs pass 1) must stay within 5% (typically 0 delta):
+  expect(Math.abs(after.geometries - afterFirst.geometries)).toBeLessThanOrEqual(afterFirst.geometries * 0.05);
+  expect(Math.abs(after.textures - afterFirst.textures)).toBeLessThanOrEqual(afterFirst.textures * 0.05);
 });
 
 test('E7 drives through the Pfaffenwaldring 45 underpass', async ({ page }, info) => {
@@ -333,4 +358,117 @@ test('E8 focus loss pauses and releases input; credits never resume a paused gam
   expect(await position()).toEqual(held);
   await page.click('#btn-resume');
   expect(await paused()).toBe(false);
+});
+
+test('E9 boundary driving stops cleanly at all four edges and shows the edge notice', async ({ page }, info) => {
+  await open(page);
+  const edges = [
+    { name: 'west', x: -1482, z: -400, heading: -Math.PI / 2 },
+    { name: 'north', x: -360, z: -1232, heading: Math.PI },
+    { name: 'east-se', x: 232, z: 390, heading: Math.PI / 2 },
+    { name: 'south', x: -1380, z: 732, heading: 0 },
+  ];
+  for (const edge of edges) {
+    await teleport(page, edge.x, edge.z, edge.heading);
+    await settle(page);
+    await page.keyboard.down('KeyW');
+    await page.waitForFunction(
+      () => {
+        const s = (window as any).__VAIHINGEN_TEST__.getState();
+        return s.colliding && s.lastBarrierId === 'perimeter';
+      },
+      undefined,
+      { timeout: 10_000 },
+    );
+    await page.keyboard.up('KeyW');
+    const s = await state(page);
+    expect(s.lastBarrierId, edge.name).toBe('perimeter');
+    expect(s.x, edge.name).toBeGreaterThanOrEqual(-1499);
+    expect(s.x, edge.name).toBeLessThanOrEqual(249);
+    expect(s.z, edge.name).toBeGreaterThanOrEqual(-1249);
+    expect(s.z, edge.name).toBeLessThanOrEqual(749);
+    if (edge.name === 'west') {
+      await expect(page.locator('.edge-notice.is-visible')).toHaveText('Campus boundary');
+      await shot(page, `${info.project.name}-e9-west-edge`);
+    }
+  }
+});
+
+test('E10 fast travel reaches all six new v0.3 destinations and announces their districts', async ({ page }, info) => {
+  await open(page);
+  const points: any[] = await hook(page, (g) => g.getFastTravelPoints());
+  const added = points.filter((p) =>
+    ['allmandring_west', 'fraunhofer', 'hlrs', 'dlr_mpa', 'iswa', 'pfaffenwald'].includes(p.id),
+  );
+  expect(added).toHaveLength(6);
+
+  for (const point of added) {
+    await page.keyboard.press('KeyT');
+    await expect(page.locator('.fast-travel-overlay')).toBeVisible();
+    const item = page.locator(`.fast-travel-item[data-id="${point.id}"]`);
+    await item.scrollIntoViewIfNeeded();
+    await item.click();
+    await expect(page.locator('.fast-travel-overlay')).toBeHidden();
+    const s = await state(page);
+    expect(speed(s), point.id).toBeLessThan(0.5);
+    expect(Math.hypot(s.x - point.seed.x, s.z - point.seed.z), point.id).toBeLessThanOrEqual(25);
+    await expect.poll(() => hook(page, (g) => g.getDistrict()), { message: point.id }).toBe(point.district);
+    const zone = CAMPUS_ZONES.find((z) => z.id === point.district)!;
+    await expect(page.locator('.district-banner.is-visible .district-banner-title'), point.id).toHaveText(zone.title);
+    await page.waitForTimeout(400);
+    await shot(page, `${info.project.name}-e10-${point.id}`);
+    const render = await stats(page);
+    expect(render.chunksFailed).toBe(0);
+    expect(render.chunkIds).toContain(await hook(page, (g) => g.sampleHeight(g.getState().x, g.getState().z).chunkId));
+    expect(await hook(page, (g) => g.isCarClear())).toBe(true);
+  }
+});
+
+test('E11 forest gravel track drives cleanly at gravel speeds with zero contact', async ({ page }, info) => {
+  await open(page);
+  const track: [number, number][] = await hook(page, (g) => {
+    const polyLen = (pts: [number, number][]) =>
+      pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+    const roads = g.getCampusRoads() as { name: string; surface?: string; points: [number, number][] }[];
+    return roads
+      .filter((r) => r.surface === 'gravel' && r.name === 'Pfaffenrainweg')
+      .sort((a, b) => polyLen(b.points) - polyLen(a.points))[0].points;
+  });
+  const h0 = Math.atan2(track[1][0] - track[0][0], track[1][1] - track[0][1]);
+  await teleport(page, track[0][0], track[0][1], h0);
+  await settle(page);
+
+  let last = await state(page);
+  let travelled = 0;
+  let sawGravel = false;
+  let peakSpeed = 0;
+  let peakGap = 0;
+  let contact: string | null = null;
+  let shotTaken = false;
+
+  await follow(page, track, {
+    speed: 14,
+    timeoutMs: 35_000,
+    done: () => travelled >= 165,
+    onState: async (s) => {
+      travelled += Math.hypot(s.x - last.x, s.z - last.z);
+      last = s;
+      const g = await hook(page, (app) => app.sampleHeight(app.getState().x, app.getState().z));
+      if (g?.kind === 'gravel') sawGravel = true;
+      if (g) peakGap = Math.max(peakGap, Math.abs(s.y - g.driveY));
+      peakSpeed = Math.max(peakSpeed, speed(s));
+      if (s.colliding) contact = s.lastBarrierId;
+      if (!shotTaken && travelled >= 80) {
+        shotTaken = true;
+        await shot(page, `${info.project.name}-e11-forest-track`);
+      }
+    },
+  });
+
+  console.log(`E11 gravel track: ${travelled.toFixed(1)} m, peakSpeed ${peakSpeed.toFixed(1)} km/h, peakGap ${peakGap.toFixed(3)} m`);
+  expect(contact).toBeNull();
+  expect(sawGravel).toBe(true);
+  expect(peakSpeed).toBeGreaterThan(20);
+  expect(peakSpeed).toBeLessThanOrEqual(50);
+  expect(peakGap).toBeLessThan(0.15);
 });

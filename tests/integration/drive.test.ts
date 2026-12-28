@@ -209,7 +209,7 @@ describe('I6: v0.3 expanded drives — Allmandring, Nobelstraße, Pfaffenwald fo
     for (let tick = 0; tick < 180 / FIXED_DT; tick++) {
       const { x: px, z: pz } = sim.currState;
       while (wp < points.length - 1 && Math.hypot(points[wp][0] - px, points[wp][1] - pz) < 6) wp++;
-      const target = { x: points[wp][0], z: points[wp][1] };
+      const target = { x: points[wp][0], z: points[wp][1], heading: 0 };
       peakDy = Math.max(peakDy, cleanTick(sim, pursue(sim.currState, target, targetSpeed), label));
       travelled += Math.hypot(sim.currState.x - px, sim.currState.z - pz);
       if (roads.surfaceAt?.(sim.currState.x, sim.currState.z) === 'gravel') gravelTicks++;
