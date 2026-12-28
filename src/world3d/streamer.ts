@@ -44,9 +44,18 @@ interface LoadedChunkRecord {
   gpuTextureBytes: number;
 }
 
+/** A failed chunk waits 1 s before update() retries it, doubling up to 30 s. */
+export const RETRY_BASE_MS = 1_000;
+export const RETRY_MAX_MS = 30_000;
+
+interface ChunkFailure {
+  message: string;
+  attempts: number;
+  retryAt: number;
+}
+
 interface InFlightLoad {
   token: number;
-  generation: number;
   orthoRel: string;
   cancelled: boolean;
 }
@@ -84,6 +93,8 @@ export interface ChunkStreamerOptions {
   ) => Promise<LoadedChunkPayload>;
   loadTextureFn?: typeof createChunkOrthoTexture;
   onChunksChanged?: () => void;
+  /** Clock for retry backoff, in ms. */
+  now?: () => number;
 }
 
 export class ChunkStreamer {
@@ -93,11 +104,13 @@ export class ChunkStreamer {
 
   private readonly loaded = new Map<string, LoadedChunkRecord>();
   private readonly inFlight = new Map<string, InFlightLoad>();
-  private readonly failed = new Map<string, string>();
+  private readonly failed = new Map<string, ChunkFailure>();
   private readonly idleWaiters: Array<() => void> = [];
   private readonly settleWaiters: Array<() => void> = [];
-  /** Targets of pending ensureLoaded calls; update() keeps their chunks resident. */
+  /** Targets of pending ensureLoaded calls; their chunks stay resident. */
   private readonly pins = new Set<{ x: number; z: number }>();
+  /** Last update() position (the car); its chunks stay resident while a target loads. */
+  private focus: { x: number; z: number } | null = null;
 
   private readonly layers: ChunkLayer[] = [];
   private readonly layerObjects = new Map<string, Map<string, THREE.Object3D>>();
@@ -116,9 +129,10 @@ export class ChunkStreamer {
   ) => Promise<LoadedChunkPayload>;
   private readonly loadTextureFn: typeof createChunkOrthoTexture;
   private readonly onChunksChanged?: () => void;
+  private readonly now: () => number;
 
   private profile: QualityProfile;
-  private generation = 0;
+  private disposed = false;
   private nextLoadToken = 0;
   private activeLoads = 0;
 
@@ -135,6 +149,7 @@ export class ChunkStreamer {
     this.loadChunkDataFn = options.loadChunkDataFn;
     this.loadTextureFn = options.loadTextureFn ?? createChunkOrthoTexture;
     this.onChunksChanged = options.onChunksChanged;
+    this.now = options.now ?? (() => performance.now());
 
     this.root.name = 'world-root';
     this.chunksRoot.name = 'world-chunks';
@@ -238,9 +253,11 @@ export class ChunkStreamer {
   /**
    * Resolves when every chunk within `highDetailRadiusM` of `(x, z)` is mounted
    * or the streamer was disposed. A missing destination rejects fast travel.
+   * Each call retries chunks that failed earlier. The chunks around the last
+   * update() position stay resident meanwhile.
    */
   ensureLoaded(x: number, z: number): Promise<void> {
-    this.update(x, z);
+    if (this.disposed) return Promise.resolve();
     const budget = budgetForProfile(this.profile);
     const requiredIds = this.manifest.chunks
       .filter(
@@ -253,33 +270,32 @@ export class ChunkStreamer {
           ) <= budget.highDetailRadiusM,
       )
       .map((meta) => meta.id);
+    for (const id of requiredIds) this.failed.delete(id);
 
-    const startGen = this.generation;
-    const isSatisfied = () =>
-      this.generation !== startGen ||
-      requiredIds.every((id) => this.loaded.has(id) || this.failed.has(id));
-
-    const verify = () => {
-      if (this.generation !== startGen) return;
-      const missing = requiredIds.find((id) => this.failed.has(id));
-      if (missing) throw new Error(`Could not load ${missing}: ${this.failed.get(missing)}`);
-    };
-    if (isSatisfied()) return Promise.resolve().then(verify);
-
-    // The frame loop keeps calling update() at the car while this waits (fast
-    // travel). Pin the target so those calls neither unload nor cancel it.
+    // Pin before reconciling: the frame loop keeps calling update() at the car
+    // while this waits, and neither position may lose its chunks.
     const pin = { x, z };
     this.pins.add(pin);
-    return new Promise<void>((resolve) => {
+    this.reconcile();
+
+    return new Promise<void>((resolve, reject) => {
+      const settled = (id: string) =>
+        this.loaded.has(id) || (this.failed.has(id) && !this.inFlight.has(id));
       const check = () => {
-        if (!isSatisfied()) return;
+        if (!this.disposed && !requiredIds.every(settled)) return;
         this.pins.delete(pin);
         const idx = this.settleWaiters.indexOf(check);
         if (idx >= 0) this.settleWaiters.splice(idx, 1);
-        resolve();
+        const missing = this.disposed ? undefined : requiredIds.find((id) => !this.loaded.has(id));
+        if (missing) {
+          reject(new Error(`Could not load ${missing}: ${this.failed.get(missing)?.message}`));
+        } else {
+          resolve();
+        }
       };
       this.settleWaiters.push(check);
-    }).then(verify);
+      check();
+    });
   }
 
   private notifyStateChanged(): void {
@@ -297,14 +313,19 @@ export class ChunkStreamer {
    * Stream chunks around focus point `(focusX, focusZ)` with hysteresis and LOD switching.
    */
   update(focusX: number, focusZ: number): void {
+    this.focus = { x: focusX, z: focusZ };
+    this.reconcile();
+  }
+
+  /** Bring residency in line with the car position and the pinned targets. */
+  private reconcile(): void {
+    if (this.disposed) return;
     const budget = budgetForProfile(this.profile);
-    const distanceTo = (meta: ChunkManifest): number => {
-      let best = distanceToChunkXZ(focusX, focusZ, meta.worldPosition, this.manifest.chunkSize);
-      for (const pin of this.pins) {
-        best = Math.min(best, distanceToChunkXZ(pin.x, pin.z, meta.worldPosition, this.manifest.chunkSize));
-      }
-      return best;
-    };
+    const points = this.focus ? [this.focus, ...this.pins] : [...this.pins];
+    const distanceTo = (meta: ChunkManifest): number =>
+      Math.min(
+        ...points.map((p) => distanceToChunkXZ(p.x, p.z, meta.worldPosition, this.manifest.chunkSize)),
+      );
 
     // 1. Unload far chunks
     for (const [id, rec] of Array.from(this.loaded.entries())) {
@@ -319,6 +340,11 @@ export class ChunkStreamer {
         entry.cancelled = true;
       }
     }
+    // A failure nothing needs any more is forgotten, like an unloaded chunk.
+    for (const id of Array.from(this.failed.keys())) {
+      const meta = this.manifest.chunks.find((c) => c.id === id);
+      if (meta && distanceTo(meta) > budget.unloadRadiusM) this.failed.delete(id);
+    }
 
     // 2. Sort candidate chunks nearest-first and load / update LOD
     const candidates = this.manifest.chunks
@@ -326,7 +352,8 @@ export class ChunkStreamer {
       .sort((a, b) => a.dist - b.dist);
 
     for (const { meta, dist } of candidates) {
-      if (dist > budget.loadRadiusM) continue;
+      // A failed chunk inside the unload radius is retried too, so it cannot stay failed.
+      if (dist > budget.loadRadiusM && !this.failed.has(meta.id)) continue;
 
       const desiredStride: 1 | 4 = dist <= budget.highDetailRadiusM ? 1 : 4;
       const desiredOrthoRel = this.selectOrthoFile(meta, budget);
@@ -339,21 +366,17 @@ export class ChunkStreamer {
         continue;
       }
 
-      if (this.failed.has(meta.id)) {
-        continue;
-      }
-
       const active = this.inFlight.get(meta.id);
       if (active) {
-        if (
-          active.generation === this.generation &&
-          active.orthoRel === desiredOrthoRel
-        ) {
+        if (active.orthoRel === desiredOrthoRel) {
           // Rapid out-and-back: keep matching in-flight fetch (M1)
           active.cancelled = false;
           continue;
         }
         active.cancelled = true;
+      } else {
+        const failure = this.failed.get(meta.id);
+        if (failure && this.now() < failure.retryAt) continue;
       }
 
       void this.loadChunk(meta, desiredStride, desiredOrthoRel);
@@ -417,10 +440,8 @@ export class ChunkStreamer {
     orthoRel: string,
   ): Promise<void> {
     const loadToken = ++this.nextLoadToken;
-    const startGen = this.generation;
     const entry: InFlightLoad = {
       token: loadToken,
-      generation: startGen,
       orthoRel,
       cancelled: false,
     };
@@ -451,7 +472,7 @@ export class ChunkStreamer {
       };
 
       const isSupersededOrCancelled = () =>
-        this.generation !== startGen ||
+        this.disposed ||
         entry.cancelled ||
         this.inFlight.get(meta.id)?.token !== loadToken;
 
@@ -471,7 +492,9 @@ export class ChunkStreamer {
                   ? roofTexRes.reason
                   : 'unknown error';
           const msg = reason instanceof Error ? reason.message : String(reason);
-          this.failed.set(meta.id, msg);
+          const attempts = (this.failed.get(meta.id)?.attempts ?? 0) + 1;
+          const delay = Math.min(RETRY_BASE_MS * 2 ** (attempts - 1), RETRY_MAX_MS);
+          this.failed.set(meta.id, { message: msg, attempts, retryAt: this.now() + delay });
         }
         return;
       }
@@ -604,6 +627,7 @@ export class ChunkStreamer {
 
       this.chunksRoot.add(group);
       this.loaded.set(meta.id, rec);
+      this.failed.delete(meta.id);
 
       for (const layer of this.layers) {
         this.mountLayerOnChunk(layer, rec);
@@ -667,8 +691,9 @@ export class ChunkStreamer {
   }
 
   disposeAll(): void {
-    this.generation++;
+    this.disposed = true;
     this.pins.clear();
+    this.failed.clear();
     for (const entry of this.inFlight.values()) {
       entry.cancelled = true;
     }

@@ -1,8 +1,12 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import type { ChunkContext, ChunkLayer } from '../../src/contracts/app.ts';
+import type { ChunkContext, ChunkLayer, QualityProfile } from '../../src/contracts/app.ts';
 import {
   ChunkStreamer,
+  RETRY_BASE_MS,
+  RETRY_MAX_MS,
+  budgetForProfile,
+  distanceToChunkXZ,
   loadChunksResilient,
   validateManifest,
   validateTexturesManifest,
@@ -327,14 +331,13 @@ describe('W4: ChunkStreamer hysteresis, ensureLoaded, layers, mobile profile, an
     facadeLib.dispose();
   });
 
-  it('M1: disposes resolved textures when a sibling sub-request fails (Promise.allSettled)', async () => {
+  it('M1: disposes resolved textures when a sibling sub-request fails, on every attempt', async () => {
     const chunk = manifest.chunks.find((c) => c.id === 'c_2030_21596')!;
     const miniManifest: PilotManifest = { ...manifest, chunks: [chunk] };
     const facadeLib = makeFakeFacadeLib();
 
-    const texTerrain = makeTrackedTexture();
-    const texRoof = makeTrackedTexture();
-    let texIdx = 0;
+    const textures: ReturnType<typeof makeTrackedTexture>[] = [];
+    let dataCalls = 0;
 
     const streamer = new ChunkStreamer({
       manifestUrl: '/world/pilot/manifest.json',
@@ -345,11 +348,12 @@ describe('W4: ChunkStreamer hysteresis, ensureLoaded, layers, mobile profile, an
       profile: 'mobile',
       maxAnisotropy: 2,
       loadChunkDataFn: async () => {
+        dataCalls++;
         throw new Error('HTTP 404 loading buildings.json');
       },
       loadTextureFn: async () => {
-        const picked = texIdx++ === 0 ? texTerrain : texRoof;
-        return { texture: picked.texture, gpuBytes: 50 };
+        textures.push(makeTrackedTexture());
+        return { texture: textures[textures.length - 1].texture, gpuBytes: 50 };
       },
     });
 
@@ -358,8 +362,9 @@ describe('W4: ChunkStreamer hysteresis, ensureLoaded, layers, mobile profile, an
     await expect(streamer.ensureLoaded(-375, -125)).rejects.toThrow(/HTTP 404/);
     expect(streamer.loadedCount).toBe(0);
     expect(streamer.failedCount).toBe(1);
-    expect(texTerrain.getDisposedCount()).toBe(1);
-    expect(texRoof.getDisposedCount()).toBe(1);
+    // The second rejection is a fresh attempt, not the first one replayed.
+    expect(dataCalls).toBe(2);
+    expect(textures.map((t) => t.getDisposedCount())).toEqual([1, 1, 1, 1]);
     facadeLib.dispose();
   });
 
@@ -439,5 +444,269 @@ describe('W4: ChunkStreamer hysteresis, ensureLoaded, layers, mobile profile, an
     expect(result.loaded.size).toBe(2);
     expect(result.failed.size).toBe(1);
     expect(result.failed.has(brokenId)).toBe(true);
+  });
+});
+
+/** A desktop or mobile streamer over the real manifest with a scripted loader. */
+function makeHarness(
+  options: {
+    profile?: QualityProfile;
+    chunks?: PilotManifest['chunks'];
+    load?: (id: string) => Promise<LoadedChunkPayload>;
+  } = {},
+) {
+  const facadeLib = makeFakeFacadeLib();
+  const calls = new Map<string, number>();
+  const unmounted: string[] = [];
+  const textures: ReturnType<typeof makeTrackedTexture>[] = [];
+  const clock = { ms: 0 };
+  const load = options.load ?? (async (id: string) => loadLocalPayload(id));
+  const streamer = new ChunkStreamer({
+    manifestUrl: '/world/pilot/manifest.json',
+    manifest: options.chunks ? { ...manifest, chunks: options.chunks } : manifest,
+    route,
+    texturesManifest,
+    facadeLib,
+    profile: options.profile ?? 'desktop',
+    maxAnisotropy: 2,
+    now: () => clock.ms,
+    loadChunkDataFn: async (_url, chunk) => {
+      calls.set(chunk.id, (calls.get(chunk.id) ?? 0) + 1);
+      return load(chunk.id);
+    },
+    loadTextureFn: async () => {
+      textures.push(makeTrackedTexture());
+      return { texture: textures[textures.length - 1].texture, gpuBytes: 64 };
+    },
+  });
+  streamer.addLayer({
+    id: 'probe',
+    mount: () => null,
+    setStride() {},
+    unmount: (id) => void unmounted.push(id),
+    dispose() {},
+  });
+  /** One frame at (x, z), then everything it started has finished. */
+  const frame = async (x: number, z: number) => {
+    streamer.update(x, z);
+    await streamer.waitForIdle();
+  };
+  const dispose = () => {
+    streamer.disposeAll();
+    facadeLib.dispose();
+  };
+  return { streamer, calls, unmounted, textures, clock, frame, dispose };
+}
+
+const NWZ = { x: -375, z: -125 };
+const nwzOnly = manifest.chunks.filter((c) => c.id === 'c_2030_21596');
+
+/** Fails the first request for each chunk, then serves it. */
+function failOnce() {
+  const failed = new Set<string>();
+  return async (id: string) => {
+    if (failed.has(id)) return loadLocalPayload(id);
+    failed.add(id);
+    throw new Error('HTTP 503');
+  };
+}
+
+describe('F1: a failed chunk request is recoverable', () => {
+  it('ensureLoaded rejects, then a second call reloads the failed chunk', async () => {
+    const h = makeHarness({ chunks: nwzOnly, load: failOnce() });
+
+    await expect(h.streamer.ensureLoaded(NWZ.x, NWZ.z)).rejects.toThrow(/c_2030_21596: HTTP 503/);
+    expect(h.streamer.failedCount).toBe(1);
+    expect(h.streamer.loadedCount).toBe(0);
+
+    // The clock has not moved: an explicit request does not wait for the backoff.
+    await h.streamer.ensureLoaded(NWZ.x, NWZ.z);
+    expect(h.streamer.getLoadedChunkIds()).toEqual(['c_2030_21596']);
+    expect(h.streamer.failedCount).toBe(0);
+    expect(h.calls.get('c_2030_21596')).toBe(2);
+    h.dispose();
+  });
+
+  it('update() retries after the backoff, not every frame', async () => {
+    const h = makeHarness({ chunks: nwzOnly, load: failOnce() });
+
+    await h.frame(NWZ.x, NWZ.z);
+    expect(h.streamer.failedCount).toBe(1);
+
+    for (h.clock.ms = 16; h.clock.ms < RETRY_BASE_MS; h.clock.ms += 16) await h.frame(NWZ.x, NWZ.z);
+    expect(h.calls.get('c_2030_21596')).toBe(1);
+
+    h.clock.ms = RETRY_BASE_MS;
+    await h.frame(NWZ.x, NWZ.z);
+    expect(h.calls.get('c_2030_21596')).toBe(2);
+    expect(h.streamer.getLoadedChunkIds()).toEqual(['c_2030_21596']);
+    expect(h.streamer.failedCount).toBe(0);
+    h.dispose();
+  });
+
+  it('doubles the delay up to the cap while the failure lasts', async () => {
+    const h = makeHarness({
+      chunks: nwzOnly,
+      load: async () => {
+        throw new Error('offline');
+      },
+    });
+    await h.frame(NWZ.x, NWZ.z);
+
+    const waits = [1, 2, 4, 8, 16, 30, 30].map((factor) => factor * RETRY_BASE_MS);
+    expect(Math.max(...waits)).toBe(RETRY_MAX_MS);
+    let calls = 1;
+    for (const wait of waits) {
+      h.clock.ms += wait - 1;
+      await h.frame(NWZ.x, NWZ.z);
+      expect(h.calls.get('c_2030_21596')).toBe(calls);
+      h.clock.ms += 1;
+      await h.frame(NWZ.x, NWZ.z);
+      expect(h.calls.get('c_2030_21596')).toBe(++calls);
+    }
+    h.dispose();
+  });
+
+  it('also retries a failed chunk between the load and unload radius', async () => {
+    const h = makeHarness({ chunks: nwzOnly, load: failOnce() });
+    await h.frame(NWZ.x, NWZ.z);
+    // 400 m east of the chunk: past the 350 m load radius, inside the 450 m unload radius.
+    h.clock.ms = RETRY_BASE_MS;
+    await h.frame(150, NWZ.z);
+    expect(h.streamer.failedCount).toBe(0);
+    expect(h.streamer.loadedCount).toBe(1);
+    h.dispose();
+  });
+
+  it('forgets a failure once the chunk is beyond the unload radius', async () => {
+    const h = makeHarness({ chunks: nwzOnly, load: failOnce() });
+    await h.frame(NWZ.x, NWZ.z);
+    await h.frame(5000, 5000);
+    expect(h.streamer.failedCount).toBe(0);
+    await h.frame(NWZ.x, NWZ.z);
+    expect(h.streamer.loadedCount).toBe(1);
+    h.dispose();
+  });
+
+  it('ignores the late failure of a cancelled request', async () => {
+    const pending = createDeferred<LoadedChunkPayload>();
+    const h = makeHarness({ chunks: nwzOnly, load: () => pending.promise });
+    h.streamer.update(NWZ.x, NWZ.z);
+    h.streamer.update(5000, 5000);
+    pending.reject(new Error('late'));
+    await h.streamer.waitForIdle();
+    expect(h.streamer.failedCount).toBe(0);
+    expect(h.streamer.loadedCount).toBe(0);
+    expect(h.textures.every((t) => t.getDisposedCount() === 1)).toBe(true);
+    h.dispose();
+  });
+
+  it('starts nothing and mounts nothing after disposeAll()', async () => {
+    const pending = createDeferred<LoadedChunkPayload>();
+    const h = makeHarness({ chunks: nwzOnly, load: () => pending.promise });
+    const travel = h.streamer.ensureLoaded(NWZ.x, NWZ.z);
+    h.streamer.disposeAll();
+    await travel;
+
+    h.streamer.update(NWZ.x, NWZ.z);
+    await h.streamer.ensureLoaded(NWZ.x, NWZ.z);
+    pending.resolve(loadLocalPayload('c_2030_21596'));
+    await h.streamer.waitForIdle();
+
+    expect(h.calls.get('c_2030_21596')).toBe(1);
+    expect(h.streamer.loadedCount).toBe(0);
+    expect(h.textures.every((t) => t.getDisposedCount() === 1)).toBe(true);
+  });
+});
+
+describe('F2: fast travel keeps the ground under the car until arrival', () => {
+  // Guesthouse to Allmandring is over 600 m, well beyond both unload radii.
+  const origin = { x: 9, z: -260 };
+  const target = { x: -600, z: -74 };
+
+  /** A harness that has settled at the origin, with a switch for later loads. */
+  async function atOrigin(profile: QualityProfile) {
+    const network = { mode: 'ok' as 'ok' | 'hold' | 'down' };
+    const held = createDeferred<void>();
+    const h = makeHarness({
+      profile,
+      load: async (id) => {
+        if (network.mode === 'down') throw new Error('offline');
+        if (network.mode === 'hold') await held.promise;
+        return loadLocalPayload(id);
+      },
+    });
+    await h.frame(origin.x, origin.z);
+    const originIds = h.streamer.getLoadedChunkIds();
+    expect(originIds.length).toBeGreaterThan(0);
+    const expectOriginIntact = () => {
+      expect(h.streamer.getLoadedChunkIds()).toEqual(expect.arrayContaining(originIds));
+      expect(h.unmounted.filter((id) => originIds.includes(id))).toEqual([]);
+      for (const id of originIds) expect(h.calls.get(id)).toBe(1);
+    };
+    // Hysteresis may keep extra chunks, but never one beyond the unload radius.
+    const beyondUnload = (ids: string[], place: { x: number; z: number }) =>
+      ids.filter((id) => {
+        const meta = manifest.chunks.find((c) => c.id === id)!;
+        const distance = distanceToChunkXZ(place.x, place.z, meta.worldPosition, manifest.chunkSize);
+        return distance > budgetForProfile(profile).unloadRadiusM;
+      });
+    return { ...h, network, release: held.resolve, originIds, expectOriginIntact, beyondUnload };
+  }
+
+  describe.each(['desktop', 'mobile'] as const)('%s', (profile) => {
+    it('while the travel is pending and after it is cancelled', async () => {
+      const h = await atOrigin(profile);
+      h.network.mode = 'hold';
+      const travel = h.streamer.ensureLoaded(target.x, target.z);
+      h.expectOriginIntact();
+      for (let i = 0; i < 3; i++) h.streamer.update(origin.x, origin.z);
+      h.expectOriginIntact();
+
+      // Cancelled: the menu drops the result and the car never moves.
+      h.release();
+      await travel;
+      await h.frame(origin.x, origin.z);
+      h.expectOriginIntact();
+      expect(h.beyondUnload(h.streamer.getLoadedChunkIds(), origin)).toEqual([]);
+      h.dispose();
+    });
+
+    it('when the travel fails', async () => {
+      const h = await atOrigin(profile);
+      h.network.mode = 'down';
+      const travel = h.streamer.ensureLoaded(target.x, target.z);
+      h.expectOriginIntact();
+      await expect(travel).rejects.toThrow(/offline/);
+      await h.frame(origin.x, origin.z);
+      h.expectOriginIntact();
+      expect(h.streamer.getLoadedChunkIds()).toEqual(h.originIds);
+      h.dispose();
+    });
+
+    it('and releases it after a successful arrival, without growing', async () => {
+      const h = await atOrigin(profile);
+      const residents: string[][] = [];
+      for (let trip = 0; trip < 3; trip++) {
+        for (const place of [target, origin]) {
+          await h.streamer.ensureLoaded(place.x, place.z);
+          await h.frame(place.x, place.z);
+          residents.push(h.streamer.getLoadedChunkIds());
+        }
+      }
+      const released = h.beyondUnload(h.originIds, target);
+      expect(released.length).toBeGreaterThan(0);
+      expect(residents[0].filter((id) => released.includes(id))).toEqual([]);
+      residents.forEach((ids, i) => {
+        expect(h.beyondUnload(ids, i % 2 === 0 ? target : origin)).toEqual([]);
+      });
+      // Further trips repeat the same two sets instead of accumulating.
+      expect(residents.slice(4)).toEqual(residents.slice(2, 4));
+      // Only the textures of resident chunks are still alive.
+      const alive = h.textures.filter((t) => t.getDisposedCount() === 0).length;
+      expect(alive).toBeLessThanOrEqual(2 * h.streamer.loadedCount);
+      h.dispose();
+      expect(h.textures.every((t) => t.getDisposedCount() === 1)).toBe(true);
+    });
   });
 });
