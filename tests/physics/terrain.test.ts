@@ -120,7 +120,8 @@ describe('off-road freedom (no curb, branch closure or gate walls)', () => {
     let sawRoad = false;
     let sawGrass = false;
     // Turn across the road and keep going. v0.1 would stop at the curb.
-    for (let i = 0; i < 600; i++) {
+    // 660 ticks (11 s) covers the same off-road distance at v0.3's 47.5 km/h terrain cruise speed.
+    for (let i = 0; i < 660; i++) {
       sim.stepFixed({ ...THROTTLE, steerLeft: i < 45 });
       expect(sim.currState.colliding).toBe(false);
       if (roads.isOnRoad(sim.currState.x, sim.currState.z)) sawRoad = true;
@@ -129,6 +130,8 @@ describe('off-road freedom (no curb, branch closure or gate walls)', () => {
     expect(sawRoad && sawGrass).toBe(true);
     expect(Math.hypot(sim.currState.x - spawn.x, sim.currState.z - spawn.z)).toBeGreaterThan(60);
     expect(sim.currState.roadName).toBe('Campus Vaihingen');
+    expect(sim.currState.speedKmh).toBeGreaterThanOrEqual(45);
+    expect(sim.currState.speedKmh).toBeLessThanOrEqual(48.5);
   });
 
   it('crosses every v0.1 gate and branch closure from both sides without a jump', () => {

@@ -1,9 +1,9 @@
 import campusMapRaw from '../../src/data/campus-map.json';
-import { BODY_DISC_RADIUS, type Pose2D } from '../../src/contracts/drive.ts';
+import { BODY_DISC_RADIUS, type Pose2D, type RoadInfo } from '../../src/contracts/drive.ts';
 import type { HeightSampler, SegmentCollider, StaticCollider } from '../../src/contracts/world.ts';
 import { Fleet } from '../../src/fleet/fleet.ts';
 import { toWorldMap } from '../../src/geo/coords.ts';
-import { createCollisionWorld, createRoadInfo, discOffsets, withRoadSurface } from '../../src/physics/index.ts';
+import { createCollisionWorld, createRoadInfo, discOffsets, withRoadSurface, type NetworkRoadInfo } from '../../src/physics/index.ts';
 import type { ControlState, KeyboardInputManager } from '../../src/sim/input.ts';
 import { GameSimulation } from '../../src/sim/simulation.ts';
 import type { CampusMapData } from '../../src/types/map.ts';
@@ -26,8 +26,11 @@ export const keys: Pick<KeyboardInputManager, 'clearAndRequireFreshPress'> = {
   clearAndRequireFreshPress() {},
 };
 
-export function setup(heights: HeightSampler = createFlatHeightSampler(), start: Pose2D = { x: 0, z: 0, heading: 0 }) {
-  const roads = createRoadInfo(worldMap);
+export function setup<R extends RoadInfo = NetworkRoadInfo>(
+  heights: HeightSampler = createFlatHeightSampler(),
+  start: Pose2D = { x: 0, z: 0, heading: 0 },
+  roads: R = createRoadInfo(worldMap) as unknown as R,
+) {
   const world = createCollisionWorld(withRoadSurface(heights, roads));
   const sim = new GameSimulation(start, { world, roads });
   return { roads, world, sim };

@@ -1,5 +1,6 @@
 import type { ControlState } from './input.ts';
 import { SLOPE, type DriveEnvironment, type VehicleGroundState } from '../contracts/drive.ts';
+import type { SurfaceKind } from '../contracts/world.ts';
 import { DEFAULT_HALF_LENGTH, resolveBody } from '../physics/body.ts';
 import { followGround } from '../physics/ground.ts';
 
@@ -24,6 +25,18 @@ export const VEHICLE_CONFIG = {
   minRearGrip: 0.16,
   reverseHoldDelay: 0.22,
   substeps: 4,
+} as const;
+
+/** Mild arcade gravel/off-road multipliers (v0.3 D5): settles ~46-48 km/h, slightly looser, never stalls. */
+export const OFFROAD_SURFACE = {
+  coastDecelScale: 1.35,
+  aeroDragScale: 1.8,
+  /** Steady-state full-throttle cruise speed on gravel/off-road (~47.5 km/h vs 55 km/h on asphalt). */
+  targetForwardSpeed: 47.5 / 3.6,
+  /** Gentle drag rate when above targetForwardSpeed (e.g. entering gravel from asphalt at 55 km/h). */
+  overspeedDragRate: 0.75,
+  lateralDampingScale: 0.72,
+  cornerSlipExcitation: 0.34,
 } as const;
 
 export type GearState = 'D' | 'N' | 'R';
@@ -126,6 +139,14 @@ export function stepVehicle(
   const cfg = VEHICLE_CONFIG;
   const subDt = dt / cfg.substeps;
   const start = { x: state.x, z: state.z, heading: state.heading };
+  const surfaceKind: SurfaceKind = env
+    ? env.roads.surfaceAt
+      ? env.roads.surfaceAt(state.x, state.z)
+      : env.roads.isOnRoad(state.x, state.z)
+        ? 'road'
+        : 'terrain'
+    : 'road';
+  const isOffRoad = surfaceKind === 'gravel' || surfaceKind === 'terrain';
 
   // Gravity along the heading for this tick. A pedal must be able to overcome the
   // drift it left last tick, otherwise the car can never pull away on a hill.
@@ -181,11 +202,25 @@ export function stepVehicle(
       state.braking = true;
       targetPitch = 0.03;
     } else {
-      // Smooth power curve tapering cleanly at maxForwardSpeed
+      // Smooth power curve tapering cleanly at maxForwardSpeed (or off-road target speed)
       const speedRatio = Math.max(0, state.vLong / cfg.maxForwardSpeed);
       const accelFactor = Math.max(0.18, 1 - 0.62 * speedRatio * speedRatio);
-      state.vLong += (dynamics?.forwardAccel ?? cfg.forwardAccel) * accelFactor * dt;
-      if (state.vLong > cfg.maxForwardSpeed) state.vLong = cfg.maxForwardSpeed;
+      const driveAccel = (dynamics?.forwardAccel ?? cfg.forwardAccel) * accelFactor;
+      if (isOffRoad) {
+        if (state.vLong <= OFFROAD_SURFACE.targetForwardSpeed) {
+          const offRatio = state.vLong / OFFROAD_SURFACE.targetForwardSpeed;
+          const offTaper = Math.max(0, 1 - offRatio * offRatio * offRatio * offRatio);
+          state.vLong += driveAccel * offTaper * dt;
+          if (state.vLong > OFFROAD_SURFACE.targetForwardSpeed) {
+            state.vLong = OFFROAD_SURFACE.targetForwardSpeed;
+          }
+        } else {
+          state.vLong -= (state.vLong - OFFROAD_SURFACE.targetForwardSpeed) * OFFROAD_SURFACE.overspeedDragRate * dt;
+        }
+      } else {
+        state.vLong += driveAccel * dt;
+        if (state.vLong > cfg.maxForwardSpeed) state.vLong = cfg.maxForwardSpeed;
+      }
       targetPitch = -0.028 * accelFactor;
     }
   } else if (input.brake && !input.throttle) {
@@ -218,7 +253,9 @@ export function stepVehicle(
     state.braking = true;
   } else {
     // Natural rolling resistance + aero drag
-    const decel = cfg.coastDecel + cfg.aeroDrag * state.vLong * state.vLong;
+    const coastDecel = isOffRoad ? cfg.coastDecel * OFFROAD_SURFACE.coastDecelScale : cfg.coastDecel;
+    const aeroDrag = isOffRoad ? cfg.aeroDrag * OFFROAD_SURFACE.aeroDragScale : cfg.aeroDrag;
+    const decel = coastDecel + aeroDrag * state.vLong * state.vLong;
     if (Math.abs(state.vLong) <= decel * dt) {
       state.vLong = 0;
     } else {
@@ -248,6 +285,11 @@ export function stepVehicle(
   let lastBarrierId: string | null = null;
   let lastYawRate = 0;
 
+  const normalLatDamp = isOffRoad
+    ? cfg.normalLateralDamping * OFFROAD_SURFACE.lateralDampingScale
+    : cfg.normalLateralDamping;
+  const baseDriftExcitation = isOffRoad ? OFFROAD_SURFACE.cornerSlipExcitation : 0;
+
   for (let s = 0; s < cfg.substeps; s++) {
     const baseYawRate = (state.vLong / cfg.wheelbase) * Math.tan(state.steerAngle);
     const slipBoost = 1 + (1 - state.rearGrip) * 0.85;
@@ -256,13 +298,13 @@ export function stepVehicle(
 
     // Lateral velocity induced by turning when rear grip is reduced (controlled handbrake drift)
     // Right vector is (-cos h, sin h); turning left (yawRate > 0) swings rear right -> body slides right (+vLat)
-    const driftExcitation = (1 - state.rearGrip) * 0.92;
+    const driftExcitation = (1 - state.rearGrip) * 0.92 + baseDriftExcitation * state.rearGrip;
     state.vLat += yawRate * state.vLong * driftExcitation * subDt;
 
     // Lateral grip damping (strong during normal driving, lower during handbrake drift)
     const latDamp =
       cfg.handbrakeLateralDamping +
-      (cfg.normalLateralDamping - cfg.handbrakeLateralDamping) * state.rearGrip;
+      (normalLatDamp - cfg.handbrakeLateralDamping) * state.rearGrip;
     state.vLat *= Math.exp(-latDamp * subDt);
     if (Math.abs(state.vLat) < 1e-4) state.vLat = 0;
 

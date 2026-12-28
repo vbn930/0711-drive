@@ -1,14 +1,29 @@
 import * as THREE from 'three';
-import { ROAD_SURFACE_LIFT, type HeightSampler } from '../contracts/world.ts';
-import type { ChunkContext, ChunkLayer, CreateRoadLayer, RoadPolyline } from '../contracts/app.ts';
+import {
+  GRAVEL_SURFACE_LIFT,
+  ROAD_SURFACE_LIFT,
+  type HeightSampler,
+} from '../contracts/world.ts';
+import type {
+  CampusRoadsAsset,
+  ChunkContext,
+  ChunkLayer,
+  CreateRoadLayer,
+  RoadEdgeBarrier,
+  RoadPolyline,
+} from '../contracts/app.ts';
+
+export const SUPPORTED_ROADS_SCHEMA = 'campus-roads/0.1';
 
 const MAX_ALONG_STEP_M = 1.25;
+const GRAVEL_ALONG_STEP_M = 2.5;
 const MAX_ACROSS_STEP_M = 1.25;
 const CURB_SHOULDER_WIDTH_M = 0.65;
 const CURB_OUTER_LIFT_M = 0.045;
 const CURB_INNER_LIFT_M = ROAD_SURFACE_LIFT - 0.004; // 0.056 m
 const MARKING_LIFT_M = ROAD_SURFACE_LIFT + 0.014; // 0.074 m
 const MARKING_HALF_WIDTH_M = 0.11;
+const MIN_DASH_HALF_WIDTH_M = 2.6;
 const DASH_LEN_M = 3.2;
 const GAP_LEN_M = 4.2;
 
@@ -29,6 +44,136 @@ interface MeshAccumulator {
 
 function createAccumulator(): MeshAccumulator {
   return { positions: [], normals: [], uvs: [], indices: [] };
+}
+
+function isFinitePair(v: unknown): v is [number, number] {
+  return Array.isArray(v) && v.length >= 2 && Number.isFinite(v[0]) && Number.isFinite(v[1]);
+}
+
+function isCampusRoadsAsset(input: readonly RoadPolyline[] | CampusRoadsAsset): input is CampusRoadsAsset {
+  return !Array.isArray(input);
+}
+
+/**
+ * Validates and normalizes a `campus-roads/0.1` JSON payload.
+ */
+export function parseCampusRoadsAsset(raw: unknown): CampusRoadsAsset {
+  if (!raw || typeof raw !== 'object') {
+    throw new Error('Invalid campus roads asset: expected JSON object');
+  }
+  const obj = raw as Record<string, unknown>;
+  if (obj.schema !== SUPPORTED_ROADS_SCHEMA) {
+    throw new Error(
+      `Unsupported campus roads schema "${String(obj.schema)}"; expected "${SUPPORTED_ROADS_SCHEMA}"`,
+    );
+  }
+  if (!Array.isArray(obj.roads)) {
+    throw new Error('Invalid campus roads asset: "roads" must be an array');
+  }
+
+  const roads: RoadPolyline[] = [];
+  for (let i = 0; i < obj.roads.length; i++) {
+    const item = obj.roads[i] as Record<string, unknown> | null;
+    if (!item || typeof item !== 'object' || !Array.isArray(item.points)) {
+      throw new Error(`Invalid campus roads entry at index ${i}: missing points array`);
+    }
+    if (typeof item.halfWidth !== 'number' || !Number.isFinite(item.halfWidth) || item.halfWidth <= 0) {
+      throw new Error(`Invalid campus roads entry at index ${i}: halfWidth must be a positive number`);
+    }
+    if (item.surface !== undefined && item.surface !== 'road' && item.surface !== 'gravel') {
+      throw new Error(`Invalid campus roads entry at index ${i}: unsupported surface "${String(item.surface)}"`);
+    }
+    const points: [number, number][] = [];
+    for (let j = 0; j < item.points.length; j++) {
+      const pt = item.points[j];
+      if (!isFinitePair(pt)) {
+        throw new Error(`Invalid road point at roads[${i}].points[${j}]`);
+      }
+      points.push([pt[0], pt[1]]);
+    }
+    roads.push({
+      points,
+      halfWidth: item.halfWidth,
+      closed: Boolean(item.closed),
+      name: typeof item.name === 'string' ? item.name : '',
+      surface: item.surface,
+    });
+  }
+
+  const parkingAreas: number[][] = [];
+  if (obj.parkingAreas !== undefined) {
+    if (!Array.isArray(obj.parkingAreas)) {
+      throw new Error('Invalid campus roads asset: "parkingAreas" must be an array');
+    }
+    for (let i = 0; i < obj.parkingAreas.length; i++) {
+      const ring = obj.parkingAreas[i];
+      if (!Array.isArray(ring) || ring.length < 6 || ring.length % 2 !== 0) {
+        throw new Error(`Invalid parking polygon at parkingAreas[${i}]`);
+      }
+      const nums: number[] = [];
+      for (let j = 0; j < ring.length; j++) {
+        if (typeof ring[j] !== 'number' || !Number.isFinite(ring[j])) {
+          throw new Error(`Invalid coordinate at parkingAreas[${i}][${j}]`);
+        }
+        nums.push(ring[j]);
+      }
+      parkingAreas.push(nums);
+    }
+  }
+
+  const edgeBarriers: RoadEdgeBarrier[] = [];
+  if (obj.edgeBarriers !== undefined) {
+    if (!Array.isArray(obj.edgeBarriers)) {
+      throw new Error('Invalid campus roads asset: "edgeBarriers" must be an array');
+    }
+    for (let i = 0; i < obj.edgeBarriers.length; i++) {
+      const b = obj.edgeBarriers[i] as Record<string, unknown> | null;
+      if (
+        !b ||
+        typeof b !== 'object' ||
+        typeof b.x !== 'number' ||
+        typeof b.z !== 'number' ||
+        typeof b.nx !== 'number' ||
+        typeof b.nz !== 'number' ||
+        typeof b.width !== 'number' ||
+        !Number.isFinite(b.x) ||
+        !Number.isFinite(b.z) ||
+        !Number.isFinite(b.nx) ||
+        !Number.isFinite(b.nz) ||
+        !Number.isFinite(b.width) ||
+        b.width <= 0
+      ) {
+        throw new Error(`Invalid edge barrier at edgeBarriers[${i}]`);
+      }
+      edgeBarriers.push({ x: b.x, z: b.z, nx: b.nx, nz: b.nz, width: b.width });
+    }
+  }
+
+  return {
+    schema: SUPPORTED_ROADS_SCHEMA,
+    attribution: typeof obj.attribution === 'string' ? obj.attribution : '© OpenStreetMap contributors',
+    license: 'ODbL 1.0',
+    sourceSha256: typeof obj.sourceSha256 === 'string' ? obj.sourceSha256 : '',
+    roads,
+    parkingAreas,
+    edgeBarriers,
+  };
+}
+
+/**
+ * Fetches and validates `${assetBase}derived/roads.json` (`campus-roads/0.1`).
+ */
+export async function loadCampusRoads(
+  assetBase: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<CampusRoadsAsset> {
+  const base = assetBase.endsWith('/') ? assetBase : `${assetBase}/`;
+  const url = `${base}derived/roads.json`;
+  const resp = await fetchImpl(url);
+  if (!resp.ok) {
+    throw new Error(`Failed to fetch roads asset (${resp.status}): ${url}`);
+  }
+  return parseCampusRoadsAsset(await resp.json());
 }
 
 function sampleHeightOrFallback(heights: HeightSampler, x: number, z: number): number | null {
@@ -168,19 +313,24 @@ function buildGeometryFromAccumulator(acc: MeshAccumulator): THREE.BufferGeometr
 }
 
 interface PreparedRoad {
+  surface: 'road' | 'gravel';
   stations: Station[];
   halfWidth: number;
   closed: boolean;
-  asphaltCols: number;
-  /** Pre-sampled [row][col] positions & normals for asphalt (cols+1 vertices per station). */
-  asphaltVerts: ([number, number, number] | null)[][];
-  asphaltNorms: [number, number, number][][];
-  /** Pre-sampled left & right shoulder outer vertices per station. */
-  leftOuter: ([number, number, number] | null)[];
-  leftInner: ([number, number, number] | null)[];
-  rightInner: ([number, number, number] | null)[];
-  rightOuter: ([number, number, number] | null)[];
-  /** Pre-sampled dashed centerline quads. */
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  ribbonCols: number;
+  /** Pre-sampled [row][col] positions & normals (cols+1 vertices per station). */
+  ribbonVerts: ([number, number, number] | null)[][];
+  ribbonNorms: [number, number, number][][];
+  /** Pre-sampled left & right shoulder outer vertices per station (paved roads only). */
+  leftOuter: ([number, number, number] | null)[] | null;
+  leftInner: ([number, number, number] | null)[] | null;
+  rightInner: ([number, number, number] | null)[] | null;
+  rightOuter: ([number, number, number] | null)[] | null;
+  /** Pre-sampled dashed centerline quads (paved wide roads only). */
   dashes: Array<{
     midX: number;
     midZ: number;
@@ -196,131 +346,160 @@ interface PreparedRoad {
 }
 
 function prepareRoad(road: RoadPolyline, heights: HeightSampler): PreparedRoad | null {
-  const stations = resamplePolyline(road, MAX_ALONG_STEP_M);
+  const surface: 'road' | 'gravel' = road.surface === 'gravel' ? 'gravel' : 'road';
+  const isGravel = surface === 'gravel';
+  const maxStep = isGravel ? GRAVEL_ALONG_STEP_M : MAX_ALONG_STEP_M;
+  const stations = resamplePolyline(road, maxStep);
   if (stations.length < 2) return null;
 
   const fullWidth = road.halfWidth * 2;
-  const asphaltCols = Math.max(2, Math.ceil(fullWidth / MAX_ACROSS_STEP_M));
+  const ribbonCols = isGravel ? 1 : Math.max(2, Math.ceil(fullWidth / MAX_ACROSS_STEP_M));
+  const surfaceLift = isGravel ? GRAVEL_SURFACE_LIFT : ROAD_SURFACE_LIFT;
   const n = stations.length;
 
-  const asphaltVerts: ([number, number, number] | null)[][] = new Array(n);
-  const asphaltNorms: [number, number, number][][] = new Array(n);
-  const leftOuter: ([number, number, number] | null)[] = new Array(n);
-  const leftInner: ([number, number, number] | null)[] = new Array(n);
-  const rightInner: ([number, number, number] | null)[] = new Array(n);
-  const rightOuter: ([number, number, number] | null)[] = new Array(n);
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const st = stations[i];
+    if (st.x < minX) minX = st.x;
+    if (st.x > maxX) maxX = st.x;
+    if (st.z < minZ) minZ = st.z;
+    if (st.z > maxZ) maxZ = st.z;
+  }
+  const boundPad = road.halfWidth + (isGravel ? 0 : CURB_SHOULDER_WIDTH_M);
+  minX -= boundPad;
+  maxX += boundPad;
+  minZ -= boundPad;
+  maxZ += boundPad;
+
+  const ribbonVerts: ([number, number, number] | null)[][] = new Array(n);
+  const ribbonNorms: [number, number, number][][] = new Array(n);
+  const leftOuter: ([number, number, number] | null)[] | null = isGravel ? null : new Array(n);
+  const leftInner: ([number, number, number] | null)[] | null = isGravel ? null : new Array(n);
+  const rightInner: ([number, number, number] | null)[] | null = isGravel ? null : new Array(n);
+  const rightOuter: ([number, number, number] | null)[] | null = isGravel ? null : new Array(n);
 
   for (let i = 0; i < n; i++) {
     const st = stations[i];
-    const rowV: ([number, number, number] | null)[] = new Array(asphaltCols + 1);
-    const rowN: [number, number, number][] = new Array(asphaltCols + 1);
+    const rowV: ([number, number, number] | null)[] = new Array(ribbonCols + 1);
+    const rowN: [number, number, number][] = new Array(ribbonCols + 1);
 
-    for (let c = 0; c <= asphaltCols; c++) {
-      const frac = c / asphaltCols; // 0 = -halfWidth, 1 = +halfWidth
+    for (let c = 0; c <= ribbonCols; c++) {
+      const frac = c / ribbonCols; // 0 = -halfWidth, 1 = +halfWidth
       const lateral = (frac - 0.5) * fullWidth;
       const vx = st.x + st.nx * lateral;
       const vz = st.z + st.nz * lateral;
       const ty = sampleHeightOrFallback(heights, vx, vz);
-      rowV[c] = ty === null ? null : [vx, ty + ROAD_SURFACE_LIFT, vz];
+      rowV[c] = ty === null ? null : [vx, ty + surfaceLift, vz];
       rowN[c] = sampleNormalOrUp(heights, vx, vz);
     }
-    asphaltVerts[i] = rowV;
-    asphaltNorms[i] = rowN;
+    ribbonVerts[i] = rowV;
+    ribbonNorms[i] = rowN;
 
-    // Curb shoulders
-    const samplePt = (lat: number, lift: number): [number, number, number] | null => {
-      const vx = st.x + st.nx * lat;
-      const vz = st.z + st.nz * lat;
-      const ty = sampleHeightOrFallback(heights, vx, vz);
-      return ty === null ? null : [vx, ty + lift, vz];
-    };
+    if (!isGravel && leftOuter && leftInner && rightInner && rightOuter) {
+      const samplePt = (lat: number, lift: number): [number, number, number] | null => {
+        const vx = st.x + st.nx * lat;
+        const vz = st.z + st.nz * lat;
+        const ty = sampleHeightOrFallback(heights, vx, vz);
+        return ty === null ? null : [vx, ty + lift, vz];
+      };
 
-    leftOuter[i] = samplePt(-(road.halfWidth + CURB_SHOULDER_WIDTH_M), CURB_OUTER_LIFT_M);
-    leftInner[i] = samplePt(-road.halfWidth, CURB_INNER_LIFT_M);
-    rightInner[i] = samplePt(road.halfWidth, CURB_INNER_LIFT_M);
-    rightOuter[i] = samplePt(road.halfWidth + CURB_SHOULDER_WIDTH_M, CURB_OUTER_LIFT_M);
+      leftOuter[i] = samplePt(-(road.halfWidth + CURB_SHOULDER_WIDTH_M), CURB_OUTER_LIFT_M);
+      leftInner[i] = samplePt(-road.halfWidth, CURB_INNER_LIFT_M);
+      rightInner[i] = samplePt(road.halfWidth, CURB_INNER_LIFT_M);
+      rightOuter[i] = samplePt(road.halfWidth + CURB_SHOULDER_WIDTH_M, CURB_OUTER_LIFT_M);
+    }
   }
 
-  // Dashed centerlines resampled along each dash
+  // Dashed centerlines on wide paved roads only (no dashes on gravel tracks or narrow service lanes)
   const dashes: PreparedRoad['dashes'] = [];
-  const cycle = DASH_LEN_M + GAP_LEN_M;
-  const segCount = road.closed ? n : n - 1;
+  if (!isGravel && road.halfWidth >= MIN_DASH_HALF_WIDTH_M) {
+    const cycle = DASH_LEN_M + GAP_LEN_M;
+    const segCount = road.closed ? n : n - 1;
 
-  for (let i = 0; i < segCount; i++) {
-    const a = stations[i];
-    const b = stations[(i + 1) % n];
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
-    const segLen = Math.hypot(dx, dz);
-    if (segLen < 1e-4) continue;
+    for (let i = 0; i < segCount; i++) {
+      const a = stations[i];
+      const b = stations[(i + 1) % n];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const segLen = Math.hypot(dx, dz);
+      if (segLen < 1e-4) continue;
 
-    let localS = 0;
-    while (localS < segLen - 1e-3) {
-      const globalS = a.s + localS;
-      const phase = ((globalS % cycle) + cycle) % cycle;
-      if (phase < DASH_LEN_M - 1e-3) {
-        const dashRem = DASH_LEN_M - phase;
-        const step = Math.min(segLen - localS, dashRem, MAX_ALONG_STEP_M);
-        if (step >= 0.05) {
-          const t0 = localS / segLen;
-          const t1 = (localS + step) / segLen;
-          const ax = a.x + dx * t0;
-          const az = a.z + dz * t0;
-          const bx = a.x + dx * t1;
-          const bz = a.z + dz * t1;
+      let localS = 0;
+      while (localS < segLen - 1e-3) {
+        const globalS = a.s + localS;
+        const phase = ((globalS % cycle) + cycle) % cycle;
+        if (phase < DASH_LEN_M - 1e-3) {
+          const dashRem = DASH_LEN_M - phase;
+          const step = Math.min(segLen - localS, dashRem, MAX_ALONG_STEP_M);
+          if (step >= 0.05) {
+            const t0 = localS / segLen;
+            const t1 = (localS + step) / segLen;
+            const ax = a.x + dx * t0;
+            const az = a.z + dz * t0;
+            const bx = a.x + dx * t1;
+            const bz = a.z + dz * t1;
 
-          // Interpolate perpendicular normal smoothly
-          const nx0 = a.nx + (b.nx - a.nx) * t0;
-          const nz0 = a.nz + (b.nz - a.nz) * t0;
-          const l0 = Math.hypot(nx0, nz0) || 1;
-          const ux0 = (nx0 / l0) * MARKING_HALF_WIDTH_M;
-          const uz0 = (nz0 / l0) * MARKING_HALF_WIDTH_M;
+            // Interpolate perpendicular normal smoothly
+            const nx0 = a.nx + (b.nx - a.nx) * t0;
+            const nz0 = a.nz + (b.nz - a.nz) * t0;
+            const l0 = Math.hypot(nx0, nz0) || 1;
+            const ux0 = (nx0 / l0) * MARKING_HALF_WIDTH_M;
+            const uz0 = (nz0 / l0) * MARKING_HALF_WIDTH_M;
 
-          const nx1 = a.nx + (b.nx - a.nx) * t1;
-          const nz1 = a.nz + (b.nz - a.nz) * t1;
-          const l1 = Math.hypot(nx1, nz1) || 1;
-          const ux1 = (nx1 / l1) * MARKING_HALF_WIDTH_M;
-          const uz1 = (nz1 / l1) * MARKING_HALF_WIDTH_M;
+            const nx1 = a.nx + (b.nx - a.nx) * t1;
+            const nz1 = a.nz + (b.nz - a.nz) * t1;
+            const l1 = Math.hypot(nx1, nz1) || 1;
+            const ux1 = (nx1 / l1) * MARKING_HALF_WIDTH_M;
+            const uz1 = (nz1 / l1) * MARKING_HALF_WIDTH_M;
 
-          const y0L = sampleHeightOrFallback(heights, ax - ux0, az - uz0);
-          const y0R = sampleHeightOrFallback(heights, ax + ux0, az + uz0);
-          const y1L = sampleHeightOrFallback(heights, bx - ux1, bz - uz1);
-          const y1R = sampleHeightOrFallback(heights, bx + ux1, bz + uz1);
+            const y0L = sampleHeightOrFallback(heights, ax - ux0, az - uz0);
+            const y0R = sampleHeightOrFallback(heights, ax + ux0, az + uz0);
+            const y1L = sampleHeightOrFallback(heights, bx - ux1, bz - uz1);
+            const y1R = sampleHeightOrFallback(heights, bx + ux1, bz + uz1);
 
-          if (y0L !== null && y0R !== null && y1L !== null && y1R !== null) {
-            const p0: [number, number, number] = [ax - ux0, y0L + MARKING_LIFT_M, az - uz0];
-            const p1: [number, number, number] = [ax + ux0, y0R + MARKING_LIFT_M, az + uz0];
-            const p2: [number, number, number] = [bx - ux1, y1L + MARKING_LIFT_M, bz - uz1];
-            const p3: [number, number, number] = [bx + ux1, y1R + MARKING_LIFT_M, bz + uz1];
-            const norm = sampleNormalOrUp(heights, (ax + bx) * 0.5, (az + bz) * 0.5);
-            dashes.push({
-              midX: (ax + bx) * 0.5,
-              midZ: (az + bz) * 0.5,
-              p0,
-              p1,
-              p2,
-              p3,
-              n0: norm,
-              n1: norm,
-              n2: norm,
-              n3: norm,
-            });
+            if (y0L !== null && y0R !== null && y1L !== null && y1R !== null) {
+              const p0: [number, number, number] = [ax - ux0, y0L + MARKING_LIFT_M, az - uz0];
+              const p1: [number, number, number] = [ax + ux0, y0R + MARKING_LIFT_M, az + uz0];
+              const p2: [number, number, number] = [bx - ux1, y1L + MARKING_LIFT_M, bz - uz1];
+              const p3: [number, number, number] = [bx + ux1, y1R + MARKING_LIFT_M, bz + uz1];
+              const norm = sampleNormalOrUp(heights, (ax + bx) * 0.5, (az + bz) * 0.5);
+              dashes.push({
+                midX: (ax + bx) * 0.5,
+                midZ: (az + bz) * 0.5,
+                p0,
+                p1,
+                p2,
+                p3,
+                n0: norm,
+                n1: norm,
+                n2: norm,
+                n3: norm,
+              });
+            }
           }
+          localS += Math.max(step, 1e-3);
+        } else {
+          localS += Math.max(cycle - phase, 1e-3);
         }
-        localS += Math.max(step, 1e-3);
-      } else {
-        localS += Math.max(cycle - phase, 1e-3);
       }
     }
   }
 
   return {
+    surface,
     stations,
     halfWidth: road.halfWidth,
     closed: road.closed,
-    asphaltCols,
-    asphaltVerts,
-    asphaltNorms,
+    minX,
+    maxX,
+    minZ,
+    maxZ,
+    ribbonCols,
+    ribbonVerts,
+    ribbonNorms,
     leftOuter,
     leftInner,
     rightInner,
@@ -338,16 +517,34 @@ function pointInChunk(x: number, z: number, chunk: ChunkContext): boolean {
   );
 }
 
+function roadOverlapsChunk(road: PreparedRoad, chunk: ChunkContext): boolean {
+  return (
+    road.maxX >= chunk.originX &&
+    road.minX <= chunk.originX + chunk.size &&
+    road.maxZ >= chunk.originZ &&
+    road.minZ <= chunk.originZ + chunk.size
+  );
+}
+
 interface MountedChunk {
   group: THREE.Group;
   stride: 1 | 4;
   geometries: THREE.BufferGeometry[];
 }
 
-export const createRoadLayer: CreateRoadLayer = (
-  roads: readonly RoadPolyline[],
+/**
+ * Renders paved asphalt roads and single-column warm-earth gravel forest tracks on
+ * stride-1 chunks only. Accepts either a polyline array or a full `campus-roads/0.1`
+ * asset. Per v0.3 plan §2.2/§2.3, `parkingAreas` are not extruded as 3D curb slabs
+ * so TrueDOP20 painted parking stalls remain visible; driving grip & lift for
+ * parking polygons are handled by `RoadInfo.surfaceAt` and `withRoadSurface`.
+ */
+export function createRoadLayer(
+  input: readonly RoadPolyline[] | CampusRoadsAsset,
   heights: HeightSampler,
-): ChunkLayer => {
+): ChunkLayer {
+  const roads: readonly RoadPolyline[] = isCampusRoadsAsset(input) ? input.roads : input;
+
   const prepared: PreparedRoad[] = [];
   for (const r of roads) {
     const p = prepareRoad(r, heights);
@@ -379,14 +576,27 @@ export const createRoadLayer: CreateRoadLayer = (
     polygonOffsetUnits: -4,
   });
 
+  const gravelMat = new THREE.MeshStandardMaterial({
+    color: 0x9b8970,
+    roughness: 0.94,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2,
+  });
+
   const mounted = new Map<string, MountedChunk>();
 
   function buildChunkMeshes(chunk: ChunkContext): { meshes: THREE.Mesh[]; geometries: THREE.BufferGeometry[] } {
     const asphaltAcc = createAccumulator();
     const shoulderAcc = createAccumulator();
     const markingAcc = createAccumulator();
+    const gravelAcc = createAccumulator();
 
     for (const road of prepared) {
+      if (!roadOverlapsChunk(road, chunk)) continue;
+      const isGravel = road.surface === 'gravel';
+      const targetAcc = isGravel ? gravelAcc : asphaltAcc;
       const n = road.stations.length;
       const segCount = road.closed ? n : n - 1;
 
@@ -401,19 +611,19 @@ export const createRoadLayer: CreateRoadLayer = (
         const v0 = stA.s / 10;
         const v1 = (iNext === 0 ? stA.s + Math.hypot(stB.x - stA.x, stB.z - stA.z) : stB.s) / 10;
 
-        // Asphalt strips across the width
-        const rowA = road.asphaltVerts[i];
-        const rowB = road.asphaltVerts[iNext];
-        const normA = road.asphaltNorms[i];
-        const normB = road.asphaltNorms[iNext];
-        for (let c = 0; c < road.asphaltCols; c++) {
+        // Main ribbon strips (1 column for gravel, multi-column for paved asphalt)
+        const rowA = road.ribbonVerts[i];
+        const rowB = road.ribbonVerts[iNext];
+        const normA = road.ribbonNorms[i];
+        const normB = road.ribbonNorms[iNext];
+        for (let c = 0; c < road.ribbonCols; c++) {
           const p0 = rowA[c];
           const p1 = rowA[c + 1];
           const p2 = rowB[c];
           const p3 = rowB[c + 1];
           if (!p0 || !p1 || !p2 || !p3) continue;
           pushQuad(
-            asphaltAcc,
+            targetAcc,
             p0,
             p1,
             p2,
@@ -422,43 +632,45 @@ export const createRoadLayer: CreateRoadLayer = (
             normA[c + 1],
             normB[c],
             normB[c + 1],
-            c / road.asphaltCols,
+            c / road.ribbonCols,
             v0,
-            (c + 1) / road.asphaltCols,
+            (c + 1) / road.ribbonCols,
             v1,
           );
         }
 
-        // Left & right curb shoulders
-        const loA = road.leftOuter[i];
-        const liA = road.leftInner[i];
-        const loB = road.leftOuter[iNext];
-        const liB = road.leftInner[iNext];
-        if (loA && liA && loB && liB) {
-          pushQuad(shoulderAcc, loA, liA, loB, liB, normA[0], normA[0], normB[0], normB[0], 0, v0, 1, v1);
-        }
+        // Left & right curb shoulders (paved roads only)
+        if (!isGravel && road.leftOuter && road.leftInner && road.rightInner && road.rightOuter) {
+          const loA = road.leftOuter[i];
+          const liA = road.leftInner[i];
+          const loB = road.leftOuter[iNext];
+          const liB = road.leftInner[iNext];
+          if (loA && liA && loB && liB) {
+            pushQuad(shoulderAcc, loA, liA, loB, liB, normA[0], normA[0], normB[0], normB[0], 0, v0, 1, v1);
+          }
 
-        const riA = road.rightInner[i];
-        const roA = road.rightOuter[i];
-        const riB = road.rightInner[iNext];
-        const roB = road.rightOuter[iNext];
-        const lastCol = road.asphaltCols;
-        if (riA && roA && riB && roB) {
-          pushQuad(
-            shoulderAcc,
-            riA,
-            roA,
-            riB,
-            roB,
-            normA[lastCol],
-            normA[lastCol],
-            normB[lastCol],
-            normB[lastCol],
-            0,
-            v0,
-            1,
-            v1,
-          );
+          const riA = road.rightInner[i];
+          const roA = road.rightOuter[i];
+          const riB = road.rightInner[iNext];
+          const roB = road.rightOuter[iNext];
+          const lastCol = road.ribbonCols;
+          if (riA && roA && riB && roB) {
+            pushQuad(
+              shoulderAcc,
+              riA,
+              roA,
+              riB,
+              roB,
+              normA[lastCol],
+              normA[lastCol],
+              normB[lastCol],
+              normB[lastCol],
+              0,
+              v0,
+              1,
+              v1,
+            );
+          }
         }
       }
 
@@ -471,6 +683,15 @@ export const createRoadLayer: CreateRoadLayer = (
 
     const meshes: THREE.Mesh[] = [];
     const geometries: THREE.BufferGeometry[] = [];
+
+    const gravelGeo = buildGeometryFromAccumulator(gravelAcc);
+    if (gravelGeo) {
+      const m = new THREE.Mesh(gravelGeo, gravelMat);
+      m.name = `road-gravel:${chunk.id}`;
+      m.receiveShadow = true;
+      meshes.push(m);
+      geometries.push(gravelGeo);
+    }
 
     const shoulderGeo = buildGeometryFromAccumulator(shoulderAcc);
     if (shoulderGeo) {
@@ -528,9 +749,9 @@ export const createRoadLayer: CreateRoadLayer = (
     id: 'roads',
 
     mount(chunk: ChunkContext): THREE.Object3D | null {
-      // Quick check: does any road station or dash fall in this chunk?
       let hasRoad = false;
       for (const road of prepared) {
+        if (!roadOverlapsChunk(road, chunk)) continue;
         const n = road.stations.length;
         const segCount = road.closed ? n : n - 1;
         for (let i = 0; i < segCount; i++) {
@@ -545,7 +766,6 @@ export const createRoadLayer: CreateRoadLayer = (
       }
       if (!hasRoad) return null;
 
-      // Replace existing mount if called again for same chunkId
       if (mounted.has(chunk.id)) {
         this.unmount(chunk.id);
       }
@@ -580,6 +800,11 @@ export const createRoadLayer: CreateRoadLayer = (
       asphaltMat.dispose();
       shoulderMat.dispose();
       markingMat.dispose();
+      gravelMat.dispose();
     },
   };
-};
+}
+
+// Type-level check: createRoadLayer satisfies the CreateRoadLayer contract.
+const _assertCreateRoadLayerContract: CreateRoadLayer = createRoadLayer;
+void _assertCreateRoadLayerContract;

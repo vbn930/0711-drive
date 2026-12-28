@@ -38,10 +38,15 @@ describe('building walls', () => {
     expect(Math.hypot(sim.currState.x - stopped.x, sim.currState.z - stopped.z)).toBeGreaterThan(2);
   });
 
-  it('keeps at least 45 km/h while grazing a long wall under throttle (v0.1: 21 km/h)', () => {
+  it('keeps at least 45 km/h while grazing a long wall under throttle on road (v0.1: 21 km/h)', () => {
     const barrier = wall(1.05, -20, 1.05, 400);
+    const pavedRoads = {
+      surfaceAt: () => 'road' as const,
+      isOnRoad: () => true,
+      describe: () => ({ roadName: 'Universitätsstraße', nearestLandmark: null }),
+    };
     // Heading +0.5 degrees turns toward +X, into the wall.
-    const { sim, world } = setup(createFlatHeightSampler(), { x: 0, z: 0, heading: rad(0.5) });
+    const { sim, world } = setup(createFlatHeightSampler(), { x: 0, z: 0, heading: rad(0.5) }, pavedRoads);
     world.add([barrier]);
     sim.currState.vLong = MAX;
     let touched = false;
@@ -52,6 +57,21 @@ describe('building walls', () => {
     }
     expect(touched).toBe(true);
     expect(sim.currState.speedKmh).toBeGreaterThanOrEqual(45);
+  });
+
+  it('slides cleanly while grazing a long wall under throttle on off-road terrain at the v0.3 off-road cruise speed', () => {
+    const barrier = wall(1.05, -20, 1.05, 400);
+    const { sim, world } = setup(createFlatHeightSampler(), { x: 0, z: 0, heading: rad(0.5) });
+    world.add([barrier]);
+    sim.currState.vLong = 47.5 / 3.6;
+    let touched = false;
+    for (let i = 0; i < 60; i++) {
+      sim.stepFixed(THROTTLE);
+      touched ||= sim.currState.colliding;
+      expect(penetration(sim.currState, barrier)).toBeLessThanOrEqual(0.05);
+    }
+    expect(touched).toBe(true);
+    expect(sim.currState.speedKmh).toBeGreaterThanOrEqual(38);
   });
 
   it('stays outside an inside corner and can reverse out of it', () => {

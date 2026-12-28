@@ -2,12 +2,21 @@ import * as THREE from 'three';
 import type { CircleCollider, HeightSampler, StaticCollider } from '../contracts/world.ts';
 import {
   QUALITY,
+  SUPPORTED_VEGETATION_SCHEMA_V2,
   type ChunkContext,
   type ChunkLayer,
   type CreateVegetation,
   type QualityProfile,
   type VegetationBundle,
+  type VegetationTuple,
 } from '../contracts/app.ts';
+
+export const LEGACY_VEGETATION_SCHEMAS = [
+  'campus-vegetation/0.1',
+  '0711-drive-vegetation/0.2',
+] as const;
+
+export const MAX_TREES_PER_CHUNK = 240;
 
 export type TreeKind = 'broadleaf' | 'conifer';
 
@@ -20,25 +29,172 @@ export interface TreeInstanceRecord {
   kind: TreeKind;
 }
 
+export interface VegetationStats {
+  total: number;
+  osmTree: number;
+  osmTreeRow: number;
+  woodFill: number;
+  broadleaf: number;
+  conifer: number;
+  chunksWithTrees: number;
+}
+
 export interface VegetationAsset {
   schema: string;
   attribution: string;
   license: string;
   sourceSha256: string;
   trunkRadiusBaseM: number;
-  stats: {
-    total: number;
-    osmTree: number;
-    osmTreeRow: number;
-    woodFill: number;
-    broadleaf: number;
-    conifer: number;
-    chunksWithTrees: number;
-  };
+  stats: VegetationStats;
   chunks: Record<string, TreeInstanceRecord[]>;
 }
 
+export interface VegetationAssetV2 {
+  schema: typeof SUPPORTED_VEGETATION_SCHEMA_V2;
+  attribution: string;
+  license: string;
+  sourceSha256: string;
+  trunkRadiusBaseM?: number;
+  stats?: Partial<VegetationStats>;
+  chunks: Record<string, VegetationTuple[]>;
+}
+
+export type VegetationAssetInput = VegetationAsset | VegetationAssetV2;
+
 const BASE_TREE_HEIGHT_M = 9.5;
+const DEFAULT_TRUNK_RADIUS_BASE_M = 0.35;
+
+/**
+ * Parses and validates either compact `campus-vegetation/0.2` tuple assets
+ * (`[x, z, radiusCm, heightDm, kindBit]`) or legacy v0.1 / `0711-drive-vegetation/0.2`
+ * object-record assets. Intra-chunk order is preserved verbatim so deterministic
+ * chunk shuffling stays evenly spread when mobile stride-4 renders the first half.
+ */
+export function parseVegetationAsset(raw: unknown): VegetationAsset {
+  if (!raw || typeof raw !== 'object') {
+    throw new Error('Invalid vegetation asset: expected JSON object');
+  }
+  const obj = raw as Record<string, unknown>;
+  const schema = obj.schema;
+  const isV2 = schema === SUPPORTED_VEGETATION_SCHEMA_V2;
+  const isLegacy =
+    typeof schema === 'string' &&
+    (LEGACY_VEGETATION_SCHEMAS as readonly string[]).includes(schema);
+
+  if (!isV2 && !isLegacy) {
+    throw new Error(
+      `Unsupported vegetation schema "${String(schema)}"; expected "${SUPPORTED_VEGETATION_SCHEMA_V2}" or legacy v0.1`,
+    );
+  }
+  if (!obj.chunks || typeof obj.chunks !== 'object' || Array.isArray(obj.chunks)) {
+    throw new Error('Invalid vegetation asset: "chunks" must be a map of chunkId to tree list');
+  }
+
+  const rawChunks = obj.chunks as Record<string, unknown>;
+  const chunks: Record<string, TreeInstanceRecord[]> = {};
+  let total = 0;
+  let broadleaf = 0;
+  let conifer = 0;
+  let chunksWithTrees = 0;
+
+  for (const [chunkId, list] of Object.entries(rawChunks)) {
+    if (!Array.isArray(list)) {
+      throw new Error(`Invalid vegetation chunk "${chunkId}": expected array`);
+    }
+    const parsed: TreeInstanceRecord[] = new Array(list.length);
+    for (let i = 0; i < list.length; i++) {
+      const entry = list[i];
+      if (isV2) {
+        if (!Array.isArray(entry) || entry.length < 5) {
+          throw new Error(`Invalid vegetation v2 tuple in ${chunkId}[${i}]`);
+        }
+        const [x, z, radiusCm, heightDm, kindBit] = entry as unknown[];
+        if (
+          typeof x !== 'number' ||
+          typeof z !== 'number' ||
+          typeof radiusCm !== 'number' ||
+          typeof heightDm !== 'number' ||
+          !Number.isFinite(x) ||
+          !Number.isFinite(z) ||
+          !Number.isFinite(radiusCm) ||
+          !Number.isFinite(heightDm) ||
+          radiusCm <= 0 ||
+          heightDm <= 0 ||
+          (kindBit !== 0 && kindBit !== 1)
+        ) {
+          throw new Error(`Malformed vegetation v2 tuple in ${chunkId}[${i}]`);
+        }
+        const kind: TreeKind = kindBit === 1 ? 'conifer' : 'broadleaf';
+        parsed[i] = {
+          id: `t:${chunkId}:${i}`,
+          x,
+          z,
+          radius: radiusCm / 100,
+          height: heightDm / 10,
+          kind,
+        };
+      } else {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+          throw new Error(`Invalid legacy vegetation entry in ${chunkId}[${i}]`);
+        }
+        const rec = entry as Record<string, unknown>;
+        if (
+          typeof rec.id !== 'string' ||
+          typeof rec.x !== 'number' ||
+          typeof rec.z !== 'number' ||
+          typeof rec.radius !== 'number' ||
+          typeof rec.height !== 'number' ||
+          !Number.isFinite(rec.x) ||
+          !Number.isFinite(rec.z) ||
+          !Number.isFinite(rec.radius) ||
+          !Number.isFinite(rec.height) ||
+          rec.radius <= 0 ||
+          rec.height <= 0 ||
+          (rec.kind !== 'broadleaf' && rec.kind !== 'conifer')
+        ) {
+          throw new Error(`Malformed legacy vegetation record in ${chunkId}[${i}]`);
+        }
+        parsed[i] = {
+          id: rec.id,
+          x: rec.x,
+          z: rec.z,
+          radius: rec.radius,
+          height: rec.height,
+          kind: rec.kind,
+        };
+      }
+      if (parsed[i].kind === 'conifer') conifer++;
+      else broadleaf++;
+      total++;
+    }
+    if (parsed.length > 0) chunksWithTrees++;
+    chunks[chunkId] = parsed;
+  }
+
+  const rawStats = (obj.stats && typeof obj.stats === 'object' ? obj.stats : {}) as Partial<VegetationStats>;
+  const trunkRadiusBaseM =
+    typeof obj.trunkRadiusBaseM === 'number' && Number.isFinite(obj.trunkRadiusBaseM) && obj.trunkRadiusBaseM > 0
+      ? obj.trunkRadiusBaseM
+      : DEFAULT_TRUNK_RADIUS_BASE_M;
+
+  return {
+    schema: String(schema),
+    attribution: typeof obj.attribution === 'string' ? obj.attribution : '© OpenStreetMap contributors',
+    license: typeof obj.license === 'string' ? obj.license : 'ODbL 1.0',
+    sourceSha256: typeof obj.sourceSha256 === 'string' ? obj.sourceSha256 : '',
+    trunkRadiusBaseM,
+    stats: {
+      total: typeof rawStats.total === 'number' ? rawStats.total : total,
+      osmTree: typeof rawStats.osmTree === 'number' ? rawStats.osmTree : 0,
+      osmTreeRow: typeof rawStats.osmTreeRow === 'number' ? rawStats.osmTreeRow : 0,
+      woodFill: typeof rawStats.woodFill === 'number' ? rawStats.woodFill : 0,
+      broadleaf: typeof rawStats.broadleaf === 'number' ? rawStats.broadleaf : broadleaf,
+      conifer: typeof rawStats.conifer === 'number' ? rawStats.conifer : conifer,
+      chunksWithTrees: typeof rawStats.chunksWithTrees === 'number' ? rawStats.chunksWithTrees : chunksWithTrees,
+    },
+    chunks,
+  };
+}
 
 function hashAngle(id: string): number {
   let h = 2166136261 >>> 0;
@@ -148,20 +304,30 @@ export function createConiferTreeGeometry(): THREE.BufferGeometry {
   return finalizeMergedGeometry(positions, normals, colors);
 }
 
+interface MountedSpeciesMesh {
+  mesh: THREE.InstancedMesh;
+  fullCount: number;
+}
+
 interface MountedTreeChunk {
   group: THREE.Group;
-  meshes: THREE.InstancedMesh[];
+  stride: 1 | 4;
+  species: MountedSpeciesMesh[];
 }
 
 /**
- * Build the instanced vegetation ChunkLayer and trunk CircleColliders from parsed VegetationAsset data.
+ * Build the instanced vegetation ChunkLayer and trunk CircleColliders from v0.1 or v0.2 data.
+ * - Colliders always cover every tree in the asset regardless of profile or stride.
+ * - Mobile stride-4 chunks render half the instances (`Math.ceil(fullCount / 2)`) with zero reallocation.
+ * - Tree shadows are enabled on stride-1 chunks only (when `QUALITY[profile].shadows` is true).
  */
 export function createVegetationFromData(
-  data: VegetationAsset,
+  raw: VegetationAssetInput,
   heights: HeightSampler,
   profile: QualityProfile,
 ): VegetationBundle {
-  const shadows = QUALITY[profile].shadows;
+  const data = parseVegetationAsset(raw);
+  const shadowsEnabled = QUALITY[profile].shadows;
   const broadleafGeo = createBroadleafTreeGeometry();
   const coniferGeo = createConiferTreeGeometry();
 
@@ -196,8 +362,8 @@ export function createVegetationFromData(
     kind: TreeKind,
     geo: THREE.BufferGeometry,
     records: TreeInstanceRecord[],
-  ): THREE.InstancedMesh | null {
-    // Filter to instances with valid terrain height
+  ): MountedSpeciesMesh | null {
+    // Filter to instances with valid terrain height while preserving chunk order
     const seated: Array<{ rec: TreeInstanceRecord; y: number }> = [];
     for (const rec of records) {
       const y = heights.heightAt(rec.x, rec.z);
@@ -208,13 +374,11 @@ export function createVegetationFromData(
 
     const inst = new THREE.InstancedMesh(geo, treeMat, seated.length);
     inst.name = `trees-${kind}:${chunkId}`;
-    inst.castShadow = shadows;
-    inst.receiveShadow = shadows;
 
     for (let i = 0; i < seated.length; i++) {
       const { rec, y } = seated[i];
       const scaleY = rec.height / BASE_TREE_HEIGHT_M;
-      const scaleXZ = rec.radius / (data.trunkRadiusBaseM || 0.35);
+      const scaleXZ = rec.radius / (data.trunkRadiusBaseM || DEFAULT_TRUNK_RADIUS_BASE_M);
       dummy.position.set(rec.x, y, rec.z);
       dummy.rotation.set(0, hashAngle(rec.id), 0);
       dummy.scale.set(scaleXZ, scaleY, scaleXZ);
@@ -223,7 +387,18 @@ export function createVegetationFromData(
     }
     inst.instanceMatrix.needsUpdate = true;
     inst.computeBoundingSphere();
-    return inst;
+    return { mesh: inst, fullCount: seated.length };
+  }
+
+  function applyStride(entry: MountedTreeChunk, stride: 1 | 4): void {
+    entry.stride = stride;
+    const castAndReceiveShadow = shadowsEnabled && stride === 1;
+    const thinMobile = profile === 'mobile' && stride === 4;
+    for (const { mesh, fullCount } of entry.species) {
+      mesh.count = thinMobile ? Math.ceil(fullCount / 2) : fullCount;
+      mesh.castShadow = castAndReceiveShadow;
+      mesh.receiveShadow = castAndReceiveShadow;
+    }
   }
 
   const layer: ChunkLayer = {
@@ -244,31 +419,36 @@ export function createVegetationFromData(
         else broadleaf.push(t);
       }
 
-      const meshes: THREE.InstancedMesh[] = [];
+      const species: MountedSpeciesMesh[] = [];
       const bMesh = buildSpeciesMesh(chunk.id, 'broadleaf', broadleafGeo, broadleaf);
-      if (bMesh) meshes.push(bMesh);
+      if (bMesh) species.push(bMesh);
       const cMesh = buildSpeciesMesh(chunk.id, 'conifer', coniferGeo, conifer);
-      if (cMesh) meshes.push(cMesh);
+      if (cMesh) species.push(cMesh);
 
-      if (meshes.length === 0) return null;
+      if (species.length === 0) return null;
 
       const group = new THREE.Group();
       group.name = `vegetation:${chunk.id}`;
-      for (const m of meshes) group.add(m);
+      for (const s of species) group.add(s.mesh);
 
-      mounted.set(chunk.id, { group, meshes });
+      const entry: MountedTreeChunk = { group, stride: chunk.stride, species };
+      applyStride(entry, chunk.stride);
+      mounted.set(chunk.id, entry);
       return group;
     },
 
-    setStride(_chunk: ChunkContext): void {
-      // Instanced trees stay visible on both stride-1 and stride-4 chunks (at most 2 draws/chunk)
+    setStride(chunk: ChunkContext): void {
+      const entry = mounted.get(chunk.id);
+      if (!entry) return;
+      if (entry.stride === chunk.stride) return;
+      applyStride(entry, chunk.stride);
     },
 
     unmount(chunkId: string): void {
       const entry = mounted.get(chunkId);
       if (!entry) return;
-      for (const m of entry.meshes) {
-        m.dispose();
+      for (const { mesh } of entry.species) {
+        mesh.dispose();
       }
       entry.group.clear();
       mounted.delete(chunkId);
@@ -276,8 +456,8 @@ export function createVegetationFromData(
 
     dispose(): void {
       for (const entry of mounted.values()) {
-        for (const m of entry.meshes) {
-          m.dispose();
+        for (const { mesh } of entry.species) {
+          mesh.dispose();
         }
         entry.group.clear();
       }
@@ -302,6 +482,6 @@ export const createVegetation: CreateVegetation = async (
   if (!resp.ok) {
     throw new Error(`Failed to fetch vegetation asset (${resp.status}): ${url}`);
   }
-  const data = (await resp.json()) as VegetationAsset;
+  const data = (await resp.json()) as VegetationAssetInput;
   return createVegetationFromData(data, heights, profile);
 };
