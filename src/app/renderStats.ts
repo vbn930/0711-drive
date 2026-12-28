@@ -52,6 +52,6 @@ export function collectRenderStats(
     worldTextureBytes: stats.gpuTextureBytes,
     profile,
     pixelRatio: renderer.getPixelRatio(),
-    shadows: renderer.shadowMap.enabled,
+    shadows: renderer.shadowMap.enabled && renderer.shadowMap.autoUpdate,
   };
 }

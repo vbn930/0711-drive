@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import campusMapRaw from './data/campus-map.json';
 import type { CampusMapData } from './types/map.ts';
 import { detectProfile } from './app/profile.ts';
+import { createQualityController, type QualityLevelSpec, type QualityMode } from './app/quality.ts';
 import { collectRenderStats, type RenderStats } from './app/renderStats.ts';
+import { warmupSceneShaders } from './app/shaderWarmup.ts';
 import { QUALITY, mergeControls, type FastTravelId } from './contracts/app.ts';
 import { toWorldMap } from './geo/coords.ts';
 import { createWorldRuntime, createGpuPreparer, type PreparableWorldRuntime } from './world3d/index.ts';
@@ -175,8 +177,8 @@ class DriveApp {
     runtime.setGpuPreparer(preparer);
     this.disposers.push(() => preparer.dispose());
 
-    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x5c7c52, 0.92));
-    const sunLight = new THREE.DirectionalLight(0xfff4dc, 1.85);
+    scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x9aa69a, 1.38));
+    const sunLight = new THREE.DirectionalLight(0xfff4dc, 1.65);
     sunLight.castShadow = quality.shadows;
     sunLight.shadow.mapSize.set(1024, 1024);
     sunLight.shadow.camera.near = 10;
@@ -190,6 +192,27 @@ class DriveApp {
     scene.add(sunLight);
     scene.add(sunLight.target);
     this.disposers.push(() => sunLight.shadow.dispose());
+
+    // --- v0.3 render & quality wiring ---
+    const qualityCtrl = createQualityController({ profile });
+    qualityCtrl.setSuspended('loading', true);
+    const applyQuality = (spec: QualityLevelSpec) => {
+      renderer.setPixelRatio(qualityCtrl.getPixelRatio(window.devicePixelRatio || 1));
+      if (quality.shadows) {
+        // Skip the shadow pass and zero shadow intensity without toggling shadowMap.enabled (zero shader recompile).
+        sunLight.shadow.intensity = spec.shadows ? 1 : 0;
+        renderer.shadowMap.autoUpdate = spec.shadows;
+        renderer.shadowMap.needsUpdate = spec.shadows;
+      }
+      if (scene.fog instanceof THREE.Fog) {
+        scene.fog.near = spec.fogNearM;
+        scene.fog.far = spec.fogFarM;
+      }
+      runtime.setViewDistanceScale(spec.viewDistanceScale);
+    };
+    applyQuality(qualityCtrl.getActiveSettings());
+    this.disposers.push(qualityCtrl.onLevelChange(applyQuality));
+    // --- end v0.3 render & quality wiring ---
 
     // Physics is not streamed: every collider is in place before the fleet parks.
     const roads = createRoadInfo(worldMap, campusRoads);
@@ -332,7 +355,14 @@ class DriveApp {
       FAST_TRAVEL_POINTS,
       {
         find: sim.findClearPose,
-        ensureLoaded: (x, z) => runtime.ensureLoaded(x, z),
+        ensureLoaded: async (x, z) => {
+          qualityCtrl.setSuspended('travel', true);
+          try {
+            await runtime.ensureLoaded(x, z);
+          } finally {
+            qualityCtrl.setSuspended('travel', false);
+          }
+        },
         activeHalfLength: () => fleet.halfLength,
         place: (pose) => {
           sim.teleportTo(pose);
@@ -369,7 +399,7 @@ class DriveApp {
     window.addEventListener(
       'resize',
       () => {
-        renderer.setPixelRatio(pixelRatio());
+        renderer.setPixelRatio(qualityCtrl.getPixelRatio(window.devicePixelRatio || 1));
         renderer.setSize(window.innerWidth, window.innerHeight);
         touch.clear();
         cam.resize(window.innerWidth, window.innerHeight);
@@ -380,6 +410,13 @@ class DriveApp {
     await runtime.ensureLoaded(sim.currState.x, sim.currState.z);
     if (stale()) return;
     snapView();
+    await warmupSceneShaders(renderer, scene, cam.camera, {
+      extraMaterials: [
+        ...runtime.sharedMaterials().map((material) => ({ material })),
+        ...props.warmupMaterials,
+      ],
+    });
+    if (stale()) return;
 
     const renderStats = (): RenderStats => collectRenderStats(renderer, runtime, profile);
     let firstFrame: (() => void) | undefined;
@@ -414,6 +451,9 @@ class DriveApp {
       getCameraMode: () => cam.mode,
       getCamera: () => ({ ...cam.camera.position, yaw: cam.yaw, pitch: cam.pitch }),
       isCarClear: () => !fleet.parkedHit(sim.currState) && isPoseClear(collision, sim.currState, fleet.halfLength),
+      getQualityMode: () => qualityCtrl.getMode(),
+      setQualityMode: (mode: QualityMode) => qualityCtrl.setMode(mode),
+      getQualityLevel: () => qualityCtrl.getActiveSettings(),
     });
 
     let lastNow = performance.now();
@@ -427,6 +467,7 @@ class DriveApp {
         if (this.frameTimesMs.length >= 36_000) this.frameTimesMs.splice(0, 12_000);
         this.frameTimesMs.push(dtMs);
       }
+      qualityCtrl.recordFrame(dtMs, now, sim.paused || document.hidden || travel.isOpen);
 
       const dtSec = Math.max(0, dtMs / 1000);
       const stepRes = sim.advanceFrame(dtSec, mergeControls(input.getControlState(), touch.read()));
@@ -449,6 +490,7 @@ class DriveApp {
       renderer.info.reset();
       renderer.render(scene, cam.camera);
       if (firstFrame) {
+        qualityCtrl.setSuspended('loading', false, now);
         this.setLoading(false);
         firstFrame();
         firstFrame = undefined;
@@ -468,13 +510,19 @@ class DriveApp {
       getFrameStats: () => {
         const sorted = [...this.frameTimesMs].sort((a, b) => a - b);
         const count = sorted.length;
-        if (count === 0) return { count: 0, medianMs: 0, p95Ms: 0, rendererInfo: this.rendererInfo };
+        if (count === 0) {
+          return { count: 0, medianMs: 0, p95Ms: 0, p99Ms: 0, maxMs: 0, rendererInfo: this.rendererInfo };
+        }
         const medianMs = sorted[Math.floor(count * 0.5)];
         const p95Ms = sorted[Math.min(count - 1, Math.floor(count * 0.95))];
+        const p99Ms = sorted[Math.min(count - 1, Math.floor(count * 0.99))];
+        const maxMs = sorted[count - 1];
         return {
           count,
           medianMs: +medianMs.toFixed(2),
           p95Ms: +p95Ms.toFixed(2),
+          p99Ms: +p99Ms.toFixed(2),
+          maxMs: +maxMs.toFixed(2),
           rendererInfo: this.rendererInfo,
         };
       },

@@ -94,18 +94,107 @@ test.describe('desktop', () => {
     await measure(page, 'desktop');
   });
 
-  test('frame time over a 60 s drive', async ({ page, browser }) => {
+  test('frame time over a 60 s drive (p50, p95, p99, max)', async ({ page, browser }) => {
     const r = await drive60s(page);
     console.log(`FRAMES desktop chrome ${browser.version()} ${JSON.stringify(r)}`);
     fs.writeFileSync(path.join(OUT_DIR, 'frames-desktop.json'), JSON.stringify(r, null, 2));
     expect(r.metres).toBeGreaterThan(450);
     expect(r.medianMs).toBeLessThanOrEqual(22);
     expect(r.p95Ms).toBeLessThanOrEqual(34);
+    expect(r.p99Ms).toBeLessThanOrEqual(45);
+    expect(r.maxMs).toBeLessThanOrEqual(120);
+  });
+
+  test('R1a/R10: first-visit travel & drive has zero late shader links and smooth frames; quality switch causes zero recompiles', async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as any).__GL_PHASE__ = 'boot';
+      (window as any).__GL_LATE_LINKS__ = [] as Array<{ phase: string; t: number }>;
+      const origLink = WebGL2RenderingContext.prototype.linkProgram;
+      WebGL2RenderingContext.prototype.linkProgram = function (program: WebGLProgram) {
+        const phase = (window as any).__GL_PHASE__;
+        if (phase !== 'boot') {
+          (window as any).__GL_LATE_LINKS__.push({ phase, t: +performance.now().toFixed(1) });
+        }
+        return origLink.call(this, program);
+      };
+    });
+
+    await open(page);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => {
+      (window as any).__GL_PHASE__ = 'first-visit';
+    });
+    await hook(page, (g) => g.resetFrameStats());
+
+    // Visit never-seen destinations spanning all facade materials, gravel tracks, and road-end edge barriers.
+    for (const id of ['sbahn', 'fraunhofer', 'allmandring_west', 'hlrs', 'pfaffenwald']) {
+      expect(await hook(page, (g, dest) => g.fastTravel(dest), id), id).toBe(true);
+      await settle(page);
+      const snap = await hook(page, (g) => {
+        const s = g.getState();
+        const ground = g.sampleHeight(s.x, s.z);
+        const st = g.getRenderStats();
+        return { chunkId: ground?.chunkId ?? null, loaded: st.chunkIds.includes(ground?.chunkId ?? '') };
+      });
+      expect(snap.loaded, `${id} ground loaded`).toBe(true);
+    }
+
+    // Drive ~120 m along the campus loop from S-Bahn on a first visit.
+    expect(await hook(page, (g) => g.fastTravel('sbahn'))).toBe(true);
+    const loop: [number, number][] = await hook(page, (g) => g.getRoadLoop());
+    let last = await state(page);
+    let metres = 0;
+    await follow(page, loop, {
+      speed: 14,
+      timeoutMs: 25_000,
+      done: () => metres >= 120,
+      onState: (s) => {
+        metres += Math.hypot(s.x - last.x, s.z - last.z);
+        last = s;
+      },
+    });
+
+    const firstVisitFrames = await hook(page, (g) => g.getFrameStats());
+    const lateDuringVisit: Array<{ phase: string; t: number }> = await page.evaluate(
+      () => (window as any).__GL_LATE_LINKS__,
+    );
+    console.log(`FIRST-VISIT desktop ${JSON.stringify({ metres: Math.round(metres), ...firstVisitFrames, lateLinks: lateDuringVisit.length })}`);
+    expect(lateDuringVisit, 'late WebGL shader program links after boot').toEqual([]);
+    expect(firstVisitFrames.p99Ms).toBeLessThanOrEqual(50);
+    expect(firstVisitFrames.maxMs).toBeLessThanOrEqual(140);
+
+    // Quality mode switch during active play must not trigger shader recompiles and must skip shadows in low mode.
+    await page.evaluate(() => {
+      (window as any).__GL_PHASE__ = 'quality-switch';
+    });
+    await hook(page, (g) => g.setQualityMode('high'));
+    await page.waitForTimeout(120);
+    const highStats = await stats(page);
+    expect(highStats.shadows).toBe(true);
+
+    await hook(page, (g) => g.setQualityMode('medium'));
+    await page.waitForTimeout(120);
+    await hook(page, (g) => g.setQualityMode('low'));
+    await page.waitForTimeout(120);
+    const lowStats = await stats(page);
+    expect(lowStats.shadows).toBe(false);
+    expect(lowStats.pixelRatio).toBeLessThan(highStats.pixelRatio);
+    expect(lowStats.drawCalls).toBeLessThan(highStats.drawCalls);
+
+    await hook(page, (g) => g.setQualityMode('high'));
+    await page.waitForTimeout(120);
+    await hook(page, (g) => g.setQualityMode('auto'));
+    await page.evaluate(() => localStorage.removeItem('0711-drive:quality'));
+
+    const allLateLinks: Array<{ phase: string; t: number }> = await page.evaluate(
+      () => (window as any).__GL_LATE_LINKS__,
+    );
+    expect(allLateLinks, 'late WebGL shader program links including quality switches').toEqual([]);
   });
 });
 
-test.describe('mobile emulation', () => {
-  test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+test.describe('mobile emulation (landscape 844x390)', () => {
+  test.use({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 
   test('B-SPOT: budgets at six spots and over a full 56-chunk tour', async ({ page }) => {
     await measure(page, 'mobile');
