@@ -1,0 +1,811 @@
+{
+ "crs": "EPSG:25832",
+ "verticalDatum": "DHHN2016 (NHN), EPSG:7837",
+ "linearUnit": "metre",
+ "sourceExtentUtm": [
+  507000,
+  5398000,
+  509000,
+  5400000
+ ],
+ "dgm1": {
+  "tiles": {
+   "507_5398": {
+    "file": "dgm1_32_507_5398_1_bw_2023.xyz",
+    "points": 1000000,
+    "x": [
+     507000.5,
+     507999.5
+    ],
+    "y": [
+     5398000.5,
+     5398999.5
+    ],
+    "z": [
+     435.48,
+     466.97
+    ],
+    "fractionalXY": [
+     0.5
+    ],
+    "header": "dgm1_32_507_5398_1_bw_2023;2016-04-03;5020;2023-02-10;5020;0.15;ETRS89_UTM32;DE_DHHN2016_NH;DE_AdV_GCG2016_QGH"
+   },
+   "507_5399": {
+    "file": "dgm1_32_507_5399_1_bw_2023.xyz",
+    "points": 1000000,
+    "x": [
+     507000.5,
+     507999.5
+    ],
+    "y": [
+     5399000.5,
+     5399999.5
+    ],
+    "z": [
+     422.93,
+     471.71
+    ],
+    "fractionalXY": [
+     0.5
+    ],
+    "header": "dgm1_32_507_5399_1_bw_2023;2016-04-06;5020;2023-02-10;5020;0.15;ETRS89_UTM32;DE_DHHN2016_NH;DE_AdV_GCG2016_QGH"
+   },
+   "508_5398": {
+    "file": "dgm1_32_508_5398_1_bw_2023.xyz",
+    "points": 1000000,
+    "x": [
+     508000.5,
+     508999.5
+    ],
+    "y": [
+     5398000.5,
+     5398999.5
+    ],
+    "z": [
+     348.56,
+     454.44
+    ],
+    "fractionalXY": [
+     0.5
+    ],
+    "header": "dgm1_32_508_5398_1_bw_2023;2016-04-03;5020;2023-02-10;5020;0.15;ETRS89_UTM32;DE_DHHN2016_NH;DE_AdV_GCG2016_QGH"
+   },
+   "508_5399": {
+    "file": "dgm1_32_508_5399_1_bw_2023.xyz",
+    "points": 1000000,
+    "x": [
+     508000.5,
+     508999.5
+    ],
+    "y": [
+     5399000.5,
+     5399999.5
+    ],
+    "z": [
+     365.23,
+     464.54
+    ],
+    "fractionalXY": [
+     0.5
+    ],
+    "header": "dgm1_32_508_5399_1_bw_2023;2016-04-06;5020;2023-02-10;5020;0.15;ETRS89_UTM32;DE_DHHN2016_NH;DE_AdV_GCG2016_QGH"
+   }
+  },
+  "heightRangeM": [
+   348.55999755859375,
+   471.7099914550781
+  ],
+  "resolutionM": 1.0,
+  "nodataCells": 0
+ },
+ "dop20": {
+  "tiles": {
+   "507_5398": {
+    "file": "dop20rgb_32_507_5398_1_bw_2026.tif",
+    "size": [
+     5000,
+     5000
+    ],
+    "mode": "RGB",
+    "compression": "tiff_lzw",
+    "tiffScale": [
+     0.2,
+     0.2,
+     0.0
+    ],
+    "hasGeoKeyDirectory": false,
+    "whiteBackgroundFraction": 0.0,
+    "metadata": {
+     "Kachelname": "dop20rgb_32_507_5398_1_bw_2026",
+     "Aktualitaet": "2026-05-24",
+     "Erfassungsmethode": "0",
+     "Bildflugnummer": "848",
+     "Kamera_Sensor": "UltraCam Eagle M3 431S61885X911019",
+     "Bodenpixelgroesse": "20",
+     "Spektralkanaele": "RGB",
+     "Koordinatenreferenzsystem_Lage": "25832",
+     "Koordinatenreferenzsystem_Hoehe": "7837",
+     "Bezugsflaeche": "bDOM",
+     "Koordinatenursprung_East": "507000",
+     "Koordinatenursprung_North": "5398000",
+     "Anzahl_Spalten": "5000",
+     "Anzahl_Zeilen": "5000",
+     "Farbtiefe": "8",
+     "Standardabweichung": "40",
+     "Dateiformat": "TIFF",
+     "Hintergrund": "0",
+     "Hintergrundwert": "255",
+     "Quelldatenqualitaet": "0",
+     "Kompression": "0",
+     "Komprimierung": "0",
+     "Belaubungszustand": "3",
+     "Bemerkungen": "Keine"
+    }
+   },
+   "507_5399": {
+    "file": "dop20rgb_32_507_5399_1_bw_2026.tif",
+    "size": [
+     5000,
+     5000
+    ],
+    "mode": "RGB",
+    "compression": "tiff_lzw",
+    "tiffScale": [
+     0.2,
+     0.2,
+     0.0
+    ],
+    "hasGeoKeyDirectory": false,
+    "whiteBackgroundFraction": 0.0,
+    "metadata": {
+     "Kachelname": "dop20rgb_32_507_5399_1_bw_2026",
+     "Aktualitaet": "2026-05-24",
+     "Erfassungsmethode": "0",
+     "Bildflugnummer": "848",
+     "Kamera_Sensor": "UltraCam Eagle M3 431S61885X911019",
+     "Bodenpixelgroesse": "20",
+     "Spektralkanaele": "RGB",
+     "Koordinatenreferenzsystem_Lage": "25832",
+     "Koordinatenreferenzsystem_Hoehe": "7837",
+     "Bezugsflaeche": "bDOM",
+     "Koordinatenursprung_East": "507000",
+     "Koordinatenursprung_North": "5399000",
+     "Anzahl_Spalten": "5000",
+     "Anzahl_Zeilen": "5000",
+     "Farbtiefe": "8",
+     "Standardabweichung": "40",
+     "Dateiformat": "TIFF",
+     "Hintergrund": "0",
+     "Hintergrundwert": "255",
+     "Quelldatenqualitaet": "0",
+     "Kompression": "0",
+     "Komprimierung": "0",
+     "Belaubungszustand": "3",
+     "Bemerkungen": "Keine"
+    }
+   },
+   "508_5398": {
+    "file": "dop20rgb_32_508_5398_1_bw_2026.tif",
+    "size": [
+     5000,
+     5000
+    ],
+    "mode": "RGB",
+    "compression": "tiff_lzw",
+    "tiffScale": [
+     0.2,
+     0.2,
+     0.0
+    ],
+    "hasGeoKeyDirectory": false,
+    "whiteBackgroundFraction": 0.0,
+    "metadata": {
+     "Kachelname": "dop20rgb_32_508_5398_1_bw_2026",
+     "Aktualitaet": "2026-05-24",
+     "Erfassungsmethode": "0",
+     "Bildflugnummer": "848",
+     "Kamera_Sensor": "UltraCam Eagle M3 431S61885X911019",
+     "Bodenpixelgroesse": "20",
+     "Spektralkanaele": "RGB",
+     "Koordinatenreferenzsystem_Lage": "25832",
+     "Koordinatenreferenzsystem_Hoehe": "7837",
+     "Bezugsflaeche": "bDOM",
+     "Koordinatenursprung_East": "508000",
+     "Koordinatenursprung_North": "5398000",
+     "Anzahl_Spalten": "5000",
+     "Anzahl_Zeilen": "5000",
+     "Farbtiefe": "8",
+     "Standardabweichung": "40",
+     "Dateiformat": "TIFF",
+     "Hintergrund": "0",
+     "Hintergrundwert": "255",
+     "Quelldatenqualitaet": "0",
+     "Kompression": "0",
+     "Komprimierung": "0",
+     "Belaubungszustand": "3",
+     "Bemerkungen": "Keine"
+    }
+   },
+   "508_5399": {
+    "file": "dop20rgb_32_508_5399_1_bw_2026.tif",
+    "size": [
+     5000,
+     5000
+    ],
+    "mode": "RGB",
+    "compression": "tiff_lzw",
+    "tiffScale": [
+     0.2,
+     0.2,
+     0.0
+    ],
+    "hasGeoKeyDirectory": false,
+    "whiteBackgroundFraction": 0.0,
+    "metadata": {
+     "Kachelname": "dop20rgb_32_508_5399_1_bw_2026",
+     "Aktualitaet": "2026-05-24",
+     "Erfassungsmethode": "0",
+     "Bildflugnummer": "848",
+     "Kamera_Sensor": "UltraCam Eagle M3 431S61885X911019",
+     "Bodenpixelgroesse": "20",
+     "Spektralkanaele": "RGB",
+     "Koordinatenreferenzsystem_Lage": "25832",
+     "Koordinatenreferenzsystem_Hoehe": "7837",
+     "Bezugsflaeche": "bDOM",
+     "Koordinatenursprung_East": "508000",
+     "Koordinatenursprung_North": "5399000",
+     "Anzahl_Spalten": "5000",
+     "Anzahl_Zeilen": "5000",
+     "Farbtiefe": "8",
+     "Standardabweichung": "40",
+     "Dateiformat": "TIFF",
+     "Hintergrund": "0",
+     "Hintergrundwert": "255",
+     "Quelldatenqualitaet": "0",
+     "Kompression": "0",
+     "Komprimierung": "0",
+     "Belaubungszustand": "3",
+     "Bemerkungen": "Keine"
+    }
+   }
+  },
+  "resolutionM": 0.2,
+  "declaredBackgroundValue": 255
+ },
+ "lod2": {
+  "files": {
+   "507_5398": {
+    "file": "LoD2_32_507_5398_1_BW.gml",
+    "srsName": "urn:adv:crs:ETRS89_UTM32*DE_DHHN2016_NH",
+    "lowerCorner": [
+     507000.0,
+     5398000.0,
+     440.158
+    ],
+    "upperCorner": [
+     508000.0,
+     5399000.0,
+     482.682
+    ],
+    "buildings": 1290,
+    "buildingParts": 569
+   },
+   "507_5399": {
+    "file": "LoD2_32_507_5399_1_BW.gml",
+    "srsName": "urn:adv:crs:ETRS89_UTM32*DE_DHHN2016_NH",
+    "lowerCorner": [
+     507000.0,
+     5399000.0,
+     437.194
+    ],
+    "upperCorner": [
+     508000.0,
+     5400000.0,
+     540.106
+    ],
+    "buildings": 237,
+    "buildingParts": 429
+   },
+   "508_5398": {
+    "file": "LoD2_32_508_5398_1_BW.gml",
+    "srsName": "urn:adv:crs:ETRS89_UTM32*DE_DHHN2016_NH",
+    "lowerCorner": [
+     508000.0,
+     5398000.0,
+     349.351
+    ],
+    "upperCorner": [
+     509000.0,
+     5399000.0,
+     517.844
+    ],
+    "buildings": 862,
+    "buildingParts": 323
+   },
+   "508_5399": {
+    "file": "LoD2_32_508_5399_1_BW.gml",
+    "srsName": "urn:adv:crs:ETRS89_UTM32*DE_DHHN2016_NH",
+    "lowerCorner": [
+     508000.0,
+     5399000.0,
+     373.767
+    ],
+    "upperCorner": [
+     509000.0,
+     5400000.0,
+     510.247
+    ],
+    "buildings": 834,
+    "buildingParts": 354
+   }
+  },
+  "buildings": 3223,
+  "buildingParts": 1675,
+  "buildingsWithAddress": 3138,
+  "surfaces": {
+   "ground": 4616,
+   "wall": 36986,
+   "roof": 7405,
+   "closure": 3867
+  },
+  "baseMinusTerrainM": {
+   "compared": 3174,
+   "median": -0.025002835083938635,
+   "p05": -0.2615622305349035,
+   "p95": 0.26581210026520213,
+   "shareWithin1m": 0.9735349716446124
+  },
+  "heightAboveBaseM": {
+   "median": 8.287000000000006,
+   "max": 80.0
+  }
+ },
+ "route": {
+  "loop": {
+   "boundsUtm": [
+    507538.4747147137,
+    5398907.509159249,
+    508121.5870705334,
+    5399802.660742064
+   ],
+   "boundsLonLat": [
+    9.10253931684136,
+    48.74313932556733,
+    9.110488524773531,
+    48.751184775460736
+   ],
+   "lengthUtmM": 2504.3533425262917,
+   "gameLengthM": 2502.4,
+   "terrainHeightM": [
+    447.4431384190867,
+    465.6236521649505
+   ],
+   "maxGradePercent20m": 6.108059535824282
+  },
+  "spur": {
+   "boundsUtm": [
+    507350.79402207583,
+    5399069.922949837,
+    507538.7243140953,
+    5399081.3491885085
+   ],
+   "boundsLonLat": [
+    9.099989361992309,
+    48.74460264400378,
+    9.102545893456261,
+    48.74470318809299
+   ],
+   "lengthUtmM": 188.3938614616428,
+   "gameLengthM": 187.9,
+   "terrainHeightM": [
+    449.0562829825225,
+    451.47506412503185
+   ],
+   "maxGradePercent20m": 2.946847548163305
+  }
+ },
+ "checks": [
+  {
+   "name": "dgm1 507_5398 complete 1000x1000 grid",
+   "passed": true,
+   "detail": 1000000
+  },
+  {
+   "name": "dgm1 507_5398 extent matches file name",
+   "passed": true,
+   "detail": {
+    "x": [
+     507000.5,
+     507999.5
+    ],
+    "y": [
+     5398000.5,
+     5398999.5
+    ]
+   }
+  },
+  {
+   "name": "dgm1 507_5398 pixel-centre registration",
+   "passed": true,
+   "detail": [
+    0.5
+   ]
+  },
+  {
+   "name": "dgm1 507_5398 CRS and height system declared",
+   "passed": true,
+   "detail": "dgm1_32_507_5398_1_bw_2023;2016-04-03;5020;2023-02-10;5020;0.15;ETRS89_UTM32;DE_DHHN2016_NH;DE_AdV_GCG2016_QGH"
+  },
+  {
+   "name": "dgm1 507_5399 complete 1000x1000 grid",
+   "passed": true,
+   "detail": 1000000
+  },
+  {
+   "name": "dgm1 507_5399 extent matches file name",
+   "passed": true,
+   "detail": {
+    "x": [
+     507000.5,
+     507999.5
+    ],
+    "y": [
+     5399000.5,
+     5399999.5
+    ]
+   }
+  },
+  {
+   "name": "dgm1 507_5399 pixel-centre registration",
+   "passed": true,
+   "detail": [
+    0.5
+   ]
+  },
+  {
+   "name": "dgm1 507_5399 CRS and height system declared",
+   "passed": true,
+   "detail": "dgm1_32_507_5399_1_bw_2023;2016-04-06;5020;2023-02-10;5020;0.15;ETRS89_UTM32;DE_DHHN2016_NH;DE_AdV_GCG2016_QGH"
+  },
+  {
+   "name": "dgm1 508_5398 complete 1000x1000 grid",
+   "passed": true,
+   "detail": 1000000
+  },
+  {
+   "name": "dgm1 508_5398 extent matches file name",
+   "passed": true,
+   "detail": {
+    "x": [
+     508000.5,
+     508999.5
+    ],
+    "y": [
+     5398000.5,
+     5398999.5
+    ]
+   }
+  },
+  {
+   "name": "dgm1 508_5398 pixel-centre registration",
+   "passed": true,
+   "detail": [
+    0.5
+   ]
+  },
+  {
+   "name": "dgm1 508_5398 CRS and height system declared",
+   "passed": true,
+   "detail": "dgm1_32_508_5398_1_bw_2023;2016-04-03;5020;2023-02-10;5020;0.15;ETRS89_UTM32;DE_DHHN2016_NH;DE_AdV_GCG2016_QGH"
+  },
+  {
+   "name": "dgm1 508_5399 complete 1000x1000 grid",
+   "passed": true,
+   "detail": 1000000
+  },
+  {
+   "name": "dgm1 508_5399 extent matches file name",
+   "passed": true,
+   "detail": {
+    "x": [
+     508000.5,
+     508999.5
+    ],
+    "y": [
+     5399000.5,
+     5399999.5
+    ]
+   }
+  },
+  {
+   "name": "dgm1 508_5399 pixel-centre registration",
+   "passed": true,
+   "detail": [
+    0.5
+   ]
+  },
+  {
+   "name": "dgm1 508_5399 CRS and height system declared",
+   "passed": true,
+   "detail": "dgm1_32_508_5399_1_bw_2023;2016-04-06;5020;2023-02-10;5020;0.15;ETRS89_UTM32;DE_DHHN2016_NH;DE_AdV_GCG2016_QGH"
+  },
+  {
+   "name": "dgm1 mosaic has no holes or sentinel values",
+   "passed": true,
+   "detail": {
+    "nan": 0,
+    "negative": 0
+   }
+  },
+  {
+   "name": "dgm1 1 km seams are continuous",
+   "passed": true,
+   "detail": {
+    "maxSeamStepM": 2.529998779296875,
+    "maxStepAnywhereM": 10.079986572265625
+   }
+  },
+  {
+   "name": "dop20 507_5398 5000x5000 RGB",
+   "passed": true,
+   "detail": [
+    [
+     5000,
+     5000
+    ],
+    "RGB"
+   ]
+  },
+  {
+   "name": "dop20 507_5398 0.2 m, square, north-up",
+   "passed": true,
+   "detail": [
+    0.2,
+    0.0,
+    0.0,
+    -0.2
+   ]
+  },
+  {
+   "name": "dop20 507_5398 origin matches file name",
+   "passed": true,
+   "detail": {
+    "tfwUpperLeftPixelCentre": [
+     507000.1,
+     5398999.9
+    ],
+    "tiffTiepoint": [
+     507000.0,
+     5399000.0
+    ]
+   }
+  },
+  {
+   "name": "dop20 507_5398 CRS 25832 in sidecar CSV",
+   "passed": true,
+   "detail": "25832"
+  },
+  {
+   "name": "dop20 507_5399 5000x5000 RGB",
+   "passed": true,
+   "detail": [
+    [
+     5000,
+     5000
+    ],
+    "RGB"
+   ]
+  },
+  {
+   "name": "dop20 507_5399 0.2 m, square, north-up",
+   "passed": true,
+   "detail": [
+    0.2,
+    0.0,
+    0.0,
+    -0.2
+   ]
+  },
+  {
+   "name": "dop20 507_5399 origin matches file name",
+   "passed": true,
+   "detail": {
+    "tfwUpperLeftPixelCentre": [
+     507000.1,
+     5399999.9
+    ],
+    "tiffTiepoint": [
+     507000.0,
+     5400000.0
+    ]
+   }
+  },
+  {
+   "name": "dop20 507_5399 CRS 25832 in sidecar CSV",
+   "passed": true,
+   "detail": "25832"
+  },
+  {
+   "name": "dop20 508_5398 5000x5000 RGB",
+   "passed": true,
+   "detail": [
+    [
+     5000,
+     5000
+    ],
+    "RGB"
+   ]
+  },
+  {
+   "name": "dop20 508_5398 0.2 m, square, north-up",
+   "passed": true,
+   "detail": [
+    0.2,
+    0.0,
+    0.0,
+    -0.2
+   ]
+  },
+  {
+   "name": "dop20 508_5398 origin matches file name",
+   "passed": true,
+   "detail": {
+    "tfwUpperLeftPixelCentre": [
+     508000.1,
+     5398999.9
+    ],
+    "tiffTiepoint": [
+     508000.0,
+     5399000.0
+    ]
+   }
+  },
+  {
+   "name": "dop20 508_5398 CRS 25832 in sidecar CSV",
+   "passed": true,
+   "detail": "25832"
+  },
+  {
+   "name": "dop20 508_5399 5000x5000 RGB",
+   "passed": true,
+   "detail": [
+    [
+     5000,
+     5000
+    ],
+    "RGB"
+   ]
+  },
+  {
+   "name": "dop20 508_5399 0.2 m, square, north-up",
+   "passed": true,
+   "detail": [
+    0.2,
+    0.0,
+    0.0,
+    -0.2
+   ]
+  },
+  {
+   "name": "dop20 508_5399 origin matches file name",
+   "passed": true,
+   "detail": {
+    "tfwUpperLeftPixelCentre": [
+     508000.1,
+     5399999.9
+    ],
+    "tiffTiepoint": [
+     508000.0,
+     5400000.0
+    ]
+   }
+  },
+  {
+   "name": "dop20 508_5399 CRS 25832 in sidecar CSV",
+   "passed": true,
+   "detail": "25832"
+  },
+  {
+   "name": "lod2 507_5398 CRS and height system",
+   "passed": true,
+   "detail": "urn:adv:crs:ETRS89_UTM32*DE_DHHN2016_NH"
+  },
+  {
+   "name": "lod2 507_5398 axis order is (E, N, H) near the named tile",
+   "passed": true,
+   "detail": {
+    "lower": [
+     507000.0,
+     5398000.0,
+     440.158
+    ],
+    "upper": [
+     508000.0,
+     5399000.0,
+     482.682
+    ]
+   }
+  },
+  {
+   "name": "lod2 507_5399 CRS and height system",
+   "passed": true,
+   "detail": "urn:adv:crs:ETRS89_UTM32*DE_DHHN2016_NH"
+  },
+  {
+   "name": "lod2 507_5399 axis order is (E, N, H) near the named tile",
+   "passed": true,
+   "detail": {
+    "lower": [
+     507000.0,
+     5399000.0,
+     437.194
+    ],
+    "upper": [
+     508000.0,
+     5400000.0,
+     540.106
+    ]
+   }
+  },
+  {
+   "name": "lod2 508_5398 CRS and height system",
+   "passed": true,
+   "detail": "urn:adv:crs:ETRS89_UTM32*DE_DHHN2016_NH"
+  },
+  {
+   "name": "lod2 508_5398 axis order is (E, N, H) near the named tile",
+   "passed": true,
+   "detail": {
+    "lower": [
+     508000.0,
+     5398000.0,
+     349.351
+    ],
+    "upper": [
+     509000.0,
+     5399000.0,
+     517.844
+    ]
+   }
+  },
+  {
+   "name": "lod2 508_5399 CRS and height system",
+   "passed": true,
+   "detail": "urn:adv:crs:ETRS89_UTM32*DE_DHHN2016_NH"
+  },
+  {
+   "name": "lod2 508_5399 axis order is (E, N, H) near the named tile",
+   "passed": true,
+   "detail": {
+    "lower": [
+     508000.0,
+     5399000.0,
+     373.767
+    ],
+    "upper": [
+     509000.0,
+     5400000.0,
+     510.247
+    ]
+   }
+  },
+  {
+   "name": "lod2 base height agrees with dgm1 (same vertical datum, metres)",
+   "passed": true,
+   "detail": {
+    "medianDeltaM": -0.025002835083938635,
+    "shareWithin1m": 0.9735349716446124
+   }
+  },
+  {
+   "name": "game loop lies inside source cell 507-5398",
+   "passed": true,
+   "detail": 0
+  },
+  {
+   "name": "game spur lies inside source cell 507-5398",
+   "passed": true,
+   "detail": 0
+  }
+ ]
+}

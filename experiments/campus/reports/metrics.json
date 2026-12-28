@@ -1,0 +1,285 @@
+{
+ "totals": {
+  "chunks": 19,
+  "seamsChecked": 29,
+  "fixtureBytesOnDisk": 4569066,
+  "buildings": 681,
+  "wallRoofTriangles": 29688,
+  "terrainTriangles": 380000,
+  "degenerateSurfaces": 274,
+  "outwardFacing": {
+   "roof": "1920/1920",
+   "ground": "1215/1215"
+  },
+  "transferBytes": 2742215,
+  "gpuTextureBytesAllChunks": 54086889
+ },
+ "chunks": [
+  {
+   "chunk": "c_2029_21599",
+   "buildings": 3,
+   "surfaces": 40,
+   "wallRoofTriangles": 86,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 11853,
+    "buildingsGzip": 1041,
+    "ortho512": 51739,
+    "roofTexture": 52443
+   },
+   "gpuTextureBytesWithMips": 2801664
+  },
+  {
+   "chunk": "c_2030_21599",
+   "buildings": 3,
+   "surfaces": 135,
+   "wallRoofTriangles": 377,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 12411,
+    "buildingsGzip": 3301,
+    "ortho512": 52206,
+    "roofTexture": 53178
+   },
+   "gpuTextureBytesWithMips": 2812586
+  },
+  {
+   "chunk": "c_2031_21599",
+   "buildings": 0,
+   "surfaces": 0,
+   "wallRoofTriangles": 0,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 12699,
+    "buildingsGzip": 83,
+    "ortho512": 51213,
+    "roofTexture": 0
+   },
+   "gpuTextureBytesWithMips": 1398101
+  },
+  {
+   "chunk": "c_2032_21599",
+   "buildings": 0,
+   "surfaces": 0,
+   "wallRoofTriangles": 0,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 13613,
+    "buildingsGzip": 83,
+    "ortho512": 50267,
+    "roofTexture": 0
+   },
+   "gpuTextureBytesWithMips": 1398101
+  },
+  {
+   "chunk": "c_2029_21598",
+   "buildings": 9,
+   "surfaces": 161,
+   "wallRoofTriangles": 369,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 12758,
+    "buildingsGzip": 3432,
+    "ortho512": 53717,
+    "roofTexture": 70931
+   },
+   "gpuTextureBytesWithMips": 3249664
+  },
+  {
+   "chunk": "c_2030_21598",
+   "buildings": 16,
+   "surfaces": 334,
+   "wallRoofTriangles": 638,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 11513,
+    "buildingsGzip": 5917,
+    "ortho512": 54458,
+    "roofTexture": 62926
+   },
+   "gpuTextureBytesWithMips": 2992810
+  },
+  {
+   "chunk": "c_2031_21598",
+   "buildings": 17,
+   "surfaces": 494,
+   "wallRoofTriangles": 1193,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 11062,
+    "buildingsGzip": 10066,
+    "ortho512": 56162,
+    "roofTexture": 67604
+   },
+   "gpuTextureBytesWithMips": 3110229
+  },
+  {
+   "chunk": "c_2032_21598",
+   "buildings": 30,
+   "surfaces": 608,
+   "wallRoofTriangles": 1165,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 11565,
+    "buildingsGzip": 11048,
+    "ortho512": 57976,
+    "roofTexture": 60711
+   },
+   "gpuTextureBytesWithMips": 2851157
+  },
+  {
+   "chunk": "c_2029_21597",
+   "buildings": 38,
+   "surfaces": 779,
+   "wallRoofTriangles": 1868,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 13694,
+    "buildingsGzip": 15882,
+    "ortho512": 57108,
+    "roofTexture": 71791
+   },
+   "gpuTextureBytesWithMips": 3113034
+  },
+  {
+   "chunk": "c_2030_21597",
+   "buildings": 15,
+   "surfaces": 576,
+   "wallRoofTriangles": 1419,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 12693,
+    "buildingsGzip": 11916,
+    "ortho512": 57855,
+    "roofTexture": 75516
+   },
+   "gpuTextureBytesWithMips": 3195168
+  },
+  {
+   "chunk": "c_2031_21597",
+   "buildings": 35,
+   "surfaces": 619,
+   "wallRoofTriangles": 1429,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 11431,
+    "buildingsGzip": 12567,
+    "ortho512": 55441,
+    "roofTexture": 60725
+   },
+   "gpuTextureBytesWithMips": 2908576
+  },
+  {
+   "chunk": "c_2032_21597",
+   "buildings": 31,
+   "surfaces": 575,
+   "wallRoofTriangles": 1260,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 12612,
+    "buildingsGzip": 11588,
+    "ortho512": 58971,
+    "roofTexture": 67042
+   },
+   "gpuTextureBytesWithMips": 2976378
+  },
+  {
+   "chunk": "c_2029_21596",
+   "buildings": 42,
+   "surfaces": 1324,
+   "wallRoofTriangles": 3163,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 14436,
+    "buildingsGzip": 25672,
+    "ortho512": 58072,
+    "roofTexture": 63579
+   },
+   "gpuTextureBytesWithMips": 2904565
+  },
+  {
+   "chunk": "c_2030_21596",
+   "buildings": 13,
+   "surfaces": 755,
+   "wallRoofTriangles": 1733,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 12906,
+    "buildingsGzip": 14359,
+    "ortho512": 58146,
+    "roofTexture": 73663
+   },
+   "gpuTextureBytesWithMips": 3128021
+  },
+  {
+   "chunk": "c_2031_21596",
+   "buildings": 33,
+   "surfaces": 951,
+   "wallRoofTriangles": 2187,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 11899,
+    "buildingsGzip": 18771,
+    "ortho512": 61348,
+    "roofTexture": 78821
+   },
+   "gpuTextureBytesWithMips": 3139648
+  },
+  {
+   "chunk": "c_2032_21596",
+   "buildings": 105,
+   "surfaces": 1959,
+   "wallRoofTriangles": 4281,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 13766,
+    "buildingsGzip": 38244,
+    "ortho512": 68875,
+    "roofTexture": 83257
+   },
+   "gpuTextureBytesWithMips": 3088602
+  },
+  {
+   "chunk": "c_2029_21595",
+   "buildings": 41,
+   "surfaces": 877,
+   "wallRoofTriangles": 1981,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 11281,
+    "buildingsGzip": 16787,
+    "ortho512": 56206,
+    "roofTexture": 76644
+   },
+   "gpuTextureBytesWithMips": 3263237
+  },
+  {
+   "chunk": "c_2030_21595",
+   "buildings": 98,
+   "surfaces": 1408,
+   "wallRoofTriangles": 2806,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 13214,
+    "buildingsGzip": 26027,
+    "ortho512": 61478,
+    "roofTexture": 65492
+   },
+   "gpuTextureBytesWithMips": 2881834
+  },
+  {
+   "chunk": "c_2031_21595",
+   "buildings": 152,
+   "surfaces": 1878,
+   "wallRoofTriangles": 3733,
+   "terrainTriangles": 20000,
+   "transferBytes": {
+    "terrainGzip": 13709,
+    "buildingsGzip": 35472,
+    "ortho512": 65633,
+    "roofTexture": 69650
+   },
+   "gpuTextureBytesWithMips": 2873514
+  }
+ ]
+}
