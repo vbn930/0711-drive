@@ -34,10 +34,13 @@ export function isPoseClear(
     if (!world.isClear(pose.x + s * o, pose.z + c * o, radius, maxGrade)) return false;
   }
   if (blocked?.(pose, halfLength)) return false;
-  const front = offsets[2];
-  for (let d = 0.5; d <= runoutM; d += 0.5) {
-    const o = front + d;
+  if (runoutM <= 0) return true;
+  // Sweep from the rear disc: a post or wall end can hide in the notch between two
+  // discs, clear at rest and hit as soon as the car moves.
+  for (let o = offsets[0] + 0.25; o <= offsets[2] + runoutM; o += 0.25) {
     if (!world.isClear(pose.x + s * o, pose.z + c * o, radius, maxGrade)) return false;
+  }
+  for (let d = 0.5; d <= runoutM; d += 0.5) {
     if (blocked?.({ x: pose.x + s * d, z: pose.z + c * d, heading: pose.heading }, halfLength)) return false;
   }
   return true;

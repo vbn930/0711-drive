@@ -56,6 +56,14 @@ describe('teleport (fast travel)', () => {
     const tiny = setup(createFlatHeightSampler({ bounds: { minX: -3, maxX: 3, minZ: -3, maxZ: 3 } }));
     expect(createClearPoseFinder(tiny.world)({ x: 0, z: 0, heading: 0 }, 2.15, 10)).toBeNull();
   });
+
+  it('rejects a runout that would clip a wall end hidden between two body discs', () => {
+    const { world } = setup();
+    world.add([wall(0.95, 0.565, 3, 0.565)]);
+    const pose = { x: 0, z: 0, heading: 0 };
+    expect(isPoseClear(world, pose, 2.15)).toBe(true);
+    expect(isPoseClear(world, pose, 2.15, { runoutM: 4 })).toBe(false);
+  });
 });
 
 describe('R recovery on sloped terrain', () => {
