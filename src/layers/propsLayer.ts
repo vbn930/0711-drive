@@ -10,6 +10,7 @@ import type {
   ChunkContext,
   ChunkLayer,
   CreatePropsLayer,
+  RoadEdgeBarrier,
   VegetationBundle,
 } from '../contracts/app.ts';
 import type {
@@ -82,11 +83,73 @@ function makeStripeTexture(): THREE.CanvasTexture | null {
   });
 }
 
+function appendBoxWithColor(
+  width: number,
+  height: number,
+  depth: number,
+  tx: number,
+  ty: number,
+  tz: number,
+  colorHex: number,
+  positions: number[],
+  normals: number[],
+  colors: number[],
+): void {
+  const box = new THREE.BoxGeometry(width, height, depth);
+  box.translate(tx, ty, tz);
+  const nonIndexed = box.index ? box.toNonIndexed() : box;
+  const pos = nonIndexed.getAttribute('position');
+  const norm = nonIndexed.getAttribute('normal');
+  const c = new THREE.Color(colorHex);
+  for (let i = 0; i < pos.count; i++) {
+    positions.push(pos.getX(i), pos.getY(i), pos.getZ(i));
+    normals.push(norm.getX(i), norm.getY(i), norm.getZ(i));
+    colors.push(c.r, c.g, c.b);
+  }
+  if (nonIndexed !== box) nonIndexed.dispose();
+  box.dispose();
+}
+
+/**
+ * Unit-width (local X in [-0.5, +0.5]) red-white road-end guardrail + posts with
+ * vertex colors so all barriers in a chunk render in a single InstancedMesh draw call.
+ */
+export function createEdgeBarrierGeometry(): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const colors: number[] = [];
+
+  // Two steel posts (extend 0.12 m below y=0 so sloped terrain never exposes gaps)
+  for (const px of [-0.43, 0.43]) {
+    appendBoxWithColor(0.045, 1.24, 0.16, px, 0.5, 0, 0x334155, positions, normals, colors);
+  }
+
+  // Six alternating red/white upper guardrail segments spanning [-0.5, +0.5]
+  const stripeCount = 6;
+  const segW = 1 / stripeCount;
+  for (let i = 0; i < stripeCount; i++) {
+    const cx = -0.5 + (i + 0.5) * segW;
+    const hex = i % 2 === 0 ? 0xdc2626 : 0xf8fafc;
+    appendBoxWithColor(segW, 0.28, 0.12, cx, 0.98, 0, hex, positions, normals, colors);
+  }
+
+  // Lower horizontal rail
+  appendBoxWithColor(0.9, 0.1, 0.08, 0, 0.48, 0, 0xcbd5e1, positions, normals, colors);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
 interface MountedPropsChunk {
   group: THREE.Group;
   geometries: THREE.BufferGeometry[];
   materials: THREE.Material[];
   textures: THREE.Texture[];
+  instancedMeshes: THREE.InstancedMesh[];
 }
 
 /** A flat roof at `height` standing on posts given as [x, z] (up to the roof) or [x, z, top]. */
@@ -106,15 +169,26 @@ function roofOnPosts(
 }
 
 /**
- * Signs, bus stops, S-Bahn entrances and the Allmandring gate from the world-frame map.
- * Exposed as a ChunkLayer + static colliders (finite solid gate + shelter/pole colliders).
+ * Signs, bus stops, S-Bahn entrances, Allmandring gate, and instanced world-edge
+ * road barriers from the world-frame map and optional `edgeBarriers` list.
+ * Exposed as a ChunkLayer + static colliders (finite solid gates/barriers + shelter/pole colliders).
  */
 export const createPropsLayer: CreatePropsLayer = (
   map: CampusMapData,
   heights: HeightSampler,
+  edgeBarriers: readonly RoadEdgeBarrier[] = [],
 ): VegetationBundle => {
   // Only the physical Allmandring gate is kept (branch-closure boundaries are removed in v0.2)
   const gates: BranchClosureData[] = map.branchClosures.filter((bc) => bc.kind === 'gate');
+  const validEdgeBarriers = edgeBarriers.filter(
+    (b) =>
+      Number.isFinite(b.x) &&
+      Number.isFinite(b.z) &&
+      Number.isFinite(b.nx) &&
+      Number.isFinite(b.nz) &&
+      Number.isFinite(b.width) &&
+      b.width > 0,
+  );
 
   // Build static colliders at boot
   const colliders: StaticCollider[] = [];
@@ -135,6 +209,24 @@ export const createPropsLayer: CreatePropsLayer = (
       az: gz - uz * halfW,
       bx: gx + ux * halfW,
       bz: gz + uz * halfW,
+    };
+    colliders.push(seg);
+  }
+
+  for (let i = 0; i < validEdgeBarriers.length; i++) {
+    const b = validEdgeBarriers[i];
+    const len = Math.hypot(b.nx, b.nz) || 1;
+    const ux = -b.nz / len;
+    const uz = b.nx / len;
+    const halfW = b.width * 0.5;
+    const seg: SegmentCollider = {
+      shape: 'segment',
+      kind: 'prop',
+      sourceId: `edge-barrier:${i}`,
+      ax: b.x - ux * halfW,
+      az: b.z - uz * halfW,
+      bx: b.x + ux * halfW,
+      bz: b.z + uz * halfW,
     };
     colliders.push(seg);
   }
@@ -178,6 +270,11 @@ export const createPropsLayer: CreatePropsLayer = (
   const barrierBeamMat = new THREE.MeshStandardMaterial(
     stripeTex ? { map: stripeTex, roughness: 0.45 } : { color: 0xdc2626, roughness: 0.45 },
   );
+  const edgeBarrierMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.45,
+    metalness: 0.12,
+  });
 
   // Shared reusable geometries
   const poleGeo = new THREE.CylinderGeometry(0.06, 0.06, 2.65, 6);
@@ -191,6 +288,7 @@ export const createPropsLayer: CreatePropsLayer = (
   const sbahnWellGeo = new THREE.BoxGeometry(4.4, 0.9, 3.2);
   const sbahnCanopyGeo = roofOnPosts([5.6, 0.22, 4.4], 3.1, [[-2.1, -1.5], [-2.1, 1.5], [2.1, -1.5], [2.1, 1.5]]);
   const gatePostGeo = new THREE.BoxGeometry(0.24, 1.3, 0.28);
+  const edgeBarrierGeo = createEdgeBarrierGeometry();
 
   const sharedGeometries: THREE.BufferGeometry[] = [
     poleGeo,
@@ -201,6 +299,7 @@ export const createPropsLayer: CreatePropsLayer = (
     sbahnWellGeo,
     sbahnCanopyGeo,
     gatePostGeo,
+    edgeBarrierGeo,
   ];
   const sharedMaterials: THREE.Material[] = [
     metalMat,
@@ -209,9 +308,11 @@ export const createPropsLayer: CreatePropsLayer = (
     sbahnGreenMat,
     concreteMat,
     barrierBeamMat,
+    edgeBarrierMat,
   ];
 
   const mounted = new Map<string, MountedPropsChunk>();
+  const dummy = new THREE.Object3D();
 
   function buildBusStop(stop: TransitStopData, y: number): THREE.Group {
     const g = new THREE.Group();
@@ -300,6 +401,33 @@ export const createPropsLayer: CreatePropsLayer = (
     return g;
   }
 
+  function buildEdgeBarriersMesh(
+    chunkId: string,
+    barriers: readonly RoadEdgeBarrier[],
+  ): THREE.InstancedMesh | null {
+    const seated: Array<{ barrier: RoadEdgeBarrier; y: number }> = [];
+    for (const b of barriers) {
+      const y = heights.heightAt(b.x, b.z);
+      if (y === null || !Number.isFinite(y)) continue;
+      seated.push({ barrier: b, y });
+    }
+    if (seated.length === 0) return null;
+
+    const inst = new THREE.InstancedMesh(edgeBarrierGeo, edgeBarrierMat, seated.length);
+    inst.name = `edge-barriers:${chunkId}`;
+    for (let i = 0; i < seated.length; i++) {
+      const { barrier, y } = seated[i];
+      dummy.position.set(barrier.x, y, barrier.z);
+      dummy.rotation.set(0, Math.atan2(barrier.nx, barrier.nz), 0);
+      dummy.scale.set(barrier.width, 1, 1);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    inst.computeBoundingSphere();
+    return inst;
+  }
+
   const layer: ChunkLayer = {
     id: 'props',
 
@@ -308,12 +436,14 @@ export const createPropsLayer: CreatePropsLayer = (
       const chunkSubs = map.subwayEntrances.filter((s) => pointInChunk(s.position[0], s.position[1], chunk));
       const chunkSigns = map.signs.filter((s) => pointInChunk(s.position[0], s.position[1], chunk));
       const chunkGates = gates.filter((g) => pointInChunk(g.position[0], g.position[1], chunk));
+      const chunkBarriers = validEdgeBarriers.filter((b) => pointInChunk(b.x, b.z, chunk));
 
       if (
         chunkStops.length === 0 &&
         chunkSubs.length === 0 &&
         chunkSigns.length === 0 &&
-        chunkGates.length === 0
+        chunkGates.length === 0 &&
+        chunkBarriers.length === 0
       ) {
         return null;
       }
@@ -327,6 +457,7 @@ export const createPropsLayer: CreatePropsLayer = (
       const geometries: THREE.BufferGeometry[] = [];
       const materials: THREE.Material[] = [];
       const textures: THREE.Texture[] = [];
+      const instancedMeshes: THREE.InstancedMesh[] = [];
 
       for (const stop of chunkStops) {
         const y = heights.heightAt(stop.position[0], stop.position[1]);
@@ -344,10 +475,17 @@ export const createPropsLayer: CreatePropsLayer = (
         const y = heights.heightAt(g.position[0], g.position[1]);
         if (y !== null) group.add(buildGate(g, y, geometries));
       }
+      if (chunkBarriers.length > 0) {
+        const inst = buildEdgeBarriersMesh(chunk.id, chunkBarriers);
+        if (inst) {
+          group.add(inst);
+          instancedMeshes.push(inst);
+        }
+      }
 
       if (group.children.length === 0) return null;
 
-      mounted.set(chunk.id, { group, geometries, materials, textures });
+      mounted.set(chunk.id, { group, geometries, materials, textures, instancedMeshes });
       return group;
     },
 
@@ -358,6 +496,7 @@ export const createPropsLayer: CreatePropsLayer = (
     unmount(chunkId: string): void {
       const entry = mounted.get(chunkId);
       if (!entry) return;
+      for (const inst of entry.instancedMeshes) inst.dispose();
       for (const geo of entry.geometries) geo.dispose();
       for (const mat of entry.materials) mat.dispose();
       for (const tex of entry.textures) tex.dispose();

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createPropsLayer } from '../../src/layers/propsLayer.ts';
 import { toWorldMap } from '../../src/geo/coords.ts';
 import type { CampusMapData } from '../../src/types/map.ts';
-import type { ChunkContext } from '../../src/contracts/app.ts';
+import type { ChunkContext, RoadEdgeBarrier } from '../../src/contracts/app.ts';
 import { createRampHeightSampler } from '../helpers/fakeWorld.ts';
 
 describe('Track C — Props Layer', () => {
@@ -58,5 +58,67 @@ describe('Track C — Props Layer', () => {
     bundle.layer.unmount('c_gate');
     bundle.layer.dispose();
     expect(matSpies.some((s) => s.mock.calls.length > 0)).toBe(true);
+  });
+
+  it('mounts multiple edgeBarriers per chunk as a single InstancedMesh with matching finite SegmentColliders', () => {
+    const heights = createRampHeightSampler({ slopeX: 0.03, slopeZ: -0.02, baseY: 2.0 });
+    const edgeBarriers: RoadEdgeBarrier[] = [
+      { x: 246, z: 40, nx: 1, nz: 0, width: 7.0 },
+      { x: 246, z: 180, nx: 1, nz: 0, width: 4.5 },
+      { x: -1496, z: -200, nx: -1, nz: 0, width: 6.0 },
+    ];
+    const bundle = createPropsLayer(worldMap, heights, edgeBarriers);
+
+    // Matching finite segment colliders for every edge barrier
+    const barrierCols = bundle.colliders.filter(
+      (c) => c.kind === 'prop' && c.shape === 'segment' && c.sourceId.startsWith('edge-barrier:'),
+    );
+    expect(barrierCols).toHaveLength(3);
+    if (barrierCols[0].shape === 'segment') {
+      const len = Math.hypot(barrierCols[0].bx - barrierCols[0].ax, barrierCols[0].bz - barrierCols[0].az);
+      expect(len).toBeCloseTo(7.0, 5);
+    }
+
+    // East edge chunk containing two barriers -> exactly 1 InstancedMesh (<= 1 draw call)
+    const eastChunk: ChunkContext = { id: 'c_east', originX: 0, originZ: 0, size: 250, stride: 1 };
+    const group = bundle.layer.mount(eastChunk)!;
+    expect(group).not.toBeNull();
+
+    const instMeshes: THREE.InstancedMesh[] = [];
+    group.traverse((o) => {
+      if (o instanceof THREE.InstancedMesh) instMeshes.push(o);
+    });
+    expect(instMeshes).toHaveLength(1);
+    expect(instMeshes[0].name).toBe('edge-barriers:c_east');
+    expect(instMeshes[0].count).toBe(2);
+
+    // Verify terrain seating and width scaling on each instance matrix
+    const mat4 = new THREE.Matrix4();
+    const pos = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    for (let i = 0; i < 2; i++) {
+      instMeshes[0].getMatrixAt(i, mat4);
+      mat4.decompose(pos, quat, scale);
+      const b = edgeBarriers[i];
+      expect(pos.x).toBeCloseTo(b.x, 5);
+      expect(pos.z).toBeCloseTo(b.z, 5);
+      expect(pos.y).toBeCloseTo(heights.heightAt(b.x, b.z)!, 5);
+      expect(scale.x).toBeCloseTo(b.width, 5);
+    }
+
+    // Unmount disposes InstancedMesh without disposing shared geometry/material
+    const instSpy = vi.spyOn(instMeshes[0], 'dispose');
+    const sharedGeoSpy = vi.spyOn(instMeshes[0].geometry, 'dispose');
+    const sharedMatSpy = vi.spyOn(instMeshes[0].material as THREE.Material, 'dispose');
+
+    bundle.layer.unmount('c_east');
+    expect(instSpy).toHaveBeenCalledTimes(1);
+    expect(sharedGeoSpy).not.toHaveBeenCalled();
+    expect(sharedMatSpy).not.toHaveBeenCalled();
+
+    bundle.layer.dispose();
+    expect(sharedGeoSpy).toHaveBeenCalledTimes(1);
+    expect(sharedMatSpy).toHaveBeenCalledTimes(1);
   });
 });

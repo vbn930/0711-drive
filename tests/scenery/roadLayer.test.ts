@@ -2,9 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { createRoadLayer } from '../../src/layers/roadLayer.ts';
-import type { ChunkContext, RoadPolyline } from '../../src/contracts/app.ts';
-import { ROAD_SURFACE_LIFT, type HeightSampler } from '../../src/contracts/world.ts';
+import {
+  createRoadLayer,
+  loadCampusRoads,
+  parseCampusRoadsAsset,
+  SUPPORTED_ROADS_SCHEMA,
+} from '../../src/layers/roadLayer.ts';
+import type { CampusRoadsAsset, ChunkContext, RoadPolyline } from '../../src/contracts/app.ts';
+import { GRAVEL_SURFACE_LIFT, ROAD_SURFACE_LIFT, type HeightSampler } from '../../src/contracts/world.ts';
 import { createFlatHeightSampler, createRampHeightSampler } from '../helpers/fakeWorld.ts';
 
 function collectMeshes(root: THREE.Object3D): THREE.Mesh[] {
@@ -297,5 +302,138 @@ describe('Track C — Road Layer (S1)', () => {
     // Layer dispose -> disposes shared materials
     layer.dispose();
     for (const spy of matSpies) expect(spy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Track C — Campus Roads v0.1 Asset & Gravel Ribbons (S3)', () => {
+  const sampleAsset: CampusRoadsAsset = {
+    schema: SUPPORTED_ROADS_SCHEMA,
+    attribution: '© OpenStreetMap contributors',
+    license: 'ODbL 1.0',
+    sourceSha256: 'deadbeef',
+    roads: [
+      {
+        name: 'Nobelstraße',
+        halfWidth: 4.0,
+        closed: false,
+        surface: 'road',
+        points: [
+          [10, 40],
+          [110, 40],
+        ],
+      },
+      {
+        name: 'Pfaffenwald Track',
+        halfWidth: 1.75,
+        closed: false,
+        surface: 'gravel',
+        points: [
+          [10, 100],
+          [110, 100],
+        ],
+      },
+    ],
+    parkingAreas: [
+      [140, 20, 190, 20, 190, 70, 140, 70],
+    ],
+    edgeBarriers: [
+      { x: 246, z: 40, nx: 1, nz: 0, width: 8 },
+    ],
+  };
+
+  it('parses and fetches campus-roads/0.1 assets and rejects unknown schemas', async () => {
+    const parsed = parseCampusRoadsAsset(sampleAsset);
+    expect(parsed.schema).toBe(SUPPORTED_ROADS_SCHEMA);
+    expect(parsed.roads).toHaveLength(2);
+    expect(parsed.parkingAreas).toHaveLength(1);
+    expect(parsed.edgeBarriers).toHaveLength(1);
+
+    expect(() => parseCampusRoadsAsset({ schema: 'campus-roads/9.9', roads: [] })).toThrow();
+
+    const mockFetch = vi.fn(async (url: string | URL | Request) => {
+      expect(String(url)).toBe('http://localhost/world/derived/roads.json');
+      return new Response(JSON.stringify(sampleAsset), { status: 200 });
+    });
+    const loaded = await loadCampusRoads('http://localhost/world/', mockFetch as unknown as typeof fetch);
+    expect(loaded.roads[1].surface).toBe('gravel');
+  });
+
+  it('renders single-column gravel ribbons within 0.03..0.10 m on stride-1 only without shoulders, dashes, or extruded parking walls', () => {
+    const heights = createRampHeightSampler({ slopeX: 0.05, slopeZ: -0.03, baseY: 2.0 });
+    const layer = createRoadLayer(sampleAsset, heights);
+
+    // Chunk containing paved road, gravel track, and parking polygon
+    const chunk: ChunkContext = { id: 'c_mix', originX: 0, originZ: 0, size: 250, stride: 1 };
+    const group = layer.mount(chunk)!;
+    expect(group).not.toBeNull();
+
+    const meshes = collectMeshes(group);
+    const gravelMesh = meshes.find((m) => m.name === 'road-gravel:c_mix');
+    const asphaltMesh = meshes.find((m) => m.name === 'road-asphalt:c_mix');
+    const shoulderMesh = meshes.find((m) => m.name === 'road-shoulders:c_mix');
+    const markingMesh = meshes.find((m) => m.name === 'road-markings:c_mix');
+    expect(gravelMesh).toBeDefined();
+    expect(asphaltMesh).toBeDefined();
+    expect(shoulderMesh).toBeDefined();
+    expect(markingMesh).toBeDefined();
+    // Parking polygons are NOT extruded as 3D meshes (TrueDOP20 drape per §2.2/§2.3)
+    expect(meshes).toHaveLength(4);
+
+    // Verify all vertices on paved & gravel ribbons lie 0.03..0.10 m above terrain and face +Y
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    for (const mesh of meshes) {
+      expect((mesh.material as THREE.Material).polygonOffset).toBe(true);
+      const pos = mesh.geometry.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        const delta = vy - heights.heightAt(vx, vz)!;
+        expect(delta).toBeGreaterThanOrEqual(0.03);
+        expect(delta).toBeLessThanOrEqual(0.1);
+      }
+      const idx = mesh.geometry.getIndex()!;
+      for (let i = 0; i < idx.count; i += 3) {
+        a.fromBufferAttribute(pos, idx.getX(i));
+        b.fromBufferAttribute(pos, idx.getX(i + 1));
+        c.fromBufferAttribute(pos, idx.getX(i + 2));
+        expect(b.sub(a).cross(c.sub(a)).y).toBeGreaterThan(0);
+      }
+    }
+
+    // Gravel ribbon sits at GRAVEL_SURFACE_LIFT (0.04 m) and uses far fewer triangles than equal-length paved road
+    const gPos = gravelMesh!.geometry.getAttribute('position');
+    for (let i = 0; i < gPos.count; i++) {
+      const delta = gPos.getY(i) - heights.heightAt(gPos.getX(i), gPos.getZ(i))!;
+      expect(delta).toBeCloseTo(GRAVEL_SURFACE_LIFT, 5);
+    }
+    const gravelTris = gravelMesh!.geometry.getIndex()!.count / 3;
+    const pavedTris =
+      (asphaltMesh!.geometry.getIndex()!.count +
+        shoulderMesh!.geometry.getIndex()!.count +
+        markingMesh!.geometry.getIndex()!.count) /
+      3;
+    // 100 m @ 2.5 m step = 40 quads = 80 tris vs ~1,400+ paved tris (> 90% savings)
+    expect(gravelTris).toBeLessThan(pavedTris * 0.4);
+
+    // Gravel-only chunk emits strictly 1 draw call (no shoulders or dashes)
+    const gravelOnlyLayer = createRoadLayer([sampleAsset.roads[1]], heights);
+    const gGroup = gravelOnlyLayer.mount(chunk)!;
+    expect(collectMeshes(gGroup)).toHaveLength(1);
+    expect(collectMeshes(gGroup)[0].name).toBe('road-gravel:c_mix');
+
+    // Stride-4 hides and disposes gravel geometry too
+    const gravelGeoSpy = vi.spyOn(gravelMesh!.geometry, 'dispose');
+    const gravelMatSpy = vi.spyOn(gravelMesh!.material as THREE.Material, 'dispose');
+    layer.setStride({ ...chunk, stride: 4 });
+    expect(group.visible).toBe(false);
+    expect(collectMeshes(group)).toHaveLength(0);
+    expect(gravelGeoSpy).toHaveBeenCalledTimes(1);
+
+    layer.dispose();
+    expect(gravelMatSpy).toHaveBeenCalledTimes(1);
+    gravelOnlyLayer.dispose();
   });
 });
