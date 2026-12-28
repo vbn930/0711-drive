@@ -1,92 +1,129 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { VehicleState } from '../sim/vehicle.ts';
+
+export interface Finish {
+  color: number;
+  roughness: number;
+  metalness: number;
+  emissive?: number;
+  /** Lamp channel driven at runtime; emissive parts without one stay lit. */
+  lamp?: 'tail' | 'reverse';
+}
+
+export interface MeshPart {
+  /** Already positioned and rotated in the parent's local frame. */
+  geometry: THREE.BufferGeometry;
+  finish: Finish;
+}
+
+export interface LampState {
+  emissiveIntensity: number;
+}
 
 export interface CarRig {
   root: THREE.Group;
   bodyGroup: THREE.Group;
-  frontWheelPivots: [THREE.Group, THREE.Group];
+  frontWheelPivots: [THREE.Object3D, THREE.Object3D];
+  /** Transform-only nodes; the four wheels are drawn by one instanced mesh. */
   wheelSpinMeshes: THREE.Object3D[];
-  tailLightMat: THREE.MeshStandardMaterial;
-  reverseLightMat: THREE.MeshStandardMaterial;
+  tailLightMat: LampState;
+  reverseLightMat: LampState;
   updateFromState: (state: VehicleState) => void;
 }
 
+export interface CarRigOptions {
+  /** Body parts relative to the body group (axle height). Default: the hatchback. */
+  body?: MeshPart[];
+  /** Height of the rig origin above state.y. 0.04 suits the flat v0.1 road. */
+  groundClearance?: number;
+}
+
 /**
- * Original unbranded low-poly compact hatchback modeled from scratch.
- * Local coordinates: +Z forward, +Y up, -X right (matches forward = (sin h, 0, cos h)).
+ * Bakes colour, roughness, metalness and glow into vertex attributes so any
+ * number of differently finished parts draw in one call. Consumes the inputs.
  */
-export function createCarRig(): CarRig {
-  const root = new THREE.Group();
-  root.name = 'PlayerCar';
+export function mergeParts(parts: readonly MeshPart[]): THREE.BufferGeometry {
+  const pieces = parts.map(({ geometry, finish }) => {
+    const piece = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+    geometry.dispose();
+    piece.deleteAttribute('uv');
+    piece.clearGroups();
+    const count = piece.getAttribute('position').count;
+    const fill = (name: string, value: [number, number, number]) => {
+      const data = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) data.set(value, i * 3);
+      piece.setAttribute(name, new THREE.BufferAttribute(data, 3));
+    };
+    fill('color', new THREE.Color(finish.color).toArray() as [number, number, number]);
+    fill('aSurface', [finish.roughness, finish.metalness, finish.lamp === 'tail' ? 1 : finish.lamp === 'reverse' ? 2 : 0]);
+    fill('aGlow', new THREE.Color(finish.emissive ?? 0).toArray() as [number, number, number]);
+    return piece;
+  });
+  const merged = mergeGeometries(pieces);
+  if (!merged) throw new Error('Car parts have mismatched attributes');
+  for (const piece of pieces) piece.dispose();
+  return merged;
+}
 
-  // Ground contact shadow plane
-  const shadowGeo = new THREE.PlaneGeometry(2.15, 4.35);
-  const shadowMat = new THREE.MeshBasicMaterial({
-    color: 0x0b1120,
-    transparent: true,
-    opacity: 0.34,
-    depthWrite: false,
+/** A standard material reading the attributes written by mergeParts. */
+export function createPartsMaterial(flatShading = true) {
+  const tail = { value: 0.35 };
+  const reverse = { value: 0 };
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTailGlow = tail;
+    shader.uniforms.uReverseGlow = reverse;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute vec3 aSurface;
+attribute vec3 aGlow;
+varying vec3 vSurface;
+varying vec3 vGlow;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vSurface = aSurface;
+vGlow = aGlow;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uTailGlow;
+uniform float uReverseGlow;
+varying vec3 vSurface;
+varying vec3 vGlow;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurface.x;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurface.y;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance += vGlow * (vSurface.z > 1.5 ? uReverseGlow : vSurface.z > 0.5 ? uTailGlow : 1.0);`);
+  };
+  material.customProgramCacheKey = () => 'car-parts';
+  const lamp = (uniform: { value: number }): LampState => ({
+    get emissiveIntensity() {
+      return uniform.value;
+    },
+    set emissiveIntensity(value: number) {
+      uniform.value = value;
+    },
   });
-  const contactShadow = new THREE.Mesh(shadowGeo, shadowMat);
-  contactShadow.rotation.x = -Math.PI / 2;
-  contactShadow.position.y = 0.06;
-  root.add(contactShadow);
+  return { material, tail: lamp(tail), reverse: lamp(reverse) };
+}
 
-  // Body group (receives cosmetic roll & pitch only)
-  const bodyGroup = new THREE.Group();
-  bodyGroup.position.y = 0.36;
-  root.add(bodyGroup);
+const PAINT: Finish = { color: 0x2563eb, roughness: 0.36, metalness: 0.22 }; // cobalt hatchback
+const ROOF: Finish = { color: 0xe2e8f0, roughness: 0.42, metalness: 0.15 };
+const TRIM: Finish = { color: 0x1e293b, roughness: 0.78, metalness: 0.1 };
+const GLASS: Finish = { color: 0x1e293b, roughness: 0.15, metalness: 0.55 };
+const HEADLIGHT: Finish = { color: 0xfffbeb, roughness: 0.2, metalness: 0, emissive: 0xfef3c7 };
+const TAIL: Finish = { color: 0x991b1b, roughness: 0.25, metalness: 0, emissive: 0xdc2626, lamp: 'tail' };
+const REVERSE: Finish = { color: 0xcbd5e1, roughness: 0.25, metalness: 0, emissive: 0xffffff, lamp: 'reverse' };
+const TIRE: Finish = { color: 0x111827, roughness: 0.88, metalness: 0.05 };
+const RIM: Finish = { color: 0xd1d5db, roughness: 0.35, metalness: 0.65 };
 
-  const paintMat = new THREE.MeshStandardMaterial({
-    color: 0x2563eb, // Original vivid cobalt hatchback paint
-    roughness: 0.36,
-    metalness: 0.22,
-    flatShading: true,
-  });
-  const roofAccentMat = new THREE.MeshStandardMaterial({
-    color: 0xe2e8f0, // Contrasting light silver roof
-    roughness: 0.42,
-    metalness: 0.15,
-    flatShading: true,
-  });
-  const trimMat = new THREE.MeshStandardMaterial({
-    color: 0x1e293b,
-    roughness: 0.78,
-    metalness: 0.1,
-    flatShading: true,
-  });
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x1e293b,
-    roughness: 0.15,
-    metalness: 0.55,
-  });
-  const headlightMat = new THREE.MeshStandardMaterial({
-    color: 0xfffbeb,
-    emissive: 0xfef3c7,
-    emissiveIntensity: 0.85,
-    roughness: 0.2,
-  });
-  const tailLightMat = new THREE.MeshStandardMaterial({
-    color: 0x991b1b,
-    emissive: 0xdc2626,
-    emissiveIntensity: 0.35,
-    roughness: 0.25,
-  });
-  const reverseLightMat = new THREE.MeshStandardMaterial({
-    color: 0xcbd5e1,
-    emissive: 0xffffff,
-    emissiveIntensity: 0.0,
-    roughness: 0.25,
-  });
+function box(finish: Finish, x: number, y: number, z: number, w: number, h: number, l: number, rx = 0): MeshPart {
+  const geometry = new THREE.BoxGeometry(w, h, l);
+  if (rx) geometry.rotateX(rx);
+  return { geometry: geometry.translate(x, y, z), finish };
+}
 
-  // Lower rocker skirt / chassis
-  const skirt = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.22, 4.02), trimMat);
-  skirt.position.set(0, 0.11, 0);
-  skirt.castShadow = true;
-  skirt.receiveShadow = true;
-  bodyGroup.add(skirt);
-
-  // Main beveled body shell (extruded side profile for clean hatchback lines!)
+function hatchbackBody(): MeshPart[] {
+  // Main beveled body shell (extruded side profile for clean hatchback lines)
   const sideProfile = new THREE.Shape();
   sideProfile.moveTo(-2.0, 0.18); // rear bumper bottom
   sideProfile.lineTo(1.98, 0.18); // front bumper bottom
@@ -99,7 +136,7 @@ export function createCarRig(): CarRig {
   sideProfile.lineTo(-2.02, 0.62); // rear deck
   sideProfile.closePath();
 
-  const extrudeGeo = new THREE.ExtrudeGeometry(sideProfile, {
+  const shell = new THREE.ExtrudeGeometry(sideProfile, {
     depth: 1.66,
     bevelEnabled: true,
     bevelThickness: 0.08,
@@ -107,150 +144,129 @@ export function createCarRig(): CarRig {
     bevelSegments: 2,
   });
   // Rotate so X->Z (length), extrude depth along X (width)
-  extrudeGeo.translate(0, 0, -0.83);
-  extrudeGeo.rotateY(-Math.PI / 2);
+  shell.translate(0, 0, -0.83);
+  shell.rotateY(-Math.PI / 2);
 
-  const mainShell = new THREE.Mesh(extrudeGeo, paintMat);
-  mainShell.castShadow = true;
-  mainShell.receiveShadow = true;
-  bodyGroup.add(mainShell);
-
-  // Contrasting light roof cap
-  const roofCap = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.06, 1.48), roofAccentMat);
-  roofCap.position.set(0, 1.29, -0.42);
-  roofCap.castShadow = true;
-  bodyGroup.add(roofCap);
-
-  // Rear hatchback lip spoiler
-  const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.06, 0.22), trimMat);
-  spoiler.position.set(0, 1.26, -1.25);
-  bodyGroup.add(spoiler);
-
-  // Contrasting dark window band (windshield, side windows, rear glass)
-  const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.44, 0.62), glassMat);
-  windshield.position.set(0, 0.99, 0.62);
-  windshield.rotation.x = 0.66;
-  bodyGroup.add(windshield);
-
-  const sideWindows = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.36, 1.75), glassMat);
-  sideWindows.position.set(0, 0.99, -0.45);
-  bodyGroup.add(sideWindows);
-
-  const rearGlass = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.38, 0.56), glassMat);
-  rearGlass.position.set(0, 0.98, -1.5);
-  rearGlass.rotation.x = -0.58;
-  bodyGroup.add(rearGlass);
-
-  // Front grille & bumpers
-  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.18, 0.08), trimMat);
-  grille.position.set(0, 0.44, 2.06);
-  bodyGroup.add(grille);
-
-  const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.2, 0.16), trimMat);
-  rearBumper.position.set(0, 0.28, -2.01);
-  bodyGroup.add(rearBumper);
-
-  // Inset Headlights
+  const parts: MeshPart[] = [
+    { geometry: shell, finish: PAINT },
+    box(TRIM, 0, 0.11, 0, 1.78, 0.22, 4.02), // rocker skirt
+    box(ROOF, 0, 1.29, -0.42, 1.44, 0.06, 1.48), // contrasting roof cap
+    box(TRIM, 0, 1.26, -1.25, 1.42, 0.06, 0.22), // rear lip spoiler
+    box(GLASS, 0, 0.99, 0.62, 1.48, 0.44, 0.62, 0.66), // windshield
+    box(GLASS, 0, 0.99, -0.45, 1.74, 0.36, 1.75), // side windows
+    box(GLASS, 0, 0.98, -1.5, 1.42, 0.38, 0.56, -0.58), // rear glass
+    box(TRIM, 0, 0.44, 2.06, 0.92, 0.18, 0.08), // grille
+    box(TRIM, 0, 0.28, -2.01, 1.78, 0.2, 0.16), // rear bumper
+  ];
   for (const side of [-1, 1]) {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.13, 0.08), headlightMat);
-    hl.position.set(side * 0.62, 0.56, 2.04);
-    bodyGroup.add(hl);
-
-    // Side mirrors
-    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.14), paintMat);
-    mirror.position.set(side * 0.96, 0.85, 0.56);
-    bodyGroup.add(mirror);
-
-    // Inset Taillights (brake responsive)
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.13, 0.08), tailLightMat);
-    tl.position.set(side * 0.62, 0.64, -2.04);
-    bodyGroup.add(tl);
-
-    // Reverse lamps (illuminated in reverse)
-    const rl = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.08), reverseLightMat);
-    rl.position.set(side * 0.36, 0.63, -2.045);
-    bodyGroup.add(rl);
+    parts.push(
+      box(HEADLIGHT, side * 0.62, 0.56, 2.04, 0.32, 0.13, 0.08),
+      box(PAINT, side * 0.96, 0.85, 0.56, 0.18, 0.1, 0.14), // mirrors
+      box(TAIL, side * 0.62, 0.64, -2.04, 0.38, 0.13, 0.08),
+      box(REVERSE, side * 0.36, 0.63, -2.045, 0.16, 0.09, 0.08)
+    );
   }
+  return parts;
+}
 
-  // Wheel arches & 4 spinning wheels (front 2 steered)
-  const tireMat = new THREE.MeshStandardMaterial({
-    color: 0x111827,
-    roughness: 0.88,
-    metalness: 0.05,
+const WHEEL_RADIUS = 0.34;
+const WHEEL_WIDTH = 0.24;
+
+function wheelGeometry(): THREE.BufferGeometry {
+  return mergeParts([
+    { geometry: new THREE.CylinderGeometry(WHEEL_RADIUS, WHEEL_RADIUS, WHEEL_WIDTH, 16).rotateZ(Math.PI / 2), finish: TIRE },
+    { geometry: new THREE.CylinderGeometry(0.2, 0.2, WHEEL_WIDTH + 0.02, 10).rotateZ(Math.PI / 2), finish: RIM },
+    box(TRIM, 0, 0, 0, WHEEL_WIDTH + 0.03, 0.34, 0.06), // spoke
+  ]);
+}
+
+/**
+ * Original unbranded low-poly compact hatchback modeled from scratch.
+ * Local coordinates: +Z forward, +Y up, -X right (matches forward = (sin h, 0, cos h)).
+ * Three draw calls per car: contact shadow, merged body, instanced wheels.
+ */
+export function createCarRig(options: CarRigOptions = {}): CarRig {
+  const clearance = options.groundClearance ?? 0.04;
+  const root = new THREE.Group();
+  root.name = 'PlayerCar';
+  root.rotation.order = 'YXZ'; // heading first, then the terrain pitch and roll
+
+  const contactShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.15, 4.35),
+    new THREE.MeshBasicMaterial({
+      color: 0x0b1120,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    })
+  );
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = 0.02 + clearance;
+  root.add(contactShadow);
+
+  // Body group (receives cosmetic roll & pitch only)
+  const bodyGroup = new THREE.Group();
+  bodyGroup.position.y = 0.36;
+  root.add(bodyGroup);
+
+  const paint = createPartsMaterial();
+  const body = new THREE.Mesh(mergeParts(options.body ?? hatchbackBody()), paint.material);
+  body.castShadow = true;
+  body.receiveShadow = true;
+  bodyGroup.add(body);
+
+  // Wheel transforms: front left, front right (both steered), rear left, rear right.
+  const hubs = [[0.84, 1.25], [-0.84, 1.25], [0.84, -1.25], [-0.84, -1.25]].map(([x, z]) => {
+    const pivot = new THREE.Object3D();
+    pivot.position.set(x, WHEEL_RADIUS, z);
+    const spin = new THREE.Object3D();
+    pivot.add(spin);
+    root.add(pivot);
+    return { pivot, spin };
   });
-  const rimMat = new THREE.MeshStandardMaterial({
-    color: 0xd1d5db,
-    roughness: 0.35,
-    metalness: 0.65,
-  });
+  // No shadow casting: the contact shadow covers the wheels and saves a draw each.
+  const wheels = new THREE.InstancedMesh(wheelGeometry(), createPartsMaterial(false).material, hubs.length);
+  wheels.name = 'wheels';
+  const wheelMatrix = new THREE.Matrix4();
+  const placeWheels = () => {
+    hubs.forEach(({ pivot, spin }, i) => {
+      pivot.updateMatrix();
+      spin.updateMatrix();
+      wheels.setMatrixAt(i, wheelMatrix.multiplyMatrices(pivot.matrix, spin.matrix));
+    });
+    wheels.instanceMatrix.needsUpdate = true;
+  };
+  placeWheels();
+  root.add(wheels);
 
-  const wheelRadius = 0.34;
-  const wheelWidth = 0.24;
-  const tireGeo = new THREE.CylinderGeometry(wheelRadius, wheelRadius, wheelWidth, 16);
-  tireGeo.rotateZ(Math.PI / 2);
-  const rimGeo = new THREE.CylinderGeometry(0.2, 0.2, wheelWidth + 0.02, 10);
-  rimGeo.rotateZ(Math.PI / 2);
-  const spokeGeo = new THREE.BoxGeometry(wheelWidth + 0.03, 0.34, 0.06);
-
-  function buildWheel(): THREE.Group {
-    const spinGroup = new THREE.Group();
-    const tire = new THREE.Mesh(tireGeo, tireMat);
-    tire.castShadow = true;
-    spinGroup.add(tire);
-    const rim = new THREE.Mesh(rimGeo, rimMat);
-    spinGroup.add(rim);
-    const spoke = new THREE.Mesh(spokeGeo, trimMat);
-    spinGroup.add(spoke);
-    return spinGroup;
-  }
-
-  const frontLeftPivot = new THREE.Group();
-  frontLeftPivot.position.set(0.84, wheelRadius, 1.25);
-  const flSpin = buildWheel();
-  frontLeftPivot.add(flSpin);
-  root.add(frontLeftPivot);
-
-  const frontRightPivot = new THREE.Group();
-  frontRightPivot.position.set(-0.84, wheelRadius, 1.25);
-  const frSpin = buildWheel();
-  frontRightPivot.add(frSpin);
-  root.add(frontRightPivot);
-
-  const rearLeft = buildWheel();
-  rearLeft.position.set(0.84, wheelRadius, -1.25);
-  root.add(rearLeft);
-
-  const rearRight = buildWheel();
-  rearRight.position.set(-0.84, wheelRadius, -1.25);
-  root.add(rearRight);
-
-  const wheelSpinMeshes: THREE.Object3D[] = [flSpin, frSpin, rearLeft, rearRight];
+  const frontWheelPivots: [THREE.Object3D, THREE.Object3D] = [hubs[0].pivot, hubs[1].pivot];
+  const wheelSpinMeshes: THREE.Object3D[] = hubs.map((hub) => hub.spin);
 
   const updateFromState = (state: VehicleState) => {
-    root.position.set(state.x, 0.04, state.z);
-    root.rotation.y = state.heading;
+    root.position.set(state.x, state.y + clearance, state.z);
+    root.rotation.set(-state.groundPitch, state.heading, -state.groundRoll, 'YXZ');
 
     bodyGroup.rotation.z = state.bodyRoll;
     bodyGroup.rotation.x = state.bodyPitch;
 
-    frontLeftPivot.rotation.y = state.steerAngle;
-    frontRightPivot.rotation.y = state.steerAngle;
+    frontWheelPivots[0].rotation.y = state.steerAngle;
+    frontWheelPivots[1].rotation.y = state.steerAngle;
+    for (const w of wheelSpinMeshes) w.rotation.x = state.wheelSpin;
+    placeWheels();
 
-    for (const w of wheelSpinMeshes) {
-      w.rotation.x = state.wheelSpin;
-    }
-
-    tailLightMat.emissiveIntensity = state.braking ? 2.1 : 0.35;
-    reverseLightMat.emissiveIntensity = state.reversing ? 1.8 : 0.0;
+    paint.tail.emissiveIntensity = state.braking ? 2.1 : 0.35;
+    paint.reverse.emissiveIntensity = state.reversing ? 1.8 : 0.0;
   };
 
   return {
     root,
     bodyGroup,
-    frontWheelPivots: [frontLeftPivot, frontRightPivot],
+    frontWheelPivots,
     wheelSpinMeshes,
-    tailLightMat,
-    reverseLightMat,
+    tailLightMat: paint.tail,
+    reverseLightMat: paint.reverse,
     updateFromState,
   };
 }

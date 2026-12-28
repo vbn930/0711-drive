@@ -1,8 +1,13 @@
 import type { ControlState } from './input.ts';
 import type { RoadNetwork } from '../world/roadNetwork.ts';
+import type { ClearPoseFinder, DriveEnvironment } from '../contracts/drive.ts';
+import { DEFAULT_HALF_LENGTH } from '../physics/body.ts';
+import { findClearPose, isPoseClear } from '../physics/clearPose.ts';
+import { groundUnder } from '../physics/ground.ts';
 import {
   cloneVehicleState,
   createInitialVehicleState,
+  isDriveEnvironment,
   normalizeAngle,
   stepVehicle,
   type VehicleDynamics,
@@ -22,7 +27,10 @@ export interface SimulationStepResult {
 
 export class GameSimulation {
   readonly spawnPose: VehiclePose;
+  /** v0.1 curb-bounded mode. Null when driving off-road. */
   readonly roadNetwork: RoadNetwork | null;
+  /** v0.2 off-road mode: terrain, static colliders and road names. */
+  readonly environment: DriveEnvironment | null;
 
   dynamics?: VehicleDynamics;
   prevState: VehicleState;
@@ -34,17 +42,30 @@ export class GameSimulation {
   accumulator = 0;
   cameraSnapRequested = true;
 
-  constructor(spawnPose: VehiclePose, roadNetwork: RoadNetwork | null) {
+  constructor(spawnPose: VehiclePose, ground: RoadNetwork | DriveEnvironment | null) {
     this.spawnPose = { ...spawnPose };
-    this.roadNetwork = roadNetwork;
-    this.currState = createInitialVehicleState(this.spawnPose);
+    this.environment = isDriveEnvironment(ground) ? ground : null;
+    this.roadNetwork = isDriveEnvironment(ground) ? null : ground;
+    this.currState = this.stateAt(this.spawnPose);
     this.prevState = cloneVehicleState(this.currState);
-    if (roadNetwork) {
-      const surface = roadNetwork.querySurface(this.currState.x, this.currState.z);
-      this.currState.roadName = surface.roadName;
-      this.currState.nearestLandmark = surface.nearestLandmark;
-      this.prevState = cloneVehicleState(this.currState);
+  }
+
+  private get ground(): RoadNetwork | DriveEnvironment | null {
+    return this.environment ?? this.roadNetwork;
+  }
+
+  /** A car at rest at `pose`, resting on the terrain, with HUD metadata filled in. */
+  private stateAt(pose: VehiclePose): VehicleState {
+    const state = createInitialVehicleState(pose);
+    if (this.environment) {
+      Object.assign(state, groundUnder(this.environment.world.heights, pose.x, pose.z, pose.heading));
+      Object.assign(state, this.environment.roads.describe(pose.x, pose.z));
+    } else if (this.roadNetwork) {
+      const surface = this.roadNetwork.querySurface(pose.x, pose.z);
+      state.roadName = surface.roadName;
+      state.nearestLandmark = surface.nearestLandmark;
     }
+    return state;
   }
 
   /**
@@ -66,7 +87,7 @@ export class GameSimulation {
     while (this.accumulator >= FIXED_DT - 1e-9 && steps < MAX_STEPS_PER_FRAME) {
       this.prevState = cloneVehicleState(this.currState);
       const stepInput = typeof input === 'function' ? input(this.simTime) : input;
-      stepVehicle(this.currState, stepInput, FIXED_DT, this.roadNetwork, this.lastSafePose, this.dynamics);
+      stepVehicle(this.currState, stepInput, FIXED_DT, this.ground, this.lastSafePose, this.dynamics);
       this.accumulator = Math.max(0, this.accumulator - FIXED_DT);
       this.simTime += FIXED_DT;
       steps++;
@@ -86,8 +107,55 @@ export class GameSimulation {
    */
   stepFixed(input: ControlState): void {
     this.prevState = cloneVehicleState(this.currState);
-    stepVehicle(this.currState, input, FIXED_DT, this.roadNetwork, this.lastSafePose, this.dynamics);
+    stepVehicle(this.currState, input, FIXED_DT, this.ground, this.lastSafePose, this.dynamics);
     this.simTime += FIXED_DT;
+  }
+
+  /**
+   * Places the car at rest at `pose`, grounded on the terrain, and flags a camera
+   * snap. The caller supplies a clear pose (see findClearPose) and releases input.
+   * The pose becomes the R target, so R never jumps back across a fast travel.
+   */
+  teleportTo(pose: VehiclePose): void {
+    this.lastSafePose.current = { x: pose.x, z: pose.z, heading: pose.heading };
+    this.place(pose);
+  }
+
+  private place(pose: VehiclePose): void {
+    this.currState = this.stateAt(pose);
+    this.prevState = cloneVehicleState(this.currState);
+    this.accumulator = 0;
+    this.cameraSnapRequested = true;
+  }
+
+  /** Off-road: nearest pose clear of colliders, buildings and parked cars. */
+  readonly findClearPose: ClearPoseFinder = (seed, halfLength, maxRadiusM) =>
+    this.environment
+      ? findClearPose(this.environment.world, seed, halfLength, maxRadiusM, {
+          blocked: (pose) => Boolean(this.dynamics?.parkedHit(pose)),
+        })
+      : null;
+
+  reset(forceSpawn = false): VehiclePose {
+    return this.resetToSafePose(forceSpawn);
+  }
+
+  /** Last safe pose if still free, else a clear pose near the car, else near spawn. */
+  private recoveryPose(forceSpawn: boolean): VehiclePose {
+    const { world } = this.environment!;
+    const halfLength = this.dynamics?.halfLength ?? DEFAULT_HALF_LENGTH;
+    const blocked = (pose: VehiclePose) => Boolean(this.dynamics?.parkedHit(pose));
+    const saved = this.lastSafePose.current;
+    if (!forceSpawn) {
+      if (saved && isPoseClear(world, saved, halfLength, { blocked, runoutM: 2 })) return saved;
+      const { x, z, heading } = this.currState;
+      const options = { blocked, nearby: true };
+      const near =
+        findClearPose(world, { x, z, heading }, halfLength, 25, { ...options, reachableFrom: { x, z } }) ??
+        findClearPose(world, { x, z, heading }, halfLength, 25, options);
+      if (near) return near;
+    }
+    return findClearPose(world, this.spawnPose, halfLength, 40, { blocked }) ?? this.spawnPose;
   }
 
   /**
@@ -95,6 +163,11 @@ export class GameSimulation {
    * resets interpolation state, and flags an immediate camera snap.
    */
   resetToSafePose(forceSpawn = false): VehiclePose {
+    if (this.environment) {
+      const target = this.recoveryPose(forceSpawn);
+      this.place(target);
+      return target;
+    }
     let target = !forceSpawn && this.lastSafePose.current ? this.lastSafePose.current : this.spawnPose;
     if (
       target !== this.spawnPose &&
@@ -104,16 +177,7 @@ export class GameSimulation {
     ) {
       target = this.spawnPose;
     }
-    const roadName = this.roadNetwork
-      ? this.roadNetwork.querySurface(target.x, target.z).roadName
-      : 'Universitätsstraße';
-    this.currState = createInitialVehicleState(target, roadName);
-    if (this.roadNetwork) {
-      this.currState.nearestLandmark = this.roadNetwork.querySurface(target.x, target.z).nearestLandmark;
-    }
-    this.prevState = cloneVehicleState(this.currState);
-    this.accumulator = 0;
-    this.cameraSnapRequested = true;
+    this.place(target);
     return target;
   }
 
@@ -143,6 +207,9 @@ export class GameSimulation {
       x: a.x + (b.x - a.x) * t,
       z: a.z + (b.z - a.z) * t,
       heading: normalizeAngle(a.heading + dh * t),
+      y: a.y + (b.y - a.y) * t,
+      groundPitch: a.groundPitch + (b.groundPitch - a.groundPitch) * t,
+      groundRoll: a.groundRoll + (b.groundRoll - a.groundRoll) * t,
       steerAngle: a.steerAngle + (b.steerAngle - a.steerAngle) * t,
       wheelSpin: a.wheelSpin + (b.wheelSpin - a.wheelSpin) * t,
       bodyRoll: a.bodyRoll + (b.bodyRoll - a.bodyRoll) * t,
