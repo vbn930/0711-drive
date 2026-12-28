@@ -1,0 +1,85 @@
+/* --touch-bottom-reserve keeps the controls above the persistent attribution bar. */
+.touch-controls {
+  --bottom: calc(var(--touch-bottom-reserve, 80px) + env(safe-area-inset-bottom, 0px));
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.touch-controls[hidden] {
+  display: none;
+}
+.touch-group {
+  position: absolute;
+  display: flex;
+  gap: 8px;
+}
+.touch-steer {
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  bottom: var(--bottom);
+}
+.touch-pedals {
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  bottom: var(--bottom);
+  align-items: flex-end;
+}
+.touch-actions {
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--bottom) + 92px);
+  flex-direction: column;
+}
+.touch-btn {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  font: 700 13px system-ui, sans-serif;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.62);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 14px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.touch-btn.is-pressed {
+  background: rgba(37, 99, 235, 0.9);
+  border-color: #93c5fd;
+}
+.touch-steer .touch-btn {
+  width: 68px;
+  height: 68px;
+  font-size: 22px;
+}
+.touch-pedals .touch-btn {
+  width: 64px;
+  height: 68px;
+}
+.touch-pedals .touch-btn[data-control='throttle'] {
+  height: 84px;
+}
+@media (max-height: 500px) {
+  .touch-controls {
+    --bottom: calc(var(--touch-bottom-reserve, 56px) + env(safe-area-inset-bottom, 0px));
+  }
+  .touch-actions {
+    flex-direction: row;
+  }
+}
+/* Keep the v0.1 HUD clear of the controls. */
+.has-touch-controls .hud-top-right {
+  display: none;
+}
+.has-touch-controls .hud-bottom-right {
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  bottom: auto;
+  zoom: 0.75;
+}
+.has-touch-controls .interact-prompt {
+  top: 50%;
+  bottom: auto;
+  max-width: 60vw;
+  text-align: center;
+}
