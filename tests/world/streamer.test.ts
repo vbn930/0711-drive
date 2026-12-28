@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChunkContext, ChunkLayer, QualityProfile } from '../../src/contracts/app.ts';
 import {
   ChunkStreamer,
+  decodeHeightsPack,
   RETRY_BASE_MS,
   RETRY_MAX_MS,
   budgetForProfile,
@@ -24,6 +25,7 @@ import {
   route,
   texturesManifest,
 } from './fixtures.ts';
+import { boxBuilding, campusFixture, campusHeight } from './campusFixture.ts';
 
 function createDeferred<T>() {
   let resolve!: (value: T) => void;
@@ -1315,6 +1317,70 @@ describe('build error path: a layer whose mount() throws half way', () => {
     expect(h.streamer.getLoadedChunkIds()).toEqual(['c_2030_21596']);
     expect(disposedGeometries).toBe(1);
     h.dispose();
+  });
+});
+
+describe('passages that reach past the chunk owning the building', () => {
+  it('take their clearance from the ground under them, not from the chunk edge', async () => {
+    const campus = campusFixture();
+    const terrains = decodeHeightsPack(
+      campus.heights,
+      campus.manifest.heightsPack!,
+      campus.manifest.chunks,
+    );
+    const owner = campus.manifest.chunks.find((c) => c.id === 'c_2029_21594')!;
+    const [wx, , wz] = owner.worldPosition;
+    // A building 75 m north of its chunk, with a road along x through it.
+    const roadZ = -60;
+    const streamer = new ChunkStreamer({
+      manifestUrl: '/world/campus/manifest.json',
+      manifest: { ...campus.manifest, chunks: campus.manifest.chunks },
+      route: {
+        ...campus.route,
+        passThrough: [
+          {
+            buildingId: 'NORTH',
+            assumedClearanceM: 4,
+            corridorHalfWidthM: 4,
+            centerline: [
+              [wx, wz + roadZ],
+              [wx + 250, wz + roadZ],
+            ],
+          },
+        ],
+      },
+      texturesManifest,
+      facadeLib: makeFakeFacadeLib(),
+      profile: 'mobile',
+      maxAnisotropy: 2,
+      preloadedTerrains: terrains,
+      loadChunkDataFn: async (_url, chunk) => ({
+        terrainHeights: terrains.get(chunk.id)!,
+        buildings: {
+          schema: 'campus-tile/0.2',
+          chunk: chunk.id,
+          buildings: chunk.id === owner.id ? [boxBuilding('NORTH', 40, -75, 70, -45, 0, 90)] : [],
+        },
+        bytesLoaded: 0,
+      }),
+      loadTextureFn: async () => ({ texture: new THREE.Texture(), gpuBytes: 1 }),
+    });
+    await streamer.ensureLoaded(wx + 55, wz + roadZ);
+
+    const ceiling: number[] = [];
+    for (const mesh of streamer.occluders() as THREE.Mesh[]) {
+      const pos = mesh.geometry.getAttribute('position');
+      const normal = mesh.geometry.getAttribute('normal');
+      for (let i = 0; i < pos.count; i++) {
+        if (normal.getY(i) < -0.99) {
+          const under = campusHeight(wx + pos.getX(i), wz + pos.getZ(i));
+          ceiling.push(pos.getY(i) - under);
+        }
+      }
+    }
+    expect(ceiling.length).toBeGreaterThan(0);
+    for (const clearance of ceiling) expect(clearance).toBeCloseTo(4, 1);
+    streamer.disposeAll();
   });
 });
 

@@ -561,6 +561,41 @@ export class ChunkStreamer {
     };
   }
 
+  /**
+   * Ground height in a chunk's local frame. LoD2 buildings (and the passages
+   * through them) may reach past the chunk that owns them, so points outside
+   * are sampled from the neighbour's boot-loaded terrain.
+   */
+  private localTerrainY(
+    meta: ChunkManifest,
+    heights: Float32Array,
+    lx: number,
+    lz: number,
+  ): number {
+    const size = this.manifest.chunkSize;
+    let owner = meta;
+    let grid = heights;
+    let x = lx;
+    let z = lz;
+    if (lx < 0 || lx > size || lz < 0 || lz > size) {
+      const wx = meta.worldPosition[0] + lx;
+      const wz = meta.worldPosition[2] + lz;
+      const other = this.manifest.chunks.find(
+        (c) => distanceToChunkXZ(wx, wz, c.worldPosition, size) === 0,
+      );
+      const otherGrid = other && this.preloadedTerrains?.get(other.id);
+      // Without a neighbour the nearest own edge height stands in.
+      if (other && otherGrid) {
+        owner = other;
+        grid = otherGrid;
+        x = wx - other.worldPosition[0];
+        z = wz - other.worldPosition[2];
+      }
+    }
+    const { width, height, spacing } = owner.terrain;
+    return sampleTerrainHeight(grid, width, height, spacing, x, z);
+  }
+
   private mountLayerOnChunk(layer: ChunkLayer, rec: LoadedChunkRecord): void {
     const obj = layer.mount(this.makeChunkContext(rec));
     if (!obj) return;
@@ -803,14 +838,7 @@ export class ChunkStreamer {
             payload.buildings.replacements,
           ),
           sampleTerrainLocalY: (lx, lz) =>
-            sampleTerrainHeight(
-              payload.terrainHeights,
-              meta.terrain.width,
-              meta.terrain.height,
-              meta.terrain.spacing,
-              lx,
-              lz,
-            ),
+            this.localTerrainY(meta, payload.terrainHeights, lx, lz),
         });
 
         if (built.roofGeometry) ownedGeometries.push(built.roofGeometry);
