@@ -142,7 +142,7 @@
   font-size: 11px;
 }
 .has-touch-controls .interact-prompt {
-  top: calc(96px + var(--safe-top));
+  top: calc(102px + var(--safe-top));
   bottom: auto;
   padding: 5px 12px;
   font-size: 13px;

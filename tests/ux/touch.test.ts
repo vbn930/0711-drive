@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createTouchControls, shouldShowTouchControls } from '../../src/ui/touch/index.ts';
+import { formatInteractPrompt } from '../../src/ui/hud.ts';
 import { mergeControls } from '../../src/contracts/app.ts';
 import { createFakeDom, type FakeElement } from './fakeDom.ts';
 
@@ -121,12 +122,14 @@ describe('touch controls (U1)', () => {
     expect(t.callbacks.onLook).not.toHaveBeenCalled();
   });
 
-  it('uses words/icons instead of keyboard letters E and R on touch buttons', () => {
+  it('uses words/icons instead of keyboard letters E and R on touch buttons and CAR in touch prompt', () => {
     const t = setup();
     expect(t.btn('switch').textContent).toBe('CAR');
     expect(t.btn('reset').textContent).toBe('RESET');
     expect(t.btn('switch').textContent).not.toBe('E');
     expect(t.btn('reset').textContent).not.toBe('R');
+    expect(formatInteractPrompt('[E] 노을 쿠페 탑승', true)).toBe('[CAR] 노을 쿠페 탑승');
+    expect(formatInteractPrompt('[E] 노을 쿠페 탑승', false)).toBe('[E] 노을 쿠페 탑승');
     t.controls.dispose();
   });
 

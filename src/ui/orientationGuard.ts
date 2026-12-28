@@ -99,11 +99,16 @@ export function createOrientationGuard(
   title.id = 'rotate-title';
   title.textContent = 'Turn your phone sideways';
 
-  const subtitle = doc.createElement('p');
-  subtitle.className = 'rotate-sub';
-  subtitle.textContent = '0711 Drive plays in landscape · 휴대폰을 가로로 돌려주세요';
+  const subtitleEn = doc.createElement('p');
+  subtitleEn.className = 'rotate-sub';
+  subtitleEn.textContent = '0711 Drive plays in landscape.';
 
-  card.append(iconWrap, title, subtitle);
+  const subtitleKo = doc.createElement('p');
+  subtitleKo.className = 'rotate-sub rotate-sub-ko';
+  subtitleKo.setAttribute('lang', 'ko');
+  subtitleKo.textContent = '휴대폰을 가로로 돌려주세요.';
+
+  card.append(iconWrap, title, subtitleEn, subtitleKo);
   overlay.append(card);
   host.append(overlay);
 

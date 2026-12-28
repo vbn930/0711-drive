@@ -1,5 +1,6 @@
 /** Emulated phone in landscape (touch, DPR 3). Nothing here has run on a real device. */
 import { expect, type Page } from '@playwright/test';
+import { CAMPUS_ZONES } from '../../src/explore/districts.ts';
 import { centre, guard, hook, open, settle, shot, state, stats, test, touchSession, wrap } from './helpers.ts';
 
 const PORTRAIT = { width: 390, height: 844 };
@@ -64,6 +65,7 @@ test('M1 the touch UI fits a landscape phone with clear word labels', async ({ p
   await expect(page.locator('#rotate-overlay')).toBeHidden();
   await expect(control(page, 'switch')).toHaveText('CAR');
   await expect(control(page, 'reset')).toHaveText('RESET');
+  await expect(page.locator('#hud-interact-prompt')).toHaveText('[CAR] 노을 쿠페 탑승');
   await expectLayout(page, LANDSCAPE);
   await page.waitForTimeout(900);
   await shot(page, 'mobile-m1-landscape');
@@ -291,7 +293,8 @@ test('M7 R3 pause/credits visibility and R9 zero overlaps across landscape sizes
     await page.setViewportSize(vp);
     await page.waitForTimeout(180);
 
-    // Show banner, edge notice, and car interact prompt simultaneously to verify zero overlaps (R9).
+    // Show banner, edge notice, and car interact prompt simultaneously to verify zero overlaps (R9),
+    // and check that neither the nearest-place distance nor any of the 18 zone titles clip.
     await page.evaluate(() => {
       const banner = document.querySelector('.district-banner')!;
       banner.querySelector('.district-banner-title')!.textContent = 'Fraunhofer-Institutszentrum';
@@ -299,11 +302,53 @@ test('M7 R3 pause/credits visibility and R9 zero overlaps across landscape sizes
       banner.classList.add('is-visible');
       document.querySelector('.edge-notice')!.classList.add('is-visible');
       const prompt = document.getElementById('hud-interact-prompt')!;
-      prompt.textContent = '[E] 노을 쿠페 탑승';
-      prompt.classList.remove('hidden');
+      if (prompt.classList.contains('hidden')) {
+        prompt.textContent = '[CAR] 노을 쿠페 탑승';
+        prompt.classList.remove('hidden');
+      }
     });
     // Wait for the 350 ms banner/notice enter transition to settle before measuring rects.
     await page.waitForTimeout(420);
+
+    // Distance in the nearest-place line must stay visible and unclipped.
+    const distCheck = await page.evaluate(() => {
+      const nav = document.querySelector('.nav-card')!.getBoundingClientRect();
+      const dist = document.getElementById('hud-landmark-dist')!;
+      const r = dist.getBoundingClientRect();
+      return {
+        text: dist.textContent ?? '',
+        clipped: dist.scrollWidth > dist.clientWidth + 0.5,
+        insideNav: r.right <= nav.right + 0.5 && r.width > 0,
+      };
+    });
+    expect(distCheck.text, `distance text at ${vp.width}x${vp.height}`).toMatch(/· \d+ m$/);
+    expect(distCheck.clipped, `distance clipped at ${vp.width}x${vp.height}`).toBe(false);
+    expect(distCheck.insideNav, `distance inside nav-card at ${vp.width}x${vp.height}`).toBe(true);
+
+    // Every one of the 18 zone titles must fit unclipped without overlapping nav-card, speed-card, or edge-notice.
+    const zoneTitles = CAMPUS_ZONES.map((z) => z.title);
+    const zoneIssues = await page.evaluate((titles) => {
+      const banner = document.querySelector('.district-banner') as HTMLElement;
+      const titleEl = banner.querySelector('.district-banner-title') as HTMLElement;
+      const nav = document.querySelector('.nav-card')!.getBoundingClientRect();
+      const speedCard = document.querySelector('.speed-card')!.getBoundingClientRect();
+      const notice = document.querySelector('.edge-notice')!.getBoundingClientRect();
+      const hit = (a: DOMRect, b: DOMRect) =>
+        a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+      const issues: string[] = [];
+      for (const title of titles) {
+        titleEl.textContent = title;
+        const br = banner.getBoundingClientRect();
+        if (titleEl.scrollWidth > titleEl.clientWidth + 0.5) issues.push(`clipped-x:${title}`);
+        if (titleEl.scrollHeight > titleEl.clientHeight + 0.5) issues.push(`clipped-y:${title}`);
+        if (hit(br, nav)) issues.push(`overlaps-nav:${title}`);
+        if (hit(br, speedCard)) issues.push(`overlaps-speed:${title}`);
+        if (hit(br, notice)) issues.push(`overlaps-notice:${title}`);
+      }
+      titleEl.textContent = 'Fraunhofer-Institutszentrum';
+      return issues;
+    }, zoneTitles);
+    expect(zoneIssues, `zone banner issues at ${vp.width}x${vp.height}`).toEqual([]);
 
     await expectLayout(page, vp, insets, ['.district-banner', '.edge-notice', '#hud-interact-prompt']);
     await shot(page, `mobile-m7-hud-${vp.width}x${vp.height}`);

@@ -60,6 +60,9 @@ describe('orientation guard (landscape-only touch phones)', () => {
     const overlay = dom.host.children[0];
     expect(overlay.classList.contains('hidden')).toBe(false);
     expect(overlay.find((el) => el.id === 'rotate-title').textContent).toBe('Turn your phone sideways');
+    const koSub = overlay.find((el) => el.classList.contains('rotate-sub-ko'));
+    expect(koSub.attributes.lang).toBe('ko');
+    expect(koSub.textContent).toBe('휴대폰을 가로로 돌려주세요.');
 
     // Rotate to landscape before driving has started -> started is false (no pause card).
     dom.win.innerWidth = 844;

@@ -38,10 +38,10 @@
   bottom: auto;
   width: max-content;
   max-width: min(
-    230px,
-    calc(100vw - 380px - 2 * max(var(--safe-left), var(--safe-right)))
+    340px,
+    calc(100vw - 376px - 2 * max(var(--safe-left), var(--safe-right)))
   );
-  padding: 5px 12px;
+  padding: 4px 10px;
   text-align: center;
   transform: translateX(-50%) translateY(-12px);
 }
@@ -49,15 +49,14 @@
   transform: translateX(-50%);
 }
 .has-touch-controls .district-banner-title {
-  font-size: 15px;
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 13px;
+  line-height: 1.28;
+  white-space: normal;
+  overflow: visible;
 }
 .has-touch-controls .district-banner-subtitle {
-  font-size: 11px;
-  line-height: 1.2;
+  font-size: 10.5px;
+  line-height: 1.18;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -93,7 +92,7 @@
 }
 .has-touch-controls .edge-notice {
   bottom: auto;
-  top: calc(60px + var(--safe-top));
+  top: calc(70px + var(--safe-top));
   padding: 4px 12px;
   font-size: 12px;
   transform: translateX(-50%) translateY(-8px);
