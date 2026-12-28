@@ -38,7 +38,7 @@ export function campusChunks(): ChunkManifest[] {
         ix,
         iy,
         worldPosition: [x, 0, z],
-        terrain: { ...template.terrain, file: `chunks/${id}/terrain.i16` },
+        terrain: { ...template.terrain, file: 'heights.bin' },
         ortho: [{ ...template.ortho[0], file: `chunks/${id}/ortho_512.jpg`, size: 512 }],
         roofTexture: {
           ...template.roofTexture,
@@ -131,6 +131,11 @@ export function campusFixture(): CampusFixture {
   const chunks = campusChunks();
   // Deliberately not the manifest order, so records must be read by chunkOrder.
   const { buffer, meta } = packHeights([...chunks].reverse());
+  // As Track A writes them: each chunk also states where its record starts.
+  for (const chunk of chunks) {
+    const byteOffset = meta.chunkOrder.indexOf(chunk.id) * GRID * GRID * 2;
+    Object.assign(chunk.terrain, { byteOffset });
+  }
   const manifest: PilotManifest = {
     ...pilot,
     schema: 'campus-tile/0.2',

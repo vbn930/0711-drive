@@ -151,6 +151,17 @@ export async function loadCollidersFile(
   return parseCollidersFile(raw);
 }
 
+/** Track A points `terrain.file` at the shared pack and marks each record's start. */
+function recordOffset(terrain: ChunkManifest['terrain']): number | undefined {
+  return (terrain as { byteOffset?: number }).byteOffset;
+}
+
+/** Decode a chunk's own grid from its terrain file, or from its place in a pack. */
+function decodeChunkTerrain(buffer: ArrayBuffer, chunk: ChunkManifest): Float32Array {
+  const start = recordOffset(chunk.terrain) ?? 0;
+  return decodeTerrainI16(start ? buffer.slice(start) : buffer, chunk.terrain);
+}
+
 /**
  * Boot-load every manifest terrain heightfield, one request per chunk, so
  * physics and height queries are synchronous from frame 0. v0.3 manifests carry
@@ -167,7 +178,7 @@ export async function loadAllTerrains(
     chunks.map(async (chunk) => {
       const url = resolveRelativeUrl(manifestUrl, chunk.terrain.file);
       const buf = await fetchArrayBuffer(url, fetchImpl, signal);
-      result.set(chunk.id, decodeTerrainI16(buf, chunk.terrain));
+      result.set(chunk.id, decodeChunkTerrain(buf, chunk));
     }),
   );
   return result;
@@ -217,6 +228,10 @@ export function decodeHeightsPack(
     const { width, height, spacing } = chunk!.terrain;
     if (width !== pack.gridWidth || height !== pack.gridHeight || spacing !== pack.spacing) {
       fail(`chunk ${id} has a different terrain grid`);
+    }
+    const stated = recordOffset(chunk!.terrain);
+    if (stated !== undefined && stated !== i * recordBytes) {
+      fail(`chunk ${id} states byteOffset ${stated}, chunkOrder puts it at ${i * recordBytes}`);
     }
     result.set(id, decodeTerrainI16(buffer.slice(i * recordBytes, (i + 1) * recordBytes), grid));
   });
@@ -271,7 +286,7 @@ export async function loadChunkData(
     loadChunkBuildings(manifestUrl, chunk, fetchImpl, signal),
   ]);
 
-  const terrainHeights = decodeTerrainI16(terrainBuf, chunk.terrain);
+  const terrainHeights = decodeChunkTerrain(terrainBuf, chunk);
   return {
     terrainHeights,
     buildings,

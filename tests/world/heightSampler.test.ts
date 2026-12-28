@@ -5,6 +5,7 @@ import {
   createTerrainHeightSampler,
   decodeHeightsPack,
   loadBootTerrains,
+  loadChunkData,
   type HeightsPackMeta,
   sampleTerrainHeight,
   sampleTerrainTriangle,
@@ -278,6 +279,30 @@ describe('W8: heights.bin decodes every chunk from one request', () => {
     );
     expect(requested).toHaveLength(2);
     expect(terrains.get(chunks[1].id)).toEqual(allTerrains.get(chunks[1].id));
+  });
+
+  it('reads a chunk\'s own record when its terrain entry points into the pack', async () => {
+    const campus = campusFixture();
+    const chunk = campus.manifest.chunks[10];
+    const [ox, , oz] = chunk.worldPosition;
+    const { terrainHeights } = await loadChunkData(
+      '/world/campus/manifest.json',
+      chunk,
+      campus.fetchImpl,
+    );
+    expect(terrainHeights).toHaveLength(101 * 101);
+    expect(terrainHeights[61 * 101 + 37]).toBeCloseTo(
+      campusHeight(ox + 37 * SPACING, oz + 61 * SPACING),
+      4,
+    );
+
+    // A stated offset that disagrees with chunkOrder would misplace the ground.
+    const pack = campus.manifest.heightsPack!;
+    const swapped = [...pack.chunkOrder];
+    [swapped[0], swapped[1]] = [swapped[1], swapped[0]];
+    expect(() =>
+      decodeHeightsPack(campus.heights, { ...pack, chunkOrder: swapped }, campus.manifest.chunks),
+    ).toThrow(/states byteOffset/);
   });
 
   it('refuses a pack that does not match the manifest', () => {
