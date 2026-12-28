@@ -4,12 +4,16 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createRoadLayer,
+  GRAVEL_VISUAL_LIFT_M,
   loadCampusRoads,
   parseCampusRoadsAsset,
   SUPPORTED_ROADS_SCHEMA,
 } from '../../src/layers/roadLayer.ts';
 import type { CampusRoadsAsset, ChunkContext, RoadPolyline } from '../../src/contracts/app.ts';
 import { GRAVEL_SURFACE_LIFT, ROAD_SURFACE_LIFT, type HeightSampler } from '../../src/contracts/world.ts';
+import { createTerrainHeightSampler } from '../../src/world3d/heightSampler.ts';
+import { decodeHeightsPack } from '../../src/world3d/loader.ts';
+import type { PilotManifest } from '../../src/world3d/types.ts';
 import { createFlatHeightSampler, createRampHeightSampler } from '../helpers/fakeWorld.ts';
 
 function collectMeshes(root: THREE.Object3D): THREE.Mesh[] {
@@ -358,7 +362,7 @@ describe('Track C — Campus Roads v0.1 Asset & Gravel Ribbons (S3)', () => {
     expect(loaded.roads[1].surface).toBe('gravel');
   });
 
-  it('renders single-column gravel ribbons within 0.03..0.10 m on stride-1 only without shoulders, dashes, or extruded parking walls', () => {
+  it('renders multi-column gravel ribbons within 0.03..0.10 m on stride-1 only without shoulders, dashes, or extruded parking walls', () => {
     const heights = createRampHeightSampler({ slopeX: 0.05, slopeZ: -0.03, baseY: 2.0 });
     const layer = createRoadLayer(sampleAsset, heights);
 
@@ -403,11 +407,13 @@ describe('Track C — Campus Roads v0.1 Asset & Gravel Ribbons (S3)', () => {
       }
     }
 
-    // Gravel ribbon sits at GRAVEL_SURFACE_LIFT (0.04 m) and uses far fewer triangles than equal-length paved road
+    // Gravel ribbon sits at GRAVEL_VISUAL_LIFT_M (0.055 m, 1.5 cm above GRAVEL_SURFACE_LIFT so tyres stay grounded
+    // and the +0.02 m contact shadow stays above the ribbon) and uses far fewer triangles than equal-length paved road
+    expect(GRAVEL_VISUAL_LIFT_M - GRAVEL_SURFACE_LIFT).toBeLessThanOrEqual(0.02);
     const gPos = gravelMesh!.geometry.getAttribute('position');
     for (let i = 0; i < gPos.count; i++) {
       const delta = gPos.getY(i) - heights.heightAt(gPos.getX(i), gPos.getZ(i))!;
-      expect(delta).toBeCloseTo(GRAVEL_SURFACE_LIFT, 5);
+      expect(delta).toBeCloseTo(GRAVEL_VISUAL_LIFT_M, 5);
     }
     const gravelTris = gravelMesh!.geometry.getIndex()!.count / 3;
     const pavedTris =
@@ -415,7 +421,7 @@ describe('Track C — Campus Roads v0.1 Asset & Gravel Ribbons (S3)', () => {
         shoulderMesh!.geometry.getIndex()!.count +
         markingMesh!.geometry.getIndex()!.count) /
       3;
-    // 100 m @ 2.5 m step = 40 quads = 80 tris vs ~1,400+ paved tris (> 90% savings)
+    // 100 m @ 2.5 m step with 3 cols = 240 tris vs ~1,400+ paved tris (> 80% savings)
     expect(gravelTris).toBeLessThan(pavedTris * 0.4);
 
     // Gravel-only chunk emits strictly 1 draw call (no shoulders or dashes)
@@ -435,5 +441,90 @@ describe('Track C — Campus Roads v0.1 Asset & Gravel Ribbons (S3)', () => {
     layer.dispose();
     expect(gravelMatSpy).toHaveBeenCalledTimes(1);
     gravelOnlyLayer.dispose();
+  });
+
+  it('G1: keeps terrain protrusion > 2 cm under 0.5 % of gravel ribbon area across real roads.json and 56-chunk DGM1', () => {
+    const campusDir = path.resolve('assets/world/campus');
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(campusDir, 'manifest.json'), 'utf8'),
+    ) as PilotManifest;
+    const heightsRaw = fs.readFileSync(path.join(campusDir, manifest.heightsPack!.file));
+    const heightsBuf = heightsRaw.buffer.slice(
+      heightsRaw.byteOffset,
+      heightsRaw.byteOffset + heightsRaw.byteLength,
+    );
+    const allTerrains = decodeHeightsPack(heightsBuf, manifest.heightsPack!, manifest.chunks);
+    const realHeights = createTerrainHeightSampler(
+      manifest.chunks,
+      allTerrains,
+      manifest.chunkSize,
+    );
+    const realRoads = parseCampusRoadsAsset(
+      JSON.parse(fs.readFileSync(path.resolve('assets/world/roads.json'), 'utf8')),
+    );
+
+    const layer = createRoadLayer(realRoads, realHeights);
+    // 28-point barycentric grid per triangle (order 6: i + j <= 6)
+    const bary: [number, number, number][] = [];
+    for (let i = 0; i <= 6; i++) {
+      for (let j = 0; j <= 6 - i; j++) {
+        bary.push([i / 6, j / 6, (6 - i - j) / 6]);
+      }
+    }
+
+    let gravelArea = 0;
+    let gravelAbove2cm = 0;
+    let gravelAbove5cm = 0;
+    let worstChunkTris = 0;
+
+    for (const ch of manifest.chunks) {
+      const ctx: ChunkContext = {
+        id: ch.id,
+        originX: ch.worldPosition[0],
+        originZ: ch.worldPosition[2],
+        size: manifest.chunkSize,
+        stride: 1,
+      };
+      const grp = layer.mount(ctx);
+      if (!grp) continue;
+      for (const mesh of collectMeshes(grp)) {
+        if (!mesh.name.startsWith('road-gravel:')) continue;
+        const pos = mesh.geometry.getAttribute('position');
+        const idx = mesh.geometry.getIndex()!;
+        const tris = idx.count / 3;
+        if (tris > worstChunkTris) worstChunkTris = tris;
+
+        for (let t = 0; t < idx.count; t += 3) {
+          const i0 = idx.getX(t);
+          const i1 = idx.getX(t + 1);
+          const i2 = idx.getX(t + 2);
+          const ax = pos.getX(i0), ay = pos.getY(i0), az = pos.getZ(i0);
+          const bx = pos.getX(i1), by = pos.getY(i1), bz = pos.getZ(i1);
+          const cx = pos.getX(i2), cy = pos.getY(i2), cz = pos.getZ(i2);
+          const triArea = 0.5 * Math.abs((bx - ax) * (cz - az) - (cx - ax) * (bz - az));
+          const sampleArea = triArea / bary.length;
+          gravelArea += triArea;
+          for (const [u, v, w] of bary) {
+            const px = u * ax + v * bx + w * cx;
+            const py = u * ay + v * by + w * cy;
+            const pz = u * az + v * bz + w * cz;
+            const ty = realHeights.heightAt(px, pz);
+            if (ty === null) continue;
+            const diff = ty - py;
+            if (diff > 0.02) gravelAbove2cm += sampleArea;
+            if (diff > 0.05) gravelAbove5cm += sampleArea;
+          }
+        }
+      }
+      layer.unmount(ch.id);
+    }
+    layer.dispose();
+
+    expect(gravelArea).toBeGreaterThan(40_000);
+    const pctAbove2cm = (gravelAbove2cm / gravelArea) * 100;
+    const pctAbove5cm = (gravelAbove5cm / gravelArea) * 100;
+    expect(pctAbove2cm).toBeLessThanOrEqual(0.5);
+    expect(pctAbove5cm).toBeLessThanOrEqual(0.2);
+    expect(worstChunkTris).toBeLessThanOrEqual(3000);
   });
 });

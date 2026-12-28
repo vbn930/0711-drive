@@ -14,6 +14,13 @@ import type {
 } from '../contracts/app.ts';
 
 export const SUPPORTED_ROADS_SCHEMA = 'campus-roads/0.1';
+/**
+ * Render-only lift for gravel forest tracks: 1.5 cm above GRAVEL_SURFACE_LIFT (0.04 m)
+ * so multi-column gravel ribbons clear convex DGM1 terrain folds while keeping tyres
+ * grounded (no visible sink/float), keeping the +0.02 m contact shadow (0.06 m) above
+ * the ribbon, and leaving parking areas untouched.
+ */
+export const GRAVEL_VISUAL_LIFT_M = GRAVEL_SURFACE_LIFT + 0.015; // 0.055 m
 
 const MAX_ALONG_STEP_M = 1.25;
 const GRAVEL_ALONG_STEP_M = 2.5;
@@ -353,8 +360,8 @@ function prepareRoad(road: RoadPolyline, heights: HeightSampler): PreparedRoad |
   if (stations.length < 2) return null;
 
   const fullWidth = road.halfWidth * 2;
-  const ribbonCols = isGravel ? 1 : Math.max(2, Math.ceil(fullWidth / MAX_ACROSS_STEP_M));
-  const surfaceLift = isGravel ? GRAVEL_SURFACE_LIFT : ROAD_SURFACE_LIFT;
+  const ribbonCols = Math.max(2, Math.ceil(fullWidth / MAX_ACROSS_STEP_M));
+  const surfaceLift = isGravel ? GRAVEL_VISUAL_LIFT_M : ROAD_SURFACE_LIFT;
   const n = stations.length;
 
   let minX = Infinity;
@@ -533,7 +540,7 @@ interface MountedChunk {
 }
 
 /**
- * Renders paved asphalt roads and single-column warm-earth gravel forest tracks on
+ * Renders paved asphalt roads and multi-column warm-earth gravel forest tracks on
  * stride-1 chunks only. Accepts either a polyline array or a full `campus-roads/0.1`
  * asset. Per v0.3 plan §2.2/§2.3, `parkingAreas` are not extruded as 3D curb slabs
  * so TrueDOP20 painted parking stalls remain visible; driving grip & lift for
@@ -611,7 +618,7 @@ export function createRoadLayer(
         const v0 = stA.s / 10;
         const v1 = (iNext === 0 ? stA.s + Math.hypot(stB.x - stA.x, stB.z - stA.z) : stB.s) / 10;
 
-        // Main ribbon strips (1 column for gravel, multi-column for paved asphalt)
+        // Main ribbon strips (multi-column across width for both gravel and paved asphalt)
         const rowA = road.ribbonVerts[i];
         const rowB = road.ribbonVerts[iNext];
         const normA = road.ribbonNorms[i];
