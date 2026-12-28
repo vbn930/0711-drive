@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BODY_DISC_RADIUS, type Pose2D } from '../../src/contracts/drive.ts';
 import { FIXED_DT } from '../../src/sim/simulation.ts';
@@ -268,5 +270,67 @@ describe('I6: v0.3 expanded drives — Allmandring, Nobelstraße, Pfaffenwald fo
         }
       }
     }
+  });
+
+  it('G2: stops the car at the visible LoD2 east wall of DEBW_5221uH00010 at z=440 and z=430', () => {
+    const chunkPath = path.resolve('assets/world/campus/chunks/c_2029_21594/buildings.json');
+    const chunkData = JSON.parse(fs.readFileSync(chunkPath, 'utf8')) as {
+      buildings: Array<{ id: string; surfaces: Array<{ kind: string; rings: number[][] }> }>;
+    };
+    const bldg = chunkData.buildings.find((b) => b.id === 'DEBW_5221uH00010')!;
+    expect(bldg).toBeDefined();
+    // Chunk c_2029_21594 worldPosition is [-750, 0, 250]
+    const wx = -750;
+    const wz = 250;
+    const eastWallXAt = (zQuery: number): number => {
+      let maxX = -Infinity;
+      for (const s of bldg.surfaces) {
+        if (s.kind !== 'ground') continue;
+        for (const flat of s.rings) {
+          const n = Math.floor(flat.length / 3);
+          for (let i = 0; i < n; i++) {
+            const j = (i + 1) % n;
+            const ax = wx + flat[i * 3];
+            const az = wz + flat[i * 3 + 2];
+            const bx = wx + flat[j * 3];
+            const bz = wz + flat[j * 3 + 2];
+            if ((az <= zQuery && bz >= zQuery) || (bz <= zQuery && az >= zQuery)) {
+              const dz = bz - az;
+              if (Math.abs(dz) < 1e-9) continue;
+              const ix = ax + ((bx - ax) * (zQuery - az)) / dz;
+              if (ix > maxX) maxX = ix;
+            }
+          }
+        }
+      }
+      return maxX;
+    };
+
+    for (const zStart of [440, 430]) {
+      const eastWallX = eastWallXAt(zStart);
+      expect(eastWallX).toBeGreaterThan(-656);
+      const { sim, fleet } = createGame({ x: -644, z: zStart, heading: -Math.PI / 2 });
+      let hitTick = -1;
+      for (let tick = 0; tick < 300; tick++) {
+        sim.stepFixed(THROTTLE);
+        if (sim.currState.colliding) {
+          hitTick = tick;
+          break;
+        }
+      }
+      expect(hitTick, `z=${zStart} must collide`).toBeGreaterThan(0);
+      expect(sim.currState.lastBarrierId).toBe('building:DEBW_5221uH00010');
+      // Front bumper (x - halfLength) must stop at the visible LoD2 east wall, never inside it
+      const frontBumperX = sim.currState.x - fleet.halfLength;
+      expect(frontBumperX, `z=${zStart} bumper vs visible wall ${eastWallX.toFixed(3)}`).toBeGreaterThanOrEqual(
+        eastWallX - 0.05,
+      );
+      expect(frontBumperX, `z=${zStart} stopped too early`).toBeLessThanOrEqual(eastWallX + 0.3);
+    }
+
+    // Footprints must also reject points inside the curved/micro-jog LoD2 walls
+    const { world } = createGame();
+    expect(world.isClear(-658, 435, BODY_DISC_RADIUS)).toBe(false);
+    expect(world.isClear(-504, -458, BODY_DISC_RADIUS)).toBe(false);
   });
 });

@@ -79,56 +79,89 @@ function extractWorldRingXZ(flatRing, wx, wz) {
   return pts;
 }
 
-function simplifyClosedRing(pts, eps = COLLINEAR_EPS_M) {
-  if (pts.length <= 3) return pts;
-  let current = pts;
-  let changed = true;
-  while (changed && current.length > 3) {
-    changed = false;
-    const nextPts = [];
-    const n = current.length;
-    for (let i = 0; i < n; i++) {
-      const prev = current[(i - 1 + n) % n];
-      const curr = current[i];
-      const next = current[(i + 1) % n];
-      const dx = next[0] - prev[0];
-      const dz = next[1] - prev[1];
-      const len = Math.hypot(dx, dz);
-      if (len < 1e-6) {
-        changed = true;
-        continue;
+function rdpOpenPolyline(pts, eps = COLLINEAR_EPS_M) {
+  if (pts.length <= 2) return pts;
+  const keep = new Uint8Array(pts.length);
+  keep[0] = 1;
+  keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length > 0) {
+    const [start, end] = stack.pop();
+    if (end - start <= 1) continue;
+    const [ax, az] = pts[start];
+    const [bx, bz] = pts[end];
+    let maxDist = -1;
+    let maxIdx = -1;
+    for (let i = start + 1; i < end; i++) {
+      const d = distPointToSegXZ(pts[i][0], pts[i][1], ax, az, bx, bz);
+      if (d > maxDist) {
+        maxDist = d;
+        maxIdx = i;
       }
-      const dist = Math.abs((curr[0] - prev[0]) * dz - (curr[1] - prev[1]) * dx) / len;
-      if (dist <= eps) {
-        changed = true;
-        continue;
-      }
-      nextPts.push(curr);
     }
-    if (nextPts.length < 3) break;
-    current = nextPts;
+    if (maxDist > eps && maxIdx !== -1) {
+      keep[maxIdx] = 1;
+      stack.push([start, maxIdx], [maxIdx, end]);
+    }
   }
-  return current;
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    if (keep[i]) out.push(pts[i]);
+  }
+  return out;
+}
+
+function simplifyClosedRing(pts, eps = COLLINEAR_EPS_M) {
+  const n = pts.length;
+  if (n <= 3) return pts;
+
+  // Split along an approximate diameter pair (idxA, idxB) so endpoints sit on
+  // extreme vertices and Ramer-Douglas-Peucker bounds error on both halves.
+  let idxA = 0;
+  let bestDistSq = -1;
+  for (let i = 1; i < n; i++) {
+    const dx = pts[i][0] - pts[0][0];
+    const dz = pts[i][1] - pts[0][1];
+    const d2 = dx * dx + dz * dz;
+    if (d2 > bestDistSq) {
+      bestDistSq = d2;
+      idxA = i;
+    }
+  }
+
+  let idxB = idxA;
+  bestDistSq = -1;
+  for (let i = 0; i < n; i++) {
+    const dx = pts[i][0] - pts[idxA][0];
+    const dz = pts[i][1] - pts[idxA][1];
+    const d2 = dx * dx + dz * dz;
+    if (d2 > bestDistSq) {
+      bestDistSq = d2;
+      idxB = i;
+    }
+  }
+
+  if (idxA === idxB) return pts.slice(0, 3);
+
+  const chain1 = [];
+  for (let i = idxA; ; i = (i + 1) % n) {
+    chain1.push(pts[i]);
+    if (i === idxB) break;
+  }
+  const chain2 = [];
+  for (let i = idxB; ; i = (i + 1) % n) {
+    chain2.push(pts[i]);
+    if (i === idxA) break;
+  }
+
+  const s1 = rdpOpenPolyline(chain1, eps);
+  const s2 = rdpOpenPolyline(chain2, eps);
+  const merged = [...s1.slice(0, -1), ...s2.slice(0, -1)];
+  return merged.length >= 3 ? merged : pts;
 }
 
 function simplifyOpenPolyline(pts, eps = COLLINEAR_EPS_M) {
-  if (pts.length <= 2) return pts;
-  const out = [pts[0]];
-  for (let i = 1; i < pts.length - 1; i++) {
-    const prev = out[out.length - 1];
-    const curr = pts[i];
-    const next = pts[i + 1];
-    const dx = next[0] - prev[0];
-    const dz = next[1] - prev[1];
-    const len = Math.hypot(dx, dz);
-    if (len < 1e-6) continue;
-    const dist = Math.abs((curr[0] - prev[0]) * dz - (curr[1] - prev[1]) * dx) / len;
-    if (dist > eps) {
-      out.push(curr);
-    }
-  }
-  out.push(pts[pts.length - 1]);
-  return out;
+  return rdpOpenPolyline(pts, eps);
 }
 
 function clipSegmentOutsideCorridor(ax, az, bx, bz, polyline, halfWidth) {
