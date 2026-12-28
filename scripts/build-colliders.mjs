@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
  * Deterministically builds static building wall/footprint colliders and outer
- * loaded-world perimeter data from the 19 pilot chunks in
- * `experiments/campus/fixtures/pilot/`.
+ * loaded-world perimeter data from the 56 campus chunks in
+ * `assets/world/campus/`.
  *
- * Output: `assets/world/colliders.json` (<= 300 kB, deterministic).
+ * Output: `assets/world/colliders.json` (<= 650 KiB, deterministic).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,9 +12,10 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
-const PILOT_DIR = path.join(REPO_ROOT, 'experiments', 'campus', 'fixtures', 'pilot');
+const CAMPUS_DIR = path.join(REPO_ROOT, 'assets', 'world', 'campus');
 const OUTPUT_PATH = path.join(REPO_ROOT, 'assets', 'world', 'colliders.json');
 
+export const MAX_COLLIDERS_BYTES = 650 * 1024;
 const COLLIDERS_SCHEMA = 'campus-colliders/0.1';
 const COLLINEAR_EPS_M = 0.015;
 const MIN_SEG_LEN_M = 0.05;
@@ -57,10 +58,6 @@ function minDistToPolylineXZ(px, pz, polyline) {
   return best;
 }
 
-/**
- * Clean a 3D flat ring [x,y,z,...] into 2D world [x,z] vertices rounded to 1 cm,
- * removing consecutive duplicates and closing duplicate vertex.
- */
 function extractWorldRingXZ(flatRing, wx, wz) {
   const pts = [];
   for (let i = 0; i + 2 < flatRing.length; i += 3) {
@@ -82,9 +79,6 @@ function extractWorldRingXZ(flatRing, wx, wz) {
   return pts;
 }
 
-/**
- * Remove nearly collinear intermediate vertices from a closed ring.
- */
 function simplifyClosedRing(pts, eps = COLLINEAR_EPS_M) {
   if (pts.length <= 3) return pts;
   let current = pts;
@@ -117,9 +111,6 @@ function simplifyClosedRing(pts, eps = COLLINEAR_EPS_M) {
   return current;
 }
 
-/**
- * Remove nearly collinear intermediate vertices from an open polyline.
- */
 function simplifyOpenPolyline(pts, eps = COLLINEAR_EPS_M) {
   if (pts.length <= 2) return pts;
   const out = [pts[0]];
@@ -140,10 +131,6 @@ function simplifyOpenPolyline(pts, eps = COLLINEAR_EPS_M) {
   return out;
 }
 
-/**
- * Clip a 2D segment (A -> B) to exclude all portions within `halfWidth` of `polyline`.
- * Uses fine sampling (0.1 m) + binary search refinement at transitions.
- */
 function clipSegmentOutsideCorridor(ax, az, bx, bz, polyline, halfWidth) {
   const segLen = Math.hypot(bx - ax, bz - az);
   if (segLen < MIN_SEG_LEN_M) return [];
@@ -205,15 +192,9 @@ function clipSegmentOutsideCorridor(ax, az, bx, bz, polyline, halfWidth) {
   return kept;
 }
 
-/**
- * Chain undirected segments belonging to one building into compact closed/open
- * polylines and simplify collinear interior vertices.
- * Returns array of `[closedFlag, x0, z0, x1, z1, ...]`.
- */
 function chainSegmentsToPolylines(segments) {
   if (segments.length === 0) return [];
 
-  // Build adjacency list from endpoint key -> incident edge indices
   const adj = new Map();
   const addAdj = (k, idx) => {
     let list = adj.get(k);
@@ -233,17 +214,14 @@ function chainSegmentsToPolylines(segments) {
   const used = new Uint8Array(segments.length);
   const polylines = [];
 
-  // Walk from a starting edge forward along degree-2 chains
   const traceChain = (startEdge, reverseStart) => {
     used[startEdge] = 1;
     const [ax, az, bx, bz] = segments[startEdge];
     const pts = reverseStart ? [[bx, bz], [ax, az]] : [[ax, az], [bx, bz]];
 
-    // Extend forward
     while (true) {
       const tip = pts[pts.length - 1];
-      const tipKey = pointKey(tip[0], tip[1]);
-      const inc = adj.get(tipKey);
+      const inc = adj.get(pointKey(tip[0], tip[1]));
       if (!inc) break;
       let nextEdge = -1;
       for (const idx of inc) {
@@ -262,7 +240,6 @@ function chainSegmentsToPolylines(segments) {
       }
     }
 
-    // Extend backward from pts[0] if not closed
     const first = pts[0];
     const last = pts[pts.length - 1];
     const isClosed = first[0] === last[0] && first[1] === last[1];
@@ -270,8 +247,7 @@ function chainSegmentsToPolylines(segments) {
       pts.reverse();
       while (true) {
         const tip = pts[pts.length - 1];
-        const tipKey = pointKey(tip[0], tip[1]);
-        const inc = adj.get(tipKey);
+        const inc = adj.get(pointKey(tip[0], tip[1]));
         if (!inc) break;
         let nextEdge = -1;
         for (const idx of inc) {
@@ -314,7 +290,6 @@ function chainSegmentsToPolylines(segments) {
     }
   };
 
-  // First trace open chains starting from degree != 2 vertices
   for (let i = 0; i < segments.length; i++) {
     if (used[i]) continue;
     const [ax, az, bx, bz] = segments[i];
@@ -327,7 +302,6 @@ function chainSegmentsToPolylines(segments) {
     }
   }
 
-  // Then trace remaining closed loops
   for (let i = 0; i < segments.length; i++) {
     if (used[i]) continue;
     traceChain(i, false);
@@ -336,9 +310,6 @@ function chainSegmentsToPolylines(segments) {
   return polylines;
 }
 
-/**
- * Compute outer perimeter edges of the union of manifest tiles.
- */
 function buildTilePerimeter(chunks, chunkSize) {
   const tiles = chunks
     .map((c) => [c.worldPosition[0], c.worldPosition[2]])
@@ -348,25 +319,20 @@ function buildTilePerimeter(chunks, chunkSize) {
   const rawEdges = [];
 
   for (const [x, z] of tiles) {
-    // North edge (z)
     if (!tileSet.has(`${x},${z - chunkSize}`)) {
       rawEdges.push([x, z, x + chunkSize, z]);
     }
-    // South edge (z + chunkSize)
     if (!tileSet.has(`${x},${z + chunkSize}`)) {
       rawEdges.push([x + chunkSize, z + chunkSize, x, z + chunkSize]);
     }
-    // West edge (x)
     if (!tileSet.has(`${x - chunkSize},${z}`)) {
       rawEdges.push([x, z + chunkSize, x, z]);
     }
-    // East edge (x + chunkSize)
     if (!tileSet.has(`${x + chunkSize},${z}`)) {
       rawEdges.push([x + chunkSize, z, x + chunkSize, z + chunkSize]);
     }
   }
 
-  // Merge collinear contiguous horizontal/vertical perimeter edges
   const merged = [];
   const used = new Uint8Array(rawEdges.length);
   const byStart = new Map();
@@ -396,9 +362,6 @@ function buildTilePerimeter(chunks, chunkSize) {
   return { chunkSize, tiles, edges: merged };
 }
 
-/**
- * Extract the contiguous portion of `loopXZ` within `marginM` of a building's bbox.
- */
 function extractLocalCorridorCenterline(loopXZ, bbox, marginM = 40) {
   const minX = bbox.minX - marginM;
   const maxX = bbox.maxX + marginM;
@@ -409,7 +372,6 @@ function extractLocalCorridorCenterline(loopXZ, bbox, marginM = 40) {
     ([x, z]) => x >= minX && x <= maxX && z >= minZ && z <= maxZ,
   );
 
-  // Include 1 vertex of context on each side of the contiguous run
   const kept = [];
   for (let i = 0; i < loopXZ.length; i++) {
     const prevIn = i > 0 && inside[i - 1];
@@ -421,29 +383,59 @@ function extractLocalCorridorCenterline(loopXZ, bbox, marginM = 40) {
   return kept;
 }
 
-export function buildCollidersData(pilotDir = PILOT_DIR) {
+function ringMinDistToCorridor(flatRing, corridor) {
+  let best = Infinity;
+  const cl = corridor.centerline;
+  for (let i = 0; i + 1 < flatRing.length; i += 2) {
+    const d = minDistToPolylineXZ(flatRing[i], flatRing[i + 1], cl);
+    if (d < best) best = d;
+  }
+  // Also check corridor vertices against ring bounding box / segments
+  for (const [cx, cz] of cl) {
+    const n = flatRing.length / 2;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const d = distPointToSegXZ(
+        cx,
+        cz,
+        flatRing[i * 2],
+        flatRing[i * 2 + 1],
+        flatRing[j * 2],
+        flatRing[j * 2 + 1],
+      );
+      if (d < best) best = d;
+    }
+  }
+  return best;
+}
+
+export function buildCollidersData(campusDir = CAMPUS_DIR) {
   const manifest = JSON.parse(
-    fs.readFileSync(path.join(pilotDir, 'manifest.json'), 'utf8'),
+    fs.readFileSync(path.join(campusDir, 'manifest.json'), 'utf8'),
   );
   const route = JSON.parse(
-    fs.readFileSync(path.join(pilotDir, 'route.json'), 'utf8'),
+    fs.readFileSync(path.join(campusDir, 'route.json'), 'utf8'),
   );
 
   const loopXZ = route.loop.map((p) => [p[0], p[2]]);
   const passThroughById = new Map();
   for (const spec of route.passThrough ?? []) {
-    passThroughById.set(spec.buildingId, spec);
+    let list = passThroughById.get(spec.buildingId);
+    if (!list) {
+      list = [];
+      passThroughById.set(spec.buildingId, list);
+    }
+    list.push(spec);
   }
 
   const sortedChunks = [...manifest.chunks].sort((a, b) =>
     a.id.localeCompare(b.id),
   );
 
-  // Collect all buildings deterministically across chunks
   const buildingRecords = [];
   for (const chunk of sortedChunks) {
     const bFile = JSON.parse(
-      fs.readFileSync(path.join(pilotDir, chunk.buildings.file), 'utf8'),
+      fs.readFileSync(path.join(campusDir, chunk.buildings.file), 'utf8'),
     );
     const [wx, , wz] = chunk.worldPosition;
     const sortedBuildings = [...bFile.buildings].sort((a, b) =>
@@ -454,14 +446,13 @@ export function buildCollidersData(pilotDir = PILOT_DIR) {
     }
   }
 
-  // Deduplicate/sort building IDs for compact index table
   const idList = [...new Set(buildingRecords.map((r) => r.b.id))].sort((a, b) =>
     a.localeCompare(b),
   );
   const idToIdx = new Map(idList.map((id, i) => [id, i]));
 
   const corridors = [];
-  const corridorIndexByBuildingId = new Map();
+  const corridorIndicesByBuildingId = new Map();
 
   const footprints = [];
   const segments = [];
@@ -470,9 +461,8 @@ export function buildCollidersData(pilotDir = PILOT_DIR) {
 
   for (const { b, wx, wz } of buildingRecords) {
     const idIdx = idToIdx.get(b.id);
-    const passSpec = passThroughById.get(b.id) ?? null;
+    const passSpecs = passThroughById.get(b.id) ?? [];
 
-    // Collect ground surfaces
     const edgeCounts = new Map();
     const rawBuildingEdges = [];
     const bbox = {
@@ -498,7 +488,6 @@ export function buildCollidersData(pilotDir = PILOT_DIR) {
           if (z > bbox.maxZ) bbox.maxZ = z;
         }
 
-        // Record edges before simplification so shared interior edges match exactly
         for (let i = 0; i < pts.length; i++) {
           const a = pts[i];
           const d = pts[(i + 1) % pts.length];
@@ -508,7 +497,6 @@ export function buildCollidersData(pilotDir = PILOT_DIR) {
           rawBuildingEdges.push([k, a[0], a[1], d[0], d[1]]);
         }
 
-        // Simplify ring for footprint storage
         const simplified = simplifyClosedRing(pts);
         const flat = [];
         for (const [x, z] of simplified) flat.push(x, z);
@@ -520,32 +508,49 @@ export function buildCollidersData(pilotDir = PILOT_DIR) {
       }
     }
 
-    let corridorIdx = -1;
-    if (passSpec) {
-      if (!corridorIndexByBuildingId.has(b.id)) {
-        const localCenterline = extractLocalCorridorCenterline(loopXZ, bbox, 40);
-        corridorIdx = corridors.length;
-        corridorIndexByBuildingId.set(b.id, corridorIdx);
-        corridors.push({
-          buildingId: b.id,
-          halfWidthM: passSpec.corridorHalfWidthM,
-          assumedClearanceM: passSpec.assumedClearanceM,
-          centerline: localCenterline,
-        });
-      } else {
-        corridorIdx = corridorIndexByBuildingId.get(b.id);
+    let bCorridorIndices = [];
+    if (passSpecs.length > 0) {
+      if (!corridorIndicesByBuildingId.has(b.id)) {
+        const indices = [];
+        for (const spec of passSpecs) {
+          const cl =
+            Array.isArray(spec.centerline) && spec.centerline.length >= 2
+              ? spec.centerline.map(([x, z]) => [round2(x), round2(z)])
+              : extractLocalCorridorCenterline(loopXZ, bbox, 40);
+          const idx = corridors.length;
+          corridors.push({
+            buildingId: b.id,
+            halfWidthM: spec.corridorHalfWidthM,
+            assumedClearanceM: spec.assumedClearanceM,
+            centerline: cl,
+          });
+          indices.push(idx);
+        }
+        corridorIndicesByBuildingId.set(b.id, indices);
       }
+      bCorridorIndices = corridorIndicesByBuildingId.get(b.id);
     }
 
     for (const fpRings of buildingFootprintRings) {
-      if (corridorIdx >= 0) {
-        footprints.push([idIdx, fpRings, corridorIdx]);
+      if (bCorridorIndices.length === 1) {
+        footprints.push([idIdx, fpRings, bCorridorIndices[0]]);
+      } else if (bCorridorIndices.length > 1) {
+        // Assign the nearest corridor to this specific building-part footprint ring
+        let bestIdx = bCorridorIndices[0];
+        let bestDist = Infinity;
+        for (const cIdx of bCorridorIndices) {
+          const d = ringMinDistToCorridor(fpRings[0], corridors[cIdx]);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = cIdx;
+          }
+        }
+        footprints.push([idIdx, fpRings, bestIdx]);
       } else {
         footprints.push([idIdx, fpRings]);
       }
     }
 
-    // Keep exterior (non-shared) edges only
     const seenKeys = new Set();
     let keptEdges = [];
     for (const [k, ax, az, bx, bz] of rawBuildingEdges) {
@@ -555,9 +560,10 @@ export function buildCollidersData(pilotDir = PILOT_DIR) {
       keptEdges.push([ax, az, bx, bz]);
     }
 
-    // Clip pass-through building edges against the road corridor
-    if (passSpec) {
-      const clipRadius = passSpec.corridorHalfWidthM + CLIP_EPS_M;
+    // Clip pass-through building edges against every corridor belonging to this building
+    for (const cIdx of bCorridorIndices) {
+      const cor = corridors[cIdx];
+      const clipRadius = cor.halfWidthM + CLIP_EPS_M;
       const clipped = [];
       for (const [ax, az, bx, bz] of keptEdges) {
         const pieces = clipSegmentOutsideCorridor(
@@ -565,7 +571,7 @@ export function buildCollidersData(pilotDir = PILOT_DIR) {
           az,
           bx,
           bz,
-          loopXZ,
+          cor.centerline,
           clipRadius,
         );
         if (
@@ -582,7 +588,6 @@ export function buildCollidersData(pilotDir = PILOT_DIR) {
       keptEdges = clipped;
     }
 
-    // Chain into compact polylines
     const chains = chainSegmentsToPolylines(keptEdges);
     for (const chain of chains) {
       const closed = chain[0] === 1;
@@ -616,17 +621,28 @@ export function buildCollidersData(pilotDir = PILOT_DIR) {
 }
 
 function main() {
-  const { data, stats } = buildCollidersData();
+  let campusDir = CAMPUS_DIR;
+  let outputPath = OUTPUT_PATH;
+  for (let i = 2; i < process.argv.length; i++) {
+    if (process.argv[i] === '--campus' && process.argv[i + 1]) {
+      campusDir = path.resolve(process.argv[++i]);
+    } else if (process.argv[i] === '--out' && process.argv[i + 1]) {
+      outputPath = path.resolve(process.argv[++i]);
+    }
+  }
+  const { data, stats } = buildCollidersData(campusDir);
   const json = JSON.stringify(data) + '\n';
-  fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
-  fs.writeFileSync(OUTPUT_PATH, json, 'utf8');
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  fs.writeFileSync(outputPath, json, 'utf8');
   const bytes = Buffer.byteLength(json, 'utf8');
   console.log(
-    `Built ${path.relative(REPO_ROOT, OUTPUT_PATH)} (${bytes} bytes / ${(bytes / 1024).toFixed(1)} KiB)`,
+    `Built ${path.relative(REPO_ROOT, outputPath)} (${bytes} bytes / ${(bytes / 1024).toFixed(1)} KiB)`,
   );
   console.log('Stats:', JSON.stringify(stats));
-  if (bytes > 300 * 1024) {
-    console.error(`ERROR: colliders.json exceeds 300 KiB budget (${bytes} bytes)`);
+  if (bytes > MAX_COLLIDERS_BYTES) {
+    console.error(
+      `ERROR: colliders.json exceeds ${MAX_COLLIDERS_BYTES / 1024} KiB budget (${bytes} bytes)`,
+    );
     process.exit(1);
   }
 }

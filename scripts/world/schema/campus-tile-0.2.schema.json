@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "campus-tile/0.2",
+  "title": "0711 Drive v0.3 campus tile set",
+  "$defs": {
+    "vec2": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+    "vec3": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+    "bounds4": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "chunkFile": { "type": "string", "pattern": "^chunks/c_[0-9]+_[0-9]+/[A-Za-z0-9_.]+$" },
+    "terrainFile": { "type": "string", "pattern": "^(heights\\.bin|chunks/c_[0-9]+_[0-9]+/terrain\\.i16)$" },
+    "chunkId": { "type": "string", "pattern": "^c_[0-9]+_[0-9]+$" },
+
+    "heightsPack": {
+      "type": "object",
+      "required": ["file", "encoding", "chunkCount", "gridWidth", "gridHeight", "spacing", "scale", "offset", "chunkOrder", "bytes", "sha256"],
+      "properties": {
+        "file": { "const": "heights.bin" },
+        "encoding": { "const": "int16-le" },
+        "chunkCount": { "type": "integer", "minimum": 1 },
+        "gridWidth": { "type": "integer", "minimum": 2 },
+        "gridHeight": { "type": "integer", "minimum": 2 },
+        "spacing": { "type": "number", "exclusiveMinimum": 0 },
+        "scale": { "type": "number", "exclusiveMinimum": 0 },
+        "offset": { "type": "number" },
+        "chunkOrder": { "type": "array", "items": { "$ref": "#/$defs/chunkId" }, "minItems": 1 },
+        "bytes": { "type": "integer", "minimum": 1 },
+        "sha256": { "$ref": "#/$defs/digest" }
+      }
+    },
+
+    "buildingReplacementRef": {
+      "type": "object",
+      "required": ["id", "hideLod2Ids", "worldPosition", "rotationYRad", "detailedGlb", "distantGlb", "switchDistanceM"],
+      "properties": {
+        "id": { "type": "string" },
+        "hideLod2Ids": { "type": "array", "items": { "type": "string" } },
+        "worldPosition": { "$ref": "#/$defs/vec3" },
+        "rotationYRad": { "type": "number" },
+        "detailedGlb": { "type": "string" },
+        "distantGlb": { "type": "string" },
+        "switchDistanceM": { "type": "number", "exclusiveMinimum": 0 },
+        "attribution": { "type": "string" }
+      }
+    },
+
+    "manifest": {
+      "type": "object",
+      "required": ["schema", "region", "crs", "verticalDatum", "unit", "regionOriginUtm", "heightOrigin", "axes",
+        "chunkSize", "attribution", "license", "modifications", "sources", "heightsPack", "route", "landmarks", "chunks"],
+      "properties": {
+        "schema": { "const": "campus-tile/0.2" },
+        "region": { "type": "string" },
+        "crs": { "const": "EPSG:25832" },
+        "verticalDatum": { "type": "string" },
+        "unit": { "const": "metre" },
+        "regionOriginUtm": { "$ref": "#/$defs/vec2" },
+        "heightOrigin": { "type": "number" },
+        "axes": { "const": "x east, y up, z south" },
+        "chunkSize": { "const": 250 },
+        "attribution": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "license": { "type": "string" },
+        "modifications": { "type": "string" },
+        "sources": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["url", "sha256"],
+            "properties": { "url": { "type": "string" }, "sha256": { "$ref": "#/$defs/digest" } }
+          }
+        },
+        "heightsPack": { "$ref": "#/$defs/heightsPack" },
+        "replacements": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/buildingReplacementRef" }
+        },
+        "route": { "type": "string" },
+        "landmarks": { "type": "string" },
+        "chunks": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/chunk" } }
+      }
+    },
+
+    "chunk": {
+      "type": "object",
+      "required": ["id", "ix", "iy", "originUtm", "boundsUtm", "worldPosition", "terrain", "ortho", "roofTexture", "buildings"],
+      "properties": {
+        "id": { "$ref": "#/$defs/chunkId" },
+        "ix": { "type": "integer" },
+        "iy": { "type": "integer" },
+        "originUtm": { "$ref": "#/$defs/vec2" },
+        "boundsUtm": { "$ref": "#/$defs/bounds4" },
+        "worldPosition": { "$ref": "#/$defs/vec3" },
+        "terrain": {
+          "type": "object",
+          "required": ["file", "encoding", "width", "height", "spacing", "scale", "offset", "minY", "maxY", "bytes", "sha256"],
+          "properties": {
+            "file": { "$ref": "#/$defs/terrainFile" },
+            "byteOffset": { "type": "integer", "minimum": 0 },
+            "encoding": { "const": "int16-le" },
+            "width": { "type": "integer", "minimum": 2 },
+            "height": { "type": "integer", "minimum": 2 },
+            "spacing": { "type": "number", "exclusiveMinimum": 0 },
+            "scale": { "type": "number", "exclusiveMinimum": 0 },
+            "offset": { "type": "number" },
+            "minY": { "type": "number" },
+            "maxY": { "type": "number" },
+            "bytes": { "type": "integer" },
+            "sha256": { "$ref": "#/$defs/digest" }
+          }
+        },
+        "ortho": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["file", "size", "metresPerPixel", "bytes", "sha256"],
+            "properties": {
+              "file": { "$ref": "#/$defs/chunkFile" },
+              "size": { "type": "integer", "minimum": 64, "maximum": 2048 },
+              "metresPerPixel": { "type": "number" },
+              "bytes": { "type": "integer" },
+              "sha256": { "$ref": "#/$defs/digest" }
+            }
+          }
+        },
+        "roofTexture": {
+          "type": "object",
+          "required": ["file", "boundsLocal", "width", "height", "bytes", "sha256"],
+          "properties": {
+            "file": { "$ref": "#/$defs/chunkFile" },
+            "boundsLocal": { "$ref": "#/$defs/bounds4" },
+            "width": { "type": "integer", "minimum": 64, "maximum": 1024 },
+            "height": { "type": "integer", "minimum": 64, "maximum": 1024 },
+            "bytes": { "type": "integer" },
+            "sha256": { "$ref": "#/$defs/digest" }
+          }
+        },
+        "buildings": {
+          "type": "object",
+          "required": ["file", "count", "surfaces", "bytes", "sha256"],
+          "properties": {
+            "file": { "$ref": "#/$defs/chunkFile" },
+            "count": { "type": "integer", "minimum": 0 },
+            "surfaces": { "type": "integer", "minimum": 0 },
+            "bytes": { "type": "integer" },
+            "sha256": { "$ref": "#/$defs/digest" }
+          }
+        },
+        "replacements": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/buildingReplacementRef" }
+        }
+      }
+    },
+
+    "buildingsFile": {
+      "type": "object",
+      "required": ["schema", "chunk", "buildings"],
+      "properties": {
+        "schema": { "const": "campus-tile/0.2" },
+        "chunk": { "$ref": "#/$defs/chunkId" },
+        "buildings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "addresses", "function", "measuredHeight", "baseY", "surfaces"],
+            "properties": {
+              "id": { "type": "string" },
+              "addresses": { "type": "array", "items": { "type": "string" } },
+              "function": { "type": ["string", "null"] },
+              "measuredHeight": { "type": ["number", "null"] },
+              "baseY": { "type": "number" },
+              "surfaces": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["kind", "rings"],
+                  "properties": {
+                    "kind": { "enum": ["ground", "wall", "roof"] },
+                    "rings": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": { "type": "array", "items": { "type": "number" }, "minItems": 9 }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "route": {
+      "type": "object",
+      "required": ["schema", "attribution", "gameToWorld", "passThrough", "loop", "spur", "spawn"],
+      "properties": {
+        "schema": { "const": "campus-tile/0.2" },
+        "attribution": { "type": "string" },
+        "gameToWorld": {
+          "type": "object",
+          "required": ["worldX", "worldZ", "maxResidualM"],
+          "properties": {
+            "worldX": { "$ref": "#/$defs/vec3" },
+            "worldZ": { "$ref": "#/$defs/vec3" },
+            "usage": { "type": "string" },
+            "maxResidualM": { "type": "number" }
+          }
+        },
+        "passThrough": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["buildingId", "assumedClearanceM", "corridorHalfWidthM"],
+            "properties": {
+              "buildingId": { "type": "string" },
+              "address": { "type": "string" },
+              "evidence": { "type": "string" },
+              "assumedClearanceM": { "type": "number" },
+              "corridorHalfWidthM": { "type": "number" },
+              "centerline": {
+                "type": "array",
+                "minItems": 2,
+                "items": { "$ref": "#/$defs/vec2" }
+              }
+            }
+          }
+        },
+        "loop": { "type": "array", "minItems": 3, "items": { "$ref": "#/$defs/vec3" } },
+        "spur": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/vec3" } },
+        "spawn": { "$ref": "#/$defs/vec3" }
+      }
+    },
+
+    "landmarks": {
+      "type": "object",
+      "required": ["schema", "attribution", "landmarks"],
+      "properties": {
+        "schema": { "const": "campus-tile/0.2" },
+        "attribution": { "type": "string" },
+        "landmarks": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["key", "label", "lod2Id", "addresses", "utm", "lonLat", "world", "chunk", "measuredHeightM", "baseNHN"],
+            "properties": {
+              "key": { "type": "string" },
+              "label": { "type": "string" },
+              "lod2Id": { "type": "string" },
+              "addresses": { "type": "array", "items": { "type": "string" } },
+              "utm": { "$ref": "#/$defs/vec2" },
+              "lonLat": { "$ref": "#/$defs/vec2" },
+              "world": { "$ref": "#/$defs/vec3" },
+              "chunk": { "$ref": "#/$defs/chunkId" },
+              "measuredHeightM": { "type": ["number", "null"] },
+              "baseNHN": { "type": "number" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,19 +1,22 @@
-# 0711 Drive 0.2 — campus data
+# 0711 Drive 0.3 — Campus Vaihingen world data
 
 © OpenStreetMap contributors. The OpenStreetMap-derived databases are available under the Open Database License (ODbL) 1.0.
 
 - https://www.openstreetmap.org/copyright
 - https://opendatacommons.org/licenses/odbl/1-0/
 
-The source is the 2026-12-28 OpenStreetMap extract of Campus Vaihingen, Stuttgart, Germany. Its bounds, acquisition URL and checksum are recorded in data/osm/SOURCE.json in the source tree.
+The source is the 2026-12-28 OpenStreetMap extract covering Campus Stuttgart-Vaihingen, Allmandring I–IV, Fraunhofer/Nobelstraße, HLRS, DLR/MPA, ISWA Bandtäle, and Pfaffenwald (`bbox=9.0870,48.7363,9.1136,48.7561`). Its acquisition URL, UTC timestamp, byte count, and SHA-256 checksum are recorded in `data/osm/SOURCE.json` in the source tree.
 
-The Credits panel links to the machine-readable campus map. Roads, place names, stops, gate positions and outlines were selected, simplified and transformed for the game. The following files are distributed alongside this notice.
+The following OpenStreetMap-derived files are distributed alongside this notice:
 
-- vegetation.json contains projected tree positions, samples along rows and deterministic fill within mapped woods. The generator excludes roads, buildings and reserved areas. Tree coverage is incomplete.
-- ../pilot/route.json contains the projected driving route with sampled heights. ../pilot/landmarks.json includes OSM cross-checks.
-- colliders.json contains simplified building outlines and a passage along the mapped road at Pfaffenwaldring 45. Clearance of 4.5 m is assumed.
+- `roads.json` (`campus-roads/0.1`) contains projected paved road and gravel forest track centerlines, parking lot polygons, and world-edge road-exit barrier positions clipped to the 56-chunk campus boundary.
+- `vegetation.json` (`campus-vegetation/0.2`) contains compact projected tree positions from `natural=tree`, `natural=tree_row`, and deterministic jittered fill within mapped `natural=wood` / `landuse=forest` areas (excluding roads, forest tracks, paths, buildings, parking areas, and spawn/fast-travel points). Tree coverage is approximate.
+- `campus/route.json` contains the projected core driving route with sampled DGM1 heights and audited road pass-through corridor centerlines. `campus/landmarks.json` includes OSM cross-checks.
+- `colliders.json` contains simplified LoD2 building footprints, wall colliders, the 56-chunk outer perimeter, and 5 audited road pass-through corridors (Pfaffenwaldring 45: 4.5 m assumed clearance; Nobelstraße/HdM, Pfaffenwaldring 47, and Allmandstraße 41 / Im Birkhof west & east passages: 4.0 m assumed clearance).
 
 Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert).
 https://www.govdata.de/dl-de/by-2-0
 
-LGL terrain, imagery, building data and their contributions to the derived files were cropped, resampled, reprojected or re-encoded. See ../pilot/manifest.json for source URLs and checksums. The six resized facade textures from ambientCG and Poly Haven are CC0 1.0. See ../textures/textures.json for individual credits and checksums.
+LGL Baden-Württemberg OpenGeodata DGM1, LoD2, and TrueDOP20 from 4 adjacent 2 km tiles (`507-5398`, `505-5398`, `507-5400`, `505-5400`) were cropped, resampled, packed into `campus/heights.bin`, reprojected to local metre coordinates, and JPEG-compressed into 56 250 m chunks under `campus/`. See `campus/manifest.json` and `scripts/world/sources.json` for all 12 source archive URLs and SHA-256 checksums.
+
+The six resized facade textures from ambientCG and Poly Haven are CC0 1.0. See `../textures/textures.json` for individual credits and checksums.

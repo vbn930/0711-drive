@@ -6,18 +6,44 @@ import {
   createBroadleafTreeGeometry,
   createConiferTreeGeometry,
   createVegetationFromData,
+  type TreeInstanceRecord,
   type VegetationAsset,
 } from '../../src/layers/vegetationLayer.ts';
 import type { ChunkContext } from '../../src/contracts/app.ts';
 import { toWorldMap } from '../../src/geo/coords.ts';
 import type { CampusMapData } from '../../src/types/map.ts';
 import { createRampHeightSampler } from '../helpers/fakeWorld.ts';
-// @ts-expect-error build-vegetation.mjs is a plain ESM build script
-import { buildVegetation, EXCLUSIONS, FAST_TRAVEL_SEEDS, MAX_TREES } from '../../scripts/build-vegetation.mjs';
+// @ts-expect-error build-vegetation.mjs is a plain ESM build script without .d.ts
+import { buildVegetation, EXCLUSIONS, FAST_TRAVEL_SEEDS, MAX_TREES, MAX_TREES_PER_CHUNK, MAX_VEGETATION_BYTES, VEGETATION_SCHEMA } from '../../scripts/build-vegetation.mjs';
 
 const VEGETATION_JSON_PATH = path.resolve('assets/world/vegetation.json');
-const MANIFEST_PATH = path.resolve('experiments/campus/fixtures/pilot/manifest.json');
+const ROADS_JSON_PATH = path.resolve('assets/world/roads.json');
+const MANIFEST_PATH = path.resolve('assets/world/campus/manifest.json');
 const CAMPUS_MAP_PATH = path.resolve('src/data/campus-map.json');
+const OSM_SOURCE_PATH = path.resolve('data/osm/SOURCE.json');
+
+type TreeTuple = [number, number, number, number, 0 | 1];
+
+interface CompactVegetationAssetV2 {
+  schema: string;
+  attribution: string;
+  license: string;
+  sourceSha256: string;
+  trunkRadiusBaseM: number;
+  tupleFields: string[];
+  kindValues: ['broadleaf', 'conifer'];
+  stats: {
+    total: number;
+    osmTree: number;
+    osmTreeRow: number;
+    woodFill: number;
+    broadleaf: number;
+    conifer: number;
+    chunksWithTrees: number;
+    maxPerChunk: number;
+  };
+  chunks: Record<string, TreeTuple[]>;
+}
 
 function pointToSegmentDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
   const dx = bx - ax;
@@ -49,38 +75,103 @@ function pointInRing(px: number, pz: number, ring: [number, number][]): boolean 
   return inside;
 }
 
-describe('Track C — Vegetation Builder & Instanced Tree Layer (S2)', () => {
-  const committedRaw = fs.readFileSync(VEGETATION_JSON_PATH, 'utf8');
-  const asset = JSON.parse(committedRaw) as VegetationAsset;
+function expandV2ToV1(v2: CompactVegetationAssetV2): VegetationAsset {
+  const chunks: Record<string, TreeInstanceRecord[]> = {};
+  for (const [cid, tuples] of Object.entries(v2.chunks)) {
+    chunks[cid] = tuples.map(([x, z, rCm, hDm, kindBit], idx) => ({
+      id: `${cid}:${idx}`,
+      x,
+      z,
+      radius: rCm / 100,
+      height: hDm / 10,
+      kind: kindBit === 1 ? 'conifer' : 'broadleaf',
+    }));
+  }
+  return {
+    schema: v2.schema,
+    attribution: v2.attribution,
+    license: v2.license,
+    sourceSha256: v2.sourceSha256,
+    trunkRadiusBaseM: v2.trunkRadiusBaseM,
+    stats: v2.stats,
+    chunks,
+  };
+}
 
-  it('produces byte-for-byte deterministic output matching assets/world/vegetation.json', () => {
+describe('Track A — Compact v0.3 Vegetation Builder (S2)', () => {
+  const committedRaw = fs.readFileSync(VEGETATION_JSON_PATH, 'utf8');
+  const asset = JSON.parse(committedRaw) as CompactVegetationAssetV2;
+
+  it('produces byte-for-byte deterministic compact v2 output within 160 KiB matching assets/world/vegetation.json', () => {
     const run1 = buildVegetation({ write: false });
     const run2 = buildVegetation({ write: false });
     expect(run1.json).toBe(run2.json);
     expect(run1.json).toBe(committedRaw);
+    expect(new TextEncoder().encode(committedRaw).byteLength).toBeLessThanOrEqual(MAX_VEGETATION_BYTES);
+
+    const osmSource = JSON.parse(fs.readFileSync(OSM_SOURCE_PATH, 'utf8')) as { rawXmlSha256: string };
+    expect(asset.schema).toBe(VEGETATION_SCHEMA);
+    expect(asset.license).toBe('ODbL 1.0');
+    expect(asset.attribution).toContain('OpenStreetMap');
+    expect(asset.sourceSha256.toUpperCase()).toBe(osmSource.rawXmlSha256.toUpperCase());
+
+    const worldNotice = fs.readFileSync(path.resolve('assets/world/ODbL-NOTICE.md'), 'utf8');
+    const osmNotice = fs.readFileSync(path.resolve('data/osm/ODbL-NOTICE.md'), 'utf8');
+    expect(worldNotice).toContain('© OpenStreetMap contributors');
+    expect(worldNotice).toContain('dl-de/by-2-0');
+    expect(osmNotice).toContain('© OpenStreetMap contributors');
   });
 
-  it('respects total tree cap, chunk bounds, and all road/building/bay/seed exclusions', () => {
-    expect(asset.stats.total).toBeGreaterThan(400);
+  it('respects 5,500 total cap, 240/chunk cap, chunk bounds, and road/track/building/seed clearances across all 56 chunks', () => {
+    expect(asset.stats.total).toBeGreaterThan(2000);
     expect(asset.stats.total).toBeLessThanOrEqual(MAX_TREES);
+    expect(asset.stats.maxPerChunk).toBeLessThanOrEqual(MAX_TREES_PER_CHUNK);
 
     const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8')) as {
       chunkSize: number;
       chunks: Array<{ id: string; worldPosition: [number, number, number]; buildings: { file: string } }>;
     };
+    expect(manifest.chunks.length).toBe(56);
+    expect(Object.keys(asset.chunks).length).toBe(56);
     const chunkMap = new Map(manifest.chunks.map((c) => [c.id, c]));
+
+    const roadsAsset = JSON.parse(fs.readFileSync(ROADS_JSON_PATH, 'utf8')) as {
+      roads: Array<{ points: [number, number][]; halfWidth: number; closed: boolean; surface?: 'road' | 'gravel' }>;
+    };
+    const indexedRoads = roadsAsset.roads.map((r) => {
+      const pts = r.closed ? [...r.points, r.points[0]] : r.points;
+      const minClearance =
+        r.surface === 'gravel'
+          ? Math.max(EXCLUSIONS.trackBufferM, r.halfWidth + 0.5) - 0.12
+          : r.halfWidth + EXCLUSIONS.roadBufferM - 0.12;
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const [x, z] of pts) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+      return {
+        pts,
+        minClearance,
+        minX: minX - minClearance - 1,
+        maxX: maxX + minClearance + 1,
+        minZ: minZ - minClearance - 1,
+        maxZ: maxZ + minClearance + 1,
+      };
+    });
 
     const campusMap = toWorldMap(JSON.parse(fs.readFileSync(CAMPUS_MAP_PATH, 'utf8')) as CampusMapData);
     const loopPts = campusMap.loop.points;
     const spurPts = campusMap.spur.points;
-    const minLoopDist = campusMap.meta.mainRoadHalfWidth + EXCLUSIONS.roadBufferM - 0.02;
-    const minSpurDist = campusMap.meta.spurRoadHalfWidth + EXCLUSIONS.roadBufferM - 0.02;
+    const minLoopDist = campusMap.meta.mainRoadHalfWidth + EXCLUSIONS.roadBufferM - 0.12;
+    const minSpurDist = campusMap.meta.spurRoadHalfWidth + EXCLUSIONS.roadBufferM - 0.12;
 
-    // Load all LoD2 ground rings
-    const pilotDir = path.dirname(MANIFEST_PATH);
+    // Load all 56-chunk LoD2 ground rings
+    const campusDir = path.dirname(MANIFEST_PATH);
     const groundRings: Array<{ ring: [number, number][]; minX: number; maxX: number; minZ: number; maxZ: number }> = [];
     for (const ch of manifest.chunks) {
-      const bData = JSON.parse(fs.readFileSync(path.join(pilotDir, ch.buildings.file), 'utf8')) as {
+      const bData = JSON.parse(fs.readFileSync(path.join(campusDir, ch.buildings.file), 'utf8')) as {
         buildings: Array<{ surfaces: Array<{ kind: string; rings: number[][] }> }>;
       };
       const [ox, , oz] = ch.worldPosition;
@@ -100,12 +191,11 @@ describe('Track C — Vegetation Builder & Instanced Tree Layer (S2)', () => {
             if (z < minZ) minZ = z;
             if (z > maxZ) maxZ = z;
           }
-          groundRings.push({ ring, minX: minX - 2, maxX: maxX + 2, minZ: minZ - 2, maxZ: maxZ + 2 });
+          groundRings.push({ ring, minX: minX - 2.2, maxX: maxX + 2.2, minZ: minZ - 2.2, maxZ: maxZ + 2.2 });
         }
       }
     }
 
-    // Parked-car slots in world coords
     const offset = (x: number, z: number, h: number, fwd: number, right: number): [number, number] => [
       x + Math.sin(h) * fwd - Math.cos(h) * right,
       z + Math.cos(h) * fwd + Math.sin(h) * right,
@@ -128,37 +218,52 @@ describe('Track C — Vegetation Builder & Instanced Tree Layer (S2)', () => {
     for (const [cid, list] of Object.entries(asset.chunks)) {
       const ch = chunkMap.get(cid);
       expect(ch).toBeDefined();
+      expect(list.length).toBeLessThanOrEqual(MAX_TREES_PER_CHUNK);
       const [ox, , oz] = ch!.worldPosition;
 
-      for (const t of list) {
+      for (const tuple of list) {
+        expect(tuple.length).toBe(5);
+        const [x, z, rCm, hDm, kindBit] = tuple;
+        expect(rCm).toBeGreaterThanOrEqual(20);
+        expect(rCm).toBeLessThanOrEqual(60);
+        expect(hDm).toBeGreaterThanOrEqual(25);
+        expect(hDm).toBeLessThanOrEqual(300);
+        expect(kindBit === 0 || kindBit === 1).toBe(true);
         checked++;
-        // Inside chunk bounds (allowing 0.01 rounding tolerance)
-        expect(t.x).toBeGreaterThanOrEqual(ox - 0.01);
-        expect(t.x).toBeLessThanOrEqual(ox + manifest.chunkSize + 0.01);
-        expect(t.z).toBeGreaterThanOrEqual(oz - 0.01);
-        expect(t.z).toBeLessThanOrEqual(oz + manifest.chunkSize + 0.01);
 
-        // Outside loop & spur roads + 2.5 m buffer
-        expect(pointToPolylineDist(t.x, t.z, loopPts)).toBeGreaterThanOrEqual(minLoopDist);
-        expect(pointToPolylineDist(t.x, t.z, spurPts)).toBeGreaterThanOrEqual(minSpurDist);
+        // Inside chunk bounds (0.1 m rounding tolerance)
+        expect(x).toBeGreaterThanOrEqual(ox - 0.1);
+        expect(x).toBeLessThanOrEqual(ox + manifest.chunkSize + 0.1);
+        expect(z).toBeGreaterThanOrEqual(oz - 0.1);
+        expect(z).toBeLessThanOrEqual(oz + manifest.chunkSize + 0.1);
+
+        // Outside loop & spur roads + 2.5 m
+        expect(pointToPolylineDist(x, z, loopPts)).toBeGreaterThanOrEqual(minLoopDist);
+        expect(pointToPolylineDist(x, z, spurPts)).toBeGreaterThanOrEqual(minSpurDist);
+
+        // Outside every paved road & gravel forest track in roads.json
+        for (const r of indexedRoads) {
+          if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
+          expect(pointToPolylineDist(x, z, r.pts)).toBeGreaterThanOrEqual(r.minClearance);
+        }
 
         // Outside parked-car slots (6 m)
         for (const [px, pz] of parkedSlots) {
-          expect(Math.hypot(t.x - px, t.z - pz)).toBeGreaterThanOrEqual(EXCLUSIONS.parkedCarRadiusM - 0.02);
+          expect(Math.hypot(x - px, z - pz)).toBeGreaterThanOrEqual(EXCLUSIONS.parkedCarRadiusM - 0.12);
         }
 
-        // Outside fast travel seeds (8 m)
+        // Outside all 14 fast-travel seeds (8 m)
         for (const [fx, fz] of FAST_TRAVEL_SEEDS as [number, number][]) {
-          expect(Math.hypot(t.x - fx, t.z - fz)).toBeGreaterThanOrEqual(EXCLUSIONS.fastTravelRadiusM - 0.02);
+          expect(Math.hypot(x - fx, z - fz)).toBeGreaterThanOrEqual(EXCLUSIONS.fastTravelRadiusM - 0.12);
         }
 
         // Outside LoD2 buildings + 2 m
         for (const g of groundRings) {
-          if (t.x < g.minX || t.x > g.maxX || t.z < g.minZ || t.z > g.maxZ) continue;
-          expect(pointInRing(t.x, t.z, g.ring)).toBe(false);
+          if (x < g.minX || x > g.maxX || z < g.minZ || z > g.maxZ) continue;
+          expect(pointInRing(x, z, g.ring)).toBe(false);
           for (let i = 0, j = g.ring.length - 1; i < g.ring.length; j = i++) {
-            const d = pointToSegmentDist(t.x, t.z, g.ring[j][0], g.ring[j][1], g.ring[i][0], g.ring[i][1]);
-            expect(d).toBeGreaterThanOrEqual(EXCLUSIONS.buildingBufferM - 0.02);
+            const d = pointToSegmentDist(x, z, g.ring[j][0], g.ring[j][1], g.ring[i][0], g.ring[i][1]);
+            expect(d).toBeGreaterThanOrEqual(EXCLUSIONS.buildingBufferM - 0.12);
           }
         }
       }
@@ -166,24 +271,23 @@ describe('Track C — Vegetation Builder & Instanced Tree Layer (S2)', () => {
     expect(checked).toBe(asset.stats.total);
   });
 
-  it('meets <= 32 triangles/tree, <= 2 draw calls/chunk, terrain seating <= 0.05 m, and clean dispose()', () => {
+  it('meets <= 32 triangles/tree, <= 2 draw calls/chunk, terrain seating <= 0.05 m, mobile window budget, and clean dispose()', () => {
     const broadleafGeo = createBroadleafTreeGeometry();
     const coniferGeo = createConiferTreeGeometry();
     const broadleafTris = broadleafGeo.getAttribute('position').count / 3;
     const coniferTris = coniferGeo.getAttribute('position').count / 3;
     expect(broadleafTris).toBeLessThanOrEqual(32);
     expect(coniferTris).toBeLessThanOrEqual(32);
-    // The first ten triangles form the trunk. Its top should enter the crown.
     const position = broadleafGeo.getAttribute('position');
     const ys = Array.from({ length: position.count }, (_, i) => position.getY(i));
     expect(Math.max(...ys.slice(0, 30))).toBeGreaterThan(Math.min(...ys.slice(30)));
     broadleafGeo.dispose();
     coniferGeo.dispose();
 
+    const expanded = expandV2ToV1(asset);
     const heights = createRampHeightSampler({ slopeX: 0.03, slopeZ: -0.02, baseY: 4.0 });
-    const bundle = createVegetationFromData(asset, heights, 'mobile');
+    const bundle = createVegetationFromData(expanded, heights, 'mobile');
 
-    // Trunk colliders exposed for every tree
     expect(bundle.colliders.length).toBe(asset.stats.total);
     for (const col of bundle.colliders) {
       expect(col.shape).toBe('circle');
@@ -199,7 +303,7 @@ describe('Track C — Vegetation Builder & Instanced Tree Layer (S2)', () => {
       chunks: Array<{ id: string; worldPosition: [number, number, number] }>;
     };
 
-    let totalTrianglesCampusWide = 0;
+    const chunkTris: number[] = [];
     let maxDrawsPerChunk = 0;
     const mat4 = new THREE.Matrix4();
     const pos = new THREE.Vector3();
@@ -214,7 +318,10 @@ describe('Track C — Vegetation Builder & Instanced Tree Layer (S2)', () => {
         stride: 1,
       };
       const obj = bundle.layer.mount(ctx);
-      if (!obj) continue;
+      if (!obj) {
+        chunkTris.push(0);
+        continue;
+      }
 
       const instMeshes: THREE.InstancedMesh[] = [];
       obj.traverse((o) => {
@@ -223,10 +330,10 @@ describe('Track C — Vegetation Builder & Instanced Tree Layer (S2)', () => {
       expect(instMeshes.length).toBeLessThanOrEqual(2);
       if (instMeshes.length > maxDrawsPerChunk) maxDrawsPerChunk = instMeshes.length;
 
+      let trisThisChunk = 0;
       for (const inst of instMeshes) {
         const trisPerInst = inst.geometry.getAttribute('position').count / 3;
-        totalTrianglesCampusWide += trisPerInst * inst.count;
-        // Mobile shadows disabled
+        trisThisChunk += trisPerInst * inst.count;
         expect(inst.castShadow).toBe(false);
         expect(inst.receiveShadow).toBe(false);
 
@@ -237,14 +344,18 @@ describe('Track C — Vegetation Builder & Instanced Tree Layer (S2)', () => {
           expect(Math.abs(pos.y - terrainY)).toBeLessThanOrEqual(0.05);
         }
       }
+      chunkTris.push(trisThisChunk);
       mountedGroups.push({ id: ch.id, meshes: instMeshes });
     }
 
     expect(maxDrawsPerChunk).toBeLessThanOrEqual(2);
-    // Even entire campus tree triangles stay well below the 60k mobile tree budget
-    expect(totalTrianglesCampusWide).toBeLessThanOrEqual(60_000);
+    // Worst-case mobile resident window (4 stride-1 + 8 stride-4 at 50% thinning) stays well under 60k tris
+    const sortedTris = [...chunkTris].sort((a, b) => b - a);
+    const worstMobileTreeTris =
+      sortedTris.slice(0, 4).reduce((a, b) => a + b, 0) +
+      sortedTris.slice(4, 12).reduce((a, b) => a + b * 0.5, 0);
+    expect(worstMobileTreeTris).toBeLessThanOrEqual(60_000);
 
-    // Verify unmount disposes per-chunk InstancedMesh without disposing shared geometry/material
     const sampleChunk = mountedGroups[0];
     const instSpies = sampleChunk.meshes.map((m) => vi.spyOn(m, 'dispose'));
     const sharedGeoSpy = vi.spyOn(sampleChunk.meshes[0].geometry, 'dispose');
@@ -255,7 +366,6 @@ describe('Track C — Vegetation Builder & Instanced Tree Layer (S2)', () => {
     expect(sharedGeoSpy).not.toHaveBeenCalled();
     expect(sharedMatSpy).not.toHaveBeenCalled();
 
-    // Layer dispose frees shared geometry and material
     bundle.layer.dispose();
     expect(sharedGeoSpy).toHaveBeenCalledTimes(1);
     expect(sharedMatSpy).toHaveBeenCalledTimes(1);

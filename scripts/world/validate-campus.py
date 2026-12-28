@@ -1,0 +1,332 @@
+"""Validate the v0.3 56-chunk campus world and derived assets.
+
+  python -I -X utf8 scripts/world/validate-campus.py                   schema, checksums, 97 seams, caps, clearances, licences
+  python -I -X utf8 scripts/world/validate-campus.py --against-source  also verify heights.bin against cached 4-cell DGM1
+  python -I -X utf8 scripts/world/validate-campus.py --rebuild         also rebuild campus + derived assets and check byte-identical determinism
+
+Exit code 1 on any failure.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+from jsonschema import Draft202012Validator
+from PIL import Image
+
+WORLD_SCRIPTS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = WORLD_SCRIPTS_DIR.parent.parent
+CAMPUS_DIR = REPO_ROOT / "assets" / "world" / "campus"
+WORLD_DIR = REPO_ROOT / "assets" / "world"
+SCHEMA_PATH = WORLD_SCRIPTS_DIR / "schema" / "campus-tile-0.2.schema.json"
+
+EXPECTED_CHUNKS = 56
+EXPECTED_SEAMS = 97  # 7 cols x 8 rows: 6*8 east seams (48) + 7*7 north seams (49) = 97
+MAX_COLLIDERS_BYTES = 650 * 1024
+MAX_ROADS_BYTES = 260 * 1024
+MAX_VEGETATION_BYTES = 160 * 1024
+MAX_TREES_TOTAL = 5500
+MAX_TREES_PER_CHUNK = 240
+
+failures: list[str] = []
+passed = 0
+
+
+def check(condition: bool, message: str) -> None:
+    global passed
+    if condition:
+        passed += 1
+    else:
+        failures.append(message)
+
+
+def load_json(path: Path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def schema_check(schema: dict, name: str, value, label: str) -> None:
+    validator = Draft202012Validator({"$ref": f"#/$defs/{name}", "$defs": schema["$defs"]})
+    errors = [f"{'/'.join(map(str, e.path))}: {e.message[:200]}" for e in validator.iter_errors(value)]
+    check(not errors, f"schema {label}: {errors[:3]}")
+
+
+def file_check(base: Path, entry: dict) -> bytes:
+    data = (base / entry["file"]).read_bytes()
+    check(
+        len(data) == entry["bytes"] and sha256_bytes(data) == entry["sha256"],
+        f"checksum {entry['file']}",
+    )
+    return data
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--campus", type=Path, default=CAMPUS_DIR)
+    parser.add_argument("--against-source", action="store_true")
+    parser.add_argument("--rebuild", action="store_true")
+    args = parser.parse_args()
+
+    campus = args.campus.resolve()
+    schema = load_json(SCHEMA_PATH)
+    Draft202012Validator.check_schema(schema)
+
+    manifest = load_json(campus / "manifest.json")
+    route = load_json(campus / manifest["route"])
+    landmarks = load_json(campus / manifest["landmarks"])
+    schema_check(schema, "manifest", manifest, "manifest")
+    schema_check(schema, "route", route, "route")
+    schema_check(schema, "landmarks", landmarks, "landmarks")
+
+    # 1. Chunk count & grid geometry
+    chunks = manifest["chunks"]
+    check(len(chunks) == EXPECTED_CHUNKS, f"expected {EXPECTED_CHUNKS} chunks, got {len(chunks)}")
+    check(manifest["license"] == "https://www.govdata.de/dl-de/by-2-0", "manifest LGL license URL")
+    check(any("dl-de/by-2-0" in a for a in manifest["attribution"]), "manifest LGL attribution")
+    check(len(manifest["sources"]) == 12, f"expected 12 LGL archive sources (4 cells x 3), got {len(manifest['sources'])}")
+
+    # 2. heights.bin integrity
+    hp = manifest["heightsPack"]
+    heights_raw = file_check(campus, hp)
+    chunk_stride = hp["gridWidth"] * hp["gridHeight"] * 2
+    check(hp["chunkCount"] == EXPECTED_CHUNKS, "heightsPack.chunkCount == 56")
+    check(len(hp["chunkOrder"]) == EXPECTED_CHUNKS, "heightsPack.chunkOrder length == 56")
+    check(len(heights_raw) == EXPECTED_CHUNKS * chunk_stride, "heights.bin exact byte length")
+
+    # Verify no duplicate individual terrain.i16 files exist
+    stale_i16 = list(campus.rglob("terrain.i16"))
+    check(len(stale_i16) == 0, f"unexpected duplicate terrain.i16 files: {len(stale_i16)}")
+
+    e0, n0 = manifest["regionOriginUtm"]
+    size = manifest["chunkSize"]
+    heights: dict[tuple[int, int], np.ndarray] = {}
+    ids_by_chunk: dict[str, set[str]] = {}
+    facing = {"roof": [0, 0], "ground": [0, 0]}
+    total_buildings = 0
+    total_surfaces = 0
+
+    for idx, chunk in enumerate(chunks):
+        cid = chunk["id"]
+        west, north = chunk["originUtm"]
+        check(
+            cid == f"c_{chunk['ix']}_{chunk['iy']}"
+            and west == chunk["ix"] * size
+            and north == (chunk["iy"] + 1) * size,
+            f"{cid} grid index",
+        )
+        check(chunk["worldPosition"] == [west - e0, 0, n0 - north], f"{cid} world position")
+        check(hp["chunkOrder"][idx] == cid, f"{cid} heightsPack order")
+
+        t = chunk["terrain"]
+        expected_offset = idx * chunk_stride
+        check(t["file"] == "heights.bin" and t.get("byteOffset") == expected_offset, f"{cid} terrain pack offset")
+        slice_raw = heights_raw[expected_offset : expected_offset + chunk_stride]
+        check(len(slice_raw) == t["bytes"] and sha256_bytes(slice_raw) == t["sha256"], f"{cid} terrain slice sha256")
+        grid = np.frombuffer(slice_raw, dtype="<i2").reshape(t["height"], t["width"]) * t["scale"] + t["offset"]
+        check(abs(float(grid.min()) - t["minY"]) < 0.006 and abs(float(grid.max()) - t["maxY"]) < 0.006, f"{cid} min/max Y")
+        heights[(chunk["ix"], chunk["iy"])] = grid
+
+        for level in chunk["ortho"]:
+            file_check(campus, level)
+            with Image.open(campus / level["file"]) as image:
+                check(image.size == (level["size"], level["size"]), f"{cid} {level['file']} size")
+
+        roof = chunk["roofTexture"]
+        file_check(campus, roof)
+        with Image.open(campus / roof["file"]) as image:
+            check(image.size == (roof["width"], roof["height"]), f"{cid} roof texture size")
+
+        raw_buildings = file_check(campus, chunk["buildings"])
+        payload = json.loads(raw_buildings)
+        schema_check(schema, "buildingsFile", payload, f"{cid} buildings")
+        items = payload["buildings"]
+        ids_by_chunk[cid] = {b["id"] for b in items}
+        total_buildings += len(items)
+        total_surfaces += chunk["buildings"]["surfaces"]
+        check(len(items) == chunk["buildings"]["count"], f"{cid} building count")
+
+        x0, z0, x1, z1 = roof["boundsLocal"]
+        for b in items:
+            for s in b["surfaces"]:
+                for r in s["rings"]:
+                    check(len(r) % 3 == 0, f"{cid} {b['id']} ring triple")
+                if s["kind"] == "roof":
+                    for r in s["rings"]:
+                        pts = np.asarray(r, dtype=float).reshape(-1, 3)
+                        check(
+                            x0 <= pts[:, 0].min() and pts[:, 0].max() <= x1
+                            and z0 <= pts[:, 2].min() and pts[:, 2].max() <= z1,
+                            f"{cid} {b['id']} roof UV bounds",
+                        )
+                p = np.asarray(s["rings"][0], dtype=float).reshape(-1, 3)
+                p = p - p[0]
+                normal = np.cross(p, np.roll(p, -1, axis=0)).sum(axis=0) / 2
+                area = float(np.linalg.norm(normal))
+                if area >= 0.05 and s["kind"] in facing:
+                    facing[s["kind"]][1] += 1
+                    facing[s["kind"]][0] += int(normal[1] > 0 if s["kind"] == "roof" else normal[1] < 0)
+
+    for kind, (good, total) in facing.items():
+        check(good >= 0.995 * total, f"{kind} winding: {good}/{total}")
+
+    # 3. All 97 internal seams (including cross-cell boundaries: 507-5398 <-> 505-5398 / 507-5400 / 505-5400)
+    seams_checked = 0
+    max_seam_diff = 0.0
+    cross_cell_seams = 0
+    for (ix, iy), grid in heights.items():
+        if (ix + 1, iy) in heights:
+            seams_checked += 1
+            diff = float(np.abs(grid[:, -1] - heights[(ix + 1, iy)][:, 0]).max())
+            max_seam_diff = max(max_seam_diff, diff)
+            check(diff <= 0.011, f"east seam c_{ix}_{iy} diff={diff:.4f}m")
+            if (ix + 1) * size == 507_000:
+                cross_cell_seams += 1
+        if (ix, iy + 1) in heights:
+            seams_checked += 1
+            diff = float(np.abs(grid[0, :] - heights[(ix, iy + 1)][-1, :]).max())
+            max_seam_diff = max(max_seam_diff, diff)
+            check(diff <= 0.011, f"north seam c_{ix}_{iy} diff={diff:.4f}m")
+            if (iy + 1) * size == 5_400_000:
+                cross_cell_seams += 1
+
+    check(seams_checked == EXPECTED_SEAMS, f"expected {EXPECTED_SEAMS} seams, checked {seams_checked}")
+    check(cross_cell_seams == 15, f"expected 15 cross-cell seams (8 E=507000 + 7 N=5400000), got {cross_cell_seams}")
+
+    # 4. Landmarks & route
+    for mark in landmarks["landmarks"]:
+        lon, lat = mark["lonLat"]
+        check(9.08 < lon < 9.12 and 48.73 < lat < 48.76, f"landmark {mark['key']} lonLat")
+        check(mark["lod2Id"] in ids_by_chunk.get(mark["chunk"], set()), f"landmark {mark['key']} in chunk")
+
+    check(len(route["passThrough"]) >= 5, f"expected >= 5 passThrough corridors, got {len(route['passThrough'])}")
+    for pt in route["passThrough"]:
+        check(isinstance(pt.get("centerline"), list) and len(pt["centerline"]) >= 2, f"passThrough {pt['buildingId']} centerline")
+
+    # 5. Derived assets: colliders.json, roads.json, vegetation.json + ODbL notices
+    osm_source = load_json(REPO_ROOT / "data" / "osm" / "SOURCE.json")
+    expected_osm_sha = str(osm_source["rawXmlSha256"]).upper()
+
+    colliders_path = WORLD_DIR / "colliders.json"
+    colliders_bytes = colliders_path.stat().st_size
+    colliders = load_json(colliders_path)
+    check(colliders_bytes <= MAX_COLLIDERS_BYTES, f"colliders.json {colliders_bytes} B > {MAX_COLLIDERS_BYTES} B")
+    check(len(colliders["ids"]) == total_buildings, f"colliders building count {len(colliders['ids'])} != {total_buildings}")
+    check(len(colliders["perimeter"]["tiles"]) == EXPECTED_CHUNKS, "colliders perimeter tiles == 56")
+    check(len(colliders["perimeter"]["edges"]) == 4, f"expected 4 rectangular perimeter edges, got {len(colliders['perimeter']['edges'])}")
+    check(len(colliders["corridors"]) == len(route["passThrough"]), "colliders corridors match passThrough")
+
+    roads_path = WORLD_DIR / "roads.json"
+    roads_bytes = roads_path.stat().st_size
+    roads = load_json(roads_path)
+    check(roads_bytes <= MAX_ROADS_BYTES, f"roads.json {roads_bytes} B > {MAX_ROADS_BYTES} B")
+    check(roads["schema"] == "campus-roads/0.1", "roads schema")
+    check(roads["license"] == "ODbL 1.0", "roads license")
+    check(str(roads["sourceSha256"]).upper() == expected_osm_sha, "roads sourceSha256 matches SOURCE.json")
+    check(len(roads["roads"]) > 300, f"roads count too low: {len(roads['roads'])}")
+    check(any(r.get("surface") == "gravel" for r in roads["roads"]), "roads includes gravel forest tracks")
+    check(len(roads["edgeBarriers"]) > 10, f"edgeBarriers count too low: {len(roads['edgeBarriers'])}")
+
+    veg_path = WORLD_DIR / "vegetation.json"
+    veg_bytes = veg_path.stat().st_size
+    veg = load_json(veg_path)
+    check(veg_bytes <= MAX_VEGETATION_BYTES, f"vegetation.json {veg_bytes} B > {MAX_VEGETATION_BYTES} B")
+    check(veg["schema"] == "campus-vegetation/0.2", "vegetation schema v2")
+    check(veg["license"] == "ODbL 1.0", "vegetation license")
+    check(str(veg["sourceSha256"]).upper() == expected_osm_sha, "vegetation sourceSha256 matches SOURCE.json")
+    check(len(veg["chunks"]) == EXPECTED_CHUNKS, "vegetation chunk keys == 56")
+    total_trees = sum(len(v) for v in veg["chunks"].values())
+    max_per_chunk = max((len(v) for v in veg["chunks"].values()), default=0)
+    check(total_trees == veg["stats"]["total"], "vegetation stats.total exact match")
+    check(0 < total_trees <= MAX_TREES_TOTAL, f"vegetation total {total_trees} outside 1..{MAX_TREES_TOTAL}")
+    check(max_per_chunk <= MAX_TREES_PER_CHUNK, f"vegetation maxPerChunk {max_per_chunk} > {MAX_TREES_PER_CHUNK}")
+
+    for notice_path in (REPO_ROOT / "data/osm/ODbL-NOTICE.md", WORLD_DIR / "ODbL-NOTICE.md"):
+        text = notice_path.read_text(encoding="utf-8")
+        check("© OpenStreetMap contributors" in text and "ODbL" in text, f"ODbL notice {notice_path}")
+    world_notice = (WORLD_DIR / "ODbL-NOTICE.md").read_text(encoding="utf-8")
+    check("dl-de/by-2-0" in world_notice and "www.lgl-bw.de" in world_notice, "world notice LGL attribution")
+
+    # 6. Optional source DGM1 accuracy check
+    if args.against_source:
+        sys.path.insert(0, str(WORLD_SCRIPTS_DIR))
+        from common import ACTIVE_TILE_KEYS, H0, Terrain
+        terrain = Terrain(ACTIVE_TILE_KEYS)
+        rng = np.random.default_rng(25832)
+        worst = 0.0
+        for chunk in chunks:
+            grid = heights[(chunk["ix"], chunk["iy"])]
+            rows = rng.integers(0, grid.shape[0], 150)
+            cols = rng.integers(0, grid.shape[1], 150)
+            spacing = chunk["terrain"]["spacing"]
+            truth = terrain.sample(chunk["originUtm"][0] + cols * spacing, chunk["originUtm"][1] - rows * spacing) - H0
+            worst = max(worst, float(np.abs(truth - grid[rows, cols]).max()))
+        check(worst <= 0.006, f"heights.bin differs from 4-cell DGM1 by {worst:.4f} m")
+        print(f"against-source: {150 * len(chunks)} random vertices across 56 chunks, max error {worst:.4f} m")
+
+    # 7. Optional full determinism rebuild check
+    if args.rebuild:
+        with tempfile.TemporaryDirectory() as scratch:
+            target = Path(scratch) / "campus"
+            subprocess.run(
+                [sys.executable, "-I", "-X", "utf8", str(WORLD_SCRIPTS_DIR / "build-campus.py"), "--out", str(target)],
+                check=True,
+            )
+            old_map = {p.relative_to(campus).as_posix(): sha256_bytes(p.read_bytes()) for p in campus.rglob("*") if p.is_file()}
+            new_map = {p.relative_to(target).as_posix(): sha256_bytes(p.read_bytes()) for p in target.rglob("*") if p.is_file()}
+            differing = sorted(k for k in old_map.keys() | new_map.keys() if old_map.get(k) != new_map.get(k))
+            check(not differing, f"campus rebuild differs: {differing[:5]}")
+            print(f"rebuild campus: {len(new_map)} files compared, {len(differing)} differ")
+
+            # Also verify Node derived builders determinism
+            node_exe = os.environ.get("NODE_EXE", "node")
+            for name, script, committed in [
+                ("colliders", "scripts/build-colliders.mjs", colliders_path),
+                ("roads", "scripts/build-roads.mjs", roads_path),
+                ("vegetation", "scripts/build-vegetation.mjs", veg_path),
+            ]:
+                out_file = Path(scratch) / f"{name}.json"
+                cmd = [node_exe, str(REPO_ROOT / script), "--campus", str(target), "--out", str(out_file)]
+                if name == "vegetation":
+                    cmd.extend(["--roads", str(Path(scratch) / "roads.json")])
+                subprocess.run(cmd, check=True)
+                same = out_file.read_bytes() == committed.read_bytes()
+                check(same, f"derived {name}.json rebuild differs from committed file")
+                print(f"rebuild {name}.json: identical={same} ({out_file.stat().st_size} B)")
+
+    campus_disk = sum(p.stat().st_size for p in campus.rglob("*") if p.is_file())
+    summary = {
+        "chunks": len(chunks),
+        "seamsChecked": seams_checked,
+        "crossCellSeams": cross_cell_seams,
+        "maxSeamDiffM": round(max_seam_diff, 5),
+        "buildings": total_buildings,
+        "surfaces": total_surfaces,
+        "campusBytes": campus_disk,
+        "heightsBinBytes": len(heights_raw),
+        "collidersBytes": colliders_bytes,
+        "roadsBytes": roads_bytes,
+        "roadsCount": len(roads["roads"]),
+        "vegetationBytes": veg_bytes,
+        "treesTotal": total_trees,
+        "treesMaxPerChunk": max_per_chunk,
+    }
+    print(json.dumps(summary, indent=2))
+    print(f"{passed} checks passed, {len(failures)} failed")
+    for f in failures:
+        print("FAIL " + f, file=sys.stderr)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
