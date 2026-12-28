@@ -6,12 +6,12 @@ export const FAST_TRAVEL_MAX_RADIUS_M = 25;
 /** Seeds from docs/v0.2-plan.md; the ClearPoseFinder result is the actual arrival pose. */
 export const FAST_TRAVEL_POINTS: readonly FastTravelPoint[] = [
   { id: 'sbahn', label: 'S-Bahn Universität', district: 'sbahn', seed: { x: -185, z: -45, heading: 0 } },
-  { id: 'nwz', label: 'NWZ I / II', district: 'universitaetsstrasse', seed: { x: -296, z: -116, heading: -1.45 } },
+  { id: 'nwz', label: 'NWZ I / II', district: 'nwz', seed: { x: -296, z: -116, heading: -1.45 } },
   { id: 'informatik', label: 'Informatik (U38)', district: 'informatik', seed: { x: -119, z: -137, heading: -1.57 } },
   { id: 'mensa', label: 'Mensa', district: 'mensa', seed: { x: -447, z: -245, heading: 2.51 } },
-  { id: 'bibliothek', label: 'Universitätsbibliothek', district: 'universitaetsstrasse', seed: { x: -285, z: -188, heading: 0 } },
+  { id: 'bibliothek', label: 'Universitätsbibliothek', district: 'bibliothek', seed: { x: -285, z: -188, heading: 0 } },
   { id: 'allmandring', label: 'Allmandring', district: 'allmandring', seed: { x: -600.1, z: -74.3, heading: -1.53 } },
-  { id: 'guesthouse', label: 'Campus Guesthouse', district: 'universitaetsstrasse', seed: { x: 9, z: -260, heading: 0.07 } },
+  { id: 'guesthouse', label: 'Campus Guesthouse', district: 'guesthouse', seed: { x: 9, z: -260, heading: 0.07 } },
   { id: 'underpass', label: 'Pfaffenwaldring 45 underpass', district: 'mensa', seed: { x: -454.4, z: -231.5, heading: 3.08 } },
 ];
 

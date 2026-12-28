@@ -128,10 +128,10 @@ describe('fast travel (U3)', () => {
       'sbahn', 'nwz', 'informatik', 'mensa', 'bibliothek', 'allmandring', 'guesthouse', 'underpass',
     ]);
     expect(FAST_TRAVEL_POINTS[5].seed).toEqual({ x: -600.1, z: -74.3, heading: -1.53 });
-    const t = tracker();
+    const t = createZoneTracker(CAMPUS_ZONES, roads);
     for (const [i, p] of FAST_TRAVEL_POINTS.entries()) {
-      const id = t.reset(p.seed.x, p.seed.z, i * 30_000) ? t.current : null;
-      if (id) expect(id).toBe(p.district);
+      t.reset(p.seed.x, p.seed.z, i * 30_000);
+      expect(t.current, p.id).toBe(p.district);
     }
   });
 

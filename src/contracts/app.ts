@@ -136,7 +136,8 @@ export type CreateTouchControls = (host: HTMLElement, canvas: HTMLElement, callb
 
 export type DistrictId =
   | 'sbahn' | 'universitaetsstrasse' | 'pfaffenwaldring' | 'mensa'
-  | 'informatik' | 'allmandring' | 'campuswald';
+  | 'informatik' | 'allmandring' | 'campuswald'
+  | 'nwz' | 'bibliothek' | 'guesthouse';
 
 export interface DistrictZone {
   id: DistrictId;

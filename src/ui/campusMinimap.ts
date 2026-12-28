@@ -240,8 +240,9 @@ export function mountCampusMinimap(
       g.fillText('S', x, sy + 0.4 * unit);
     }
 
-    // Blocked paths: a red bar across the way, perpendicular to the closure normal.
-    for (const c of map.branchClosures) {
+    // Gates: a red bar across the way, perpendicular to the normal. Other v0.1 branch
+    // closures are no longer walls, so they are not drawn.
+    for (const c of map.branchClosures.filter((b) => b.kind === 'gate')) {
       const [x, y] = at(c.position);
       const n = Math.hypot(c.normal[0], c.normal[1]) || 1;
       const tx = -c.normal[1] / n;

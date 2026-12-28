@@ -4,7 +4,7 @@ import campusMapRaw from './data/campus-map.json';
 import type { CampusMapData } from './types/map.ts';
 import { detectProfile } from './app/profile.ts';
 import { collectRenderStats, type RenderStats } from './app/renderStats.ts';
-import { QUALITY, type RoadPolyline, type WorldRuntime } from './contracts/app.ts';
+import { QUALITY, mergeControls, type FastTravelId, type RoadPolyline, type WorldRuntime } from './contracts/app.ts';
 import { toWorldMap } from './geo/coords.ts';
 import { createWorldRuntime } from './world3d/index.ts';
 import { createPropsLayer, createRoadLayer, createVegetation } from './layers/index.ts';
@@ -13,7 +13,17 @@ import { KeyboardInputManager } from './sim/input.ts';
 import { GameSimulation } from './sim/simulation.ts';
 import { Fleet } from './fleet/fleet.ts';
 import { createFleetRig } from './fleet/render.ts';
-import { ChaseCameraController } from './render/chaseCamera.ts';
+import { createCameraController, type ExploreCameraController } from './camera/index.ts';
+import {
+  CAMPUS_ZONES,
+  FAST_TRAVEL_POINTS,
+  createFastTravelMenu,
+  createZoneBanner,
+  createZoneTracker,
+  roadPolylinesFromMap,
+  type ExploreFastTravelMenu,
+} from './explore/index.ts';
+import { createTouchControls } from './ui/touch/index.ts';
 import { HudController, type HudCallbacks } from './ui/hud.ts';
 import { mountCampusMinimap } from './ui/campusMinimap.ts';
 
@@ -189,20 +199,40 @@ class DriveApp {
     const carRig = createFleetRig(fleet);
     scene.add(carRig.root);
 
-    const chaseCam = new ChaseCameraController(window.innerWidth / Math.max(1, window.innerHeight));
+    const cam = createCameraController(window.innerWidth / Math.max(1, window.innerHeight)) as ExploreCameraController;
+    this.disposers.push(cam.attach(renderer.domElement));
+
+    const appEl = document.getElementById('app')!;
+    const tracker = createZoneTracker(CAMPUS_ZONES, roadPolylinesFromMap(worldMap));
+    const banner = createZoneBanner(appEl, CAMPUS_ZONES, tracker);
+    this.disposers.push(() => banner.dispose());
 
     let input: KeyboardInputManager;
 
+    /** The game runs only while no pause, credits or fast-travel overlay is open. */
+    const syncModal = () => {
+      const overlayOpen = hud.isPauseOpen() || hud.isCreditsOpen();
+      const modal = overlayOpen || travel.isOpen;
+      if (modal && !sim.paused) sim.pause();
+      else if (!modal && sim.paused) sim.resume();
+      cam.setInputEnabled(!modal);
+      travel.setInputEnabled(!overlayOpen);
+      touch.clear();
+    };
     const pauseGame = (fromFocusLoss = false) => {
-      if (!sim.paused) sim.pause();
-      if (fromFocusLoss) input.clearAllOnFocusLoss();
-      else input.clearAndRequireFreshPress();
+      if (fromFocusLoss) {
+        travel.close();
+        input.clearAllOnFocusLoss();
+      } else {
+        input.clearAndRequireFreshPress();
+      }
       hud.setPaused(true);
+      syncModal();
     };
     const resumeGame = () => {
       if (hud.isCreditsOpen()) hud.setCreditsOpen(false);
-      sim.resume();
       hud.setPaused(false);
+      syncModal();
     };
 
     const hud: HudController = new HudController(worldMap, {
@@ -214,14 +244,9 @@ class DriveApp {
         resumeGame();
       },
       onRetryClick: () => void this.start(),
-      onCreditsToggle: (open) => {
-        if (open) {
-          sim.pause();
-          input.clearAndRequireFreshPress();
-        } else if (!hud.isPauseOpen()) {
-          // Only resume if the pause overlay is not also active (e.g. from blur/tab-switch while credits was open)
-          sim.resume();
-        }
+      onCreditsToggle: () => {
+        input.clearAndRequireFreshPress();
+        syncModal();
       },
     });
     this.disposers.push(() => hud.dispose());
@@ -246,34 +271,74 @@ class DriveApp {
 
     const snapView = () => {
       carRig.updateFromState(sim.currState);
-      chaseCam.update(sim.currState, 0.016, true, runtime.occluders());
+      cam.update(sim.currState, 0.016, true, runtime.heights, runtime.occluders());
       sim.cameraSnapRequested = false;
       updateHUD(sim.currState);
     };
 
+    const recover = () => {
+      fleet.reset(false);
+      input.clearAndRequireFreshPress();
+      touch.clear();
+      snapView();
+    };
+    const switchCar = () => {
+      if (!fleet.trySwitch(input)) return;
+      touch.clear();
+      snapView();
+    };
+
     input = new KeyboardInputManager(
       {
-        onReset: () => {
-          fleet.reset(false);
-          snapView();
-        },
-        onInteract: () => {
-          if (fleet.trySwitch(input)) snapView();
-        },
+        onReset: recover,
+        onInteract: switchCar,
         onTogglePause: () => {
           if (hud.isCreditsOpen()) {
             hud.setCreditsOpen(false);
-            if (!hud.isPauseOpen()) sim.resume();
-          } else if (sim.paused) {
+            syncModal();
+          } else if (hud.isPauseOpen()) {
             resumeGame();
           } else {
             pauseGame(false);
           }
         },
       },
-      () => sim.paused || hud.isCreditsOpen(),
+      () => sim.paused,
     );
     this.disposers.push(input.attach(window));
+
+    const travel = createFastTravelMenu(
+      appEl,
+      FAST_TRAVEL_POINTS,
+      {
+        find: sim.findClearPose,
+        ensureLoaded: (x, z) => runtime.ensureLoaded(x, z),
+        activeHalfLength: () => fleet.halfLength,
+        place: (pose) => {
+          sim.teleportTo(pose);
+          input.clearAndRequireFreshPress();
+          touch.clear();
+          runtime.update(pose.x, pose.z);
+          snapView();
+          tracker.reset(pose.x, pose.z, performance.now());
+        },
+      },
+      () => {
+        input.clearAndRequireFreshPress();
+        syncModal();
+      },
+    ) as ExploreFastTravelMenu;
+    this.disposers.push(() => travel.dispose());
+
+    const touch = createTouchControls(appEl, renderer.domElement, {
+      onSwitchCar: () => sim.paused || switchCar(),
+      onReset: () => sim.paused || recover(),
+      onPause: () => pauseGame(false),
+      onToggleCamera: () => sim.paused || cam.toggleMode(),
+      onLook: (dYaw, dPitch) => sim.paused || cam.look(dYaw, dPitch),
+      onFastTravel: () => sim.paused || travel.open(),
+    });
+    this.disposers.push(() => touch.dispose());
 
     // Pause cleanly on tab hide or window blur (no hidden displacement or time catch-up)
     const listeners = new AbortController();
@@ -286,7 +351,7 @@ class DriveApp {
       () => {
         renderer.setPixelRatio(pixelRatio());
         renderer.setSize(window.innerWidth, window.innerHeight);
-        chaseCam.resize(window.innerWidth, window.innerHeight);
+        cam.resize(window.innerWidth, window.innerHeight);
       },
       { signal },
     );
@@ -316,6 +381,9 @@ class DriveApp {
         snapView();
       },
       getRenderStats: renderStats,
+      fastTravel: (id: FastTravelId) => travel.travel(id),
+      getDistrict: () => tracker.current,
+      getCameraMode: () => cam.mode,
     });
 
     let lastNow = performance.now();
@@ -330,7 +398,7 @@ class DriveApp {
       }
 
       const dtSec = Math.max(0, dtMs / 1000);
-      const stepRes = sim.advanceFrame(dtSec, input.getControlState());
+      const stepRes = sim.advanceFrame(dtSec, mergeControls(input.getControlState(), touch.read()));
       const renderState = sim.getInterpolatedState(stepRes.alpha);
 
       carRig.updateFromState(renderState);
@@ -341,13 +409,14 @@ class DriveApp {
       sunLight.target.position.set(renderState.x, renderState.y, renderState.z);
       sunLight.target.updateMatrixWorld();
 
+      if (!sim.paused) tracker.update(renderState.x, renderState.z, now);
       const snapCam = sim.cameraSnapRequested;
       sim.cameraSnapRequested = false;
-      chaseCam.update(renderState, Math.min(0.05, dtSec), snapCam, runtime.occluders());
+      cam.update(renderState, Math.min(0.05, dtSec), snapCam, runtime.heights, runtime.occluders());
 
       updateHUD(renderState);
       renderer.info.reset();
-      renderer.render(scene, chaseCam.camera);
+      renderer.render(scene, cam.camera);
     };
     this.rafId = requestAnimationFrame(tick);
     this.setLoading(false);

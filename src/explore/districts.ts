@@ -1,10 +1,8 @@
-import type { DistrictId, DistrictZone } from '../contracts/app.ts';
+import type { DistrictZone } from '../contracts/app.ts';
 
-/** Districts plus the landmark places that have no DistrictId in the shared contract. */
-export type CampusZoneId = DistrictId | 'nwz' | 'bibliothek' | 'guesthouse';
 export type ZoneDef<Id extends string> = Omit<DistrictZone, 'id'> & { id: Id };
 
-/** The seven contract districts (docs/v0.2-plan.md, world x/z). */
+/** The seven area districts (docs/v0.2-plan.md, world x/z). */
 export const CAMPUS_DISTRICTS: readonly DistrictZone[] = [
   {
     id: 'sbahn',
@@ -66,7 +64,7 @@ export const CAMPUS_DISTRICTS: readonly DistrictZone[] = [
   },
 ];
 
-export const CAMPUS_PLACES: readonly ZoneDef<CampusZoneId>[] = [
+export const CAMPUS_PLACES: readonly DistrictZone[] = [
   {
     id: 'nwz',
     title: 'NWZ I / II',
@@ -91,4 +89,4 @@ export const CAMPUS_PLACES: readonly ZoneDef<CampusZoneId>[] = [
 ];
 
 /** All ten banner zones: the districts and the landmark places. */
-export const CAMPUS_ZONES: readonly ZoneDef<CampusZoneId>[] = [...CAMPUS_DISTRICTS, ...CAMPUS_PLACES];
+export const CAMPUS_ZONES: readonly DistrictZone[] = [...CAMPUS_DISTRICTS, ...CAMPUS_PLACES];
