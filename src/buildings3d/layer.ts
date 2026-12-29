@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ChunkContext, ChunkLayer, QualityProfile } from '../contracts/app.ts';
 import { createChunkOrthoTexture, type GpuPreparer } from '../world3d/materials.ts';
 import { resolveRelativeUrl, type FetchLike } from '../world3d/loader.ts';
-import { onNextFrame, RETRY_BASE_MS, RETRY_MAX_MS, type BuiltChunk } from '../world3d/streamer.ts';
+import { onNextFrame, REQUEST_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS, type BuiltChunk } from '../world3d/streamer.ts';
 
 import { toModelXZ, type BuildingEntry, type BuildingsData, type GroundEntry } from './data.ts';
 import { GROUND_MATERIALS, type AerialRoof, type LoadImage, type SharedMaterialSet } from './materials.ts';
@@ -72,6 +72,7 @@ export interface BuildingLayerOptions {
   loadImage?: LoadImage;
   now?: () => number;
   nextFrame?: (callback: () => void) => void;
+  requestTimeoutMs?: number;
 }
 
 export interface BuildingLayer extends ChunkLayer {
@@ -100,11 +101,17 @@ function boxOf(points: readonly (readonly [number, number])[]) {
 }
 
 /** Unpacks gzip, unless a server that knows the file already did. */
-async function unpack(res: Response): Promise<ArrayBuffer> {
+export async function unpack(res: Response): Promise<ArrayBuffer> {
   const packed = await res.arrayBuffer();
-  const [a, b] = new Uint8Array(packed, 0, 2);
-  if (a !== 0x1f || b !== 0x8b) return packed;
-  return new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const bytes = new Uint8Array(packed);
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return packed;
+  if (typeof DecompressionStream === 'function') {
+    return new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  }
+  // Older WebGL2-capable browsers lack Compression Streams. Three already
+  // includes fflate (MIT): load the small fallback only when necessary.
+  const { gunzipSync } = await import('three/examples/jsm/libs/fflate.module.js');
+  return new Uint8Array(gunzipSync(bytes)).buffer;
 }
 
 function distanceToBox(box: Slot['box'], x: number, z: number): number {
@@ -115,6 +122,7 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
   const { data, dataUrl, materials, maxAnisotropy, chunkSize, fetchImpl, onShown } = options;
   const now = options.now ?? (() => performance.now());
   const nextFrame = options.nextFrame ?? onNextFrame;
+  const requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
   let profile = options.profile;
   const loadImage: LoadImage =
     options.loadImage ??
@@ -139,12 +147,46 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
   const slotDistance = (slot: Slot, p: Point) => distanceToBox(slot.box, ...toModelXZ(slot.entry, p.x, p.z));
 
   /** Runs `load` unless it is running, done or waiting after a failure. */
-  function start<T>(resource: Resource<T>, what: string, load: (signal: AbortSignal) => Promise<T>, discard: (v: T) => void): void {
+  function start<T>(resource: Resource<T>, what: string, load: (signal: AbortSignal, progress: () => void) => Promise<T>, discard: (v: T) => void): void {
     if (resource.value !== null || resource.controller || now() < resource.retryAt) return;
     const controller = new AbortController();
     resource.controller = controller;
     pending++;
-    load(controller.signal)
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      if (resource.controller === controller) resource.controller = null;
+      pending--;
+      if (camera) refresh();
+      for (const check of [...waiters]) check();
+    };
+    const fail = (err: unknown) => {
+      resource.attempts++;
+      resource.retryAt = resource.attempts >= 3
+        ? Infinity
+        : now() + Math.min(RETRY_BASE_MS * 2 ** (resource.attempts - 1), RETRY_MAX_MS);
+      console.warn(`Could not load ${what}; the LGL data stays visible`, err);
+    };
+    const timeout = () => {
+      fail(new Error(`Timed out after ${requestTimeoutMs}ms`));
+      controller.abort();
+      finish();
+    };
+    let timer: ReturnType<typeof setTimeout>;
+    // Bound a stalled stage without charging completed stages and GPU slices
+    // against the same deadline. A mounted resource gets two retries.
+    const progress = () => {
+      if (controller.signal.aborted) return;
+      clearTimeout(timer);
+      timer = setTimeout(timeout, requestTimeoutMs);
+    };
+    progress();
+    // Drop/unmount can abort even if a decoder or injected fetch ignores its signal.
+    // Wait a microtask so slot removal/replacement is complete before refresh.
+    controller.signal.addEventListener('abort', () => queueMicrotask(finish), { once: true });
+    load(controller.signal, progress)
       .then((value) => {
         if (controller.signal.aborted) {
           discard(value);
@@ -154,17 +196,9 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
         resource.attempts = 0;
       })
       .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        resource.retryAt = now() + Math.min(RETRY_BASE_MS * 2 ** resource.attempts, RETRY_MAX_MS);
-        resource.attempts++;
-        console.warn(`Could not load ${what}; the LGL data stays visible`, err);
+        if (!controller.signal.aborted) fail(err);
       })
-      .finally(() => {
-        if (resource.controller === controller) resource.controller = null;
-        pending--;
-        if (camera) refresh();
-        for (const check of [...waiters]) check();
-      });
+      .finally(finish);
   }
 
   function disposeModel(model: THREE.Group): void {
@@ -176,12 +210,16 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
     });
   }
 
-  async function loadModel(slot: Slot, level: Level, signal: AbortSignal): Promise<THREE.Group> {
+  async function loadModel(slot: Slot, level: Level, signal: AbortSignal, progress: () => void): Promise<THREE.Group> {
     const { entry } = slot;
     const url = resolveRelativeUrl(dataUrl, level === 'near' ? entry.detailedGlb : entry.distantGlb);
     const res = await fetchImpl(url, { signal });
     if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
-    const gltf = await loader.parseAsync(await unpack(res), '');
+    progress();
+    const buffer = await unpack(res);
+    signal.throwIfAborted();
+    progress();
+    const gltf = await loader.parseAsync(buffer, '');
     const model = new THREE.Group();
     model.name = `${entry.id}:${level}`;
     model.add(gltf.scene);
@@ -203,12 +241,26 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
           o.userData.ownMaterial = true;
         }
       });
+      // A successful HTTP/GLTF parse is not sufficient: an empty export must
+      // not hide the visible far model or the original LoD2 body.
+      if (!meshes.some((mesh) =>
+        (mesh.geometry.getAttribute('position')?.count ?? 0) >= 3 &&
+        (mesh.geometry.index?.count ?? Infinity) >= 3 &&
+        mesh.geometry.drawRange.count >= 3
+      )) {
+        throw new Error(`No drawable mesh in ${url}`);
+      }
+      signal.throwIfAborted();
+      progress();
       await materials.ensure(names);
+      progress();
       for (const mesh of meshes) {
         await frame();
         signal.throwIfAborted();
         preparer?.uploadObjects([mesh]);
+        progress();
       }
+      signal.throwIfAborted();
       model.visible = false;
       slot.group.add(model);
       return model;
@@ -244,12 +296,12 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
     slot.roofFade.value.set(limit * 0.35, limit * 0.9);
     const d = slotDistance(slot, view);
     const reach = Math.min(d, ...[...pins].map((p) => slotDistance(slot, p)));
-    start(far, `${slot.entry.id} (far)`, (signal) => loadModel(slot, 'far', signal), disposeModel);
+    start(far, `${slot.entry.id} (far)`, (signal, progress) => loadModel(slot, 'far', signal, progress), disposeModel);
     // The small far model first: it is what most of the approach shows.
     if (reach <= limit + NEAR_FETCH_MARGIN_M && !far.controller) {
-      start(near, `${slot.entry.id} (near)`, (signal) => loadModel(slot, 'near', signal), disposeModel);
+      start(near, `${slot.entry.id} (near)`, (signal, progress) => loadModel(slot, 'near', signal, progress), disposeModel);
     } else if (reach > limit + NEAR_DROP_MARGIN_M && slot.shown !== 'near') {
-      if (near.value || near.controller) dropModel(slot, 'near');
+      if (near.value || near.controller || near.attempts) dropModel(slot, 'near');
     }
     const wantNear = d <= (slot.shown === 'near' ? limit * SWITCH_HYSTERESIS : limit);
     show(slot, wantNear && near.value ? 'near' : far.value ? 'far' : null);
@@ -258,11 +310,12 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
   function refreshGround(slot: GroundSlot, view: Point): void {
     const reach = Math.min(...[view, ...pins].map((p) => distanceToBox(slot.box, p.x, p.z)));
     if (reach > data.groundFadeM[profile][1] + GROUND_FETCH_MARGIN_M) return;
-    start(slot.resource, `ground of ${slot.entry.chunk}`, async (signal) => {
+    start(slot.resource, `ground of ${slot.entry.chunk}`, async (signal, progress) => {
       const [image] = await Promise.all([
         loadImage(resolveRelativeUrl(dataUrl, slot.entry.mask), signal),
         materials.ensure(GROUND_MATERIALS),
       ]);
+      progress();
       await frame();
       signal.throwIfAborted();
       slot.mask.image = image;

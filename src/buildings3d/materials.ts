@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { QualityProfile } from '../contracts/app.ts';
 import { createChunkOrthoTexture, type GpuPreparer } from '../world3d/materials.ts';
 import { resolveRelativeUrl } from '../world3d/loader.ts';
+import { REQUEST_TIMEOUT_MS } from '../world3d/streamer.ts';
 import type { Bounds4 } from '../world3d/types.ts';
 import type { BuildingsData, GroundMaterial } from './data.ts';
 
@@ -81,6 +82,7 @@ export interface SharedMaterialOptions {
   profile: QualityProfile;
   maxAnisotropy: number;
   loadImage?: LoadImage;
+  requestTimeoutMs?: number;
 }
 
 export function createSharedMaterials(options: SharedMaterialOptions): SharedMaterialSet {
@@ -91,6 +93,8 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
       (await createChunkOrthoTexture(url, profile, maxAnisotropy, signal)).texture.image as TexImageSource);
   const materials = new Map<string, THREE.MeshStandardMaterial>();
   const loads = new Map<string, Promise<void>>();
+  const activeLoads = new Set<AbortController>();
+  const requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
   let preparer: GpuPreparer | null = null;
   let environment: THREE.Texture | null = null;
   let imageBytes = 0;
@@ -123,13 +127,37 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
   };
 
   const loadTexture = async (name: string): Promise<void> => {
+    if (disposed) throw new Error('Building material set is disposed');
     const map = get(name).map!;
-    const image = await loadImage(resolveRelativeUrl(dataUrl, data.materials[name].file));
-    if (disposed) return;
-    map.image = image;
-    map.needsUpdate = true;
-    imageBytes += mipmappedBytes(data.materials[name].size, data.materials[name].size);
-    preparer?.uploadTexture(map);
+    const controller = new AbortController();
+    const { signal } = controller;
+    activeLoads.add(controller);
+    let onAbort!: () => void;
+    const aborted = new Promise<never>((_, reject) => {
+      onAbort = () => reject(signal.reason);
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+    const timer = setTimeout(
+      () => controller.abort(new Error(`Timed out loading shared material "${name}"`)),
+      requestTimeoutMs,
+    );
+    try {
+      // A stalled decoder may ignore abort. Race it so the failed promise is
+      // removed from the shared cache and the next building request can retry.
+      const image = await Promise.race([
+        loadImage(resolveRelativeUrl(dataUrl, data.materials[name].file), signal),
+        aborted,
+      ]);
+      signal.throwIfAborted();
+      map.image = image;
+      map.needsUpdate = true;
+      preparer?.uploadTexture(map);
+      imageBytes += mipmappedBytes(data.materials[name].size, data.materials[name].size);
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+      activeLoads.delete(controller);
+    }
   };
 
   const roofVariant = (name: string, roof: AerialRoof) => {
@@ -257,7 +285,7 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
             load = loadTexture(name);
             loads.set(name, load);
             // A failed download is forgotten, so the next request tries again.
-            load.catch(() => loads.delete(name));
+            load.catch(() => { if (loads.get(name) === load) loads.delete(name); });
           }
           return load;
         }),
@@ -283,6 +311,7 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
 
     dispose() {
       disposed = true;
+      for (const controller of activeLoads) controller.abort(new Error('Building material set is disposed'));
       environment?.dispose();
       for (const material of materials.values()) {
         material.map?.dispose();

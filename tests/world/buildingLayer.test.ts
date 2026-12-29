@@ -19,7 +19,7 @@ function eastOf(b: BuildingEntry, d: number): [number, number] {
   return toWorldXZ(b, Math.max(...outline.map((p) => p[0])) + d, -40);
 }
 
-function setup(options: { missing?: (url: string) => boolean } = {}) {
+function setup(options: { missing?: (url: string) => boolean; empty?: (url: string) => boolean } = {}) {
   const requests: string[] = [];
   const images: string[] = [];
   const shown: [string, boolean][] = [];
@@ -30,6 +30,10 @@ function setup(options: { missing?: (url: string) => boolean } = {}) {
     requests.push(url.slice(BASE.length));
     if (init?.signal) signals.push(init.signal);
     if (state.missing(url)) return new Response(null, { status: 404 });
+    // Valid glTF 2.0 without a drawable mesh (e.g. exporter regression).
+    if (options.empty?.(url)) {
+      return new Response(JSON.stringify({ asset: { version: '2.0' }, scene: 0, scenes: [{}] }));
+    }
     return new Response(new Uint8Array(fs.readFileSync(path.join(DIR, url.slice(BASE.length)))));
   };
   const loadImage = async (url: string) => {
@@ -135,6 +139,25 @@ describe('building layer', () => {
     expect(t.visible()).toEqual(['informatik:near']);
   });
 
+  it('keeps LoD2 when a successful far response contains no drawable model', async () => {
+    const t = setup({ empty: (url) => url.endsWith(entry.distantGlb) });
+    t.view(400);
+    await t.idle();
+    expect(t.visible()).toEqual([]);
+    expect(t.shown).toEqual([]);
+    expect(t.layer.shownLevels().informatik).toBeNull();
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('keeps the drawable far model when the near response contains no geometry', async () => {
+    const t = setup({ empty: (url) => url.endsWith(entry.detailedGlb) });
+    t.view(20);
+    await t.idle();
+    expect(t.visible()).toEqual(['informatik:far']);
+    expect(t.shown).toEqual([['informatik', true]]);
+    expect(warn).toHaveBeenCalled();
+  });
+
   it('stays on the far model when only the near file is missing', async () => {
     const t = setup({ missing: (url) => url.endsWith(entry.detailedGlb) });
     t.view(20);
@@ -201,6 +224,17 @@ describe('building layer', () => {
   it('does not hold up a journey when files are missing', async () => {
     const t = setup({ missing: () => true });
     await expect(t.layer.ensureLoaded(...eastOf(entry, 20))).resolves.toBeUndefined();
+  });
+
+  it('stops retrying a failed fallback after three attempts per mount', async () => {
+    const t = setup({ missing: () => true });
+    for (let attempt = 0; attempt < 4; attempt++) {
+      t.view(400);
+      await t.idle();
+      t.advance(30_001);
+    }
+    expect(t.requests).toEqual(Array(3).fill(entry.distantGlb));
+    expect(t.layer.shownLevels()).toEqual({ informatik: null });
   });
 
   it('gives the camera the simple far model, and nothing while the chunk is hidden', async () => {
