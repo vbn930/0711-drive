@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import raw from '../../assets/world/buildings/buildings.json';
+import expectedRaw from './building-acceptance-expectations.json';
 import {
   createGroundPlan, loadBuildingsData, parseBuildingsData, toModelXZ, toWorldXZ,
 } from '../../src/buildings3d/data.ts';
@@ -26,10 +27,14 @@ const changed = (edit: (copy: any) => void) => {
 describe('buildings.json', () => {
   it('lists the hand-made buildings with files that exist and distances inside the limits', () => {
     expect(data.buildings.map((b) => b.id)).toEqual(expect.arrayContaining(['informatik', 'nwz2', 'mensa']));
-    // A new building may be near at up to 200 m. The first two keep the limits they were accepted with.
-    const limit: Record<string, number> = { informatik: 150, nwz2: 300 };
+    // Every building has exactly one entry in the shared expectations.
+    const expected = expectedRaw as Record<string, { maxSwitchDistanceM?: number }>;
+    expect(data.buildings.map((b) => b.id).sort()).toEqual(Object.keys(expected).sort());
+    // A new building may be near at up to 200 m. Only the first two carry the limit they were accepted with.
+    expect(Object.keys(expected).filter((id) => expected[id].maxSwitchDistanceM !== undefined).sort()).toEqual(['informatik', 'nwz2']);
+    expect([expected.informatik.maxSwitchDistanceM, expected.nwz2.maxSwitchDistanceM]).toEqual([150, 300]);
     for (const b of data.buildings) {
-      expect(b.switchDistanceM, b.id).toBeLessThanOrEqual(limit[b.id] ?? 200);
+      expect(b.switchDistanceM, b.id).toBeLessThanOrEqual(expected[b.id].maxSwitchDistanceM ?? 200);
       expect(b.switchDistanceMobileM).toBeLessThan(b.switchDistanceM);
       for (const file of [b.detailedGlb, b.distantGlb]) {
         expect(fs.readFileSync(path.resolve('assets/world/buildings', file)).byteLength, file).toBeGreaterThan(1_000);
