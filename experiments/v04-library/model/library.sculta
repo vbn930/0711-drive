@@ -33,7 +33,7 @@ _np_mid = [darkp(bx(0.02 + k * M + J, 0.02 + (k + 1) * M - J, 46.96, 47.16, W1_1
 _np_top = [darkp(bx(0.02 + k * M + J, 0.02 + (k + 1) * M - J, 46.96, 47.16, W2_1, TOP), k + 41) for k in range(24)]
 _np_end = darkp(bx(43.29 + J, 44.21, 46.96, 47.16, SOFFIT, TOP), 55)
 # Backing core behind north wing panels & soffit ceiling (extends continuously to x = 44.15)
-_n_core = bx(0.18, 44.10, 38.25, 46.96, SOFFIT, TOP - 0.12) | vcolor(color=(0.68, 0.69, 0.71))
+_n_core = union([bx(0.18, 44.10, 38.90, 46.96, SOFFIT, TOP - 0.12), bx(0.18, 22.55, 38.25, 38.92, SOFFIT, TOP - 0.12)]) | vcolor(color=(0.68, 0.69, 0.71))
 _n_soffit = bx(0.02, 44.21, 38.17, 47.15, SOFFIT, SOFFIT + 0.12) | vcolor(color=(0.76, 0.77, 0.79))
 
 # West return (5 panels, visible in uni_overview.jpg) + west wing continuation along NWZ I [A]
@@ -83,9 +83,9 @@ _totem = bx(7.8, 9.2, 44.2, 44.9, PLAZA, PLAZA + 1.72) | vcolor(color=(0.45, 0.4
 # Low concrete retaining curb around the raised north lawn [D ortho + P commons_front, p_00]
 _curb = union([
   bx(0.2, 25.4, 50.1, 50.45, PLAZA - 0.2, PLAZA + 0.42),
-  bx(0.2, 21.5, 65.8, 66.15, PLAZA - 0.2, PLAZA + 0.42),
+  bx(0.2, 21.85, 65.8, 66.15, PLAZA - 0.2, PLAZA + 0.42),
   bx(0.2, 0.55, 50.1, 66.15, PLAZA - 0.2, PLAZA + 0.42),
-  bx(25.05, 25.4, 50.1, 59.0, PLAZA - 0.2, PLAZA + 0.42),
+  extrude2d([(25.06, 50.42), (25.40, 50.42), (21.85, 65.83), (21.51, 65.83)], PLAZA - 0.2, PLAZA + 0.42),
 ]) | vcolor(color=(0.84, 0.83, 0.80))
 
 # Own simple deterministic book-spine mural pattern on the 3 north concrete bands (0 new textures, 0 copy of photo):
@@ -293,8 +293,8 @@ _coping = union([
   bx(-0.04, 0.10, 38.15, 47.20, TOP - 0.02, TOP + 0.10),
 ]) | vcolor(color=(0.76, 0.78, 0.79))
 _rail = union([
-  bx(0.2, 43.9, 46.75, 46.81, TOP + 0.95, TOP + 1.01),
-] + [bx(0.4 + k * 2.8, 0.46 + k * 2.8, 46.75, 46.81, TOP, TOP + 1.0) for k in range(16)]) | vcolor(color=_darkm)
+  bx(0.18, 44.01, 46.75, 46.81, TOP + 0.95, TOP + 1.01),
+] + [bx(0.18 + k * 2.918, 0.24 + k * 2.918, 46.75, 46.81, TOP, TOP + 1.0) for k in range(16)]) | vcolor(color=_darkm)
 
 # WHITE LETTERING (smooth parametric sans-serif extrude2d contours, own work, no external font)
 _letters = union([

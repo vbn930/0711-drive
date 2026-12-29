@@ -58,7 +58,13 @@ export interface CircleCollider extends ColliderBase {
   radius: number;
 }
 
-export type StaticCollider = SegmentCollider | CircleCollider;
+/** A small surface primitive whose collision footprint depends on car height.
+ * Used only for sites where bridges and stairs share steep terrain. */
+export interface SurfaceCollider extends ColliderBase {
+  shape: 'surface';
+  vertices: [[number, number, number], [number, number, number], [number, number, number]];
+}
+export type StaticCollider = SegmentCollider | CircleCollider | SurfaceCollider;
 
 /** Ground footprint, used only to reject poses that start inside a building. */
 export interface BuildingFootprint {
@@ -66,6 +72,9 @@ export interface BuildingFootprint {
   group?: string;
   /** First ring outer, rest holes; flat [x0, z0, x1, z1, ...]. */
   rings: number[][];
+  /** Optional absolute world height interval for a solid interior. */
+  minY?: number;
+  maxY?: number;
   /**
    * Pass-through (PWR 45): wall segments inside the corridor are already removed
    * from the colliders, and points inside the corridor do not count as "inside".

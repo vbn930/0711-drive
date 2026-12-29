@@ -15,13 +15,13 @@ _copper = (0.52, 0.72, 0.60)
 
 _n_box = bx(0.02, 44.21, 38.17, 47.16, SOFFIT, TOP) | vcolor(color=_dark)
 _w_box = bx(0.00, 7.16, 14.31, 38.30, SOFFIT, 16.12) | vcolor(color=_dark)
-_e_box = bx(22.49, 44.21, 22.88, 38.90, SOFFIT, 16.12) | vcolor(color=_dark)
+_e_box = bx(22.49, 44.21, 22.88, 38.90, FOOT, 16.12) | vcolor(color=_dark)
 _e_step = bx(23.5, 44.0, 23.2, 38.4, 16.12, 19.6) | vcolor(color=_roof)
 _se_box = bx(36.83, 44.21, 7.01, 22.92, FOOT, 16.07) | vcolor(color=_conc)
 _v55_wall = bx(6.75, 37.06, 0.0, 23.08, FOOT, 23.2) | vcolor(color=_conc)
 _v55_roof = bx(7.5, 36.3, 0.8, 22.3, 23.2, 25.37) | vcolor(color=_copper)
 _cols = [bx(x - 0.3, x + 0.3, 46.45, 47.05, FOOT, SOFFIT) | vcolor(color=_conc) for x in [0.55, 5.96, 11.37, 16.78, 22.19, 27.60, 33.01, 38.42, 43.60]]
-_g_base = union([bx(2.2, 28.87, 38.17, 44.2, FOOT, SOFFIT), bx(2.2, 7.16, 14.31, 38.17, FOOT, SOFFIT), bx(22.49, 44.21, 22.88, 38.90, FOOT, SOFFIT)]) | vcolor(color=(0.35, 0.37, 0.38))
+_g_base = union([bx(2.2, 28.87, 38.90, 44.2, FOOT, SOFFIT), bx(2.2, 22.49, 38.17, 38.92, FOOT, SOFFIT), bx(2.2, 7.16, 14.31, 38.17, FOOT, SOFFIT)]) | vcolor(color=(0.35, 0.37, 0.38))
 
 # Clear colour blocks (red, blue-grey, olive green, cream, ochre) across all 3 mural strips so near & far match at 100 m
 _mfar = union([
@@ -48,11 +48,12 @@ _mfar = union([
 
 # Surroundings of the near model that are large enough to be missed: footbridge, kerb, lawn and paving in front of the entrance
 _bridge = bx(44.21, 52.8, 43.2, 46.0, 12.15, 12.60) | vcolor(color=_conc)
-_curb = union([bx(0.2, 25.4, 50.1, 50.45, 4.88, 5.50), bx(0.2, 21.5, 65.8, 66.15, 4.88, 5.50), bx(0.2, 0.55, 50.1, 66.15, 4.88, 5.50), bx(25.05, 25.4, 50.1, 59.0, 4.88, 5.50)]) | vcolor(color=_conc)
+_curb = union([bx(0.2, 25.4, 50.1, 50.45, 4.88, 5.50), bx(0.2, 21.85, 65.8, 66.15, 4.88, 5.50), bx(0.2, 0.55, 50.1, 66.15, 4.88, 5.50), extrude2d([(25.06, 50.42), (25.40, 50.42), (21.85, 65.83), (21.51, 65.83)], 4.88, 5.50)]) | vcolor(color=_conc)
 _lawn = extrude2d([(0.5, 50.4), (25.06, 50.4), (21.5, 65.85), (0.5, 65.85)], 5.08, 5.44) | vcolor(color=(0.445, 0.52, 0.33))
 _apron = bx(0.0, 28.9, 42.4, 50.15, 4.93, 5.18) | vcolor(color=(0.66, 0.65, 0.64))
+_gravel = union([bx(0.15, 44.05, 38.45, 47.00, TOP - 0.02, TOP + 0.03), bx(0.15, 23.40, 38.22, 38.50, TOP - 0.02, TOP + 0.03), bx(0.10, 7.05, 14.40, 38.15, 16.10, 16.15), bx(22.60, 44.10, 22.95, 38.15, 16.10, 16.15), bx(23.60, 43.90, 23.30, 38.30, 19.58, 19.63), bx(36.95, 44.10, 7.10, 22.80, 16.05, 16.10)]) | vcolor(color=(0.58, 0.54, 0.51))
 
-shell = union([_n_box, _w_box, _e_box, _e_step, _se_box, _v55_wall, _v55_roof, union(_cols), _g_base, _mfar, _bridge, _curb, _lawn, _apron]) | mat("concrete_precast", color=(1, 1, 1))
+shell = union([_n_box, _w_box, _e_box, _e_step, _se_box, _v55_wall, _v55_roof, union(_cols), _g_base, _mfar, _bridge, _curb, _lawn, _apron, _gravel]) | mat("concrete_precast", color=(1, 1, 1))
 
 # Distant window ribbons on north (including tall-glass sections k=9..13 & k=21..23), west-return, and east faces
 _wn1 = bx(0.10, 43.30, 47.14, 47.22, 10.43, 11.85)

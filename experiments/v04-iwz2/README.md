@@ -11,7 +11,7 @@ node --test experiments/v04-iwz2/scripts/model.test.mjs
 node experiments/v04-iwz1/scripts/build.mjs --check
 node tools/building-kit/kit.mjs verify iwz2
 ```
-The grey step outputs simplified closed clay masses into ignored `output/iwz2-grey`; no finished GLB is overwritten. Final outputs are deterministic. Common IWZ facade parts are now in `tools/building-kit/parts/iwz-facade.js` (strip windows, shared floor/band helper, stair glazing, balcony, pipes, concrete-fin helper, shared slab edges). IWZ I sources use this exact helper with unchanged defaults; original GLBs remain byte-for-byte identical; the fin shape is IWZ I-specific and not duplicated at IWZ II without evidence.
+The grey step outputs simplified closed clay masses into ignored `output/iwz2-grey`; no finished GLB is overwritten. Final outputs are deterministic. Common IWZ facade parts are now in `tools/building-kit/parts/iwz-facade.js` (strip windows, shared floor/band helper, stair glazing, balcony, pipes, concrete-fin helper, shared slab edges). IWZ I uses the same helper with unchanged defaults; the fin shape is IWZ I-specific and not duplicated at IWZ II without evidence.
 
 ## Source and placement
 - [University accessibility listing](https://www.uni-stuttgart.de/universitaet/unser-campus/barriere-informationen/Ingenieurwissenschaftliches-Zentrum-IWZ-II/) confirms four storeys and entrances.
@@ -22,7 +22,7 @@ The grey step outputs simplified closed clay masses into ignored `output/iwz2-gr
 ## Photo landmark checklist
 1. Irregular Z body and stepped wings: **present** in both LODs from LoD2. Door/roof detail is estimated.
 2. Tall rectangular concrete cores with narrow vertical glazing and stepped crowns: **present** in both. Plain concrete on shoulder faces; near uses segmented central field only.
-3. Pale projecting slab belts, shutters, silver rods/rails: **present** near; 27 cm slab thickness documentary, band heights and spacing approximate. Slatted blind panels leave glass visible, rail/rod detail placed on one long wing face (photo compass uncertain). Far uses identical ribbon class and floor-band y, no tower stripes; thin details omitted.
+3. Pale projecting slab belts, shutters, silver rods/rails: **present** near; Slab edges are modeled as 44 cm facade bands, including the apparent edge trim around the documented 27 cm structural slabs. Slatted blinds leave glass visible. Rails and paired rods run along all long ribbon faces, above adjoining hall roofs where applicable. Far uses identical ribbon class and floor-band y, no tower stripes; thin details omitted.
 4. Two low windowless chamfered lecture halls with horizontal seam: **present** near; far keeps windowless clean silhouettes. Membership probable, specific numbering uncertain.
 5. Historic rail signals: **not placed**. Existence confirmed, count/type/coordinate unknown; no invented infrastructure.
 
@@ -31,4 +31,4 @@ Near south café glazing and east automatic glazing shown as visual portals, not
 ## Verification
 - Closed gray and final meshes; shared materials only.
 - Candidate collider tile outlines cover seven rectangular model components and the two hall footprints; original nine target rings separately retained. Adjacent LoD2 footprints remain in probes. East planar candidate clearance >=5.84 m, north candidate blocked in source and model; neither asserts actual/legal road access.
-- No change to production manifests or IWZ I GLBs. Numeric validation uses production committed LGL/DGM source and kit mesh/closed-component, alignment and foundation checks. Final GPU, actual collision registration, full real-world browser screens and mobile frame budgets are coordinator review, not claimed.
+- Numeric validation uses production committed LGL/DGM source and kit mesh/closed-component, alignment and foundation checks. Final GPU, actual collision registration, full real-world browser screens and mobile frame budgets are coordinator review, not claimed.

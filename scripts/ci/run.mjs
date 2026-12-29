@@ -34,6 +34,7 @@ function nodeTests(name,files){
 function regen(){
  node('building-shared-materials',['experiments/v04-buildings/scripts/build-materials.mjs','--check']);
  node('building-delivery',['scripts/buildings/build-buildings.mjs','--check']);
+ if(fs.existsSync('experiments/v04-iz/scripts/build-colliders.mjs'))node('iz-height-colliders',['experiments/v04-iz/scripts/build-colliders.mjs','--check']);
  node('station-source-glbs',['experiments/v04-station/scripts/build-station.mjs','--check']);
  node('station-delivery',['scripts/station/build-station.mjs','--check']);
  nodeTests('station-delivery-geometry',['scripts/station/test-delivery-geometry.mjs']);
@@ -46,11 +47,11 @@ function regen(){
   nodeTests('building-kit',files);
  }else missing('building-kit tests','tool not present on branch');
  // Known JS-based model rebuilds, if the branch carries them.
- for(const id of ['v04-iz','v04-mensa','v04-iwz1','v04-iwz2']){
+ for(const id of ['v04-iz','v04-mensa','v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036']){
   const script=`experiments/${id}/scripts/build.mjs`;
   if(fs.existsSync(script))node(id+'-rebuild',[script,'--check']);
  }
- for(const id of ['v04-iwz1','v04-iwz2']){const f='experiments/'+id+'/scripts/model.test.mjs';if(fs.existsSync(f))nodeTests(id+'-model',[f]);}
+ for(const id of ['v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036']){const f='experiments/'+id+'/scripts/model.test.mjs';if(fs.existsSync(f))nodeTests(id+'-model',[f]);}
  if(fs.existsSync('experiments/v04-mensa/test'))nodeTests('mensa-model',fs.readdirSync('experiments/v04-mensa/test').filter(f=>f.endsWith('.test.mjs')).map(f=>'experiments/v04-mensa/test/'+f));
 }
 const grep='E1 cold start|E8 without WebGL2|E8 focus loss|E8 pause quality|M1 the touch UI|M5 the mobile profile|M7 R3 pause|touch multiline district banner|shows the models, switches near and far|keeps the LoD2 buildings and the game|starts without the buildings file|starts without the campus signs|settling ignores a short idle gap|settling waits for resident chunk IDs|shows the station near and far|starts without the station file|the Mensa switches between far and near';

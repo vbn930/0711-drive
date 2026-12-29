@@ -285,6 +285,7 @@ describe('Track C — Road Layer (S1)', () => {
     const meshes = collectMeshes(obj);
     expect(meshes.length).toBe(3);
 
+    const originalArrays = meshes.map(m=>m.geometry.getAttribute('position').array);
     const disposeSpies = meshes.map((m) => vi.spyOn(m.geometry, 'dispose'));
 
     // Downgrade to stride 4 -> disposes chunk geometries and hides group
@@ -296,6 +297,12 @@ describe('Track C — Road Layer (S1)', () => {
     // Upgrade again and unmount -> disposes geometries
     layer.setStride({ ...chunk4, stride: 1 });
     const meshes2 = collectMeshes(obj);
+    // Geometry/GPU allocations are new, CPU-side typed vertex data is reused.
+    expect(meshes2.map(m=>m.name)).toEqual(meshes.map(m=>m.name));
+    for (let i=0;i<meshes2.length;i++) {
+      expect(meshes2[i].geometry).not.toBe(meshes[i].geometry);
+      expect(meshes2[i].geometry.getAttribute('position').array).toBe(originalArrays[i]);
+    }
     const unmountSpies = meshes2.map((m) => vi.spyOn(m.geometry, 'dispose'));
     const matSpies = meshes2.map((m) => vi.spyOn(m.material as THREE.Material, 'dispose'));
 

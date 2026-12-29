@@ -13,6 +13,7 @@ import { toWorldMap } from './geo/coords.ts';
 import { createWorldRuntime, createGpuPreparer, type PreparableWorldRuntime } from './world3d/index.ts';
 import { createPropsLayer, createRoadLayer, createVegetation, loadCampusRoads } from './layers/index.ts';
 import { createSignsLayer } from './signs/signsLayer.ts';
+import { createStreetFurnitureLayer, setStreetFurnitureNightGlow } from './streetFurniture/layer.ts';
 import { createCollisionWorld, createRoadInfo, isPoseClear, withRoadSurface } from './physics/index.ts';
 import { KeyboardInputManager } from './sim/input.ts';
 import { GameSimulation } from './sim/simulation.ts';
@@ -167,6 +168,7 @@ class DriveApp {
       runtime.dispose();
       return;
     }
+    runtime.deferOptionalBuildingsAtStart();
     this.disposers.push(() => runtime.dispose());
     const stagedLayers = new Set<ChunkLayer>();
     this.disposers.push(() => {
@@ -174,7 +176,7 @@ class DriveApp {
       stagedLayers.clear();
     });
 
-    const [vegetation, campusRoads, signs] = await Promise.all([
+    const [vegetation, campusRoads, signs, streetFurniture] = await Promise.all([
       adoptBootResource(
         createVegetation(assetBase, runtime.heights, profile),
         stale, (bundle) => stagedLayers.add(bundle.layer), (bundle) => bundle.layer.dispose(),
@@ -187,6 +189,13 @@ class DriveApp {
         console.warn('Could not load campus signs; driving remains available', err);
         return null;
       }),
+      adoptBootResource(
+        createStreetFurnitureLayer(assetBase, runtime.heights, profile),
+        stale, (bundle) => stagedLayers.add(bundle.layer), (bundle) => bundle.layer.dispose(),
+      ).catch((err: unknown) => {
+        console.warn('Could not load street furniture; driving remains available', err);
+        return null;
+      }),
     ]);
     if (stale()) return;
     const props = createPropsLayer(worldMap, runtime.heights, campusRoads.edgeBarriers);
@@ -197,6 +206,10 @@ class DriveApp {
     if (signs) {
       runtime.addLayer(signs);
       stagedLayers.delete(signs);
+    }
+    if (streetFurniture) {
+      runtime.addLayer(streetFurniture.layer);
+      stagedLayers.delete(streetFurniture.layer);
     }
 
     const scene = new THREE.Scene();
@@ -235,6 +248,7 @@ class DriveApp {
       sunLight.color.set(light.sun.color);
       sunLight.intensity = light.sun.intensity;
       runtime.setLight(light);
+      setStreetFurnitureNightGlow(light.windows > 0 ? 1 : 0);
     };
     setTimeOfDay(initialTimeOfDay(window.location.search));
 
@@ -242,7 +256,10 @@ class DriveApp {
     const qualityCtrl = createQualityController({ profile });
     qualityCtrl.setSuspended('loading', true);
     const applyQuality = (spec: QualityLevelSpec) => {
-      renderer.setPixelRatio(qualityCtrl.getPixelRatio(window.devicePixelRatio || 1));
+      const ratio = qualityCtrl.getPixelRatio(window.devicePixelRatio || 1);
+      // Three.setPixelRatio unconditionally calls setSize, even on a level
+      // change that only alters shadows or view radius. Avoid reallocating the drawing buffer.
+      if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
       if (quality.shadows) {
         // Skip the shadow pass and zero shadow intensity without toggling shadowMap.enabled (zero shader recompile).
         sunLight.shadow.intensity = spec.shadows ? 1 : 0;
@@ -267,6 +284,7 @@ class DriveApp {
     collision.add(runtime.colliders);
     collision.add(vegetation.colliders);
     collision.add(props.colliders);
+    if (streetFurniture) collision.add(streetFurniture.colliders);
     collision.addFootprints(runtime.footprints);
     runtime.bindBuildingColliders(collision);
     const sim = new GameSimulation(
@@ -466,7 +484,8 @@ class DriveApp {
     window.addEventListener(
       'resize',
       () => {
-        renderer.setPixelRatio(qualityCtrl.getPixelRatio(window.devicePixelRatio || 1));
+        const ratio = qualityCtrl.getPixelRatio(window.devicePixelRatio || 1);
+        if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
         renderer.setSize(window.innerWidth, window.innerHeight);
         touch.clear();
         cam.resize(window.innerWidth, window.innerHeight);
@@ -488,6 +507,7 @@ class DriveApp {
         ...runtime.buildingMaterials(),
         ...props.warmupMaterials,
         ...(signs?.warmupMaterials ?? []),
+        ...(streetFurniture?.warmupMaterials ?? []),
       ],
     });
     if (stale()) return;
@@ -526,6 +546,7 @@ class DriveApp {
       setTimeOfDay,
       getBuildingLevels: () => runtime.buildingLevels(),
       getStationLevels: () => runtime.stationLevels(),
+      getStreetFurnitureStats: () => streetFurniture?.stats() ?? null,
       /** What a ray from a metre above the ground meets first, null = a hole down to the sky. */
       probeGround: (x: number, z: number) => {
         const ray = new THREE.Raycaster(new THREE.Vector3(x, (runtime.heights.heightAt(x, z) ?? 400) + 1, z), new THREE.Vector3(0, -1, 0));
@@ -563,6 +584,7 @@ class DriveApp {
       carRig.updateFromState(renderState);
       runtime.update(renderState.x, renderState.z);
       signs?.update(renderState.x, renderState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
+      streetFurniture?.update(renderState.x, renderState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
 
       // Keep the sun shadow frustum centred on the player vehicle.
       sunLight.position.set(renderState.x + 55, renderState.y + 92, renderState.z + 38);
@@ -574,6 +596,7 @@ class DriveApp {
       sim.cameraSnapRequested = false;
       cam.update(renderState, Math.min(0.05, dtSec), snapCam, runtime.heights, runtime.occluders());
       runtime.updateView(cam.camera.position.x, cam.camera.position.z);
+      streetFurniture?.update(sim.currState.x, sim.currState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
 
       updateHUD(renderState);
       renderer.info.reset();
@@ -584,6 +607,9 @@ class DriveApp {
         this.setLoading(false);
         firstFrame();
         firstFrame = undefined;
+        // The first playable image and its coherent LoD2 colliders are ready.
+        // Begin optional replacements on the next paint without car movement.
+        requestAnimationFrame(() => { if (!stale()) runtime.releaseOptionalBuildingsAtStart(); });
       }
     };
     this.rafId = requestAnimationFrame(tick);

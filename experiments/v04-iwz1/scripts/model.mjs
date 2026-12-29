@@ -57,7 +57,7 @@ export const specialOutlines=[glazedStairOutline,...towerFinOutlines];
 export const bottom=1.35;
 const F=makeFrame(0,0,0);
 const wall=paint('concrete_precast','#b9b5ad'), roof=paint('concrete_precast','#79756d'), grey=paint('concrete_precast','#b6b6b6');
-const glass=paint('glass','#3d4442',.66), frame=paint('window_frame','#a5abb0'), slab=paint('concrete','#b2aea6'), farGlass=paint('far_windows','#454c49',.48), blind=paint('window_frame','#77746d',.25), darkRibbon=paint('concrete_precast','#687b7e');
+const glass=paint('glass','#3d4442',.66), frame=paint('window_frame','#a5abb0'), slab=paint('concrete','#b2aea6'), farGlass=paint('far_windows','#404346',.48), blind=paint('window_frame','#77746d',.25), darkRibbon=paint('concrete_precast','#62686d');
 
 const coords=(rects,a,b)=>[...new Set(rects.flatMap(r=>[r[a],r[b]]))].sort((a,b)=>a-b);
 export function coreGrid(rects=rectangles){

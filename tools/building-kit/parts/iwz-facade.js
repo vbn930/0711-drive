@@ -46,14 +46,14 @@ function southernBalcony(mesh,f,length,y,margin){
  }
  for(const level of [.41,.83])box(mesh,f,railPaint,[margin,length-margin],[front+.04,front+.07],[y+level,y+level+.035]);
 }
-function southernPipes(mesh,f,length,y0,y1){
+function southernPipes(mesh,f,length,y0,y1,{front=1.18}={}){
  const p=paint('metal_panel',pipeColor);
  const n=Math.max(2,Math.round(length/7));
  for(let k=1;k<n;k++){
   const u=k*length/n;
   for(const off of [-.11,.11]){
-   beam(mesh,f,p,[u+off,1.18,y0],[u+off,1.18,y1],.046);
-   beam(mesh,f,p,[u+off,1.18,y0+.11],[u+off,.8,y0-.34],.034);
+   beam(mesh,f,p,[u+off,front,y0],[u+off,front,y1],.046);
+   beam(mesh,f,p,[u+off,front,y0+.11],[u+off,.8,y0-.34],.034);
   }
  }
 }

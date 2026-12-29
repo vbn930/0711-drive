@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BODY_DISC_RADIUS } from '../../src/contracts/drive.ts';
 import { GRAVEL_SURFACE_LIFT, ROAD_SURFACE_LIFT } from '../../src/contracts/world.ts';
-import { toModelXZ, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
+import { lod2Group, modelGroup, toModelXZ, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
 import { createRoadLayer } from '../../src/layers/index.ts';
-import { isPoseClear } from '../../src/physics/index.ts';
+import { discOffsets, isPoseClear } from '../../src/physics/index.ts';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { THROTTLE, buildings, campusRoads, createGame, groundPlan, heights } from './realWorld.ts';
@@ -12,6 +13,25 @@ import { THROTTLE, buildings, campusRoads, createGame, groundPlan, heights } fro
 const get = (id: string) => buildings.buildings.find((b) => b.id === id)!;
 const informatik = get('informatik');
 const nwz2 = get('nwz2');
+
+describe('IWZ eastern approaches in the campus collision world', () => {
+  it.each([
+    ['iwz1', 30.4, -65, -32],
+    ['iwz2', 45, -34, -4],
+  ] as const)('keeps the %s approach clear with either model or LoD2 colliders', (id, localX, startZ, endZ) => {
+    const building = get(id);
+    const [x0, z0] = toWorldXZ(building, localX, startZ);
+    const [x1, z1] = toWorldXZ(building, localX, endZ);
+    const heading = Math.atan2(x1 - x0, z1 - z0);
+    for (const models of [true, false]) {
+      const { world } = createGame(undefined, models);
+      for (let localZ = startZ; localZ <= endZ; localZ += 0.5) {
+        const [x, z] = toWorldXZ(building, localX, localZ);
+        expect(isPoseClear(world, { x, z, heading }, 2.2), `${id} z=${localZ}, models=${models}`).toBe(true);
+      }
+    }
+  });
+});
 
 function inside(outline: readonly (readonly [number, number])[], x: number, z: number): boolean {
   let hit = false;
@@ -21,6 +41,34 @@ function inside(outline: readonly (readonly [number, number])[], x: number, z: n
     if (zi > z !== zj > z && x < xi + ((xj - xi) * (z - zi)) / (zj - zi)) hit = !hit;
   }
   return hit;
+}
+
+/** Whether any body disc of a pose touches or sits inside one of the world-space colliders. */
+function touchesColliders(
+  pose: { x: number; z: number; heading: number },
+  outlines: readonly (readonly [number, number])[][],
+  circles: readonly (readonly [number, number, number])[],
+): boolean {
+  for (const offset of discOffsets(2.2)) {
+    const cx = pose.x + Math.sin(pose.heading) * offset;
+    const cz = pose.z + Math.cos(pose.heading) * offset;
+    for (const ring of outlines) {
+      if (inside(ring, cx, cz)) return true;
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i];
+        const b = ring[(i + 1) % ring.length];
+        const dx = b[0] - a[0];
+        const dz = b[1] - a[1];
+        const length2 = dx * dx + dz * dz;
+        const t = length2 > 0 ? Math.max(0, Math.min(1, ((cx - a[0]) * dx + (cz - a[1]) * dz) / length2)) : 0;
+        if (Math.hypot(cx - a[0] - dx * t, cz - a[1] - dz * t) <= BODY_DISC_RADIUS) return true;
+      }
+    }
+    for (const [x, z, radius] of circles) {
+      if (Math.hypot(cx - x, cz - z) <= BODY_DISC_RADIUS + radius) return true;
+    }
+  }
+  return false;
 }
 
 /** Drives straight from a model-frame point and returns the model-frame path. */
@@ -75,21 +123,44 @@ describe('driving around the two buildings', () => {
   });
 
   it('blocks no open ground that LoD2 left free, apart from bollards and sign pillars', () => {
-    const before = createGame(undefined, false).world;
-    const after = createGame().world;
-    // The Mensa stands on columns: its colliders are compared with the model itself below.
-    for (const b of buildings.buildings.filter((entry) => entry.id !== 'mensa')) {
+    // Each building is tested on its own so another model's colliders cannot mask or cause a result.
+    const isolated = (only: BuildingEntry | null) => {
+      const world = createGame().world;
+      for (const entry of buildings.buildings) {
+        const on = entry.id === only?.id;
+        world.setGroupEnabled(modelGroup(entry.id), on);
+        world.setGroupEnabled(lod2Group(entry.id), !on);
+      }
+      return world;
+    };
+    // This heuristic assumes one main outline and small pillars; IZ also has height-aware
+    // surface/volume colliders and uses the independent exhaustive GLB/body-height audit in
+    // building-collider-alignment.test.ts. The Mensa stands on columns: its colliders are
+    // compared with the model itself below.
+    for (const b of buildings.buildings.filter((entry) =>
+      entry.id !== 'mensa' && !entry.colliders.surfaces?.length && !entry.colliders.volumes?.length)) {
+      const before = isolated(null);
+      const after = isolated(b);
       const main = b.colliders.outlines[0];
-      const solids = [
-        ...b.colliders.circles.map(([x, z]) => [x, z]),
-        ...b.colliders.outlines.slice(1).map((o) => o[0]),
-      ];
+      const extras = [...b.colliders.outlines.slice(1), ...(b.colliders.holes ?? [])];
+      const distanceTo = (ring: readonly (readonly [number, number])[], x: number, z: number) => {
+        let best = Infinity;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const [ax, az] = ring[j], [bx, bz] = ring[i];
+          const dx = bx - ax, dz = bz - az;
+          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+          best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+        }
+        return best;
+      };
       for (let x = -30; x < 95; x += 2.5) {
         for (let z = -105; z < 85; z += 2.5) {
           // The body discs of the car, 1.2 m around its axis along the model's z, touch the drawn wall.
           const touches = [-1.2, 0, 1.2].some((dx) =>
             [-2.4, -1.2, 0, 1.2, 2.4].some((dz) => inside(main, x + dx, z + dz)));
-          if (touches || solids.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 4)) continue;
+          if (touches) continue;
+          if (extras.some((ring) => inside(ring, x, z) || distanceTo(ring, x, z) < 4)) continue;
+          if (b.colliders.circles.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 4)) continue;
           const [wx, wz] = toWorldXZ(b, x, z);
           const pose = { x: wx, z: wz, heading: b.rotationYRad };
           if (isPoseClear(before, pose, 2.2) && !isPoseClear(after, pose, 2.2)) {
@@ -98,6 +169,48 @@ describe('driving around the two buildings', () => {
         }
       }
     }
+  });
+
+  it('leaves the open ground around IWZ I and IWZ II free of invisible barriers', () => {
+    const isolated = (onlyIds: string[]) => {
+      const world = createGame().world;
+      for (const entry of buildings.buildings) {
+        const on = onlyIds.includes(entry.id);
+        world.setGroupEnabled(modelGroup(entry.id), on);
+        world.setGroupEnabled(lod2Group(entry.id), !on);
+      }
+      return world;
+    };
+    const before = isolated([]);
+    const after = isolated(['iwz1', 'iwz2']);
+    const pair = [get('iwz1'), get('iwz2')];
+    // Both buildings consist of several collider outlines; none is a single main body.
+    const outlines = pair.flatMap((b) =>
+      b.colliders.outlines.map((ring) => ring.map(([x, z]) => toWorldXZ(b, x, z))));
+    const circles = pair.flatMap((b) =>
+      b.colliders.circles.map(([x, z, radius]) => {
+        const [wx, wz] = toWorldXZ(b, x, z);
+        return [wx, wz, radius] as const;
+      }));
+    let blocked = 0;
+    for (const b of pair) {
+      const points = b.colliders.outlines.flatMap((ring) => ring.map(([x, z]) => toWorldXZ(b, x, z)));
+      const minX = Math.min(...points.map(([x]) => x)) - 15;
+      const maxX = Math.max(...points.map(([x]) => x)) + 15;
+      const minZ = Math.min(...points.map(([, z]) => z)) - 15;
+      const maxZ = Math.max(...points.map(([, z]) => z)) + 15;
+      for (let x = Math.ceil(minX / 2.5) * 2.5; x <= maxX; x += 2.5) {
+        for (let z = Math.ceil(minZ / 2.5) * 2.5; z <= maxZ; z += 2.5) {
+          const pose = { x, z, heading: b.rotationYRad };
+          if (!isPoseClear(before, pose, 2.2) || isPoseClear(after, pose, 2.2)) continue;
+          blocked++;
+          if (!touchesColliders(pose, outlines, circles)) {
+            throw new Error(`${b.id}: world point ${x.toFixed(2)},${z.toFixed(2)} is blocked by nothing visible`);
+          }
+        }
+      }
+    }
+    expect(blocked).toBeGreaterThan(0);
   });
 
   it('stops the car at the bollards and sign pillar in front of the south door', () => {

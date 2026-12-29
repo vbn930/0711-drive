@@ -3,7 +3,7 @@ import path from 'node:path';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import raw from '../../assets/world/buildings/buildings.json';
-import { parseBuildingsData, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
+import { buildingInteractionPoints, parseBuildingsData, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
 import { createBuildingLayer, unpack, NEAR_DROP_MARGIN_M, SWITCH_HYSTERESIS } from '../../src/buildings3d/layer.ts';
 import { createSharedMaterials } from '../../src/buildings3d/materials.ts';
 
@@ -16,8 +16,8 @@ const informatikChunk = { id: entry.chunk, originX: -250, originZ: -250, size: 2
 
 /** Camera position `d` metres east of the building's box. */
 function eastOf(b: BuildingEntry, d: number): [number, number] {
-  const outline = b.colliders.outlines.flat();
-  return toWorldXZ(b, Math.max(...outline.map((p) => p[0])) + d, -40);
+  const outline = buildingInteractionPoints(b);
+  return toWorldXZ(b, Math.max(...outline.map((p) => p[0])) + d, (Math.min(...outline.map(p=>p[1]))+Math.max(...outline.map(p=>p[1])))/2);
 }
 
 function nonIndexedGlb(positions: number[], mixed = false): Uint8Array {
@@ -63,14 +63,16 @@ function nonIndexedGlb(positions: number[], mixed = false): Uint8Array {
 
 function setup(options: {
   building?: BuildingEntry;
+  buildings?: BuildingEntry[];
   profile?: 'desktop' | 'mobile';
   missing?: (url: string) => boolean;
   empty?: (url: string) => boolean;
   collapsed?: (url: string) => boolean;
   override?: (url: string) => Uint8Array | null;
 } = {}) {
-  const entry = options.building ?? informatik;
-  const chunk = { ...informatikChunk, id: entry.chunk };
+  const entries = options.buildings ?? [options.building ?? informatik];
+  const entry = options.building ?? entries[0];
+  const chunk = { ...informatikChunk, id: entries[0].chunk };
   const requests: string[] = [];
   const images: string[] = [];
   const shown: [string, boolean][] = [];
@@ -113,7 +115,8 @@ function setup(options: {
   const dataUrl = `${BASE}buildings.json`;
   const materials = createSharedMaterials({ data, dataUrl, profile, maxAnisotropy: 1, loadImage });
   const layer = createBuildingLayer({
-    data: { ...data, buildings: data.buildings.map((b) => (b.id === entry.id ? entry : b)) },
+    // Per-building tests isolate one entry; the shared-chunk test passes both explicitly.
+    data: { ...data, buildings: entries },
     dataUrl, materials, profile, maxAnisotropy: 1, chunkSize: 250, fetchImpl, loadImage,
     onShown: (id, on) => shown.push([id, on]),
     now: () => time,
@@ -405,6 +408,32 @@ describe('building layer', () => {
   });
   });
 
+  it('loads Mensa and ETI together from shared chunk c_2030_21597', async () => {
+    const m = data.buildings.find((b) => b.id === 'mensa')!;
+    const e = data.buildings.find((b) => b.id === 'eti')!;
+    const t = setup({ buildings: [m, e], profile: 'desktop' });
+    try {
+      expect(t.root.children.map((c) => c.name).sort()).toEqual(['eti', 'mensa']);
+      t.layer.updateView(100000, 100000);
+      await t.idle();
+      expect(t.layer.shownLevels()).toEqual({ mensa: 'far', eti: 'far' });
+      expect(t.requests).toEqual(expect.arrayContaining([m.distantGlb, e.distantGlb]));
+      t.view(5); // east of the Mensa box, also inside ETI's switch range
+      await t.idle();
+      expect(t.layer.shownLevels()).toEqual({ mensa: 'near', eti: 'near' });
+      expect(t.requests).toEqual(expect.arrayContaining([m.detailedGlb, e.detailedGlb]));
+      const group = (id: string) => t.root.children.find((c) => c.name === id)!;
+      expect(group('mensa').children.filter((c) => c.visible).map((c) => c.name)).toEqual(['mensa:near']);
+      expect(group('eti').children.filter((c) => c.visible).map((c) => c.name)).toEqual(['eti:near']);
+      t.layer.unmount(m.chunk);
+      expect(t.layer.shownLevels()).toEqual({});
+      expect(t.shown).toEqual(expect.arrayContaining([['mensa', false], ['eti', false]]));
+      expect(t.root.getObjectByName('mensa:near')).toBeUndefined();
+      expect(t.root.getObjectByName('eti:near')).toBeUndefined();
+      expect(warn).not.toHaveBeenCalled();
+    } finally { t.layer.dispose(); t.materials.dispose(); }
+  });
+
   describe.each(['desktop', 'mobile'] as const)('Mensa actual asset, %s', (profile) => {
     const m = data.buildings.find(b => b.id === 'mensa')!;
     it('does not request model at boot, loads on travel, restores fallback if near fails and recovers', async () => {
@@ -476,6 +505,23 @@ describe('building layer', () => {
       t.view(far);
       await t.idle();
       expect(t.visible()).toEqual(['informatik:far']);
+    });
+
+    it.each(['desktop', 'mobile'] as const)('deferred startup is playable beside an optional model, even on %s and without motion', async (profile) => {
+      const t = setup({ building: { ...held, farCollisionSafe: false }, profile });
+      t.layer.deferStart();
+      await t.layer.ensureLoaded(...eastOf(held, 20));
+      t.view(20);
+      await t.idle();
+      expect(t.requests).toEqual([]);
+      expect(t.layer.shownLevels()).toEqual({ informatik: null });
+      expect(t.shown).toEqual([]);
+      t.layer.releaseStart();
+      await t.idle();
+      expect(t.requests).toEqual([held.distantGlb, held.detailedGlb]);
+      expect(t.visible()).toEqual(['informatik:near']);
+      expect(t.shown).toEqual([['informatik', true]]);
+      t.layer.dispose();
     });
 
     it('is fetched for fast travel from the start, and at a start right beside it', async () => {

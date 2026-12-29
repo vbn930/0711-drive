@@ -29,7 +29,8 @@ import {
   loadPilotBootstrap,
   type FetchLike,
 } from './loader.ts';
-import { createFacadeMaterialLibrary, type GpuPreparer } from './materials.ts';
+import { createChunkOrthoTexture, createFacadeMaterialLibrary, createImageLoadIO, loadAssetImage, type GpuPreparer } from './materials.ts';
+import { createSessionAssetCache } from './sessionAssetCache.ts';
 import { ChunkStreamer } from './streamer.ts';
 
 export * from './buildings.ts';
@@ -71,6 +72,8 @@ export interface PreparableWorldRuntime extends WorldRuntime {
   setLight(light: LightPreset): void;
   /** Call once per frame with the camera position; mark actual spawn/teleport. */
   updateView(x: number, z: number, arrived?: boolean): void;
+  deferOptionalBuildingsAtStart(): void;
+  releaseOptionalBuildingsAtStart(): void;
   /** Made ground around the hand-made buildings, or null when there is none. */
   readonly groundPlan: GroundPlan | null;
   /** From now on what blocks the car follows what is drawn: LoD2 body or model. */
@@ -154,6 +157,9 @@ export async function createWorldRuntimeWithExtras(
     extras.isRoad,
   );
 
+  const assets = createSessionAssetCache(fetchImpl);
+  const imageIO = createImageLoadIO(assets.fetch);
+  const loadImage = (url: string, signal?: AbortSignal) => loadAssetImage(url, signal, imageIO);
   const streamer = new ChunkStreamer({
     manifestUrl,
     manifest: bootstrap.manifest,
@@ -163,7 +169,9 @@ export async function createWorldRuntimeWithExtras(
     profile: options.profile,
     maxAnisotropy: options.maxAnisotropy,
     preloadedTerrains: terrainsByChunkId,
-    fetchImpl,
+    fetchImpl: assets.fetch,
+    loadTextureFn: (url, profile, maxAnisotropy, signal) =>
+      createChunkOrthoTexture(url, profile, maxAnisotropy, signal, imageIO),
     managedReplacements: buildings?.buildings,
     correctBuildings: station ? (chunk, list) => correctLod2Roofs(station.lod2Fixes, chunk, list) : undefined,
     onChunkBuilt: (chunk) => buildingLayer?.chunkBuilt(chunk),
@@ -174,6 +182,7 @@ export async function createWorldRuntimeWithExtras(
       dataUrl: buildingsUrl,
       profile: options.profile,
       maxAnisotropy: options.maxAnisotropy,
+      loadImage,
     });
     buildingLayer = createBuildingLayer({
       data: buildings,
@@ -182,7 +191,8 @@ export async function createWorldRuntimeWithExtras(
       profile: options.profile,
       maxAnisotropy: options.maxAnisotropy,
       chunkSize: bootstrap.manifest.chunkSize,
-      fetchImpl,
+      fetchImpl: assets.fetch,
+      loadImage,
       onShown(id, shown) {
         if (shown) shownModels.add(id);
         else shownModels.delete(id);
@@ -197,7 +207,7 @@ export async function createWorldRuntimeWithExtras(
         dataUrl: stationUrl!,
         materials: buildingMaterials,
         profile: options.profile,
-        fetchImpl,
+        fetchImpl: assets.fetch,
         setOpenings: (openings) => streamer.setGroundOpenings(openings),
       });
       streamer.root.add(stationLayer.root);
@@ -241,6 +251,14 @@ export async function createWorldRuntimeWithExtras(
       } finally {
         release();
       }
+    },
+
+    deferOptionalBuildingsAtStart() {
+      buildingLayer?.deferStart();
+    },
+
+    releaseOptionalBuildingsAtStart() {
+      buildingLayer?.releaseStart();
     },
 
     updateView(x: number, z: number, arrived = false): void {
@@ -311,6 +329,7 @@ export async function createWorldRuntimeWithExtras(
 
     dispose(): void {
       streamer.disposeAll();
+      assets.dispose();
       horizon.dispose();
       facadeLib.dispose();
     },

@@ -167,18 +167,22 @@ export interface ImageLoadIO {
   revokeObjectURL(url: string): void;
 }
 
-const browserImageIO: ImageLoadIO = {
-  fetchImpl: (input, init) => fetch(input, init),
+export const createImageLoadIO = (
+  fetchImpl: FetchLike = (input, init) => fetch(input, init),
+): ImageLoadIO => ({
+  fetchImpl,
   createImage: () => document.createElement('img'),
   createObjectURL: (blob) => URL.createObjectURL(blob),
   revokeObjectURL: (url) => URL.revokeObjectURL(url),
-};
+});
+
+const browserImageIO = createImageLoadIO();
 
 /**
  * An `<img>` download cannot be cancelled reliably, so the bytes are fetched
  * with the signal and the image is decoded from them.
  */
-async function loadImage(
+export async function loadAssetImage(
   url: string,
   signal: AbortSignal | undefined,
   io: ImageLoadIO,
@@ -223,7 +227,7 @@ export async function createChunkOrthoTexture(
   signal?: AbortSignal,
   io: ImageLoadIO = browserImageIO,
 ): Promise<{ texture: THREE.Texture; gpuBytes: number }> {
-  const image = await loadImage(url, signal, io);
+  const image = await loadAssetImage(url, signal, io);
   const texture = new THREE.Texture(image);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.ClampToEdgeWrapping;

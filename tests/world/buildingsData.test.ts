@@ -26,7 +26,7 @@ const changed = (edit: (copy: any) => void) => {
 
 describe('buildings.json', () => {
   it('lists the hand-made buildings with files that exist and distances inside the limits', () => {
-    expect(data.buildings.map((b) => b.id)).toEqual(expect.arrayContaining(['informatik', 'nwz2', 'mensa']));
+    expect(data.buildings.map((b) => b.id)).toEqual(expect.arrayContaining(['informatik', 'nwz2', 'mensa', 'eti']));
     // Every building has exactly one entry in the shared expectations.
     const expected = expectedRaw as Record<string, { maxSwitchDistanceM?: number }>;
     expect(data.buildings.map((b) => b.id).sort()).toEqual(Object.keys(expected).sort());
@@ -39,6 +39,13 @@ describe('buildings.json', () => {
       for (const file of [b.detailedGlb, b.distantGlb]) {
         expect(fs.readFileSync(path.resolve('assets/world/buildings', file)).byteLength, file).toBeGreaterThan(1_000);
       }
+    }
+  });
+
+  it('uses intact UTF-8 licence attribution text on the file and every building', () => {
+    for (const text of [data.attribution, ...data.buildings.map((b) => b.attribution ?? '')]) {
+      expect(text).toContain('Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)');
+      expect(text).not.toMatch(/ver\?ndert|\uFFFD/);
     }
   });
 
@@ -58,6 +65,9 @@ describe('buildings.json', () => {
     ['no name for the credits', (d: any) => delete d.buildings[0].creditName],
     ['a bad budget spot', (d: any) => (d.buildings[0].budgetSpots = [{ name: 'x', x: 1, z: 2 }])],
     ['a bad start flag', (d: any) => (d.buildings[0].fetchAfterStart = 'yes')],
+    ['a malformed 3D surface', (d: any) => (d.buildings[0].colliders.surfaces = [[[0,0],[1,1,1],[2,2,2]]])],
+    ['a degenerate 3D surface', (d: any) => (d.buildings[0].colliders.surfaces = [[[0,0,0],[1,1,1],[2,2,2]]])],
+    ['a reversed solid volume', (d: any) => (d.buildings[0].colliders.volumes = [{outline:[[0,0],[1,0],[1,1]],minY:3,maxY:2}])],
     ['a bad far collision policy', (d: any) => (d.buildings[0].farCollisionSafe = 'yes')],
     ['empty hide ids', (d: any) => (d.buildings[0].hideLod2Ids = [])],
     ['duplicate hide owner', (d: any) => d.buildings[1].hideLod2Ids.push(d.buildings[0].hideLod2Ids[0])],
@@ -71,6 +81,8 @@ describe('buildings.json', () => {
     ['non-array budget spots', (d: any) => (d.buildings[0].budgetSpots = {})],
     ['no colliders', (d: any) => (d.buildings[0].colliders.outlines = [])],
     ['an unknown ground material', (d: any) => (d.ground[0].zones[0].material = 'lava')],
+    ['a degenerate courtyard hole', (d: any) => (d.buildings[0].colliders.holes = [[[0,0],[0,0],[0,0]]])],
+    ['non-array courtyard holes', (d: any) => (d.buildings[0].colliders.holes = {})],
   ])('refuses %s', (_name, edit) => {
     expect(changed(edit)).toThrow(/Invalid buildings file/);
   });
@@ -83,12 +95,36 @@ describe('buildings.json', () => {
     }
   });
 
+  it.each(['iwz1', 'iwz2'])('uses the generated %s placement and colliders', (id) => {
+    const proposal = JSON.parse(fs.readFileSync(path.resolve('experiments', 'v04-' + id, 'colliders.json'), 'utf8'));
+    const entry = data.buildings.find((b) => b.id === id)!;
+    expect(entry.worldPosition).toEqual(proposal.origin);
+    expect(entry.rotationYRad).toBeCloseTo(proposal.rotationDeg * Math.PI / 180, 10);
+    expect(entry.hideLod2Ids).toEqual(proposal.lod2Ids);
+    expect(entry.colliders).toEqual(proposal.colliders);
+  });
+
   it('reports a missing file', async () => {
     await expect(loadBuildingsData('x', async () => new Response(null, { status: 404 }))).rejects.toThrow('HTTP 404');
   });
 
   it('replaces the whole Mensa and only the Mensa', () => {
     expect(data.buildings.find((b) => b.id === 'mensa')!.hideLod2Ids).toEqual(['DEBW_5221000Qycz']);
+  });
+
+  it('replaces only the ETI I/II body and leaves the separate lecture halls QyG2', () => {
+    const eti = data.buildings.find((b) => b.id === 'eti')!;
+    expect(eti.chunk).toBe('c_2030_21597');
+    expect(eti.hideLod2Ids).toEqual(['DEBW_5221000Qxmf']);
+    expect(data.buildings.flatMap((b) => b.hideLod2Ids)).not.toContain('DEBW_5221000QyG2');
+  });
+
+  it('keeps clean UTF-8 Daten verändert in every attribution string', () => {
+    for (const b of data.buildings) {
+      expect(b.attribution, b.id).toContain('Daten verändert');
+      expect(b.attribution, b.id).not.toMatch(/ver\?ndert|ver\uFFFDndert/);
+    }
+    expect(data.attribution).toContain('Daten verändert');
   });
 
   it('converts between model and world coordinates', () => {
@@ -105,7 +141,7 @@ describe('splitting LoD2', () => {
     const nwz = data.buildings.find((b) => b.id === 'nwz2')!;
     const { meta, buildings } = lod2(nwz.chunk);
     const { kept, replaced } = splitReplacedBuildings(
-      buildings, data.buildings, [meta.worldPosition[0], meta.worldPosition[2]],
+      buildings, [nwz], [meta.worldPosition[0], meta.worldPosition[2]],
     );
     const surfaces = (list: readonly BuildingData[]) => list.reduce((n, b) => n + b.surfaces.length, 0);
     expect(kept.some((b) => b.id === nwz.hideLod2Ids[0])).toBe(false);
@@ -121,16 +157,32 @@ describe('splitting LoD2', () => {
   it.each(data.buildings.filter((b) => !b.trim?.length))('takes out the LoD2 of $id and nothing else of its chunk', (entry) => {
     const { meta, buildings } = lod2(entry.chunk);
     const { kept, replaced } = splitReplacedBuildings(
-      buildings, data.buildings, [meta.worldPosition[0], meta.worldPosition[2]],
+      buildings, [entry], [meta.worldPosition[0], meta.worldPosition[2]],
     );
     const old = buildings.filter((b) => entry.hideLod2Ids.includes(b.id));
     expect(old).toHaveLength(entry.hideLod2Ids.length);
     const count = (list: readonly BuildingData[]) => list.map((b) => [b.id, b.surfaces.length]);
     expect(count(replaced.get(entry.id)!)).toEqual(count(old));
     // Other models may share the chunk; everything they do not replace stays.
-    const others = data.buildings.filter((b) => b.chunk === entry.chunk).flatMap((b) => b.hideLod2Ids);
+    const others = entry.hideLod2Ids;
     expect(count(kept)).toEqual(count(buildings.filter((b) => !others.includes(b.id))));
   });
+  it('conserves all source surfaces while replacing multiple owners in the same chunk', () => {
+    for (const id of new Set(data.buildings.map(b=>b.chunk))) {
+      const {meta,buildings}=lod2(id);
+      const entries=data.buildings.filter(b=>b.chunk===id);
+      const {kept,replaced}=splitReplacedBuildings(buildings,entries,[meta.worldPosition[0],meta.worldPosition[2]]);
+      const total=(xs:readonly BuildingData[])=>xs.reduce((n,b)=>n+b.surfaces.length,0);
+      expect(total(kept)+[...replaced.values()].reduce((n,xs)=>n+total(xs),0)).toBe(total(buildings));
+      for(const entry of entries){
+        for(const target of entry.hideLod2Ids) {
+          expect(kept.some(b=>b.id===target),target).toBe(false);
+          expect(replaced.get(entry.id)?.some(b=>b.id===target),target).toBe(true);
+        }
+      }
+    }
+  });
+
 });
 
 describe('made ground', () => {
