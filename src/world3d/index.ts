@@ -83,6 +83,12 @@ export interface PreparableWorldRuntime extends WorldRuntime {
   buildingLevels(): Record<string, 'near' | 'far' | null>;
   /** The same for the parts of the S-Bahn station; null while their ground is closed. */
   stationLevels(): Record<string, StationLevel | null>;
+  /** Session cache resident and distinct decoded body bytes, with each distinct asset's size. */
+  assetCacheStats(): {
+    residentBytes: number;
+    distinctBytes: number;
+    assets: { url: string; bytes: number }[];
+  };
 }
 
 /**
@@ -281,6 +287,14 @@ export async function createWorldRuntimeWithExtras(
 
     stationLevels() {
       return stationLayer?.shownLevels() ?? {};
+    },
+
+    assetCacheStats() {
+      return {
+        residentBytes: assets.sizeBytes,
+        distinctBytes: assets.distinctBytes,
+        assets: assets.assetSizes(),
+      };
     },
 
     setProfile(profile: QualityProfile): void {

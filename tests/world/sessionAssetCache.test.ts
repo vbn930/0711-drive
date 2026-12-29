@@ -60,6 +60,8 @@ describe('world session asset cache', () => {
     await cache.fetch(B);
     expect(transport.mock.calls.map(([url]) => url)).toEqual([A, B, C, A + '/large', B]);
     expect(cache.sizeBytes).toBe(capacity);
+    expect(cache.distinctBytes).toBe(capacity + capacity / 2);
+    expect(cache.assetSizes().map(({ url }) => url)).toEqual([A, B, C]);
   });
 
   it('retries HTTP failures, rejected fetches and interrupted response bodies', async () => {

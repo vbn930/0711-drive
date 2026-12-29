@@ -21,12 +21,18 @@ export function createSessionAssetCache(
 ) {
   const cached = new Map<string, Download>();
   const pending = new Map<string, PendingDownload>();
+  const distinct = new Map<string, number>();
   const lifetime = new AbortController();
   let bytes = 0;
+  let distinctBytes = 0;
 
   function remember(url: string, download: Download): void {
     const size = download.body?.size ?? 0;
     if (download.init.status !== 200 || size === 0 || size > capacity) return;
+    if (!distinct.has(url)) {
+      distinct.set(url, size);
+      distinctBytes += size;
+    }
     for (const [oldUrl, old] of cached) {
       if (bytes + size <= capacity) break;
       bytes -= old.body!.size;
@@ -113,12 +119,18 @@ export function createSessionAssetCache(
   return {
     fetch: fetchAsset,
     get sizeBytes() { return bytes; },
+    get distinctBytes() { return distinctBytes; },
+    assetSizes(): { url: string; bytes: number }[] {
+      return [...distinct].map(([url, size]) => ({ url, bytes: size }));
+    },
     dispose() {
       lifetime.abort();
       for (const request of pending.values()) request.controller.abort();
       pending.clear();
       cached.clear();
+      distinct.clear();
       bytes = 0;
+      distinctBytes = 0;
     },
   };
 }

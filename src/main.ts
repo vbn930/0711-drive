@@ -547,6 +547,7 @@ class DriveApp {
       setTimeOfDay,
       getBuildingLevels: () => runtime.buildingLevels(),
       getStationLevels: () => runtime.stationLevels(),
+      getAssetCacheStats: () => runtime.assetCacheStats(),
       getStreetFurnitureStats: () => streetFurniture?.stats() ?? null,
       /** What a ray from a metre above the ground meets first, null = a hole down to the sky. */
       probeGround: (x: number, z: number) => {
