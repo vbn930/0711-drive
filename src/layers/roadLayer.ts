@@ -560,6 +560,20 @@ function onOtherRoad(prepared: readonly PreparedRoad[], self: PreparedRoad, x: n
   return false;
 }
 
+interface RoadMeshTemplate {
+  attributes: THREE.BufferGeometry['attributes'];
+  index: THREE.BufferAttribute | null;
+  boundingSphere: THREE.Sphere | null;
+  material: THREE.Material | THREE.Material[];
+  name: string;
+  receiveShadow: boolean;
+}
+interface RoadCpuCache {
+  parts: RoadMeshTemplate[];
+  bytes: number;
+}
+const ROAD_CACHE_BYTES = 8 * 1024 * 1024;
+
 interface MountedChunk {
   group: THREE.Group;
   stride: 1 | 4;
@@ -635,6 +649,56 @@ export function createRoadLayer(
   });
 
   const mounted = new Map<string, MountedChunk>();
+  // Keep only bounded CPU-side templates for resident chunks in stride 4.
+  // GPU geometries still dispose immediately, and unmount releases the cache.
+  const cpuCache = new Map<string, RoadCpuCache>();
+  let cachedBytes = 0;
+  function forgetCached(id: string): void {
+    const saved = cpuCache.get(id);
+    if (!saved) return;
+    cachedBytes -= saved.bytes;
+    cpuCache.delete(id);
+  }
+  function cacheChunk(id: string, entry: MountedChunk): void {
+    forgetCached(id);
+    const parts: RoadMeshTemplate[] = [];
+    let bytes = 0;
+    for (const object of entry.group.children) {
+      if (!(object instanceof THREE.Mesh)) continue;
+      const geometry = object.geometry;
+      for (const attr of Object.values(geometry.attributes)) {
+        bytes += (attr as THREE.BufferAttribute | THREE.InterleavedBufferAttribute).array.byteLength;
+      }
+      bytes += geometry.index?.array.byteLength ?? 0;
+      parts.push({
+        attributes: { ...geometry.attributes }, index: geometry.index,
+        boundingSphere: geometry.boundingSphere, material: object.material as THREE.Material | THREE.Material[],
+        name: object.name, receiveShadow: object.receiveShadow,
+      });
+    }
+    if (bytes > ROAD_CACHE_BYTES || !parts.length) return;
+    while (cachedBytes + bytes > ROAD_CACHE_BYTES && cpuCache.size) {
+      forgetCached(cpuCache.keys().next().value!);
+    }
+    cpuCache.set(id, { parts, bytes });
+    cachedBytes += bytes;
+  }
+  function restoreChunk(id: string): {meshes: THREE.Mesh[]; geometries: THREE.BufferGeometry[]} | null {
+    const cached = cpuCache.get(id);
+    if (!cached) return null;
+    forgetCached(id);
+    const meshes: THREE.Mesh[] = [], geometries: THREE.BufferGeometry[] = [];
+    for (const part of cached.parts) {
+      const geometry = new THREE.BufferGeometry();
+      for (const [name, attr] of Object.entries(part.attributes)) geometry.setAttribute(name, attr);
+      geometry.setIndex(part.index);
+      geometry.boundingSphere = part.boundingSphere;
+      const mesh = new THREE.Mesh(geometry, part.material);
+      mesh.name = part.name; mesh.receiveShadow = part.receiveShadow;
+      meshes.push(mesh); geometries.push(geometry);
+    }
+    return { meshes, geometries };
+  }
 
   function buildChunkMeshes(chunk: ChunkContext): { meshes: THREE.Mesh[]; geometries: THREE.BufferGeometry[] } {
     const asphaltAcc = createAccumulator();
@@ -803,12 +867,13 @@ export function createRoadLayer(
     entry.stride = chunk.stride;
     if (chunk.stride === 1) {
       if (entry.geometries.length === 0) {
-        const { meshes, geometries } = buildChunkMeshes(chunk);
+        const { meshes, geometries } = restoreChunk(chunk.id) ?? buildChunkMeshes(chunk);
         for (const m of meshes) entry.group.add(m);
         entry.geometries.push(...geometries);
       }
       entry.group.visible = entry.geometries.length > 0;
     } else {
+      cacheChunk(chunk.id, entry);
       clearChunkGeometries(entry);
       entry.group.visible = false;
     }
@@ -858,6 +923,7 @@ export function createRoadLayer(
       const entry = mounted.get(chunkId);
       if (!entry) return;
       clearChunkGeometries(entry);
+      forgetCached(chunkId);
       mounted.delete(chunkId);
     },
 
@@ -870,6 +936,7 @@ export function createRoadLayer(
         clearChunkGeometries(entry);
       }
       mounted.clear();
+      cpuCache.clear(); cachedBytes = 0;
       asphaltMat.dispose();
       shoulderMat.dispose();
       markingMat.dispose();

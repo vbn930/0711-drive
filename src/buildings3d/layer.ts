@@ -5,7 +5,7 @@ import { createChunkOrthoTexture, type GpuPreparer } from '../world3d/materials.
 import { resolveRelativeUrl, type FetchLike } from '../world3d/loader.ts';
 import { onNextFrame, REQUEST_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS, type BuiltChunk } from '../world3d/streamer.ts';
 
-import { toModelXZ, type BuildingEntry, type BuildingsData, type GroundEntry } from './data.ts';
+import { buildingInteractionPoints, toModelXZ, type BuildingEntry, type BuildingsData, type GroundEntry } from './data.ts';
 import { GROUND_MATERIALS, type AerialRoof, type LoadImage, type SharedMaterialSet } from './materials.ts';
 
 /** Back to the far model only this much beyond the switch distance, so it cannot flicker. */
@@ -84,6 +84,10 @@ export interface BuildingLayer extends ChunkLayer {
   updateView(x: number, z: number): void;
   /** Resolves when the buildings around a destination are ready or have failed. Never rejects. */
   ensureLoaded(x: number, z: number): Promise<void>;
+  /** Game startup: optional replacement models must not delay the first playable frame. */
+  deferStart(): void;
+  /** Called after the first interactive paint; resumes without waiting for car motion. */
+  releaseStart(): void;
   setPreparer(preparer: GpuPreparer | null): void;
   setProfile(profile: QualityProfile): void;
   setViewDistanceScale(scale: number): void;
@@ -118,6 +122,30 @@ export async function unpack(res: Response): Promise<ArrayBuffer> {
 
 function distanceToBox(box: Slot['box'], x: number, z: number): number {
   return Math.hypot(Math.max(box.minX - x, 0, x - box.maxX), Math.max(box.minZ - z, 0, z - box.maxZ));
+}
+
+/** A safe far mesh permits proximity to actual separate bodies, rather than a
+ * large empty region in the shared rectangular bounds. Complex/unsafe
+ * colliders retain the conservative footprint box (including bridges). */
+export function buildingLodDistance(entry: BuildingEntry, profile: QualityProfile, box: Slot['box'], x: number, z: number): number {
+  if (profile !== 'mobile' || entry.farCollisionSafe !== true || entry.colliders.outlines.length < 2 ||
+      entry.colliders.circles.length || entry.colliders.surfaces?.length || entry.colliders.volumes?.length) {
+    return distanceToBox(box, x, z);
+  }
+  let bestSquared = Infinity;
+  for (const ring of entry.colliders.outlines) {
+    let inside = false;
+    for (let i=0, j=ring.length-1;i<ring.length;j=i++) {
+      const [ax,az]=ring[j], [bx,bz]=ring[i];
+      if ((az>z)!==(bz>z) && x < ax+(bx-ax)*(z-az)/(bz-az)) inside=!inside;
+      const dx=bx-ax, dz=bz-az, length=dx*dx+dz*dz;
+      const t=length>0?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/length)):0;
+      const sx=x-ax-t*dx, sz=z-az-t*dz;
+      bestSquared=Math.min(bestSquared,sx*sx+sz*sz);
+    }
+    if (inside) return 0;
+  }
+  return Math.sqrt(bestSquared);
 }
 
 /** A corrupt export must not hide a usable LoD2 body. Count alone is not enough. */
@@ -162,6 +190,7 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
   let camera: Point | null = null;
   /** Where the game starts, until the camera leaves it or the player travels; `undefined` before that. */
   let startPoint: Point | null | undefined;
+  let deferAllFlaggedAtStart = false;
   let preparer: GpuPreparer | null = null;
   let scale = 1;
   let pending = 0;
@@ -170,7 +199,7 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
   const frame = () => new Promise<void>((resolve) => nextFrame(resolve));
   const switchDistance = (entry: BuildingEntry) =>
     (profile === 'mobile' ? entry.switchDistanceMobileM : entry.switchDistanceM) * scale;
-  const slotDistance = (slot: Slot, p: Point) => distanceToBox(slot.box, ...toModelXZ(slot.entry, p.x, p.z));
+  const slotDistance = (slot: Slot, p: Point) => buildingLodDistance(slot.entry, profile, slot.box, ...toModelXZ(slot.entry, p.x, p.z));
 
   /** Runs `load` unless it is running, done or waiting after a failure. */
   function start<T>(resource: Resource<T>, what: string, load: (signal: AbortSignal, progress: () => void) => Promise<T>, discard: (v: T) => void): void {
@@ -312,9 +341,12 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
     if ((before === null) !== (level === null)) onShown(slot.entry.id, level !== null);
   }
 
-  /** Kept out of the first download by its entry; a building close enough for its near model never is. */
+  /** Keep optional models out of the initial blocking download, even if a
+   *  desktop camera is already inside their switch distance. LoD2 remains
+   *  coherent while an optional model is not yet ready. */
   const heldBack = (slot: Slot): boolean =>
-    !!startPoint && !!slot.entry.fetchAfterStart && slotDistance(slot, startPoint) > switchDistance(slot.entry);
+    !!slot.entry.fetchAfterStart && (deferAllFlaggedAtStart ||
+      (!!startPoint && slotDistance(slot, startPoint) > switchDistance(slot.entry)));
 
   function refreshBuilding(slot: Slot, view: Point): void {
     if (heldBack(slot)) return;
@@ -361,7 +393,10 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
 
   function refresh(): void {
     if (!camera) return;
-    if (startPoint && Math.hypot(camera.x - startPoint.x, camera.z - startPoint.z) > START_RADIUS_M) startPoint = null;
+    if (startPoint && Math.hypot(camera.x - startPoint.x, camera.z - startPoint.z) > START_RADIUS_M) {
+      startPoint = null;
+      deferAllFlaggedAtStart = false;
+    }
     for (const slot of slots.values()) refreshBuilding(slot, camera);
     for (const slot of grounds.values()) refreshGround(slot, camera);
   }
@@ -397,7 +432,7 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
         slots.set(entry.id, {
           entry,
           group,
-          box: boxOf(entry.colliders.outlines.flat()),
+          box: boxOf(buildingInteractionPoints(entry)),
           roof: roofs.get(chunk.id) ?? null,
           roofFade: { value: new THREE.Vector2() },
           models: { near: newResource(), far: newResource() },
@@ -440,7 +475,11 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
     ensureLoaded(x, z) {
       const pin = { x, z };
       pins.add(pin);
-      startPoint = startPoint === undefined ? pin : null;
+      if (startPoint === undefined) startPoint = pin;
+      else {
+        startPoint = null;
+        deferAllFlaggedAtStart = false;
+      }
       camera ??= pin;
       refresh();
       return new Promise<void>((resolve) => {
@@ -468,6 +507,16 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
         waiters.add(check);
         check();
       });
+    },
+
+    deferStart() {
+      if (startPoint === undefined) deferAllFlaggedAtStart = true;
+    },
+
+    releaseStart() {
+      startPoint = null;
+      deferAllFlaggedAtStart = false;
+      refresh();
     },
 
     setPreparer(next) {

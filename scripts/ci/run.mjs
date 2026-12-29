@@ -34,6 +34,7 @@ function nodeTests(name,files){
 function regen(){
  node('building-shared-materials',['experiments/v04-buildings/scripts/build-materials.mjs','--check']);
  node('building-delivery',['scripts/buildings/build-buildings.mjs','--check']);
+ if(fs.existsSync('experiments/v04-iz/scripts/build-colliders.mjs'))node('iz-height-colliders',['experiments/v04-iz/scripts/build-colliders.mjs','--check']);
  node('station-source-glbs',['experiments/v04-station/scripts/build-station.mjs','--check']);
  node('station-delivery',['scripts/station/build-station.mjs','--check']);
  nodeTests('station-delivery-geometry',['scripts/station/test-delivery-geometry.mjs']);

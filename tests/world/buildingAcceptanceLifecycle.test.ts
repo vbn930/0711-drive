@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import raw from '../../assets/world/buildings/buildings.json';
 import expectations from './building-acceptance-expectations.json';
-import { lod2Group, modelGroup, parseBuildingsData, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
+import { buildingInteractionPoints, lod2Group, modelGroup, parseBuildingsData, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
 import { NEAR_DROP_MARGIN_M, NEAR_FETCH_MARGIN_M, SWITCH_HYSTERESIS } from '../../src/buildings3d/layer.ts';
 import { createCollisionWorld } from '../../src/physics/index.ts';
 import { createWorldRuntimeWithExtras, type FetchLike, type PilotManifest } from '../../src/world3d/index.ts';
@@ -16,10 +16,16 @@ const assetMounts = { campus: 'assets/world/campus', derived: 'assets/world', te
 const modelUrl = (file: string) => new URL(`derived/buildings/${file}`, BASE).href;
 const delay = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 function viewAt(b: BuildingEntry, d: number): [number, number] {
-  const points = b.colliders.outlines.flat();
+  const points = buildingInteractionPoints(b);
   const x = Math.max(...points.map(p => p[0]));
   const zs = points.map(p => p[1]);
-  return toWorldXZ(b, x + d, (Math.min(...zs) + Math.max(...zs)) / 2);
+  // For a far-safe multi-body outline, use a real extreme outline vertex.
+  // The outward horizontal ray is exactly d metres from both the union and AABB;
+  // the empty middle of a compound footprint is not an actual distance fixture.
+  const z = b.farCollisionSafe === true && b.colliders.outlines.length > 1 &&
+    !b.colliders.circles.length && !b.colliders.surfaces?.length && !b.colliders.volumes?.length
+    ? points.find(p => p[0] === x)![1] : (Math.min(...zs) + Math.max(...zs)) / 2;
+  return toWorldXZ(b, x + d, z);
 }
 function visible(o: THREE.Object3D): boolean {
   for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false;

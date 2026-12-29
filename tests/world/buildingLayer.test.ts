@@ -3,7 +3,7 @@ import path from 'node:path';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import raw from '../../assets/world/buildings/buildings.json';
-import { parseBuildingsData, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
+import { buildingInteractionPoints, parseBuildingsData, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
 import { createBuildingLayer, unpack, NEAR_DROP_MARGIN_M, SWITCH_HYSTERESIS } from '../../src/buildings3d/layer.ts';
 import { createSharedMaterials } from '../../src/buildings3d/materials.ts';
 
@@ -16,8 +16,8 @@ const informatikChunk = { id: entry.chunk, originX: -250, originZ: -250, size: 2
 
 /** Camera position `d` metres east of the building's box. */
 function eastOf(b: BuildingEntry, d: number): [number, number] {
-  const outline = b.colliders.outlines.flat();
-  return toWorldXZ(b, Math.max(...outline.map((p) => p[0])) + d, -40);
+  const outline = buildingInteractionPoints(b);
+  return toWorldXZ(b, Math.max(...outline.map((p) => p[0])) + d, (Math.min(...outline.map(p=>p[1]))+Math.max(...outline.map(p=>p[1])))/2);
 }
 
 function nonIndexedGlb(positions: number[], mixed = false): Uint8Array {
@@ -113,7 +113,8 @@ function setup(options: {
   const dataUrl = `${BASE}buildings.json`;
   const materials = createSharedMaterials({ data, dataUrl, profile, maxAnisotropy: 1, loadImage });
   const layer = createBuildingLayer({
-    data: { ...data, buildings: data.buildings.map((b) => (b.id === entry.id ? entry : b)) },
+    // Isolate per-building behaviors; manifest-wide lifecycle tests exercise shared chunks.
+    data: { ...data, buildings: [entry] },
     dataUrl, materials, profile, maxAnisotropy: 1, chunkSize: 250, fetchImpl, loadImage,
     onShown: (id, on) => shown.push([id, on]),
     now: () => time,
@@ -476,6 +477,23 @@ describe('building layer', () => {
       t.view(far);
       await t.idle();
       expect(t.visible()).toEqual(['informatik:far']);
+    });
+
+    it.each(['desktop', 'mobile'] as const)('deferred startup is playable beside an optional model, even on %s and without motion', async (profile) => {
+      const t = setup({ building: { ...held, farCollisionSafe: false }, profile });
+      t.layer.deferStart();
+      await t.layer.ensureLoaded(...eastOf(held, 20));
+      t.view(20);
+      await t.idle();
+      expect(t.requests).toEqual([]);
+      expect(t.layer.shownLevels()).toEqual({ informatik: null });
+      expect(t.shown).toEqual([]);
+      t.layer.releaseStart();
+      await t.idle();
+      expect(t.requests).toEqual([held.distantGlb, held.detailedGlb]);
+      expect(t.visible()).toEqual(['informatik:near']);
+      expect(t.shown).toEqual([['informatik', true]]);
+      t.layer.dispose();
     });
 
     it('is fetched for fast travel from the start, and at a start right beside it', async () => {

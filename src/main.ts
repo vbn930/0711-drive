@@ -167,6 +167,7 @@ class DriveApp {
       runtime.dispose();
       return;
     }
+    runtime.deferOptionalBuildingsAtStart();
     this.disposers.push(() => runtime.dispose());
     const stagedLayers = new Set<ChunkLayer>();
     this.disposers.push(() => {
@@ -242,7 +243,10 @@ class DriveApp {
     const qualityCtrl = createQualityController({ profile });
     qualityCtrl.setSuspended('loading', true);
     const applyQuality = (spec: QualityLevelSpec) => {
-      renderer.setPixelRatio(qualityCtrl.getPixelRatio(window.devicePixelRatio || 1));
+      const ratio = qualityCtrl.getPixelRatio(window.devicePixelRatio || 1);
+      // Three.setPixelRatio unconditionally calls setSize, even on a level
+      // change that only alters shadows or view radius. Avoid reallocating the drawing buffer.
+      if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
       if (quality.shadows) {
         // Skip the shadow pass and zero shadow intensity without toggling shadowMap.enabled (zero shader recompile).
         sunLight.shadow.intensity = spec.shadows ? 1 : 0;
@@ -466,7 +470,8 @@ class DriveApp {
     window.addEventListener(
       'resize',
       () => {
-        renderer.setPixelRatio(qualityCtrl.getPixelRatio(window.devicePixelRatio || 1));
+        const ratio = qualityCtrl.getPixelRatio(window.devicePixelRatio || 1);
+        if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
         renderer.setSize(window.innerWidth, window.innerHeight);
         touch.clear();
         cam.resize(window.innerWidth, window.innerHeight);
@@ -584,6 +589,9 @@ class DriveApp {
         this.setLoading(false);
         firstFrame();
         firstFrame = undefined;
+        // The first playable image and its coherent LoD2 colliders are ready.
+        // Begin optional replacements on the next paint without car movement.
+        requestAnimationFrame(() => { if (!stale()) runtime.releaseOptionalBuildingsAtStart(); });
       }
     };
     this.rafId = requestAnimationFrame(tick);
