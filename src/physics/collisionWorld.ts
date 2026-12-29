@@ -10,6 +10,7 @@ import {
   type SegmentCollider,
   type CircleCollider,
 } from '../contracts/world.ts';
+import { VEHICLE_BOX } from '../contracts/drive.ts';
 
 const CELL_M = 8;
 const EPS = 1e-9;
@@ -130,7 +131,7 @@ function pushOut(
 // Clip the actual surface by the vertical band swept by the car body, using
 // DGM at its centre, rather than flattening every bridge and stair to ground.
 function surfacePush(c: SurfaceCollider, fromX: number, fromZ: number, x: number, z: number, radius: number, ground: number): Push | null {
-  const low = ground + 0.3, high = ground + 1.7;
+  const low = ground + VEHICLE_BOX.clearanceM, high = ground + VEHICLE_BOX.heightM;
   if (c.vertices.every(v => v[1] < low) || c.vertices.every(v => v[1] > high)) return null;
   type P = [number, number, number];
   const clip = (poly: P[], level: number, sign: number): P[] => {

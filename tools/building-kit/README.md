@@ -37,6 +37,8 @@ One tool set for every building model. A new building needs one config file, no 
 
 Results are `pass`, `fail`, `accepted` (with the reason) or `not checked`. A check that could not run is listed as not checked, never as passed. The hole check casts 3,000 rays from outside, so it can miss a small hole.
 
+`verify` also checks night glow (vertex alpha below 1 on `window_frame`, `metal_panel`, `glass_roof` must be declared with config `glow` or `lamps`, and below 25% of the model area) and near/far colour (N/E/S/W area-weighted shell colour with material mean colours and window share; thresholds 0.020 chromaticity, 0.50 brightness and 55% window share derived from approved buildings). The game-scene checks (passage, walls/colliders, ground contact against terrain and registered colliders) are run separately with `npm run tool -- check scene [<id>|all]`; see `scripts/TOOL.md`.
+
 A building on another branch: `copy <id> <branch or commit>` unpacks that commit into `.copies/` and notes it in `roots.local.json` (both ignored by Git). The copy is fixed: run `copy` again after new commits. Remove the entry once the branch is merged. The same file can name `"sculta": "<path of sculta.exe>"`. The kit waits while `0711-quiet.lock` in the temp folder protects a measurement.
 
 ## Parts

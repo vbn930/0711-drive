@@ -1,0 +1,8 @@
+{
+  "nwz1": {
+    "ground contact": {
+      "gapM": -0.0591,
+      "note": "Known pre-existing NWZ I foundation depth of 0.06 m, not part of the new scene-check task. Frozen so any worsening (larger gap / shallower foundation) fails again."
+    }
+  }
+}
