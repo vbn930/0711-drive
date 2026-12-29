@@ -1,0 +1,145 @@
+{
+  "id": "hdm",
+  "name": "Hochschule der Medien, Nobelstraße 10",
+  "kind": "parts",
+  "lod2": [
+    "DEBW_5221000Qc2p",
+    "DEBW_5221000QulG"
+  ],
+  "near": "experiments/v04-hdm/glb/hdm.glb",
+  "far": "experiments/v04-hdm/glb/hdm-far.glb",
+  "position": [
+    -580,
+    0,
+    264
+  ],
+  "rotationDeg": -3.868,
+  "axesDeg": -3.868,
+  "build": [
+    "node",
+    "experiments/v04-hdm/scripts/build.mjs"
+  ],
+  "tests": [
+    [
+      "node",
+      "--test",
+      "experiments/v04-hdm/scripts/model.test.mjs"
+    ]
+  ],
+  "flatNormals": true,
+  "closed": [
+    "near",
+    "far"
+  ],
+  "accepted": {},
+  "ground": {
+    "bottom": 4.77,
+    "points": [
+      [
+        -0.900804,
+        -31.85554
+      ],
+      [
+        16.168725,
+        -31.847673
+      ],
+      [
+        16.191511,
+        -52.844881
+      ],
+      [
+        -52.728822,
+        -52.893032
+      ],
+      [
+        -52.628046,
+        -31.994331
+      ],
+      [
+        -35.593009,
+        -31.903995
+      ],
+      [
+        -35.59638,
+        -31.953852
+      ],
+      [
+        -0.902826,
+        -31.885455
+      ]
+    ]
+  },
+  "views": {
+    "east-oblique": {
+      "eye": [
+        109,
+        26,
+        103
+      ],
+      "look": [
+        20,
+        12,
+        -10
+      ],
+      "fov": 66,
+      "neighbours": false
+    },
+    "south-end": {
+      "eye": [
+        74,
+        11,
+        101
+      ],
+      "look": [
+        43,
+        14,
+        73
+      ],
+      "fov": 65,
+      "neighbours": false
+    },
+    "north-entry": {
+      "eye": [
+        19.5,
+        11.3,
+        -92
+      ],
+      "look": [
+        31,
+        11.7,
+        -82
+      ],
+      "fov": 74,
+      "neighbours": false
+    },
+    "disc-detail": {
+      "eye": [
+        67,
+        22,
+        -46
+      ],
+      "look": [
+        37,
+        21,
+        -40
+      ],
+      "fov": 55,
+      "neighbours": false
+    },
+    "above": {
+      "eye": [
+        118,
+        125,
+        124
+      ],
+      "look": [
+        0,
+        11,
+        -4
+      ],
+      "fov": 62,
+      "neighbours": false
+    }
+  },
+  "note": "Modified LGL dl-de/by-2-0 Qc2p + QulG; separate N8, N10a and Qwnz excluded. Roof partition fitted to source, north underpass clear (OSM road segment), no production registration. Details estimated from public visual references; see README."
+}
