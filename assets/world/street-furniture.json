@@ -12,7 +12,7 @@
   "roads": "assets/world/roads.json"
  },
  "stats": {
-  "totalPlacements": 798,
+  "totalPlacements": 797,
   "occupiedZones": 42,
   "byKind": {
    "205": 38,
@@ -21,7 +21,7 @@
    "240": 50,
    "260": 11,
    "274.1": 7,
-   "bench": 91,
+   "bench": 90,
    "bin": 60,
    "cycleRack": 256,
    "pedestrianLamp": 72,
@@ -29,7 +29,7 @@
    "roadLamp": 145
   },
   "movedCount": 97,
-  "omittedCount": 88
+  "omittedCount": 89
  },
  "zones": {
   "c_2026_21593": [
@@ -3439,15 +3439,6 @@
     "headingEstimated": true,
     "osmNodeId": "4500135445",
     "kindEstimated": true
-   },
-   {
-    "kind": "bench",
-    "x": -354.23,
-    "y": 3.1,
-    "z": -225.56,
-    "heading": -1.495,
-    "headingEstimated": true,
-    "osmNodeId": "4649997789"
    },
    {
     "kind": "pedestrianLamp",

@@ -35,8 +35,8 @@ export const KIND_TRIANGLES = {
   concreteBlock: { near: 60, far: 12 },
   '205': { near: 26, far: 15 },
   '206': { near: 102, far: 20 },
-  '240': { near: 96, far: 20 },
-  '260': { near: 120, far: 36 },
+  '240': { near: 130, far: 20 },
+  '260': { near: 151, far: 36 },
   '239': { near: 92, far: 20 },
   '250': { near: 104, far: 36 },
   '274.1': { near: 122, far: 34 },
@@ -242,7 +242,7 @@ function normalizeAngle(rad) {
   return a;
 }
 
-function buildSpatialWorld(manifest, roadsAsset, collidersAsset) {
+function buildSpatialWorld(manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset) {
   const { findChunk, heightAt } = createTerrainSampler(manifest);
   const roadSegs = [];
   for (const road of roadsAsset.roads) {
@@ -269,6 +269,49 @@ function buildSpatialWorld(manifest, roadsAsset, collidersAsset) {
     const zs = ring.map((p) => p[1]);
     return { ring, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
   });
+
+  // Also include hand-made building outlines (Informatik, NWZ II, Mensa, IWZ I/II) so nothing clips into them.
+  for (const b of buildingsAsset?.buildings ?? []) {
+    const [bx, , bz] = b.worldPosition;
+    const c = Math.cos(b.rotationYRad);
+    const s = Math.sin(b.rotationYRad);
+    for (const outline of b.colliders?.outlines ?? []) {
+      const ring = outline.map(([lx, lz]) => [bx + lx * c + lz * s, bz - lx * s + lz * c]);
+      const xs = ring.map((p) => p[0]);
+      const zs = ring.map((p) => p[1]);
+      footprints.push({ ring, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) });
+    }
+  }
+
+  // Exact station footprints, openings, and colliders from assets/world/station/station.json.
+  const stationRings = [
+    ...(stationAsset?.footprints ?? []).map((f) => ({ id: f.id, ring: ringPoints(f.ring) })),
+    ...(stationAsset?.parts ?? []).flatMap((p) =>
+      (p.openings ?? []).map((o, i) => ({ id: `${p.id}:opening:${i}`, ring: ringPoints(o) })),
+    ),
+  ];
+  const stationSegs = (stationAsset?.colliders ?? [])
+    .filter((c) => c.length === 5)
+    .map((c) => ({ id: c[0], a: [c[1], c[2]], b: [c[3], c[4]] }));
+  const stationCircles = (stationAsset?.colliders ?? [])
+    .filter((c) => c.length === 4)
+    .map((c) => ({ id: c[0], x: c[1], z: c[2], r: c[3] }));
+
+  function inStationModel(x, z, clearance = 1.5) {
+    const zoneHit = inStationArea(x, z);
+    if (zoneHit) return zoneHit;
+    const p = [x, z];
+    for (const f of stationRings) {
+      if (insideRing(p, f.ring) || ringDistance(p, f.ring) < clearance) return f.id;
+    }
+    for (const s of stationSegs) {
+      if (closestOnSegment(p, s.a, s.b).d < clearance) return s.id;
+    }
+    for (const c of stationCircles) {
+      if (Math.hypot(x - c.x, z - c.z) < c.r + clearance) return c.id;
+    }
+    return null;
+  }
 
   function nearestRoad(x, z, maxDist = Infinity) {
     let best = null;
@@ -301,7 +344,7 @@ function buildSpatialWorld(manifest, roadsAsset, collidersAsset) {
     return false;
   }
 
-  return { findChunk, heightAt, nearestRoad, onRoadLane, inBuilding };
+  return { findChunk, heightAt, nearestRoad, onRoadLane, inBuilding, inStationModel };
 }
 
 function estimateHeadingFromRoad(kind, x, z, roadHit) {
@@ -340,14 +383,14 @@ function estimateHeadingFromRoad(kind, x, z, roadHit) {
   }
 }
 
-export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsset, collidersAsset }) {
+export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsset, collidersAsset, stationAsset = null, buildingsAsset = null }) {
   const osmXmlSha256 = crypto.createHash('sha256').update(xml).digest('hex').toUpperCase();
   if (sourceJson.rawXmlSha256 && osmXmlSha256 !== sourceJson.rawXmlSha256.toUpperCase()) {
     throw new Error(`OSM XML SHA-256 mismatch: expected ${sourceJson.rawXmlSha256}, got ${osmXmlSha256}`);
   }
 
   const osm = parseOsmFurniture(xml.toString('utf8'));
-  const world = buildSpatialWorld(manifest, roadsAsset, collidersAsset);
+  const world = buildSpatialWorld(manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset);
 
   const zones = {};
   const omitted = [];
@@ -415,8 +458,8 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
       clearance = 0.45;
     }
 
-    // Station exclusion check
-    const stationHit = inStationArea(node.x, node.z);
+    // Station exclusion check (station areas + exact station.json footprints/colliders)
+    const stationHit = world.inStationModel(node.x, node.z);
     if (stationHit) {
       omitted.push({ osmNodeId: node.id, rawKind: rawCategory, reason: `station area (${stationHit})` });
       continue;
@@ -458,7 +501,7 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
         const cx = laneHit.q[0] + n[0] * targetOffset;
         const cz = laneHit.q[1] + n[1] * targetOffset;
         if (!world.findChunk(cx, cz)) continue;
-        if (inStationArea(cx, cz)) continue;
+        if (world.inStationModel(cx, cz)) continue;
         if (world.inBuilding(cx, cz, clearance)) continue;
         if (world.onRoadLane(cx, cz, clearance)) continue;
         movedM = Math.hypot(cx - px, cz - pz);
@@ -511,7 +554,7 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
         const offset = (r - (rackCount - 1) / 2) * RACK_SPACING_M;
         const rx = px + dirX * offset;
         const rz = pz + dirZ * offset;
-        if (inStationArea(rx, rz) || world.inBuilding(rx, rz, 0.5) || world.onRoadLane(rx, rz, 0.5)) continue;
+        if (world.inStationModel(rx, rz) || world.inBuilding(rx, rz, 0.5) || world.onRoadLane(rx, rz, 0.5)) continue;
         const extra = {
           ...(capacityEstimated ? { capacityEstimated: true } : {}),
           ...(movedM > 0 ? { movedM: round2(movedM), moveReason } : {}),
@@ -649,12 +692,16 @@ function main() {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/world/campus/manifest.json'), 'utf8'));
   const roadsAsset = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/world/roads.json'), 'utf8'));
   const collidersAsset = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/world/colliders.json'), 'utf8'));
+  const stationPath = path.join(ROOT, 'assets/world/station/station.json');
+  const stationAsset = fs.existsSync(stationPath) ? JSON.parse(fs.readFileSync(stationPath, 'utf8')) : null;
+  const buildingsPath = path.join(ROOT, 'assets/world/buildings/buildings.json');
+  const buildingsAsset = fs.existsSync(buildingsPath) ? JSON.parse(fs.readFileSync(buildingsPath, 'utf8')) : null;
 
-  const first = buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsset, collidersAsset });
+  const first = buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset });
   const bytes1 = serializeAsset(first.asset);
 
   if (check) {
-    const second = buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsset, collidersAsset });
+    const second = buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset });
     const bytes2 = serializeAsset(second.asset);
     if (bytes1 !== bytes2) {
       throw new Error('Determinism check failed: two consecutive runs produced different bytes');
