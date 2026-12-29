@@ -1,0 +1,130 @@
+{
+  "schema": "building-index/0.1",
+  "buildings": [
+    {
+      "id": "allmandring-26e",
+      "name": "Allmandring IV — Haus 26E",
+      "nameKo": "알만트링 IV 기숙사 26E",
+      "lod2Id": "DEBW_522oh00001t",
+      "cardPath": "experiments/v04-generator/cards/allmandring-26e.json",
+      "nearGlb": "experiments/v04-generator/glb/allmandring-26e.glb",
+      "farGlb": "experiments/v04-generator/glb/allmandring-26e-far.glb",
+      "origin": [
+        -988.315,
+        0,
+        55.435
+      ],
+      "size": {
+        "cardBytes": 6116,
+        "cardGz": 1183,
+        "nearGlbBytes": 146872,
+        "farGlbBytes": 8748,
+        "nearTriangles": 2288,
+        "farTriangles": 98,
+        "nearDrawCalls": 4,
+        "farDrawCalls": 2
+      },
+      "status": "verified"
+    },
+    {
+      "id": "eti2",
+      "name": "ETI II (Pfaffenwaldring 47, north wing)",
+      "nameKo": "전자정보공학관 ETI II (PWR 47)",
+      "lod2Id": "DEBW_5221000Qxmf",
+      "cardPath": "experiments/v04-generator/cards/eti2.json",
+      "nearGlb": "experiments/v04-generator/glb/eti2.glb",
+      "farGlb": "experiments/v04-generator/glb/eti2-far.glb",
+      "origin": [
+        -322.05,
+        0,
+        -311.105
+      ],
+      "size": {
+        "cardBytes": 8554,
+        "cardGz": 2051,
+        "nearGlbBytes": 485972,
+        "farGlbBytes": 29424,
+        "nearTriangles": 7696,
+        "farTriangles": 426,
+        "nearDrawCalls": 7,
+        "farDrawCalls": 2
+      },
+      "status": "verified"
+    },
+    {
+      "id": "hdm-wuerfel",
+      "name": "HdM Würfel (Nobelstraße 10A)",
+      "nameKo": "미디어대학 별관 HdM Würfel (Nobelstr. 10a)",
+      "lod2Id": "DEBW_522uJ000015",
+      "cardPath": "experiments/v04-generator/cards/hdm-wuerfel.json",
+      "nearGlb": "experiments/v04-generator/glb/hdm-wuerfel.glb",
+      "farGlb": "experiments/v04-generator/glb/hdm-wuerfel-far.glb",
+      "origin": [
+        -590.635,
+        0,
+        363.165
+      ],
+      "size": {
+        "cardBytes": 6236,
+        "cardGz": 1136,
+        "nearGlbBytes": 73936,
+        "farGlbBytes": 7748,
+        "nearTriangles": 1112,
+        "farTriangles": 82,
+        "nearDrawCalls": 4,
+        "farDrawCalls": 2
+      },
+      "status": "verified"
+    },
+    {
+      "id": "informatik",
+      "name": "Informatik (Universitätsstraße 38)",
+      "nameKo": "정보학과 (Informatik, U38)",
+      "lod2Id": "DEBW_5221000QfxH",
+      "cardPath": "experiments/v04-generator/cards/informatik.json",
+      "nearGlb": "experiments/v04-generator/glb/informatik.glb",
+      "farGlb": "experiments/v04-generator/glb/informatik-far.glb",
+      "origin": [
+        -159.555,
+        0,
+        -132.945
+      ],
+      "size": {
+        "cardBytes": 11744,
+        "cardGz": 2144,
+        "nearGlbBytes": 879072,
+        "farGlbBytes": 10468,
+        "nearTriangles": 14060,
+        "farTriangles": 126,
+        "nearDrawCalls": 6,
+        "farDrawCalls": 2
+      },
+      "status": "verified"
+    },
+    {
+      "id": "overhang-test",
+      "name": "Big Shape Test — Overhang on Columns",
+      "nameKo": "필로티 돌출 시험 건물",
+      "lod2Id": "SYNTH_OVERHANG_TEST",
+      "cardPath": "experiments/v04-generator/cards/overhang-test.json",
+      "nearGlb": "experiments/v04-generator/glb/overhang-test.glb",
+      "farGlb": "experiments/v04-generator/glb/overhang-test-far.glb",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "size": {
+        "cardBytes": 4392,
+        "cardGz": 1234,
+        "nearGlbBytes": 109124,
+        "farGlbBytes": 19828,
+        "nearTriangles": 1642,
+        "farTriangles": 274,
+        "nearDrawCalls": 6,
+        "farDrawCalls": 2
+      },
+      "status": "verified"
+    }
+  ]
+}

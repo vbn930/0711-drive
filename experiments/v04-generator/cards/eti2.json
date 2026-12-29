@@ -1,0 +1,227 @@
+{
+  "schema": "building-card/0.1",
+  "id": "eti2",
+  "seed": 47,
+  "name": { "value": "ETI II (Pfaffenwaldring 47, north wing)", "status": "confirmed" },
+  "address": { "value": "Pfaffenwaldring 47, 70569 Stuttgart", "status": "confirmed" },
+  "lod2Ids": { "value": ["DEBW_5221000Qxmf"], "status": "confirmed" },
+  "features": [
+    { "value": "Northern ETI II wing split from the linked PWR 47 LoD2 block with horizontal ribbed silver-grey corrugated metal", "status": "confirmed" },
+    { "value": "Continuous uninterrupted horizontal window bands (~1.25 m panes) with light transom rail and grouped irregular white external screens", "status": "confirmed" },
+    { "value": "Deeply cut-away recessed glass main entrance on the 52 m east face (~62% from south end) with concrete ramp and railing", "status": "confirmed" },
+    { "value": "Short south face with plain metal left half, glazed right half, and stacked escape balconies (2 upper full-width, entrance level right half)", "status": "confirmed" },
+    { "value": "3 upper storeys plus lower storey emerging on the slope, large plain metal attic strip, and planted flat roof with technical spine", "status": "confirmed" }
+  ],
+  "storeys": {
+    "count": { "value": 4, "status": "confirmed" },
+    "heights": { "value": [2.4, 4.4, 4.15, 3.8], "status": "estimated" },
+    "plinthHeight": { "value": 0.2, "status": "estimated" }
+  },
+  "wall": {
+    "material": { "value": "metal_corrugated", "status": "confirmed" },
+    "colour": { "value": "#a8acb0", "status": "estimated" },
+    "panelJoint": { "value": 0.0, "status": "confirmed" },
+    "bandHeight": { "value": 0.55, "status": "estimated" },
+    "bandColour": { "value": "#b2b6ba", "status": "estimated" },
+    "textureOrientation": { "value": "horizontal", "status": "confirmed" }
+  },
+  "volumes": [
+    {
+      "id": "eti2_north_wing",
+      "status": "confirmed",
+      "outline": [
+        [44.0, -2.2],
+        [47.5, -53.9],
+        [-25.8, -58.9],
+        [-26.8, -44.5],
+        [-39.6, -45.4],
+        [-38.6, -59.8],
+        [-54.5, -60.9],
+        [-57.0, -24.6],
+        [-29.5, -22.5],
+        [-28.5, -8.0],
+        [14.0, -4.2]
+      ],
+      "bottomY": "ground",
+      "topY": 18.87,
+      "cuts": [
+        {
+          "face": "east",
+          "position": 0.62,
+          "width": 6.4,
+          "height": 3.4,
+          "depth": 2.4,
+          "bottomY": 4.95,
+          "door": "recessed_glass",
+          "ramp": { "length": 9.5, "width": 4.4 },
+          "railing": true,
+          "status": "confirmed"
+        }
+      ],
+      "balconies": [
+        {
+          "face": "south",
+          "position": 0.92,
+          "width": 11.0,
+          "depth": 1.35,
+          "storeys": [2, 3],
+          "railingColour": "#888c90"
+        },
+        {
+          "face": "south",
+          "position": 0.94,
+          "width": 7.5,
+          "depth": 1.35,
+          "storeys": [1],
+          "railingColour": "#888c90"
+        }
+      ]
+    },
+    {
+      "id": "eti1_south_wing",
+      "status": "estimated",
+      "outline": [
+        [-59.5, 12.8],
+        [-23.8, 15.3],
+        [-2.0, 16.7],
+        [-5.0, 59.8],
+        [10.8, 60.9],
+        [11.8, 46.5],
+        [62.1, 49.9],
+        [64.0, 35.6],
+        [12.9, 30.7],
+        [14.8, 1.9],
+        [-58.5, -1.6]
+      ],
+      "bottomY": "ground",
+      "topY": 15.2,
+      "storeys": { "count": 4, "heights": [3.6, 3.4, 3.4, 3.4], "plinthHeight": 0.25 },
+      "wall": {
+        "material": "concrete_precast",
+        "colour": "#c4c0b8",
+        "bandHeight": 0.5,
+        "bandColour": "#bdb9b0",
+        "textureOrientation": "vertical"
+      },
+      "roof": {
+        "material": "roof_gravel",
+        "colour": "#7c7770",
+        "parapetHeight": 0.45,
+        "parapetWidth": 0.35,
+        "edgeColour": "#9a968e"
+      },
+      "faces": {
+        "default": {
+          "bayWidth": 3.2,
+          "pattern": {
+            "windowType": "band",
+            "widthShare": 0.85,
+            "sill": 0.95,
+            "head": 2.65,
+            "recess": 0.14,
+            "divisions": 2,
+            "frameColour": "#585e64",
+            "shading": "none"
+          }
+        }
+      }
+    }
+  ],
+  "faces": {
+    "east": {
+      "bayWidth": { "value": 2.5, "status": "estimated" },
+      "pattern": {
+        "windowType": { "value": "band", "status": "confirmed" },
+        "widthShare": { "value": 0.96, "status": "confirmed" },
+        "sill": { "value": 0.85, "status": "estimated" },
+        "head": { "value": 2.7, "status": "estimated" },
+        "recess": { "value": 0.16, "status": "estimated" },
+        "divisions": { "value": 2, "status": "confirmed" },
+        "frameColour": { "value": "#c8cacd", "status": "confirmed" },
+        "shading": { "value": "transom", "status": "confirmed" }
+      },
+      "storeyOverrides": [
+        { "storey": 0, "sill": 0.2, "head": 1.15, "status": "estimated" },
+        { "storey": 1, "sill": 0.75, "head": 2.85, "status": "estimated" },
+        { "storey": 2, "sill": 0.8, "head": 3.2, "status": "estimated" }
+      ],
+      "exceptions": [
+        { "bays": [9, 15], "storeys": [1], "sill": 0.48, "status": "estimated" },
+        { "bays": [15, 17], "storeys": [1, 2], "shading": "panel_white", "status": "estimated" }
+      ]
+    },
+    "south": {
+      "bayWidth": { "value": 2.5, "status": "estimated" },
+      "pattern": {
+        "windowType": { "value": "band", "status": "confirmed" },
+        "widthShare": { "value": 0.96, "status": "confirmed" },
+        "sill": { "value": 0.85, "status": "estimated" },
+        "head": { "value": 2.7, "status": "estimated" },
+        "recess": { "value": 0.16, "status": "estimated" },
+        "divisions": { "value": 2, "status": "confirmed" },
+        "frameColour": { "value": "#c8cacd", "status": "confirmed" },
+        "shading": { "value": "transom", "status": "confirmed" }
+      },
+      "storeyOverrides": [
+        { "storey": 0, "sill": 0.2, "head": 1.15, "status": "estimated" },
+        { "storey": 1, "sill": 0.75, "head": 2.85, "status": "estimated" },
+        { "storey": 2, "sill": 0.8, "head": 3.2, "status": "estimated" }
+      ],
+      "exceptions": [
+        { "bays": [0, 24], "storeys": [1, 2, 3], "windowType": "none", "status": "confirmed" }
+      ]
+    },
+    "north": {
+      "bayWidth": { "value": 2.6, "status": "estimated" },
+      "pattern": {
+        "windowType": { "value": "band", "status": "estimated" },
+        "widthShare": { "value": 0.96, "status": "estimated" },
+        "sill": { "value": 0.75, "status": "estimated" },
+        "head": { "value": 2.80, "status": "estimated" },
+        "recess": { "value": 0.16, "status": "estimated" },
+        "divisions": { "value": 2, "status": "estimated" },
+        "frameColour": { "value": "#c8cacd", "status": "estimated" },
+        "shading": { "value": "panel_white", "status": "estimated" }
+      }
+    },
+    "west": {
+      "bayWidth": { "value": 2.6, "status": "estimated" },
+      "pattern": {
+        "windowType": { "value": "band", "status": "estimated" },
+        "widthShare": { "value": 0.96, "status": "estimated" },
+        "sill": { "value": 0.75, "status": "estimated" },
+        "head": { "value": 2.80, "status": "estimated" },
+        "recess": { "value": 0.16, "status": "estimated" },
+        "divisions": { "value": 2, "status": "estimated" },
+        "frameColour": { "value": "#c8cacd", "status": "estimated" },
+        "shading": { "value": "panel_white", "status": "estimated" }
+      }
+    }
+  },
+  "entrances": [],
+  "balconies": [],
+  "outsideStairs": [],
+  "roof": {
+    "type": { "value": "flat", "status": "confirmed" },
+    "material": { "value": "roof_green", "status": "confirmed" },
+    "colour": { "value": "#67654e", "status": "confirmed" },
+    "coverHoles": { "value": false, "status": "confirmed" },
+    "edge": {
+      "parapetHeight": { "value": 1.1, "status": "confirmed" },
+      "parapetWidth": { "value": 0.35, "status": "estimated" },
+      "colour": { "value": "#b2b6ba", "status": "estimated" }
+    },
+    "objects": [
+      { "kind": "penthouse", "u0": 0.14, "v0": 0.22, "u1": 0.80, "v1": 0.30, "height": 2.2, "material": "window_frame", "colour": "#e6e8ea", "status": "estimated" }
+    ]
+  },
+  "groundPatch": {
+    "x0": 45.5,
+    "z0": -38.0,
+    "x1": 56.5,
+    "z1": -30.0,
+    "y": 4.75,
+    "note": "DGM1 2.5m grid dips to 1.30m in the sunken basement trench at x=46 and rises to 5.07m at the road; main EG entrance at y=4.95m bridges over the trench via a 9.5m concrete ramp.",
+    "status": "estimated"
+  }
+}

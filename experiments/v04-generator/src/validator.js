@@ -1,0 +1,560 @@
+// Building card schema validator and unwrapper.
+// Plain ESM with no Node or DOM dependencies.
+import { WALL_MATERIALS, ROOF_MATERIALS, OBJECT_MATERIALS } from './shared-palette.js';
+import { PRESET_NAMES, resolveCard } from './presets.js';
+
+export const STATUSES = ['confirmed', 'estimated', 'not_found'];
+export const WINDOW_TYPES = ['band', 'punched', 'full_height', 'none'];
+export const SHADING_TYPES = ['none', 'louvres', 'panel_white', 'transom', 'overhang', 'vent_flaps'];
+export const DOOR_TYPES = ['glass_double', 'metal_glass', 'solid', 'recessed_glass'];
+export const ROOF_TYPES = ['flat', 'gable', 'shed'];
+export const ROOF_OBJECT_KINDS = ['penthouse', 'skylight_cover', 'hatch', 'gravel_strip', 'box'];
+export const FACES = ['north', 'south', 'east', 'west', 'courtyard', 'default'];
+
+const HEX_RE = /^#[0-9a-f]{6}$/i;
+
+function isPlainObject(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+/**
+ * Validate a provenance-wrapped field: { value, status }.
+ * Returns the inner value if valid, or pushes clear errors and returns undefined.
+ */
+function checkField(obj, path, errors, checkValue, { optional = false, allowNullWhenNotFound = true } = {}) {
+  if (obj === undefined) {
+    if (!optional) errors.push(`${path}: required field is missing`);
+    return undefined;
+  }
+  if (!isPlainObject(obj) || !('status' in obj) || !('value' in obj)) {
+    errors.push(`${path}: must be an object with { value, status }`);
+    return undefined;
+  }
+  if (!STATUSES.includes(obj.status)) {
+    errors.push(`${path}.status: must be one of ${STATUSES.join(', ')} (got ${JSON.stringify(obj.status)})`);
+    return undefined;
+  }
+  if (obj.value === null) {
+    if (obj.status === 'not_found' && allowNullWhenNotFound) return null;
+    if (optional) return null;
+    errors.push(`${path}.value: cannot be null when status is "${obj.status}"`);
+    return undefined;
+  }
+  if (checkValue) {
+    const err = checkValue(obj.value);
+    if (err) {
+      errors.push(`${path}.value: ${err}`);
+      return undefined;
+    }
+  }
+  return obj.value;
+}
+
+const isNonEmptyString = (v) => (typeof v === 'string' && v.trim().length > 0 ? null : 'must be a non-empty string');
+const isHex = (v) => (typeof v === 'string' && HEX_RE.test(v) ? null : 'must be a #rrggbb hex colour');
+const isFiniteNum = (min, max) => (v) =>
+  typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max
+    ? null
+    : `must be a number in [${min}, ${max}] (got ${JSON.stringify(v)})`;
+const isInt = (min, max) => (v) =>
+  Number.isInteger(v) && v >= min && v <= max
+    ? null
+    : `must be an integer in [${min}, ${max}] (got ${JSON.stringify(v)})`;
+const isOneOf = (list) => (v) =>
+  list.includes(v) ? null : `must be one of ${list.join(', ')} (got ${JSON.stringify(v)})`;
+const isBool = (v) => (typeof v === 'boolean' ? null : 'must be a boolean');
+
+function validateWindowPattern(pat, path, storeyCount, errors) {
+  if (!isPlainObject(pat)) {
+    errors.push(`${path}: must be an object`);
+    return;
+  }
+  const winType = checkField(pat.windowType, `${path}.windowType`, errors, isOneOf(WINDOW_TYPES));
+  const widthShare = checkField(pat.widthShare, `${path}.widthShare`, errors, isFiniteNum(0, 1));
+  const sill = checkField(pat.sill, `${path}.sill`, errors, isFiniteNum(0, 6));
+  const head = checkField(pat.head, `${path}.head`, errors, isFiniteNum(0, 8));
+  if (typeof sill === 'number' && typeof head === 'number' && winType !== 'none' && head <= sill) {
+    errors.push(`${path}: head (${head}) must be greater than sill (${sill})`);
+  }
+  if (winType !== 'none' && widthShare === 0) {
+    errors.push(`${path}.widthShare: must be > 0 when windowType is "${winType}"`);
+  }
+  checkField(pat.divisions, `${path}.divisions`, errors, isInt(1, 8));
+  checkField(pat.frameColour, `${path}.frameColour`, errors, isHex);
+  checkField(pat.shading, `${path}.shading`, errors, isOneOf(SHADING_TYPES));
+  if (pat.recess !== undefined) {
+    checkField(pat.recess, `${path}.recess`, errors, isFiniteNum(0.02, 0.8), { optional: true });
+  }
+  if (pat.storeyShift !== undefined) {
+    checkField(
+      pat.storeyShift,
+      `${path}.storeyShift`,
+      errors,
+      (v) => {
+        if (!Array.isArray(v) || v.length === 0) return 'must be a non-empty array of numbers in [0, 1)';
+        for (let i = 0; i < v.length; i++) {
+          if (typeof v[i] !== 'number' || !Number.isFinite(v[i]) || v[i] < 0 || v[i] >= 1) {
+            return `storeyShift[${i}] must be in [0, 1)`;
+          }
+        }
+        return null;
+      },
+      { optional: true },
+    );
+  }
+  if (pat.cornerGlass !== undefined) {
+    checkField(pat.cornerGlass, `${path}.cornerGlass`, errors, isBool, { optional: true });
+  }
+  if (pat.mergeAdjacent !== undefined) {
+    checkField(pat.mergeAdjacent, `${path}.mergeAdjacent`, errors, isBool, { optional: true });
+  }
+  void storeyCount;
+}
+
+/**
+ * Validate a building card JSON object.
+ * Returns { valid: boolean, errors: string[], stats: { confirmed, estimated, not_found } }.
+ */
+export function validateCard(rawCard, { baseCard = null } = {}) {
+  const errors = [];
+  if (!isPlainObject(rawCard)) {
+    return { valid: false, errors: ['card: root must be a JSON object'], stats: { confirmed: 0, estimated: 0, not_found: 0 } };
+  }
+  if (rawCard.preset !== undefined && !PRESET_NAMES.includes(rawCard.preset)) {
+    errors.push(`preset: unknown preset "${rawCard.preset}" (allowed: ${PRESET_NAMES.join(', ')})`);
+    return { valid: false, errors, stats: { confirmed: 0, estimated: 0, not_found: 0 } };
+  }
+  const card = resolveCard(rawCard, { baseCard });
+  if (card.schema !== 'building-card/0.1') {
+    errors.push(`schema: expected "building-card/0.1" (got ${JSON.stringify(card.schema)})`);
+  }
+  if (typeof card.id !== 'string' || !/^[a-z0-9][a-z0-9_-]{1,40}$/.test(card.id)) {
+    errors.push(`id: must be lowercase slug [a-z0-9_-] (got ${JSON.stringify(card.id)})`);
+  }
+  if (card.seed !== undefined && (!Number.isInteger(card.seed) || card.seed < 0)) {
+    errors.push('seed: must be a non-negative integer');
+  }
+
+  checkField(card.name, 'name', errors, isNonEmptyString);
+  if (card.nameKo !== undefined) checkField(card.nameKo, 'nameKo', errors, isNonEmptyString, { optional: true });
+  checkField(card.address, 'address', errors, isNonEmptyString);
+  checkField(card.lod2Ids, 'lod2Ids', errors, (v) => {
+    if (!Array.isArray(v) || v.length === 0) return 'must be a non-empty array of LoD2 ID strings';
+    for (let i = 0; i < v.length; i++) {
+      if (typeof v[i] !== 'string' || !v[i].trim()) return `lod2Ids[${i}] must be a non-empty string`;
+    }
+    return null;
+  });
+
+  // 3 to 5 features
+  if (!Array.isArray(card.features)) {
+    errors.push('features: must be an array of 3 to 5 feature entries');
+  } else {
+    if (card.features.length < 3 || card.features.length > 5) {
+      errors.push(`features: must contain between 3 and 5 items (got ${card.features.length})`);
+    }
+    card.features.forEach((f, i) => checkField(f, `features[${i}]`, errors, isNonEmptyString));
+  }
+
+  // Storeys
+  let storeyCount = 0;
+  if (!isPlainObject(card.storeys)) {
+    errors.push('storeys: must be an object');
+  } else {
+    const c = checkField(card.storeys.count, 'storeys.count', errors, isInt(1, 20));
+    storeyCount = c || 0;
+    const heights = checkField(card.storeys.heights, 'storeys.heights', errors, (v) => {
+      if (!Array.isArray(v) || v.length === 0) return 'must be a non-empty array of storey heights in metres';
+      for (let i = 0; i < v.length; i++) {
+        if (typeof v[i] !== 'number' || !Number.isFinite(v[i]) || v[i] < 2.0 || v[i] > 8.0) {
+          return `heights[${i}] must be in [2.0, 8.0] m (got ${JSON.stringify(v[i])})`;
+        }
+      }
+      return null;
+    });
+    if (storeyCount && Array.isArray(heights) && heights.length !== storeyCount) {
+      errors.push(`storeys.heights: length (${heights.length}) must match storeys.count (${storeyCount})`);
+    }
+    if (card.storeys.plinthHeight !== undefined) {
+      checkField(card.storeys.plinthHeight, 'storeys.plinthHeight', errors, isFiniteNum(0, 3.0), { optional: true });
+    }
+  }
+
+  // Wall
+  if (!isPlainObject(card.wall)) {
+    errors.push('wall: must be an object');
+  } else {
+    checkField(card.wall.material, 'wall.material', errors, isOneOf(WALL_MATERIALS));
+    checkField(card.wall.colour, 'wall.colour', errors, isHex);
+    if (card.wall.panelJoint !== undefined) {
+      checkField(card.wall.panelJoint, 'wall.panelJoint', errors, isFiniteNum(0, 0.08), { optional: true });
+    }
+    if (card.wall.bandHeight !== undefined) {
+      checkField(card.wall.bandHeight, 'wall.bandHeight', errors, isFiniteNum(0, 1.5), { optional: true });
+    }
+    if (card.wall.bandColour !== undefined) {
+      checkField(card.wall.bandColour, 'wall.bandColour', errors, isHex, { optional: true });
+    }
+    if (card.wall.textureOrientation !== undefined) {
+      checkField(card.wall.textureOrientation, 'wall.textureOrientation', errors, isOneOf(['vertical', 'horizontal']), { optional: true });
+    }
+  }
+
+  // Optional multi-volume body description (Big Shape: overhangs, steps, columns, cuts)
+  if (card.volumes !== undefined) {
+    if (!Array.isArray(card.volumes) || card.volumes.length === 0) {
+      errors.push('volumes: must be a non-empty array when provided');
+    } else {
+      card.volumes.forEach((vol, idx) => {
+        const p = `volumes[${idx}]`;
+        if (!isPlainObject(vol)) { errors.push(`${p}: must be an object`); return; }
+        if (typeof vol.id !== 'string' || !vol.id.trim()) errors.push(`${p}.id: required non-empty string`);
+        if (!STATUSES.includes(vol.status)) errors.push(`${p}.status: invalid status`);
+        const out = vol.outline;
+        const validPoly = Array.isArray(out) && out.length >= 3 && out.every((pt) => Array.isArray(pt) && pt.length === 2 && Number.isFinite(pt[0]) && Number.isFinite(pt[1]));
+        const validObb = isPlainObject(out) && ['u0', 'v0', 'u1', 'v1'].every((k) => typeof out[k] === 'number' && out[k] >= 0 && out[k] <= 1) && out.u1 > out.u0 && out.v1 > out.v0;
+        if (!validPoly && !validObb) errors.push(`${p}.outline: must be polygon [[x,z],...] or OBB { u0, v0, u1, v1 }`);
+        if (vol.bottomY !== 'ground' && (typeof vol.bottomY !== 'number' || !Number.isFinite(vol.bottomY))) {
+          errors.push(`${p}.bottomY: must be "ground" or a finite number`);
+        }
+        if (vol.topY !== 'lod2Top' && (typeof vol.topY !== 'number' || !Number.isFinite(vol.topY))) {
+          errors.push(`${p}.topY: must be "lod2Top" or a finite number`);
+        }
+        if (typeof vol.bottomY === 'number' && typeof vol.topY === 'number' && vol.topY <= vol.bottomY) {
+          errors.push(`${p}: topY (${vol.topY}) must be greater than bottomY (${vol.bottomY})`);
+        }
+        if (vol.wall !== undefined && vol.wall.material !== undefined && !WALL_MATERIALS.includes(vol.wall.material)) {
+          errors.push(`${p}.wall.material: unknown shared material "${vol.wall.material}"`);
+        }
+        if (vol.roof !== undefined && vol.roof.material !== undefined && !ROOF_MATERIALS.includes(vol.roof.material)) {
+          errors.push(`${p}.roof.material: unknown shared material "${vol.roof.material}"`);
+        }
+        if (vol.columns !== undefined) {
+          const validGrid = isPlainObject(vol.columns) && typeof vol.columns.spacing === 'number' && vol.columns.spacing > 0.5 && typeof vol.columns.radius === 'number' && vol.columns.radius > 0.05;
+          const validList = Array.isArray(vol.columns) && vol.columns.every((c) => isPlainObject(c) && typeof c.x === 'number' && typeof c.z === 'number' && typeof c.radius === 'number' && c.radius > 0.05);
+          if (!validGrid && !validList) errors.push(`${p}.columns: must be { spacing, radius, inset? } or [{ x, z, radius }]`);
+        }
+        if (vol.cuts !== undefined) {
+          if (!Array.isArray(vol.cuts)) errors.push(`${p}.cuts: must be an array`);
+          else {
+            vol.cuts.forEach((ct, ci) => {
+              const cp = `${p}.cuts[${ci}]`;
+              if (!isPlainObject(ct)) { errors.push(`${cp}: must be an object`); return; }
+              if (!['north', 'south', 'east', 'west'].includes(ct.face)) errors.push(`${cp}.face: must be north/south/east/west`);
+              if (typeof ct.position !== 'number' || ct.position <= 0 || ct.position >= 1) errors.push(`${cp}.position: must be in (0, 1)`);
+              if (typeof ct.width !== 'number' || ct.width <= 0.5) errors.push(`${cp}.width: must be > 0.5`);
+              if (typeof ct.height !== 'number' || ct.height <= 1.5) errors.push(`${cp}.height: must be > 1.5`);
+              if (typeof ct.depth !== 'number' || ct.depth <= 0.2) errors.push(`${cp}.depth: must be > 0.2`);
+            });
+          }
+        }
+      });
+    }
+  }
+
+  // Faces
+  if (!isPlainObject(card.faces) || Object.keys(card.faces).length === 0) {
+    errors.push('faces: must be a non-empty object keyed by face direction');
+  } else {
+    const faceKeys = Object.keys(card.faces);
+    const hasAll4 = ['north', 'south', 'east', 'west'].every((k) => k in card.faces);
+    if (!hasAll4 && !('default' in card.faces)) {
+      errors.push('faces: must define all four cardinal faces (north, south, east, west) or a "default" face');
+    }
+    for (const key of faceKeys) {
+      if (!FACES.includes(key)) {
+        errors.push(`faces.${key}: unknown face name (allowed: ${FACES.join(', ')})`);
+        continue;
+      }
+      const f = card.faces[key];
+      if (!isPlainObject(f)) {
+        errors.push(`faces.${key}: must be an object`);
+        continue;
+      }
+      if (f.bays === undefined && f.bayWidth === undefined) {
+        errors.push(`faces.${key}: must specify bays or bayWidth`);
+      }
+      if (f.bays !== undefined) {
+        checkField(f.bays, `faces.${key}.bays`, errors, isInt(1, 120), { optional: f.bayWidth !== undefined });
+      }
+      if (f.bayWidth !== undefined) {
+        checkField(f.bayWidth, `faces.${key}.bayWidth`, errors, isFiniteNum(0.8, 12), { optional: f.bays !== undefined });
+      }
+      validateWindowPattern(f.pattern, `faces.${key}.pattern`, storeyCount, errors);
+
+      if (f.storeyOverrides !== undefined) {
+        if (!Array.isArray(f.storeyOverrides)) {
+          errors.push(`faces.${key}.storeyOverrides: must be an array`);
+        } else {
+          f.storeyOverrides.forEach((ov, idx) => {
+            const p = `faces.${key}.storeyOverrides[${idx}]`;
+            if (!isPlainObject(ov)) { errors.push(`${p}: must be an object`); return; }
+            if (!Number.isInteger(ov.storey) || ov.storey < 0 || (storeyCount && ov.storey >= storeyCount)) {
+              errors.push(`${p}.storey: must be an integer in [0, ${Math.max(0, storeyCount - 1)}]`);
+            }
+            if (!STATUSES.includes(ov.status)) errors.push(`${p}.status: invalid status`);
+            if (ov.windowType !== undefined && !WINDOW_TYPES.includes(ov.windowType)) errors.push(`${p}.windowType: invalid`);
+            if (ov.widthShare !== undefined && (typeof ov.widthShare !== 'number' || ov.widthShare < 0 || ov.widthShare > 1)) errors.push(`${p}.widthShare: must be in [0, 1]`);
+            if (ov.sill !== undefined && (typeof ov.sill !== 'number' || ov.sill < 0)) errors.push(`${p}.sill: must be >= 0`);
+            if (ov.head !== undefined && (typeof ov.head !== 'number' || ov.head <= 0)) errors.push(`${p}.head: must be > 0`);
+          });
+        }
+      }
+
+      if (f.exceptions !== undefined) {
+        if (!Array.isArray(f.exceptions)) {
+          errors.push(`faces.${key}.exceptions: must be an array`);
+        } else {
+          f.exceptions.forEach((ex, idx) => {
+            const p = `faces.${key}.exceptions[${idx}]`;
+            if (!isPlainObject(ex)) { errors.push(`${p}: must be an object`); return; }
+            if (!STATUSES.includes(ex.status)) errors.push(`${p}.status: invalid status`);
+            if (!Array.isArray(ex.bays) || ex.bays.length !== 2 || !Number.isInteger(ex.bays[0]) || !Number.isInteger(ex.bays[1]) || ex.bays[0] < 0 || ex.bays[1] < ex.bays[0]) {
+              errors.push(`${p}.bays: must be [startBay, endBay] with 0 <= startBay <= endBay`);
+            }
+            if (ex.storeys !== undefined && (!Array.isArray(ex.storeys) || ex.storeys.some((s) => !Number.isInteger(s) || s < 0))) {
+              errors.push(`${p}.storeys: must be an array of non-negative storey indices`);
+            }
+            if (ex.windowType !== undefined && !WINDOW_TYPES.includes(ex.windowType)) errors.push(`${p}.windowType: invalid`);
+            if (ex.shading !== undefined && !SHADING_TYPES.includes(ex.shading)) errors.push(`${p}.shading: invalid`);
+            if (ex.widthShare !== undefined && (typeof ex.widthShare !== 'number' || ex.widthShare < 0 || ex.widthShare > 1)) errors.push(`${p}.widthShare: must be in [0, 1]`);
+          });
+        }
+      }
+    }
+  }
+
+  // Entrances
+  if (!Array.isArray(card.entrances)) {
+    errors.push('entrances: must be an array');
+  } else {
+    card.entrances.forEach((e, i) => {
+      const p = `entrances[${i}]`;
+      if (!isPlainObject(e)) { errors.push(`${p}: must be an object`); return; }
+      checkField(e.face, `${p}.face`, errors, isOneOf(['north', 'south', 'east', 'west']));
+      checkField(e.position, `${p}.position`, errors, isFiniteNum(0.05, 0.95));
+      checkField(e.width, `${p}.width`, errors, isFiniteNum(1.0, 14.0));
+      checkField(e.height, `${p}.height`, errors, isFiniteNum(2.0, 6.0));
+      checkField(e.door, `${p}.door`, errors, isOneOf(DOOR_TYPES));
+      if (e.recess !== undefined) checkField(e.recess, `${p}.recess`, errors, isFiniteNum(0, 4.0), { optional: true });
+      if (e.paintedNumber !== undefined) {
+        const n = e.paintedNumber;
+        const np = `${p}.paintedNumber`;
+        if (!isPlainObject(n)) {
+          errors.push(`${np}: must be an object`);
+        } else {
+          checkField(n.text, `${np}.text`, errors, (v) =>
+            typeof v === 'string' && /^[A-Z0-9]{1,8}$/.test(v) ? null : 'must contain 1–8 ASCII digits or capital letters');
+          checkField(n.colour, `${np}.colour`, errors, isHex);
+          checkField(n.side, `${np}.side`, errors, isOneOf(['left', 'right']));
+          checkField(n.heightAboveGround, `${np}.heightAboveGround`, errors, isFiniteNum(0.1, 6));
+          checkField(n.letterHeight, `${np}.letterHeight`, errors, isFiniteNum(0.1, 1.5));
+          if (n.jambGap !== undefined) checkField(n.jambGap, `${np}.jambGap`, errors, isFiniteNum(0.02, 2));
+        }
+      }
+      if (e.canopy !== undefined) {
+        checkField(e.canopy, `${p}.canopy`, errors, (v) => {
+          if (!isPlainObject(v)) return 'must be null or { depth, thickness }';
+          if (typeof v.depth !== 'number' || v.depth <= 0 || v.depth > 6) return 'canopy.depth must be in (0, 6]';
+          if (typeof v.thickness !== 'number' || v.thickness <= 0 || v.thickness > 1) return 'canopy.thickness must be in (0, 1]';
+          return null;
+        }, { optional: true });
+      }
+      if (e.ramp !== undefined) {
+        checkField(e.ramp, `${p}.ramp`, errors, (v) => {
+          if (!isPlainObject(v)) return 'must be null or { length, width }';
+          if (typeof v.length !== 'number' || v.length <= 0 || v.length > 15) return 'ramp.length must be in (0, 15]';
+          if (typeof v.width !== 'number' || v.width <= 0 || v.width > 8) return 'ramp.width must be in (0, 8]';
+          return null;
+        }, { optional: true });
+      }
+      if (e.objects !== undefined) {
+        if (!Array.isArray(e.objects)) {
+          errors.push(`${p}.objects: must be an array`);
+        } else {
+          e.objects.forEach((o, oi) => {
+            const op = `${p}.objects[${oi}]`;
+            if (!isPlainObject(o)) { errors.push(`${op}: must be an object`); return; }
+            if (!STATUSES.includes(o.status)) errors.push(`${op}.status: invalid status`);
+            if (!['bollard', 'stele', 'box'].includes(o.kind)) errors.push(`${op}.kind: must be bollard, stele, or box`);
+            if (typeof o.offsetU !== 'number' || !Number.isFinite(o.offsetU)) errors.push(`${op}.offsetU: must be a finite number`);
+            if (typeof o.offsetOut !== 'number' || o.offsetOut <= 0 || o.offsetOut > 10) errors.push(`${op}.offsetOut: must be in (0, 10]`);
+            if (typeof o.height !== 'number' || o.height <= 0.1 || o.height > 6) errors.push(`${op}.height: must be in (0.1, 6]`);
+            if (o.material !== undefined && !OBJECT_MATERIALS.includes(o.material)) errors.push(`${op}.material: unknown shared material`);
+            if (o.colour !== undefined && !HEX_RE.test(o.colour)) errors.push(`${op}.colour: must be #rrggbb`);
+          });
+        }
+      }
+    });
+  }
+
+  // Balconies
+  if (card.balconies !== undefined) {
+    if (!Array.isArray(card.balconies)) {
+      errors.push('balconies: must be an array');
+    } else {
+      card.balconies.forEach((b, i) => {
+        const p = `balconies[${i}]`;
+        if (!isPlainObject(b)) { errors.push(`${p}: must be an object`); return; }
+        checkField(b.face, `${p}.face`, errors, isOneOf(['north', 'south', 'east', 'west']));
+        checkField(b.position, `${p}.position`, errors, isFiniteNum(0.05, 0.95));
+        checkField(b.width, `${p}.width`, errors, isFiniteNum(1.0, 20.0));
+        checkField(b.depth, `${p}.depth`, errors, isFiniteNum(0.4, 3.5));
+        checkField(b.storeys, `${p}.storeys`, errors, (v) =>
+          Array.isArray(v) && v.length > 0 && v.every((s) => Number.isInteger(s) && s >= 0) ? null : 'must be non-empty array of storey indices',
+        );
+        if (b.railingColour !== undefined) checkField(b.railingColour, `${p}.railingColour`, errors, isHex, { optional: true });
+      });
+    }
+  }
+
+  // Outside stairs
+  if (card.outsideStairs !== undefined) {
+    if (!Array.isArray(card.outsideStairs)) {
+      errors.push('outsideStairs: must be an array');
+    } else {
+      card.outsideStairs.forEach((s, i) => {
+        const p = `outsideStairs[${i}]`;
+        if (!isPlainObject(s)) { errors.push(`${p}: must be an object`); return; }
+        checkField(s.face, `${p}.face`, errors, isOneOf(['north', 'south', 'east', 'west']));
+        checkField(s.position, `${p}.position`, errors, isFiniteNum(0.05, 0.95));
+        checkField(s.width, `${p}.width`, errors, isFiniteNum(0.8, 5.0));
+        checkField(s.depth, `${p}.depth`, errors, isFiniteNum(0.8, 6.0));
+        checkField(s.topStorey, `${p}.topStorey`, errors, isInt(1, 10));
+      });
+    }
+  }
+
+  // Roof
+  if (!isPlainObject(card.roof)) {
+    errors.push('roof: must be an object');
+  } else {
+    checkField(card.roof.type, 'roof.type', errors, isOneOf(ROOF_TYPES));
+    checkField(card.roof.material, 'roof.material', errors, isOneOf(ROOF_MATERIALS));
+    checkField(card.roof.colour, 'roof.colour', errors, isHex);
+    if (card.roof.coverHoles !== undefined) {
+      checkField(card.roof.coverHoles, 'roof.coverHoles', errors, isBool, { optional: true });
+    }
+    if (!isPlainObject(card.roof.edge)) {
+      errors.push('roof.edge: must be an object');
+    } else {
+      checkField(card.roof.edge.parapetHeight, 'roof.edge.parapetHeight', errors, isFiniteNum(0, 2.0));
+      checkField(card.roof.edge.parapetWidth, 'roof.edge.parapetWidth', errors, isFiniteNum(0.1, 1.5));
+      checkField(card.roof.edge.colour, 'roof.edge.colour', errors, isHex);
+    }
+    if (card.roof.objects !== undefined) {
+      if (!Array.isArray(card.roof.objects)) {
+        errors.push('roof.objects: must be an array');
+      } else {
+        card.roof.objects.forEach((o, i) => {
+          const p = `roof.objects[${i}]`;
+          if (!isPlainObject(o)) { errors.push(`${p}: must be an object`); return; }
+          if (!STATUSES.includes(o.status)) errors.push(`${p}.status: invalid status`);
+          if (!ROOF_OBJECT_KINDS.includes(o.kind)) errors.push(`${p}.kind: must be one of ${ROOF_OBJECT_KINDS.join(', ')}`);
+          for (const k of ['u0', 'v0', 'u1', 'v1']) {
+            if (typeof o[k] !== 'number' || o[k] < 0 || o[k] > 1) errors.push(`${p}.${k}: must be in [0, 1]`);
+          }
+          if (o.u1 <= o.u0 || o.v1 <= o.v0) errors.push(`${p}: u1 > u0 and v1 > v0 required`);
+          if (typeof o.height !== 'number' || o.height <= 0 || o.height > 10) errors.push(`${p}.height: must be in (0, 10]`);
+          if (!OBJECT_MATERIALS.includes(o.material)) errors.push(`${p}.material: unknown shared material "${o.material}"`);
+          if (o.colour !== undefined && !HEX_RE.test(o.colour)) errors.push(`${p}.colour: must be #rrggbb`);
+        });
+      }
+    }
+  }
+
+  // Cross-field geometric checks: reject windows crossing floor bands, leaving walls, or overlapping doors!
+  const heightsArr = Array.isArray(card.storeys?.heights?.value) ? card.storeys.heights.value : null;
+  const bandHVal = typeof card.wall?.bandHeight?.value === 'number' ? card.wall.bandHeight.value : 0.3;
+  if (heightsArr && heightsArr.length > 0 && isPlainObject(card.faces)) {
+    const maxStoreyH = Math.max(...heightsArr);
+    const minStoreyH = Math.min(...heightsArr);
+    const nonTopMaxH = heightsArr.length > 1 ? Math.max(...heightsArr.slice(0, -1)) : maxStoreyH;
+    for (const [fKey, fSpec] of Object.entries(card.faces)) {
+      if (!isPlainObject(fSpec) || !isPlainObject(fSpec.pattern)) continue;
+      const pat = fSpec.pattern;
+      const wt = pat.windowType?.value;
+      const sill = pat.sill?.value;
+      const head = pat.head?.value;
+      if (wt && wt !== 'none' && typeof head === 'number' && typeof sill === 'number') {
+        if (wt === 'punched' || wt === 'band') {
+          const allowedMaxHead = +(nonTopMaxH - bandHVal + 0.05).toFixed(2);
+          if (head > allowedMaxHead) {
+            errors.push(`faces.${fKey}.pattern.head: window head (${head} m) crosses floor band (max allowed ${allowedMaxHead} m for storey height ${nonTopMaxH} m and bandHeight ${bandHVal} m)`);
+          }
+        } else if (head > maxStoreyH + 0.05) {
+          errors.push(`faces.${fKey}.pattern.head: window head (${head} m) exceeds storey height (${maxStoreyH} m)`);
+        }
+        if (sill >= minStoreyH - bandHVal) {
+          errors.push(`faces.${fKey}.pattern.sill: sill (${sill} m) leaves the storey below the floor band (max < ${(minStoreyH - bandHVal).toFixed(2)} m)`);
+        }
+      }
+      // Check entrance bounds & explicit exception overlap with entrances on the same face
+      const faceBays = fSpec.bays?.value;
+      const faceBayW = fSpec.bayWidth?.value;
+      if (Array.isArray(card.entrances)) {
+        card.entrances.forEach((ent, ei) => {
+          if (ent?.face?.value !== fKey) return;
+          const pos = ent.position?.value;
+          const wid = ent.width?.value;
+          if (typeof faceBays === 'number' && typeof faceBayW === 'number' && typeof pos === 'number' && typeof wid === 'number') {
+            const wallLen = faceBays * faceBayW;
+            const halfFrac = (wid * 0.5) / wallLen;
+            if (pos - halfFrac < 0 || pos + halfFrac > 1) {
+              errors.push(`entrances[${ei}]: entrance (position ${pos}, width ${wid} m) leaves the ${fKey} wall (length ${wallLen.toFixed(1)} m)`);
+            }
+            // Reject an explicit exception that forces a window inside an entrance's bay span on storey 0
+            if (Array.isArray(fSpec.exceptions)) {
+              const entBay0 = Math.floor((pos - halfFrac) * faceBays);
+              const entBay1 = Math.floor((pos + halfFrac) * faceBays);
+              fSpec.exceptions.forEach((ex, xi) => {
+                if (ex?.windowType && ex.windowType !== 'none' && (!ex.storeys || ex.storeys.includes(0))) {
+                  if (ex.bays[0] <= entBay1 && ex.bays[1] >= entBay0 && ex.bays[0] >= entBay0 && ex.bays[1] <= entBay1) {
+                    errors.push(`faces.${fKey}.exceptions[${xi}]: window exception bays [${ex.bays[0]}, ${ex.bays[1]}] directly overlaps entrances[${ei}] on storey 0`);
+                  }
+                }
+              });
+            }
+          }
+        });
+      }
+    }
+  }
+
+  // Count provenance stats
+  const stats = { confirmed: 0, estimated: 0, not_found: 0 };
+  const walk = (node) => {
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    if (!isPlainObject(node)) return;
+    if ('status' in node && STATUSES.includes(node.status)) {
+      stats[node.status]++;
+      if ('value' in node && Object.keys(node).length === 2) return;
+    }
+    for (const v of Object.values(node)) walk(v);
+  };
+  walk(card);
+
+  return { valid: errors.length === 0, errors, stats };
+}
+
+/**
+ * Unwrap all { value, status } wrappers into a plain object for the generator.
+ */
+export function unwrapCard(node) {
+  if (Array.isArray(node)) return node.map(unwrapCard);
+  if (!isPlainObject(node)) return node;
+  if ('value' in node && 'status' in node && Object.keys(node).length === 2) {
+    return unwrapCard(node.value);
+  }
+  const out = {};
+  for (const [k, v] of Object.entries(node)) out[k] = unwrapCard(v);
+  return out;
+}
+
+export function assertValidCard(card, opts = {}) {
+  const res = validateCard(card, opts);
+  if (!res.valid) {
+    throw new Error(`Invalid building card (${card?.id ?? 'unknown'}):\n  - ${res.errors.join('\n  - ')}`);
+  }
+  return res;
+}

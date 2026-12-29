@@ -1,0 +1,126 @@
+{
+  "schema": "building-card/0.1",
+  "id": "hdm-wuerfel",
+  "preset": "punched_concrete",
+  "seed": 796,
+  "name": { "value": "HdM Würfel (Nobelstraße 10A)", "status": "confirmed" },
+  "nameKo": { "value": "미디어대학 별관 HdM Würfel (Nobelstr. 10a)", "status": "confirmed" },
+  "address": { "value": "Nobelstraße 10A, 70569 Stuttgart", "status": "confirmed" },
+  "lod2Ids": { "value": ["DEBW_522uJ000015"], "status": "confirmed" },
+  "features": [
+    { "value": "26.6 x 26.5 m near-white smooth architectural concrete cube, 4 tall storeys (~4.0 m each)", "status": "confirmed" },
+    { "value": "Wide contiguous grouped window bands on upper storeys with almost no wall between neighbouring panes", "status": "confirmed" },
+    { "value": "Distinct per-storey window groupings on the street (west) and plaza (south) faces", "status": "confirmed" },
+    { "value": "Recessed glazed ground-floor entrance cut into the south-east corner", "status": "confirmed" }
+  ],
+  "storeys": {
+    "count": { "value": 4, "status": "confirmed" },
+    "heights": { "value": [4.05, 4.0, 4.0, 3.95], "status": "estimated" },
+    "plinthHeight": { "value": 0.2, "status": "estimated" }
+  },
+  "wall": {
+    "material": { "value": "render", "status": "estimated" },
+    "colour": { "value": "#e6e4de", "status": "estimated" },
+    "bandHeight": { "value": 0.2, "status": "estimated" },
+    "bandColour": { "value": "#e6e4de", "status": "estimated" }
+  },
+  "faces": {
+    "west": {
+      "bays": { "value": 7, "status": "confirmed" },
+      "bayWidth": { "value": 3.8, "status": "confirmed" },
+      "pattern": {
+        "windowType": { "value": "punched", "status": "confirmed" },
+        "widthShare": { "value": 0.88, "status": "confirmed" },
+        "sill": { "value": 1.0, "status": "estimated" },
+        "head": { "value": 2.95, "status": "estimated" },
+        "recess": { "value": 0.16, "status": "estimated" },
+        "divisions": { "value": 1, "status": "confirmed" },
+        "frameColour": { "value": "#b8bcc0", "status": "estimated" },
+        "shading": { "value": "none", "status": "confirmed" },
+        "mergeAdjacent": { "value": true, "status": "confirmed" }
+      },
+      "exceptions": [
+        { "bays": [2, 3], "storeys": [3], "windowType": "none", "status": "confirmed" },
+        { "bays": [0, 3], "storeys": [2], "windowType": "none", "status": "confirmed" },
+        { "bays": [0, 3], "storeys": [1], "windowType": "none", "status": "confirmed" },
+        { "bays": [6, 6], "storeys": [1], "windowType": "none", "status": "confirmed" },
+        { "bays": [4, 6], "storeys": [0], "windowType": "none", "status": "confirmed" },
+        { "bays": [0, 0], "storeys": [0], "windowType": "none", "status": "estimated" }
+      ]
+    },
+    "south": {
+      "bays": { "value": 7, "status": "confirmed" },
+      "bayWidth": { "value": 3.8, "status": "confirmed" },
+      "pattern": {
+        "windowType": { "value": "punched", "status": "confirmed" },
+        "widthShare": { "value": 0.72, "status": "confirmed" },
+        "sill": { "value": 1.0, "status": "estimated" },
+        "head": { "value": 2.95, "status": "estimated" },
+        "recess": { "value": 0.16, "status": "estimated" },
+        "divisions": { "value": 1, "status": "confirmed" },
+        "frameColour": { "value": "#b8bcc0", "status": "estimated" },
+        "shading": { "value": "none", "status": "confirmed" },
+        "mergeAdjacent": { "value": false, "status": "confirmed" }
+      },
+      "exceptions": [
+        { "bays": [0, 0], "storeys": [2, 3], "windowType": "none", "status": "estimated" },
+        { "bays": [0, 1], "storeys": [1], "windowType": "none", "status": "estimated" },
+        { "bays": [3, 4], "storeys": [0], "windowType": "none", "status": "confirmed" }
+      ]
+    },
+    "north": {
+      "bays": { "value": 7, "status": "estimated" },
+      "bayWidth": { "value": 3.8, "status": "estimated" },
+      "pattern": {
+        "windowType": { "value": "punched", "status": "estimated" },
+        "widthShare": { "value": 0.88, "status": "estimated" },
+        "sill": { "value": 1.0, "status": "estimated" },
+        "head": { "value": 2.95, "status": "estimated" },
+        "recess": { "value": 0.16, "status": "estimated" },
+        "divisions": { "value": 1, "status": "estimated" },
+        "frameColour": { "value": "#b8bcc0", "status": "estimated" },
+        "shading": { "value": "none", "status": "not_found" },
+        "mergeAdjacent": { "value": true, "status": "estimated" }
+      }
+    },
+    "east": {
+      "bays": { "value": 7, "status": "estimated" },
+      "bayWidth": { "value": 3.8, "status": "estimated" },
+      "pattern": {
+        "windowType": { "value": "punched", "status": "estimated" },
+        "widthShare": { "value": 0.88, "status": "estimated" },
+        "sill": { "value": 1.0, "status": "estimated" },
+        "head": { "value": 2.95, "status": "estimated" },
+        "recess": { "value": 0.16, "status": "estimated" },
+        "divisions": { "value": 1, "status": "estimated" },
+        "frameColour": { "value": "#b8bcc0", "status": "estimated" },
+        "shading": { "value": "none", "status": "not_found" },
+        "mergeAdjacent": { "value": true, "status": "estimated" }
+      }
+    }
+  },
+  "entrances": [
+    {
+      "face": { "value": "south", "status": "confirmed" },
+      "position": { "value": 0.80, "status": "confirmed" },
+      "width": { "value": 5.4, "status": "estimated" },
+      "height": { "value": 3.1, "status": "estimated" },
+      "door": { "value": "recessed_glass", "status": "confirmed" },
+      "recess": { "value": 2.0, "status": "estimated" },
+      "canopy": { "value": null, "status": "confirmed" },
+      "ramp": { "value": null, "status": "confirmed" }
+    }
+  ],
+  "roof": {
+    "type": { "value": "flat", "status": "confirmed" },
+    "material": { "value": "roof_gravel", "status": "estimated" },
+    "colour": { "value": "#8e867e", "status": "estimated" },
+    "coverHoles": { "value": false, "status": "confirmed" },
+    "edge": {
+      "parapetHeight": { "value": 0.4, "status": "estimated" },
+      "parapetWidth": { "value": 0.35, "status": "estimated" },
+      "colour": { "value": "#e6e4de", "status": "estimated" }
+    },
+    "objects": []
+  }
+}

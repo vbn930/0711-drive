@@ -1,0 +1,126 @@
+{
+  "schema": "building-card/0.1",
+  "id": "allmandring-26e",
+  "seed": 265,
+  "name": { "value": "Allmandring IV — Haus 26E", "status": "confirmed" },
+  "address": { "value": "Allmandring 26E, 70569 Stuttgart", "status": "confirmed" },
+  "lod2Ids": { "value": ["DEBW_522oh00001t"], "status": "confirmed" },
+  "features": [
+    { "value": "Warm beige plastered boxy dormitory block on sloped terrain (3-4 storeys visible, OSM 5 levels)", "status": "confirmed" },
+    { "value": "Regularly spaced horizontally elongated punched windows (7 per storey on long faces) with two equal sashes, white frames and deep reveals", "status": "confirmed" },
+    { "value": "Deep square recessed ground-floor entrance replacing the middle two window bays", "status": "confirmed" },
+    { "value": "Short end faces mostly plain wall with sparse narrow upright windows", "status": "estimated" },
+    { "value": "Planted flat roof with thin dark roof edge", "status": "confirmed" }
+  ],
+  "storeys": {
+    "count": { "value": 5, "status": "confirmed" },
+    "heights": { "value": [2.64, 2.64, 2.64, 2.64, 2.64], "status": "estimated" },
+    "plinthHeight": { "value": 0.2, "status": "estimated" }
+  },
+  "wall": {
+    "material": { "value": "render", "status": "estimated" },
+    "colour": { "value": "#d9c8ae", "status": "estimated" },
+    "panelJoint": { "value": 0.0, "status": "confirmed" },
+    "bandHeight": { "value": 0.1, "status": "estimated" },
+    "bandColour": { "value": "#d9c8ae", "status": "estimated" }
+  },
+  "faces": {
+    "north": {
+      "bays": { "value": 7, "status": "estimated" },
+      "bayWidth": { "value": 3.5, "status": "estimated" },
+      "pattern": {
+        "windowType": { "value": "punched", "status": "confirmed" },
+        "widthShare": { "value": 0.675, "status": "estimated" },
+        "sill": { "value": 0.85, "status": "estimated" },
+        "head": { "value": 2.05, "status": "estimated" },
+        "recess": { "value": 0.20, "status": "confirmed" },
+        "divisions": { "value": 2, "status": "confirmed" },
+        "frameColour": { "value": "#f0f0ec", "status": "confirmed" },
+        "shading": { "value": "none", "status": "not_found" }
+      }
+    },
+    "south": {
+      "bays": { "value": 7, "status": "estimated" },
+      "bayWidth": { "value": 3.5, "status": "estimated" },
+      "pattern": {
+        "windowType": { "value": "punched", "status": "confirmed" },
+        "widthShare": { "value": 0.675, "status": "estimated" },
+        "sill": { "value": 0.85, "status": "estimated" },
+        "head": { "value": 2.05, "status": "estimated" },
+        "recess": { "value": 0.20, "status": "confirmed" },
+        "divisions": { "value": 2, "status": "confirmed" },
+        "frameColour": { "value": "#f0f0ec", "status": "confirmed" },
+        "shading": { "value": "none", "status": "not_found" }
+      }
+    },
+    "east": {
+      "bays": { "value": 4, "status": "estimated" },
+      "bayWidth": { "value": 3.8, "status": "estimated" },
+      "pattern": {
+        "windowType": { "value": "punched", "status": "estimated" },
+        "widthShare": { "value": 0.28, "status": "estimated" },
+        "sill": { "value": 0.85, "status": "estimated" },
+        "head": { "value": 2.05, "status": "estimated" },
+        "recess": { "value": 0.20, "status": "estimated" },
+        "divisions": { "value": 1, "status": "estimated" },
+        "frameColour": { "value": "#f0f0ec", "status": "estimated" },
+        "shading": { "value": "none", "status": "not_found" }
+      },
+      "exceptions": [
+        { "bays": [0, 1], "storeys": [0, 1, 2, 3, 4], "windowType": "none", "status": "estimated" },
+        { "bays": [3, 3], "storeys": [0, 1, 2, 3, 4], "windowType": "none", "status": "estimated" }
+      ]
+    },
+    "west": {
+      "bays": { "value": 4, "status": "estimated" },
+      "bayWidth": { "value": 3.8, "status": "estimated" },
+      "pattern": {
+        "windowType": { "value": "punched", "status": "estimated" },
+        "widthShare": { "value": 0.28, "status": "estimated" },
+        "sill": { "value": 0.85, "status": "estimated" },
+        "head": { "value": 2.05, "status": "estimated" },
+        "recess": { "value": 0.20, "status": "estimated" },
+        "divisions": { "value": 1, "status": "estimated" },
+        "frameColour": { "value": "#f0f0ec", "status": "estimated" },
+        "shading": { "value": "none", "status": "not_found" }
+      },
+      "exceptions": [
+        { "bays": [1, 2], "storeys": [0, 1, 2, 3, 4], "windowType": "none", "status": "estimated" }
+      ]
+    }
+  },
+  "entrances": [
+    {
+      "face": { "value": "south", "status": "estimated" },
+      "position": { "value": 0.46, "status": "estimated" },
+      "width": { "value": 5.2, "status": "estimated" },
+      "height": { "value": 2.55, "status": "estimated" },
+      "door": { "value": "recessed_glass", "status": "estimated" },
+      "recess": { "value": 1.4, "status": "confirmed" },
+      "paintedNumber": {
+        "text": { "value": "26E", "status": "confirmed" },
+        "colour": { "value": "#d8af1e", "status": "estimated" },
+        "side": { "value": "left", "status": "estimated" },
+        "heightAboveGround": { "value": 1.95, "status": "estimated" },
+        "letterHeight": { "value": 0.32, "status": "estimated" },
+        "jambGap": { "value": 0.25, "status": "estimated" }
+      },
+      "canopy": { "value": null, "status": "not_found" },
+      "ramp": { "value": null, "status": "not_found" }
+    }
+  ],
+  "balconies": [],
+  "outsideStairs": [],
+  "roof": {
+    "type": { "value": "flat", "status": "confirmed" },
+    "material": { "value": "roof_green", "status": "confirmed" },
+    "colour": { "value": "#67654e", "status": "confirmed" },
+    "coverHoles": { "value": false, "status": "confirmed" },
+    "edge": {
+      "parapetHeight": { "value": 0.25, "status": "confirmed" },
+      "parapetWidth": { "value": 0.28, "status": "estimated" },
+      "colour": { "value": "#4a4c4e", "status": "estimated" }
+    },
+    "objects": []
+  }
+}

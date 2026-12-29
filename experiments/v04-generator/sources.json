@@ -1,0 +1,43 @@
+{
+  "credits": [
+    "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
+    "© OpenStreetMap contributors (ODbL)"
+  ],
+  "policy": "Reference photographs are used for visual inspection only. No photo is stored in the repository or used as a texture. All geometry uses the shared procedural materials in experiments/v04-buildings/materials/.",
+  "buildings": {
+    "informatik": {
+      "lod2Id": "DEBW_5221000QfxH",
+      "references": [
+        { "label": "North face (2006, Christoph Hoffmann, CC BY-SA 2.0 de)", "url": "https://commons.wikimedia.org/wiki/File:Universit%C3%A4t_Stuttgart_(Vaihingen)_012.JPG" },
+        { "label": "North face entrance (2015, HkomUS, CC BY-SA 4.0)", "url": "https://commons.wikimedia.org/wiki/File:Campus_Vaihingen.jpg" },
+        { "label": "North-west corner (50 Jahre Informatik, p. 6)", "url": "https://www.f05.uni-stuttgart.de/informatik/50-jahre-informatik/informatik-uni-stuttgart.pdf#page=6" },
+        { "label": "South face & aerial 2002 (Geschichte Informatik, p. 75, 77)", "url": "https://www.f05.uni-stuttgart.de/informatik/dokumente-intern/B04_Geschichte_Informatik_Web.pdf#page=75" },
+        { "label": "University entrance info", "url": "https://www.uni-stuttgart.de/universitaet/unser-campus/barriere-informationen/Informatikgebaeude/" }
+      ]
+    },
+    "eti2": {
+      "lod2Id": "DEBW_5221000Qxmf",
+      "references": [
+        { "label": "IKR corner view", "url": "https://www.ikr.uni-stuttgart.de/institute/" },
+        { "label": "INUE long facade", "url": "https://www.inue.uni-stuttgart.de/de/institut/kontakt/" },
+        { "label": "INT Haupteingang Gebäude ETI II", "url": "https://www.int.uni-stuttgart.de/institut/kontakt/" },
+        { "label": "INFOTECH corner view", "url": "https://www.infotech.uni-stuttgart.de/about_us/contact/" },
+        { "label": "Faculty 5 brochure p. 14", "url": "https://www.f05.uni-stuttgart.de/dokumente/Broschure_ETIT_DE_2021.pdf#page=14" }
+      ]
+    },
+    "allmandring-26e": {
+      "lod2Id": "DEBW_522oh00001t",
+      "osmWay": 741630377,
+      "references": [
+        { "label": "VSSW Allmandring IV overview (26E-L series)", "url": "https://www.vssw.de/studentenwohnheim/allmandring-iv/" }
+      ]
+    },
+    "hdm-wuerfel": {
+      "lod2Id": "DEBW_522uJ000015",
+      "references": [
+        { "label": "Mapillary 195923095709182 (Nobelstraße 10A street view, CC BY-SA)", "url": "https://www.mapillary.com/app/?pKey=195923095709182" },
+        { "label": "AKBW Beispielhaftes Bauen — HdM Erweiterung Süd", "url": "https://www.akbw.de/baukultur/beispielhaftes-bauen/datenbank-beispielhaftes-bauen/beispielhaftes-bauen/objekt/hochschule-der-medien-erweiterung-sued-7281" }
+      ]
+    }
+  }
+}

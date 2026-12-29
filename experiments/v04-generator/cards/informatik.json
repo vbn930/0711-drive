@@ -1,0 +1,208 @@
+{
+  "schema": "building-card/0.1",
+  "id": "informatik",
+  "seed": 38,
+  "name": { "value": "Informatik (Universitätsstraße 38)", "status": "confirmed" },
+  "address": { "value": "Universitätsstraße 38, 70569 Stuttgart", "status": "confirmed" },
+  "lod2Ids": { "value": ["DEBW_5221000QfxH"], "status": "confirmed" },
+  "features": [
+    { "value": "Low wide 3-storey box (68 x 80 m) with silver-grey metal panels and horizontal bands", "status": "confirmed" },
+    { "value": "Full-height vertical windows shifted in phase from storey to storey on north and south, with open and closed vent flaps", "status": "confirmed" },
+    { "value": "Narrow vertical slit windows along the middle of the west (and estimated east) face with 3 wide bays at each end", "status": "confirmed" },
+    { "value": "Glass corner posts and centred north/south entrances with full-height fanlight, stripped metal doors, concrete stele, and 4 yellow bollards", "status": "confirmed" },
+    { "value": "Planted flat roof with 4 white courtyard covers and gravel strips", "status": "confirmed" }
+  ],
+  "storeys": {
+    "count": { "value": 3, "status": "confirmed" },
+    "heights": { "value": [4.20, 3.50, 3.00], "status": "confirmed" },
+    "plinthHeight": { "value": 0.08, "status": "confirmed" }
+  },
+  "wall": {
+    "material": { "value": "metal_panel", "status": "confirmed" },
+    "colour": { "value": "#cccdcf", "status": "confirmed" },
+    "panelJoint": { "value": 0.014, "status": "confirmed" },
+    "bandHeight": { "value": 0.45, "status": "confirmed" },
+    "bandColour": { "value": "#cfd1d3", "status": "confirmed" }
+  },
+  "faces": {
+    "north": {
+      "bays": { "value": 30, "status": "estimated" },
+      "bayWidth": { "value": 2.4, "status": "confirmed" },
+      "pattern": {
+        "windowType": { "value": "full_height", "status": "confirmed" },
+        "widthShare": { "value": 0.65, "status": "estimated" },
+        "sill": { "value": 0.0, "status": "confirmed" },
+        "head": { "value": 3.75, "status": "confirmed" },
+        "recess": { "value": 0.12, "status": "confirmed" },
+        "divisions": { "value": 1, "status": "confirmed" },
+        "frameColour": { "value": "#6b7375", "status": "confirmed" },
+        "shading": { "value": "vent_flaps", "status": "confirmed" },
+        "storeyShift": { "value": [0.15, 0.45, 0.15], "status": "confirmed" },
+        "cornerGlass": { "value": true, "status": "confirmed" }
+      }
+    },
+    "south": {
+      "bays": { "value": 28, "status": "estimated" },
+      "bayWidth": { "value": 2.4, "status": "estimated" },
+      "pattern": {
+        "windowType": { "value": "full_height", "status": "confirmed" },
+        "widthShare": { "value": 0.64, "status": "estimated" },
+        "sill": { "value": 0.0, "status": "confirmed" },
+        "head": { "value": 3.75, "status": "estimated" },
+        "recess": { "value": 0.12, "status": "estimated" },
+        "divisions": { "value": 1, "status": "confirmed" },
+        "frameColour": { "value": "#6b7375", "status": "estimated" },
+        "shading": { "value": "vent_flaps", "status": "estimated" },
+        "storeyShift": { "value": [0.19, 0.48, 0.19], "status": "estimated" },
+        "cornerGlass": { "value": true, "status": "confirmed" }
+      }
+    },
+    "west": {
+      "bays": { "value": 33, "status": "confirmed" },
+      "bayWidth": { "value": 2.4, "status": "confirmed" },
+      "pattern": {
+        "windowType": { "value": "full_height", "status": "confirmed" },
+        "widthShare": { "value": 0.68, "status": "confirmed" },
+        "sill": { "value": 0.0, "status": "confirmed" },
+        "head": { "value": 3.75, "status": "confirmed" },
+        "recess": { "value": 0.12, "status": "confirmed" },
+        "divisions": { "value": 1, "status": "confirmed" },
+        "frameColour": { "value": "#6b7375", "status": "confirmed" },
+        "shading": { "value": "vent_flaps", "status": "confirmed" },
+        "storeyShift": { "value": [0.19, 0.25, 0.19], "status": "confirmed" },
+        "cornerGlass": { "value": true, "status": "confirmed" }
+      },
+      "exceptions": [
+        { "bays": [3, 29], "storeys": [0, 1, 2], "widthShare": 0.30, "status": "confirmed" }
+      ]
+    },
+    "east": {
+      "bays": { "value": 33, "status": "estimated" },
+      "bayWidth": { "value": 2.4, "status": "estimated" },
+      "pattern": {
+        "windowType": { "value": "full_height", "status": "estimated" },
+        "widthShare": { "value": 0.68, "status": "estimated" },
+        "sill": { "value": 0.0, "status": "estimated" },
+        "head": { "value": 3.75, "status": "estimated" },
+        "recess": { "value": 0.12, "status": "estimated" },
+        "divisions": { "value": 1, "status": "estimated" },
+        "frameColour": { "value": "#6b7375", "status": "estimated" },
+        "shading": { "value": "vent_flaps", "status": "estimated" },
+        "storeyShift": { "value": [0.19, 0.25, 0.19], "status": "estimated" },
+        "cornerGlass": { "value": true, "status": "estimated" }
+      },
+      "exceptions": [
+        { "bays": [3, 29], "storeys": [0, 1, 2], "widthShare": 0.30, "status": "estimated" }
+      ]
+    }
+  },
+  "entrances": [
+    {
+      "face": { "value": "north", "status": "confirmed" },
+      "position": { "value": 0.501, "status": "confirmed" },
+      "width": { "value": 4.8, "status": "confirmed" },
+      "height": { "value": 3.75, "status": "confirmed" },
+      "door": { "value": "metal_glass", "status": "confirmed" },
+      "recess": { "value": 0.14, "status": "confirmed" },
+      "canopy": { "value": null, "status": "confirmed" },
+      "ramp": { "value": null, "status": "confirmed" },
+      "objects": [
+        { "kind": "bollard", "offsetU": -3.10, "offsetOut": 2.2, "radius": 0.07, "height": 1.25, "material": "window_frame", "colour": "#eedb1a", "status": "confirmed" },
+        { "kind": "bollard", "offsetU": -0.58, "offsetOut": 2.2, "radius": 0.07, "height": 1.25, "material": "window_frame", "colour": "#eedb1a", "status": "confirmed" },
+        { "kind": "bollard", "offsetU": -0.22, "offsetOut": 2.2, "radius": 0.07, "height": 1.25, "material": "window_frame", "colour": "#eedb1a", "status": "confirmed" },
+        { "kind": "bollard", "offsetU": 2.42, "offsetOut": 2.2, "radius": 0.07, "height": 1.25, "material": "window_frame", "colour": "#eedb1a", "status": "confirmed" },
+        { "kind": "stele", "offsetU": -4.36, "offsetOut": 2.77, "width": 0.84, "depth": 0.35, "height": 2.65, "material": "concrete", "colour": "#a8a39a", "status": "confirmed" }
+      ]
+    },
+    {
+      "face": { "value": "south", "status": "confirmed" },
+      "position": { "value": 0.501, "status": "confirmed" },
+      "width": { "value": 4.8, "status": "confirmed" },
+      "height": { "value": 3.75, "status": "confirmed" },
+      "door": { "value": "metal_glass", "status": "confirmed" },
+      "recess": { "value": 0.14, "status": "estimated" },
+      "canopy": { "value": null, "status": "confirmed" },
+      "ramp": { "value": null, "status": "confirmed" },
+      "objects": [
+        { "kind": "bollard", "offsetU": -2.42, "offsetOut": 2.2, "radius": 0.07, "height": 1.25, "material": "window_frame", "colour": "#eedb1a", "status": "confirmed" },
+        { "kind": "bollard", "offsetU": 0.22, "offsetOut": 2.2, "radius": 0.07, "height": 1.25, "material": "window_frame", "colour": "#eedb1a", "status": "confirmed" },
+        { "kind": "bollard", "offsetU": 0.58, "offsetOut": 2.2, "radius": 0.07, "height": 1.25, "material": "window_frame", "colour": "#eedb1a", "status": "confirmed" },
+        { "kind": "bollard", "offsetU": 3.10, "offsetOut": 2.2, "radius": 0.07, "height": 1.25, "material": "window_frame", "colour": "#eedb1a", "status": "confirmed" },
+        { "kind": "stele", "offsetU": 4.36, "offsetOut": 2.77, "width": 0.84, "depth": 0.35, "height": 2.65, "material": "concrete", "colour": "#a8a39a", "status": "confirmed" }
+      ]
+    }
+  ],
+  "balconies": [],
+  "outsideStairs": [],
+  "roof": {
+    "type": { "value": "flat", "status": "confirmed" },
+    "material": { "value": "roof_green", "status": "confirmed" },
+    "colour": { "value": "#67654e", "status": "confirmed" },
+    "coverHoles": { "value": true, "status": "confirmed" },
+    "edge": {
+      "parapetHeight": { "value": 0.71, "status": "confirmed" },
+      "parapetWidth": { "value": 0.55, "status": "confirmed" },
+      "colour": { "value": "#cccdcf", "status": "confirmed" }
+    },
+    "objects": [
+      { "kind": "skylight_cover", "u0": 0.10, "v0": 0.15, "u1": 0.48, "v1": 0.43, "height": 2.1, "material": "window_frame", "colour": "#f2f4f2", "status": "estimated" },
+      { "kind": "skylight_cover", "u0": 0.59, "v0": 0.15, "u1": 0.91, "v1": 0.43, "height": 2.1, "material": "window_frame", "colour": "#f2f4f2", "status": "estimated" },
+      { "kind": "skylight_cover", "u0": 0.06, "v0": 0.57, "u1": 0.38, "v1": 0.85, "height": 2.1, "material": "window_frame", "colour": "#f2f4f2", "status": "estimated" },
+      { "kind": "skylight_cover", "u0": 0.49, "v0": 0.57, "u1": 0.87, "v1": 0.85, "height": 2.1, "material": "window_frame", "colour": "#f2f4f2", "status": "estimated" },
+      { "kind": "gravel_strip", "u0": 0.48, "v0": 0.15, "u1": 0.53, "v1": 0.43, "height": 0.08, "material": "roof_gravel", "colour": "#8e867e", "status": "confirmed" },
+      { "kind": "gravel_strip", "u0": 0.91, "v0": 0.15, "u1": 0.97, "v1": 0.43, "height": 0.08, "material": "roof_gravel", "colour": "#8e867e", "status": "confirmed" },
+      { "kind": "gravel_strip", "u0": 0.38, "v0": 0.57, "u1": 0.43, "v1": 0.85, "height": 0.08, "material": "roof_gravel", "colour": "#8e867e", "status": "confirmed" },
+      { "kind": "gravel_strip", "u0": 0.87, "v0": 0.57, "u1": 0.92, "v1": 0.85, "height": 0.08, "material": "roof_gravel", "colour": "#8e867e", "status": "confirmed" },
+      { "kind": "hatch", "u0": 0.53, "v0": 0.06, "u1": 0.58, "v1": 0.13, "height": 1.1, "material": "window_frame", "colour": "#ededec", "status": "estimated" },
+      { "kind": "hatch", "u0": 0.42, "v0": 0.87, "u1": 0.47, "v1": 0.94, "height": 1.1, "material": "window_frame", "colour": "#ededec", "status": "estimated" }
+    ]
+  },
+  "photoFit": {
+    "photoKey": "commons:Universität_Stuttgart_(Vaihingen)_012.JPG",
+    "width": 1280,
+    "height": 960,
+    "fitDistortion": false,
+    "eye": [-27.951, 7.087, -57.659],
+    "yaw": -2.31553,
+    "pitch": 0.04527,
+    "roll": 0.00933,
+    "fov": 41.98,
+    "k1": 0,
+    "correspondences": [
+      { "world": [36.615, 15.81, -37.545], "image": [52, 344] },
+      { "world": [36.615, 4.95, -37.545], "image": [49, 578] },
+      { "world": [5.03, 15.81, -39.70], "image": [324, 240] },
+      { "world": [5.03, 4.95, -39.70], "image": [324, 610] },
+      { "world": [0.22, 4.95, -40.03], "image": [401, 622] },
+      { "world": [-16.25, 8.38, -41.15], "image": [905, 454] },
+      { "world": [-16.25, 4.95, -41.15], "image": [905, 672] }
+    ],
+    "windowBoxes": [
+      [446, 192, 478, 323],
+      [551, 138, 592, 300],
+      [689, 80, 745, 266],
+      [771, 47, 833, 246],
+      [866, 5, 938, 226],
+      [461, 359, 493, 474],
+      [511, 346, 549, 469],
+      [635, 313, 684, 457],
+      [712, 291, 770, 449],
+      [798, 268, 868, 441],
+      [904, 239, 983, 431],
+      [450, 484, 479, 590],
+      [552, 476, 593, 624],
+      [615, 473, 661, 631],
+      [691, 469, 744, 644],
+      [773, 463, 837, 656],
+      [871, 457, 947, 667],
+      [987, 451, 1077, 678]
+    ],
+    "wallSamples": [
+      [670, 275],
+      [855, 240],
+      [785, 470],
+      [965, 455],
+      [1095, 560]
+    ]
+  }
+}

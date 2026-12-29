@@ -1,0 +1,117 @@
+[
+  {
+    "id": "allmandring-26e",
+    "lod2Id": "DEBW_522oh00001t",
+    "cardBytes": 6116,
+    "cardGz": 1183,
+    "genMs": 10.89,
+    "nearTriangles": 2288,
+    "nearDrawCalls": 4,
+    "nearGlbBytes": 146872,
+    "nearGlbGz": 34125,
+    "farTriangles": 98,
+    "farDrawCalls": 2,
+    "farGlbBytes": 8748,
+    "farGlbGz": 1863,
+    "withinBudget": true,
+    "watertight": true,
+    "provenance": {
+      "confirmed": 24,
+      "estimated": 50,
+      "not_found": 6
+    },
+    "nearSha": "82a1ac3793f6"
+  },
+  {
+    "id": "eti2",
+    "lod2Id": "DEBW_5221000Qxmf",
+    "cardBytes": 8554,
+    "cardGz": 2051,
+    "genMs": 13.6,
+    "nearTriangles": 7696,
+    "nearDrawCalls": 7,
+    "nearGlbBytes": 485972,
+    "nearGlbGz": 122440,
+    "farTriangles": 426,
+    "farDrawCalls": 2,
+    "farGlbBytes": 29424,
+    "farGlbGz": 5301,
+    "withinBudget": true,
+    "watertight": true,
+    "provenance": {
+      "confirmed": 30,
+      "estimated": 44,
+      "not_found": 0
+    },
+    "nearSha": "f9602ac95899"
+  },
+  {
+    "id": "hdm-wuerfel",
+    "lod2Id": "DEBW_522uJ000015",
+    "cardBytes": 6236,
+    "cardGz": 1136,
+    "genMs": 2.74,
+    "nearTriangles": 1112,
+    "nearDrawCalls": 4,
+    "nearGlbBytes": 73936,
+    "nearGlbGz": 17439,
+    "farTriangles": 82,
+    "farDrawCalls": 2,
+    "farGlbBytes": 7748,
+    "farGlbGz": 1653,
+    "withinBudget": true,
+    "watertight": true,
+    "provenance": {
+      "confirmed": 36,
+      "estimated": 55,
+      "not_found": 2
+    },
+    "nearSha": "86a4d8b3e02e"
+  },
+  {
+    "id": "informatik",
+    "lod2Id": "DEBW_5221000QfxH",
+    "cardBytes": 11744,
+    "cardGz": 2144,
+    "genMs": 13.24,
+    "nearTriangles": 14060,
+    "nearDrawCalls": 6,
+    "nearGlbBytes": 879072,
+    "nearGlbGz": 218533,
+    "farTriangles": 126,
+    "farDrawCalls": 2,
+    "farGlbBytes": 10468,
+    "farGlbGz": 2558,
+    "withinBudget": true,
+    "watertight": true,
+    "provenance": {
+      "confirmed": 79,
+      "estimated": 30,
+      "not_found": 0
+    },
+    "nearSha": "c5225a91aefa"
+  },
+  {
+    "id": "overhang-test",
+    "lod2Id": "SYNTH_OVERHANG_TEST",
+    "cardBytes": 4392,
+    "cardGz": 1234,
+    "genMs": 2.62,
+    "nearTriangles": 1642,
+    "nearDrawCalls": 6,
+    "nearGlbBytes": 109124,
+    "nearGlbGz": 19861,
+    "farTriangles": 274,
+    "farDrawCalls": 2,
+    "farGlbBytes": 19828,
+    "farGlbGz": 3917,
+    "withinBudget": true,
+    "watertight": true,
+    "provenance": {
+      "confirmed": 35,
+      "estimated": 0,
+      "not_found": 0
+    },
+    "nearSha": "9c441fc204f1"
+  }
+]
