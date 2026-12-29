@@ -1,0 +1,24 @@
+{
+  "id": "nwz2",
+  "name": "NWZ II",
+  "kind": "sculta",
+  "lod2": [
+    "DEBW_5221000Qfvo"
+  ],
+  "near": "experiments/nwz-sculta/glb/nwz2.glb",
+  "far": "experiments/nwz-sculta/glb/nwz2-far.glb",
+  "position": [-403.33, 0, -102.67],
+  "rotationDeg": -3.868249938728538,
+  "build": [
+    "node",
+    "experiments/v04-buildings/scripts/build-models.mjs"
+  ],
+  "needsSculta": true,
+  "closed": [
+    "near",
+    "far"
+  ],
+  "accepted": {
+    "LoD2 top height": "glasshouse, chimneys and roof gantry measured in two photos; LoD2 has one sloping plane there"
+  }
+}

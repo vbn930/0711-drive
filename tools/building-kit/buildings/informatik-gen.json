@@ -1,0 +1,30 @@
+{
+  "id": "informatik-gen",
+  "name": "Informatik, from the generator",
+  "kind": "generator",
+  "lod2": [
+    "DEBW_5221000QfxH"
+  ],
+  "near": "experiments/v04-generator/glb/informatik.glb",
+  "far": "experiments/v04-generator/glb/informatik-far.glb",
+  "position": [-159.555, 0, -132.945],
+  "axesDeg": -3.9,
+  "build": [
+    "node",
+    "experiments/v04-generator/scripts/make-all.mjs"
+  ],
+  "card": "experiments/v04-generator/cards/informatik.json",
+  "flatNormals": true,
+  "photos": {
+    "north-2006": {
+      "file": "informatik-2006.jpg",
+      "fromCard": true,
+      "from": "north, Christoph Hoffmann, CC BY-SA 2.0 de",
+      "link": "https://commons.wikimedia.org/wiki/File:Universit%C3%A4t_Stuttgart_(Vaihingen)_012.JPG"
+    }
+  },
+  "accepted": {
+    "LoD2 top height": "estimated covers over the courtyards; LoD2 has none",
+    "LoD2 outline": "bollards and free-standing slabs at both entrances, seen in photos"
+  }
+}
