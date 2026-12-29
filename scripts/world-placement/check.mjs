@@ -88,9 +88,15 @@ function buildingShapes(b){
   if(b.colliders.volumes!==undefined&&(!Array.isArray(b.colliders.volumes)||!b.colliders.volumes.every(v=>v&&validRing(v.outline)&&finite(v.minY)&&finite(v.maxY)&&v.maxY>v.minY)))throw Error('invalid volume collider outline/heights');
   return [...o.map(ring=>polygon([ring.map(p=>worldPoint(b,p))])),...c.map(p=>circle(worldPoint(b,p),p[2]))];
 }
-const signKinds=['navy_building_board','white_number_panel','white_guide_post','street_name_plate','campus_direction_arrow','bus_sbahn_sign','dorm_campus_board'];
+const signKinds=['navy_building_board','white_number_panel','white_guide_post','street_name_plate','campus_direction_arrow','bus_sbahn_sign','dorm_campus_board','parody_mesh'];
 function signShapes(s){
   if(!vec([s?.x,s?.z,s?.yaw,s?.width,s?.height,s?.totalHeight],6)||s.width<=0||s.height<=0||s.totalHeight<=0||!signKinds.includes(s.type)||!['posts','facade','overpass'].includes(s.mount)||(s.elevation!==undefined&&(!finite(s.elevation)||s.elevation<0))||(s.plates!==undefined&&(!Array.isArray(s.plates)||!s.plates.every(p=>finite(p?.yaw)))))throw Error('invalid sign pose, dimensions, mount or plate yaw');
+  if(s.type==='parody_mesh'){
+    const f=s.parody?.footprint;
+    if(!Array.isArray(f)||!validRing(f))throw Error('invalid exact parody solid footprint');
+    const c=Math.cos(s.yaw),sn=Math.sin(s.yaw);
+    return [polygon([f.map(([x,z])=>[s.x+c*x+sn*z,s.z-sn*x+c*z])])];
+  }
   // Conservative board envelope from layout.ts face width and yaw; .12m covers rear posts/slab depth, not an exact post collider.
   const w=(s.type==='bus_sbahn_sign'?Math.max(.6,s.width):s.width)/2;
   const angles=[s.yaw,...(s.plates??[]).map(p=>s.yaw+p.yaw-s.plates[0].yaw)];
@@ -171,12 +177,19 @@ export function checkPlacement({root,type,original,effective,buildings,signs}){
     });
     const surfaces=effective.colliders.surfaces?.length??0,volumes=effective.colliders.volumes?.length??0;
     if(surfaces||volumes||effective.id==='mensa')result('vertical_geometry','not_checked',surfaces+' surface triangles, '+volumes+' volumes; Mensa under-bridge clearance and terrace elevation require existing geometry/collider alignment tests; 2D screen does not certify 3D surfaces.');
+  }else if(effective.type==='parody_mesh'){
+    const d=effective.parody.switchDistanceM,m=effective.parody.switchDistanceMobileM;
+    result('switch_distance',finite(d)&&finite(m)&&m>0&&d>m&&d<=170?'pass':'fail',`Parody desktop ${d}m; mobile ${m}m, same sign layer and shared material.`);
   }else result('switch_distance','not_checked','Not a per-sign field in current asset schema.');
   tryCheck('terrain',()=>{
     const h=terrainAccessor(root,read),oldPts=terrainSamples(before,a),newPts=terrainSamples(after,b);
     const oldY=oldPts.map(h),newY=newPts.map(h);
     if(newY.some(y=>y===null)){result('terrain','fail','Effective anchor or footprint edge sample lies outside manifest DGM coverage.');return;}
     if(type==='sign'){
+      if(effective.type==='parody_mesh'){
+        const lo=Math.min(...newY),hi=Math.max(...newY),delta=effective.parody.baseY-lo;
+        result('terrain',Math.abs(delta)<=.08&&hi-lo<.15?'pass':'fail','Parody solid base above minimum DGM '+delta.toFixed(3)+'m, footprint terrain range '+(hi-lo).toFixed(3)+'m.');return;
+      }
       result('terrain',effective.mount==='posts'?'pass':'not_checked',effective.mount==='posts'?'DGM anchor '+newY[0].toFixed(2)+'m and footprint sampled; signsLayer.ts seats post bases automatically.':'DGM anchor sampled, but facade/overpass actual mounting surface and clearance not established.');return;
     }
     if(oldY.some(y=>y===null)||oldY.length!==newY.length||JSON.stringify(original.colliders)!==JSON.stringify(effective.colliders)){result('terrain','not_checked','Cannot compare corresponding baseline contact samples (coverage or collider layout changed).');return;}

@@ -42,6 +42,7 @@ function regen(){
  if(process.env.SCULTA||fs.existsSync('.tools/sculta-0.6.0/sculta.exe'))node('sculta-source-models',['experiments/v04-buildings/scripts/build-models.mjs','--check']);
  else missing('sculta-source-models','Sculta0.6.0 not installed; committed delivery still checked');
  missing('sign-source-regeneration','private research and independently pinned OSM unavailable; committed sign assets still tested');
+ if(fs.existsSync('data/signs/parody/placements.json'))node('approved-parody-regeneration',['scripts/build-signs.mjs','--parody-only','--check']);
  if(fs.existsSync('tools/building-kit/test')){
   const files=fs.readdirSync('tools/building-kit/test').filter(f=>f.endsWith('.test.mjs')).map(f=>'tools/building-kit/test/'+f);
   nodeTests('building-kit',files);
