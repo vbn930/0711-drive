@@ -1535,3 +1535,56 @@ describe('campus-tile/0.2 and replacements in the streamer', () => {
     expect(await vertices({ ...nwzOnly[0], replacements: [ref] })).toBe(0);
   });
 });
+
+describe('Road layer CPU preparation is atomic and abortable',()=>{
+  it('keeps visible coarse terrain while pending, runs one step per frame, commits then cancels on exit',async()=>{
+    const chunk=manifest.chunks.find(c=>c.id==='c_2030_21596')!, id=chunk.id;
+    const facade=makeFakeFacadeLib(),frames:Array<()=>void>=[], events:string[]=[];
+    const streamer=new ChunkStreamer({manifestUrl:'/world/pilot/manifest.json',manifest:{...manifest,chunks:[chunk]},route,texturesManifest,facadeLib:facade,profile:'mobile',maxAnisotropy:2,loadChunkDataFn:async(_url,c)=>loadLocalPayload(c.id),loadTextureFn:async()=>({texture:new THREE.Texture(),gpuBytes:64}),nextFrame:fn=>void frames.push(fn)});
+    let serial=0;
+    const layer:ChunkLayer={
+      id:'sliced-test',
+      mount(ctx){events.push('mount:'+ctx.stride);return new THREE.Group()},
+      setStride(ctx){events.push('stride:'+ctx.stride)},
+      prepareStride(){const n=++serial;let i=0;return{step(){events.push('step:'+n+':'+(++i));return {done:i===3,work:32}},commit(){events.push('commit:'+n)},cancel(){events.push('cancel:'+n)}}},
+      unmount(){events.push('unmount')},dispose(){},
+    };
+    streamer.addLayer(layer);streamer.update(-375,-125);
+    for(let i=0;i<50&&!streamer.getLoadedChunkIds().includes(id);i++){
+      await new Promise(r=>setTimeout(r,5)); if(!streamer.getLoadedChunkIds().includes(id))frames.shift()?.();
+    }
+    expect(streamer.getLoadedChunkIds()).toContain(id);expect(events).toEqual(['mount:4']);expect(strideOf(streamer,id)).toBe(4);
+    expect(drawn(streamer.root.getObjectByName(id))).toBe(true);
+    let resolved=false;const ready=streamer.ensureLoaded(-375,-125).then(()=>{resolved=true});
+    for(let i=1;i<=3;i++){
+      const count=events.length;frames.shift()?.();
+      expect(events.length).toBe(count+1);expect(events.at(-1)).toBe('step:1:'+i);
+      expect(strideOf(streamer,id)).toBe(4);expect(resolved).toBe(false);expect(drawn(streamer.root.getObjectByName(id))).toBe(true);
+    }
+    frames.shift()?.();expect(strideOf(streamer,id)).toBe(4); // prepared terrain, no swap yet
+    frames.shift()?.();await ready;
+    expect(resolved).toBe(true);expect(strideOf(streamer,id)).toBe(1);expect(events.slice(-2)).toEqual(['commit:1','stride:1']);
+    streamer.update(-625,-125);expect(strideOf(streamer,id)).toBe(4);
+    streamer.update(-375,-125);frames.shift()?.();expect(events.at(-1)).toBe('step:2:1');expect(strideOf(streamer,id)).toBe(4);
+    streamer.update(5000,5000);expect(events.slice(-2)).toEqual(['cancel:2','unmount']);
+    while(frames.length)frames.shift()?.();expect(events.includes('commit:2')).toBe(false);
+    streamer.disposeAll();facade.dispose();
+  });
+  it('restores the original visible geometry and layer stride after a failed promotion',async()=>{
+    const chunk=manifest.chunks.find(c=>c.id==='c_2030_21596')!, id=chunk.id;
+    const facade=makeFakeFacadeLib(),frames:Array<()=>void>=[], events:string[]=[];
+    const streamer=new ChunkStreamer({manifestUrl:'/world/pilot/manifest.json',manifest:{...manifest,chunks:[chunk]},route,texturesManifest,facadeLib:facade,profile:'mobile',maxAnisotropy:2,loadChunkDataFn:async(_url,c)=>loadLocalPayload(c.id),loadTextureFn:async()=>({texture:new THREE.Texture(),gpuBytes:64}),nextFrame:fn=>void frames.push(fn)});
+    let stride=4;
+    streamer.addLayer({id:'failed-road',mount(){return new THREE.Group()},setStride(ctx){stride=ctx.stride;events.push('restore:'+stride)},prepareStride(){return{step(){return{done:true,work:1}},commit(){stride=1;throw Error('injected road commit failure')},cancel(){events.push('cancel')}}},unmount(){},dispose(){}});
+    streamer.update(-375,-125);
+    for(let i=0;i<50&&!streamer.getLoadedChunkIds().includes(id);i++){
+      await new Promise(r=>setTimeout(r,5));if(!streamer.getLoadedChunkIds().includes(id))frames.shift()?.();
+    }
+    const mesh=streamer.root.getObjectByName(id+'_terrain') as THREE.Mesh;
+    const original=mesh.geometry;let disposed=false;original.addEventListener('dispose',()=>{disposed=true});
+    frames.shift()?.();frames.shift()?.();frames.shift()?.();
+    expect(strideOf(streamer,id)).toBe(4);expect(stride).toBe(4);expect(mesh.geometry).toBe(original);expect(disposed).toBe(false);expect(drawn(mesh)).toBe(true);expect(events).toEqual(['restore:4','cancel']);
+    streamer.disposeAll();facade.dispose();
+  });
+
+});

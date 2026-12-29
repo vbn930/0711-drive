@@ -44,11 +44,23 @@ export interface ChunkContext {
   stride: 1 | 4;
 }
 
+/** Optional CPU preparation of a higher-detail layer, never attached until commit.
+ * One step is scheduled per frame across all waiting tiles. Cancel must release
+ * uncommitted geometry; the existing far representation remains mounted. */
+export interface ChunkLayerPreparation {
+  step(): { done: boolean; work: number };
+  /** Ready-but-unmounted meshes; optional per-object GPU upload before swap. */
+  uploadObjects?(): readonly THREE.Object3D[];
+  commit(): void;
+  cancel(): void;
+}
+
 export interface ChunkLayer {
   readonly id: string;
   /** Returned object uses world coordinates. The layer owns and disposes its GPU resources. */
   mount(chunk: ChunkContext): THREE.Object3D | null;
   setStride(chunk: ChunkContext): void;
+  prepareStride?(chunk: ChunkContext): ChunkLayerPreparation | null;
   unmount(chunkId: string): void;
   /** Adjusts what shines by itself to the time of day. */
   setLight?(light: LightPreset): void;

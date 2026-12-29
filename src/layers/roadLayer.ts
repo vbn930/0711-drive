@@ -8,13 +8,14 @@ import type {
   CampusRoadsAsset,
   ChunkContext,
   ChunkLayer,
+  ChunkLayerPreparation,
   CreateRoadLayer,
   RoadEdgeBarrier,
   RoadPolyline,
 } from '../contracts/app.ts';
 
 import { fillJoint, roadJoints } from './roadJoints.ts';
-import { RoadDrapeSampler, roadExclusion, drapeRoadPatch, drapeRoadTriangle, flushRoadDrapeCollector, mergeRoadPatches, convexRoadPatch, patchOverlapsChunk, type RoadPatch, type RoadDrapeCollector, type RoadExclusion } from './roadDrape.ts';
+import { RoadDrapeSampler, roadExclusion, drapeRoadPatchSteps, drapeRoadTriangleSteps, flushRoadDrapeCollectorSteps, mergeRoadPatches, convexRoadPatch, patchOverlapsChunk, type RoadPatch, type RoadDrapeCollector, type RoadExclusion } from './roadDrape.ts';
 
 export const SUPPORTED_ROADS_SCHEMA = 'campus-roads/0.1';
 /**
@@ -272,15 +273,53 @@ function resamplePolyline(road: RoadPolyline, maxStep: number): Station[] {
   return stations;
 }
 
-function buildGeometryFromAccumulator(acc: MeshAccumulator): THREE.BufferGeometry | null {
+/** Copy at most 2,048 scalar values per generator operation, including
+ * index conversion. Keep the final immutable buffers out of the scene
+ * until all material parts are complete. */
+function* buildGeometryFromAccumulator(acc: MeshAccumulator): Generator<void,THREE.BufferGeometry|null> {
   if (acc.indices.length === 0) return null;
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(acc.positions, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(acc.normals, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(acc.uvs, 2));
-  geo.setIndex(acc.indices);
-  geo.computeBoundingSphere();
-  return geo;
+  let complete = false;
+  try {
+    function* floats(data:number[]):Generator<void,Float32Array> {
+      const out=new Float32Array(data.length);
+      for(let i=0;i<data.length;i+=2048){out.set(data.slice(i,i+2048),i);yield;}
+      return out;
+    }
+    const p=yield* floats(acc.positions), n=yield* floats(acc.normals), u=yield* floats(acc.uvs);
+    let large=false;
+    for(let i=0;i<acc.indices.length;i+=2048){
+      if(acc.indices.slice(i,i+2048).some(v=>v>=65535))large=true;
+      yield;
+    }
+    const index=large?new Uint32Array(acc.indices.length):new Uint16Array(acc.indices.length);
+    for(let i=0;i<acc.indices.length;i+=2048){index.set(acc.indices.slice(i,i+2048),i);yield;}
+    geo.setAttribute('position',new THREE.BufferAttribute(p,3));
+    geo.setAttribute('normal',new THREE.BufferAttribute(n,3));
+    geo.setAttribute('uv',new THREE.BufferAttribute(u,2));
+    geo.setIndex(new THREE.BufferAttribute(index,1));
+    // Same box-centred bounding sphere as Three; bound the two vertex
+    // scans rather than hiding a whole material's work in the final step.
+    const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+    for(let i=0;i<p.length;i+=2046){
+      for(let j=i;j<Math.min(p.length,i+2046);j+=3)for(let k=0;k<3;k++){
+        min[k]=Math.min(min[k],p[j+k]);max[k]=Math.max(max[k],p[j+k]);
+      }
+      yield;
+    }
+    const center=new THREE.Vector3((min[0]+max[0])*.5,(min[1]+max[1])*.5,(min[2]+max[2])*.5);
+    let radiusSq=0;
+    for(let i=0;i<p.length;i+=2046){
+      for(let j=i;j<Math.min(p.length,i+2046);j+=3){
+        const x=center.x-p[j],y=center.y-p[j+1],z=center.z-p[j+2];
+        radiusSq=Math.max(radiusSq,x*x+y*y+z*z);
+      }
+      yield;
+    }
+    geo.boundingSphere=new THREE.Sphere(center,Math.sqrt(radiusSq));
+    complete=true;
+    return geo;
+  } finally { if(!complete)geo.dispose(); }
 }
 
 interface PreparedRoad {
@@ -490,41 +529,11 @@ function onOtherRoad(prepared: readonly PreparedRoad[], self: PreparedRoad, x: n
   return false;
 }
 
-interface RoadMeshTemplate {
-  attributes: THREE.BufferGeometry['attributes'];
-  index: THREE.BufferAttribute | null;
-  boundingSphere: THREE.Sphere | null;
-  material: THREE.Material | THREE.Material[];
-  name: string;
-  receiveShadow: boolean;
-}
-interface RoadCpuCache {
-  parts: RoadMeshTemplate[];
-  bytes: number;
-}
-const ROAD_CACHE_BYTES = 8 * 1024 * 1024;
-
-interface MountedChunk {
-  group: THREE.Group;
-  stride: 1 | 4;
-  geometries: THREE.BufferGeometry[];
-}
-
-/**
- * Renders paved asphalt roads and multi-column warm-earth gravel forest tracks on
- * stride-1 chunks only. Accepts either a polyline array or a full `campus-roads/0.1`
- * asset. Per v0.3 plan §2.2/§2.3, `parkingAreas` are not extruded as 3D curb slabs
- * so TrueDOP20 painted parking stalls remain visible; driving grip & lift for
- * parking polygons are handled by `RoadInfo.surfaceAt` and `withRoadSurface`.
- */
-export function createRoadLayer(
-  input: readonly RoadPolyline[] | CampusRoadsAsset,
-  heights: HeightSampler,
-  madeGround?: MadeGroundPlan,
-): ChunkLayer {
-  const roads: readonly RoadPolyline[] = isCampusRoadsAsset(input) ? input.roads : input;
-  const lotCuts:RoadExclusion[]=(madeGround?.lotRings??[]).flatMap(ring=>THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]).map(t=>roadExclusion(t.map(i=>[ring[i][0],ring[i][1]] as [number,number]))));
-
+/** From pinned road polylines and authored lot decisions, build the undraped
+ * canonical plan. Collinear station dissolution comes before the two
+ * independent consumers: runtime DGM tessellation and offline footprint
+ * audit. Neither tile clipping nor actual mesh emission occurs here. */
+function createRoadSourcePlan(roads:readonly RoadPolyline[],heights:HeightSampler,madeGround?:MadeGroundPlan) {
   const prepared: PreparedRoad[] = [];
   for (const r of roads) {
     const p = prepareRoad(r, heights);
@@ -548,11 +557,6 @@ export function createRoadLayer(
     for(let x=Math.floor(Math.min(...xs)/250);x<=Math.floor(Math.max(...xs)/250);x++)for(let z=Math.floor(Math.min(...zs)/250);z<=Math.floor(Math.max(...zs)/250);z++){
       const key=x+','+z,list=grid.get(key)??[];list.push(value);grid.set(key,list);
     }
-  }
-  function candidates<T>(grid:Map<string,T[]>,chunk:ChunkContext):Set<T>{
-    const out=new Set<T>();
-    for(let x=Math.floor(chunk.originX/250);x<Math.ceil((chunk.originX+chunk.size)/250);x++)for(let z=Math.floor(chunk.originZ/250);z<Math.ceil((chunk.originZ+chunk.size)/250);z++)for(const p of grid.get(x+','+z)??[])out.add(p);
-    return out;
   }
   const inLot=(...points:[number,number,number][])=>madeGround!==undefined&&points.every(p=>madeGround.isLot(p[0],p[2]));
   const register=(kind:PatchKind,patch:RoadPatch)=>insert(patchGrid,patch.p,{kind,patch});
@@ -609,6 +613,68 @@ export function createRoadLayer(
         register('marking',{p,u0:0,v0:0,u1:1,v1:1});
       }
     }
+  return {patchGrid,jointGrid};
+}
+
+  function candidates<T>(grid:Map<string,T[]>,chunk:ChunkContext):Set<T>{
+    const out=new Set<T>();
+    for(let x=Math.floor(chunk.originX/250);x<Math.ceil((chunk.originX+chunk.size)/250);x++)for(let z=Math.floor(chunk.originZ/250);z<Math.ceil((chunk.originZ+chunk.size)/250);z++)for(const p of grid.get(x+','+z)??[])out.add(p);
+    return out;
+  }
+/** Re-derive expected plan polygons from the source, without a layer or
+ * mesh. The audit independently clips tiles, subtracts exact lot triangles,
+ * and compares the submitted mesh's material footprint cell by cell. */
+export function* expectedRoadFootprint(roads:readonly RoadPolyline[],heights:HeightSampler,madeGround?:MadeGroundPlan): Generator<{kind:string;points:[number,number][]}> {
+  const {patchGrid,jointGrid}=createRoadSourcePlan(roads,heights,madeGround);
+  const names={asphalt:'road-asphalt',shoulder:'road-shoulders',marking:'road-markings',gravel:'road-gravel'};
+  const plan=(kind:keyof typeof names,p:readonly [number,number,number][])=>({kind:names[kind],points:p.map(v=>[v[0],v[2]] as [number,number])});
+  for(const {kind,patch:{p}} of new Set([...patchGrid.values()].flat())){
+    if(convexRoadPatch(p))yield plan(kind,[p[0],p[1],p[3],p[2]]);
+    else {yield plan(kind,[p[0],p[1],p[2]]);yield plan(kind,[p[1],p[3],p[2]]);}
+  }
+  for(const {kind,points} of new Set([...jointGrid.values()].flat()))yield plan(kind,points);
+}
+
+interface RoadMeshTemplate {
+  attributes: THREE.BufferGeometry['attributes'];
+  index: THREE.BufferAttribute | null;
+  boundingSphere: THREE.Sphere | null;
+  material: THREE.Material | THREE.Material[];
+  name: string;
+  receiveShadow: boolean;
+}
+interface RoadCpuCache {
+  parts: RoadMeshTemplate[];
+  bytes: number;
+}
+const ROAD_CACHE_BYTES = 8 * 1024 * 1024;
+/** Upper bound on actual clipped polygon/merge-edge operations per streamed
+ * road CPU slice. A wall clock guard also yields early on slower hosts. */
+export const ROAD_SLICE_WORK_LIMIT = 512;
+export const ROAD_SLICE_MS = 3;
+
+interface MountedChunk {
+  group: THREE.Group;
+  stride: 1 | 4;
+  geometries: THREE.BufferGeometry[];
+}
+
+/**
+ * Renders paved asphalt roads and multi-column warm-earth gravel forest tracks on
+ * stride-1 chunks only. Accepts either a polyline array or a full `campus-roads/0.1`
+ * asset. Per v0.3 plan §2.2/§2.3, `parkingAreas` are not extruded as 3D curb slabs
+ * so TrueDOP20 painted parking stalls remain visible; driving grip & lift for
+ * parking polygons are handled by `RoadInfo.surfaceAt` and `withRoadSurface`.
+ */
+export function createRoadLayer(
+  input: readonly RoadPolyline[] | CampusRoadsAsset,
+  heights: HeightSampler,
+  madeGround?: MadeGroundPlan,
+): ChunkLayer {
+  const roads: readonly RoadPolyline[] = isCampusRoadsAsset(input) ? input.roads : input;
+  const lotCuts:RoadExclusion[]=(madeGround?.lotRings??[]).flatMap(ring=>THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]).map(t=>roadExclusion(t.map(i=>[ring[i][0],ring[i][1]] as [number,number]))));
+
+  const {patchGrid,jointGrid}=createRoadSourcePlan(roads,heights,madeGround);
   const asphaltMat = new THREE.MeshStandardMaterial({
     color: 0x3b424d,
     roughness: 0.86,
@@ -695,7 +761,8 @@ export function createRoadLayer(
     return { meshes, geometries };
   }
 
-  function buildChunkMeshes(chunk: ChunkContext): { meshes: THREE.Mesh[]; geometries: THREE.BufferGeometry[] } {
+  type RoadMeshBuild = {meshes: THREE.Mesh[]; geometries: THREE.BufferGeometry[]};
+  function* buildChunkMeshSteps(chunk: ChunkContext): Generator<void,RoadMeshBuild> {
     const asphaltAcc = createAccumulator();
     const shoulderAcc = createAccumulator();
     const markingAcc = createAccumulator();
@@ -706,17 +773,20 @@ export function createRoadLayer(
 
     const accs={asphalt:asphaltAcc,shoulder:shoulderAcc,marking:markingAcc,gravel:gravelAcc};
     for(const {kind,patch} of candidates(patchGrid,chunk)){
+      yield; // one source patch candidate, even if it is clipped away
       if(!patchOverlapsChunk(patch.p,chunk))continue;
-      drapeRoadPatch(accs[kind],patch,sampler,chunk,kind==='gravel'?gravelCollector:undefined,exclude);
+      yield* drapeRoadPatchSteps(accs[kind],patch,sampler,chunk,kind==='gravel'?gravelCollector:undefined,exclude);
     }
-    flushRoadDrapeCollector(gravelAcc,gravelCollector,sampler);
+    yield* flushRoadDrapeCollectorSteps(gravelAcc,gravelCollector,sampler);
     const asphaltJointStart=asphaltAcc.indices.length/3,shoulderJointStart=shoulderAcc.indices.length/3;
-    for(const {kind,points} of candidates(jointGrid,chunk))if(patchOverlapsChunk(points,chunk))drapeRoadTriangle(accs[kind],points,sampler,chunk,exclude);
+    for(const {kind,points} of candidates(jointGrid,chunk)){yield;if(patchOverlapsChunk(points,chunk))yield* drapeRoadTriangleSteps(accs[kind],points,sampler,chunk,exclude);}
 
     const meshes: THREE.Mesh[] = [];
     const geometries: THREE.BufferGeometry[] = [];
-
-    const gravelGeo = buildGeometryFromAccumulator(gravelAcc);
+    let completed = false;
+    try {
+    yield;
+    const gravelGeo = yield* buildGeometryFromAccumulator(gravelAcc);
     if (gravelGeo) {
       const m = new THREE.Mesh(gravelGeo, gravelMat);
       m.name = `road-gravel:${chunk.id}`;
@@ -725,7 +795,8 @@ export function createRoadLayer(
       geometries.push(gravelGeo);
     }
 
-    const shoulderGeo = buildGeometryFromAccumulator(shoulderAcc);
+    yield;
+    const shoulderGeo = yield* buildGeometryFromAccumulator(shoulderAcc);
     if (shoulderGeo) {
       shoulderGeo.userData.roadJointStart=shoulderJointStart;
       const m = new THREE.Mesh(shoulderGeo, shoulderMat);
@@ -735,7 +806,8 @@ export function createRoadLayer(
       geometries.push(shoulderGeo);
     }
 
-    const asphaltGeo = buildGeometryFromAccumulator(asphaltAcc);
+    yield;
+    const asphaltGeo = yield* buildGeometryFromAccumulator(asphaltAcc);
     if (asphaltGeo) {
       asphaltGeo.userData.roadJointStart=asphaltJointStart;
       const m = new THREE.Mesh(asphaltGeo, asphaltMat);
@@ -745,7 +817,8 @@ export function createRoadLayer(
       geometries.push(asphaltGeo);
     }
 
-    const markingGeo = buildGeometryFromAccumulator(markingAcc);
+    yield;
+    const markingGeo = yield* buildGeometryFromAccumulator(markingAcc);
     if (markingGeo) {
       const m = new THREE.Mesh(markingGeo, markingMat);
       m.name = `road-markings:${chunk.id}`;
@@ -753,7 +826,14 @@ export function createRoadLayer(
       geometries.push(markingGeo);
     }
 
+    completed = true;
     return { meshes, geometries };
+    } finally { if (!completed) for (const geo of geometries) geo.dispose(); }
+  }
+
+  function buildChunkMeshes(chunk: ChunkContext): RoadMeshBuild {
+    const build = buildChunkMeshSteps(chunk);
+    for (;;) { const r = build.next(); if (r.done) return r.value; }
   }
 
   function clearChunkGeometries(entry: MountedChunk): void {
@@ -796,6 +876,44 @@ export function createRoadLayer(
       mounted.set(chunk.id, entry);
       populateIfStride1(entry, chunk);
       return group;
+    },
+
+    prepareStride(chunk: ChunkContext): ChunkLayerPreparation | null {
+      const entry = mounted.get(chunk.id);
+      if (!entry || chunk.stride !== 1 || entry.stride === 1) return null;
+      let result: RoadMeshBuild | null = restoreChunk(chunk.id);
+      const gen = result ? null : buildChunkMeshSteps(chunk);
+      let active = true;
+      return {
+        step() {
+          if (!active || result) return {done:true,work:0};
+          const start = performance.now();
+          let work = 0;
+          while (work < ROAD_SLICE_WORK_LIMIT) {
+            const next = gen!.next(); work++;
+            if (next.done) { result = next.value; return {done:true,work}; }
+            if (performance.now()-start >= ROAD_SLICE_MS) break;
+          }
+          return {done:false,work};
+        },
+        uploadObjects() { return result?.meshes ?? []; },
+        commit() {
+          if (!active || !result) throw new Error('Unready road preparation');
+          if (mounted.get(chunk.id) !== entry || entry.stride !== 4) throw new Error('Stale road preparation');
+          entry.stride = 1;
+          entry.group.add(...result.meshes);
+          entry.geometries.push(...result.geometries);
+          entry.group.visible = entry.geometries.length > 0;
+          result = null; active = false;
+        },
+        cancel() {
+          if (!active) return;
+          active = false;
+          gen?.return(undefined as never);
+          if (result) for (const geo of result.geometries) geo.dispose();
+          result = null;
+        },
+      };
     },
 
     setStride(chunk: ChunkContext): void {

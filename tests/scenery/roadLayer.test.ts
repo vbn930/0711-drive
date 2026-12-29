@@ -545,3 +545,42 @@ describe('Track C — Campus Roads v0.1 Asset & Gravel Ribbons (S3)', () => {
     expect(worstChunkTris).toBeLessThanOrEqual(3000);
   });
 });
+
+describe('Cold road preparation work limit',()=>{
+  it('slices actual heavy road mesh work, preserves exact buffers and hides all unfinished geometry',()=>{
+    const campusDir=path.resolve('assets/world/campus'),manifest=JSON.parse(fs.readFileSync(path.join(campusDir,'manifest.json'),'utf8')) as PilotManifest;
+    const raw=fs.readFileSync(path.join(campusDir,manifest.heightsPack!.file));
+    const heights0=createTerrainHeightSampler(manifest.chunks,decodeHeightsPack(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),manifest.heightsPack!,manifest.chunks),manifest.chunkSize);
+    let sampleCalls=0;
+    const heights:HeightSampler={heightAt:(x,z)=>heights0.heightAt(x,z),contains:(x,z,r)=>heights0.contains(x,z,r),sample(x,z){sampleCalls++;return heights0.sample(x,z);}};
+    const roads=parseCampusRoadsAsset(JSON.parse(fs.readFileSync('assets/world/roads.json','utf8')));
+    const layer=createRoadLayer(roads,heights),meta=manifest.chunks.find(c=>c.id==='c_2030_21595')!;
+    const chunk:ChunkContext={id:meta.id,originX:meta.worldPosition[0],originZ:meta.worldPosition[2],size:manifest.chunkSize,stride:1};
+    const far=layer.mount({...chunk,stride:4})!;expect(far.children).toHaveLength(0);
+    const prep=layer.prepareStride?.(chunk);expect(prep).toBeDefined();expect(prep).not.toBeNull();
+    let steps=0,totalWork=0,totalSamples=0;
+    for(;;){
+      sampleCalls=0;
+      const r=prep!.step();steps++;totalWork+=r.work;totalSamples+=sampleCalls;
+      expect(r.work).toBeLessThanOrEqual(512); // actual polygon/merge-edge work, not time
+      expect(sampleCalls).toBeLessThanOrEqual(4096); // actual underlying DGM sample operations
+      expect(far.children).toHaveLength(0);
+      if(r.done)break;
+    }
+    expect(steps).toBeGreaterThan(2);expect(totalWork).toBeGreaterThan(512);expect(totalSamples).toBeGreaterThan(2048);
+    prep!.commit();
+    const snapshot=(o:THREE.Object3D)=>collectMeshes(o).map(m=>({name:m.name,positions:[...m.geometry.getAttribute('position').array],indices:[...m.geometry.index!.array]}));
+    const sliced=snapshot(far);
+    layer.unmount(chunk.id);
+    const synchronous=layer.mount(chunk)!;
+    expect(snapshot(synchronous)).toEqual(sliced);
+    layer.unmount(chunk.id);
+    // Cold abort rather than cache reuse: a half-prepared mesh cannot mount later.
+    const empty=layer.mount({...chunk,stride:4})!;
+    const interrupted=layer.prepareStride?.(chunk)!;interrupted.step();interrupted.cancel();
+    expect(interrupted.step().done).toBe(true);
+    expect(empty.children).toHaveLength(0);
+    expect(()=>interrupted.commit()).toThrow();
+    layer.unmount(chunk.id);layer.dispose();
+  },30_000);
+});

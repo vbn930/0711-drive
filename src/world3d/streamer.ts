@@ -4,6 +4,7 @@ import {
   QUALITY,
   type ChunkContext,
   type ChunkLayer,
+  type ChunkLayerPreparation,
   type QualityProfile,
 } from '../contracts/app.ts';
 import {
@@ -203,6 +204,9 @@ export class ChunkStreamer {
   private readonly buildQueue = new Map<string, PendingChunkBuild>();
   /** Remaining upload steps of unprepared/hidden chunks, per chunk id. */
   private readonly prepareQueue = new Map<string, Array<() => void>>();
+  /** CPU-only layer promotions. Keep old far terrain and layers until every
+   * preparation is ready and the near meshes can be installed atomically. */
+  private readonly lodQueue = new Map<string, {steps: ChunkLayerPreparation[]; index: number; terrain?: THREE.BufferGeometry; uploads?: THREE.Object3D[]; uploadIndex: number}>();
   private preparer: GpuPreparer | null;
   private pumpScheduled = false;
   private readonly nextFrame: (callback: () => void) => void;
@@ -280,7 +284,7 @@ export class ChunkStreamer {
   }
 
   get preparingCount(): number {
-    return this.prepareQueue.size;
+    return this.prepareQueue.size + this.lodQueue.size;
   }
 
   get gpuTextureEstimateBytes(): number {
@@ -413,7 +417,7 @@ export class ChunkStreamer {
   }
 
   waitForIdle(timeoutMs = 15_000): Promise<void> {
-    if (this.activeLoads === 0) return Promise.resolve();
+    if (this.activeLoads === 0 && this.lodQueue.size === 0) return Promise.resolve();
     return new Promise((resolve) => {
       let settled = false;
       const done = () => {
@@ -460,16 +464,16 @@ export class ChunkStreamer {
     return new Promise<void>((resolve, reject) => {
       const settled = (id: string) => {
         const rec = this.loaded.get(id);
-        return (rec !== undefined && rec.prepared) || (this.failed.has(id) && !this.inFlight.has(id));
+        return (rec !== undefined && rec.prepared && !this.lodQueue.has(id)) || (this.failed.has(id) && !this.inFlight.has(id));
       };
       const check = () => {
-        if (!this.disposed && !(requiredIds.every(settled) && this.prepareQueue.size === 0)) {
+        if (!this.disposed && !(requiredIds.every(settled) && this.prepareQueue.size === 0 && this.lodQueue.size === 0)) {
           return;
         }
         this.pins.delete(pin);
         const idx = this.settleWaiters.indexOf(check);
         if (idx >= 0) this.settleWaiters.splice(idx, 1);
-        const missing = this.disposed ? undefined : requiredIds.find((id) => !this.loaded.has(id));
+        const missing = this.disposed ? undefined : requiredIds.find((id) => !this.loaded.has(id) || this.failed.has(id));
         if (missing) {
           reject(new Error(`Could not load ${missing}: ${this.failed.get(missing)?.message}`));
         } else {
@@ -491,7 +495,7 @@ export class ChunkStreamer {
   private notifyStateChanged(): void {
     const waiters = [...this.settleWaiters];
     for (const fn of waiters) fn();
-    if (this.activeLoads === 0) {
+    if (this.activeLoads === 0 && this.lodQueue.size === 0) {
       while (this.idleWaiters.length > 0) {
         const fn = this.idleWaiters.shift();
         fn?.();
@@ -555,9 +559,7 @@ export class ChunkStreamer {
       const existing = this.loaded.get(meta.id);
       if (existing) {
         this.applyVisibility(existing);
-        if (existing.terrainStride !== desiredStride) {
-          this.switchTerrainLod(existing, desiredStride);
-        }
+        this.requestTerrainLod(existing, desiredStride);
         continue;
       }
 
@@ -636,7 +638,7 @@ export class ChunkStreamer {
 
   private scheduleWork(): void {
     if (this.pumpScheduled || this.disposed) return;
-    if (this.buildQueue.size === 0 && this.prepareQueue.size === 0) return;
+    if (this.buildQueue.size === 0 && this.prepareQueue.size === 0 && this.lodQueue.size === 0) return;
     this.pumpScheduled = true;
     this.nextFrame(() => this.runFrameWork());
   }
@@ -701,12 +703,16 @@ export class ChunkStreamer {
     if (nextBuild) {
       this.buildQueue.delete(nextBuild.meta.id);
       this.buildAndMountChunk(nextBuild);
-      if (this.buildQueue.size > 0 || this.prepareQueue.size > 0) {
+      if (this.buildQueue.size > 0 || this.prepareQueue.size > 0 || this.lodQueue.size > 0) {
         this.scheduleWork();
       }
       return;
     }
 
+    if (this.lodQueue.size > 0) {
+      this.runLodSlice();
+      return;
+    }
     this.runPrepareSlice();
   }
 
@@ -732,7 +738,7 @@ export class ChunkStreamer {
       }
       if (performance.now() - start >= PREPARE_BUDGET_MS) break;
     }
-    if (this.buildQueue.size > 0 || this.prepareQueue.size > 0) {
+    if (this.buildQueue.size > 0 || this.prepareQueue.size > 0 || this.lodQueue.size > 0) {
       this.scheduleWork();
     } else {
       this.notifyStateChanged();
@@ -1102,7 +1108,8 @@ export class ChunkStreamer {
 
       try {
         // Terrain mesh
-        terrainGeo = this.makeTerrain(meta, payload.terrainHeights, stride);
+        const initialStride = stride === 1 && this.layers.some(layer => layer.prepareStride) ? 4 : stride;
+        terrainGeo = this.makeTerrain(meta, payload.terrainHeights, initialStride);
         const terrainMat = new THREE.MeshStandardMaterial({
           map: terrainTex.texture,
           roughness: 0.94,
@@ -1203,7 +1210,7 @@ export class ChunkStreamer {
           group,
           terrainHeights: payload.terrainHeights,
           terrainMesh,
-          terrainStride: stride,
+          terrainStride: initialStride,
           orthoRel,
           terrainTexture: terrainTex.texture,
           roofTexture: roofSameAsTerrain ? null : roofTex?.texture ?? null,
@@ -1232,6 +1239,7 @@ export class ChunkStreamer {
 
         // Clear retry backoff only after all layers have mounted cleanly (R8).
         this.failed.delete(meta.id);
+        this.requestTerrainLod(rec, stride);
 
         this.queuePrepare(rec);
         this.onChunksChanged?.();
@@ -1305,6 +1313,13 @@ export class ChunkStreamer {
       // geometry (and GPU buffers) when its ordered local rings are identical.
       if (local.length === oldLocal.length && local.every((ring, i) =>
         ring.length === oldLocal[i].length && ring.every((v, j) => v === oldLocal[i][j]))) continue;
+      // An opening can change while a near promotion is still waiting.
+      // Keep finished road CPU work, but rebuild its uncommitted terrain.
+      const pending=this.lodQueue.get(rec.meta.id);
+      if(pending?.terrain){
+        pending.terrain.dispose();pending.terrain=undefined;
+        pending.uploads=undefined;pending.uploadIndex=0;
+      }
       const after = this.makeTerrain(rec.meta, rec.terrainHeights, rec.terrainStride, local);
       if (!after.userData.cut && !before.userData.cut) {
         after.dispose();
@@ -1316,22 +1331,111 @@ export class ChunkStreamer {
     }
   }
 
-  private switchTerrainLod(rec: LoadedChunkRecord, newStride: 1 | 4): void {
-    const newGeo = this.makeTerrain(rec.meta, rec.terrainHeights, newStride);
-    const oldGeo = rec.terrainMesh.geometry;
-    rec.terrainMesh.geometry = newGeo;
-    oldGeo.dispose();
-    rec.terrainStride = newStride;
+  private cancelLod(id: string): void {
+    const pending = this.lodQueue.get(id);
+    if (!pending) return;
+    this.lodQueue.delete(id);
+    for (const step of pending.steps) step.cancel();
+    pending.terrain?.dispose();
+  }
 
-    const ctx = this.makeChunkContext(rec);
-    for (const layer of this.layers) {
-      layer.setStride(ctx);
+  private requestTerrainLod(rec: LoadedChunkRecord, desired: 1 | 4): void {
+    const id = rec.meta.id;
+    if (desired === 4) {
+      this.cancelLod(id);
+      if (rec.terrainStride !== 4) this.switchTerrainLod(rec, 4);
+      return;
     }
-    // New geometry: only re-queue preparation if this chunk is still hidden.
+    if (rec.terrainStride === 1 || this.lodQueue.has(id)) return;
+    const failure = this.failed.get(id);
+    if (failure && this.now() < failure.retryAt) return;
+    const context = {...this.makeChunkContext(rec), stride: 1 as const};
+    const steps: ChunkLayerPreparation[] = [];
+    try {
+      for (const layer of this.layers) {
+        const step = layer.prepareStride?.(context);
+        if (step) steps.push(step);
+      }
+    } catch (err) {
+      for (const step of steps) step.cancel();
+      this.recordFailure(id, err);
+      return;
+    }
+    if (steps.length === 0) {
+      this.switchTerrainLod(rec, 1);
+      return;
+    }
+    this.lodQueue.set(id, {steps,index:0,uploadIndex:0});
+    this.scheduleWork();
+  }
+
+  private runLodSlice(): void {
+    // At most ONE bounded CPU road step per animation frame globally. A
+    // different tile may take precedence as the car moves, not restart work.
+    let chosen: string | null = null, best = Infinity;
+    for (const id of this.lodQueue.keys()) {
+      const rec = this.loaded.get(id);
+      if (!rec) { this.cancelLod(id); continue; }
+      const d = this.focus ? this.distanceToFocus(rec.meta) : 0;
+      if (d < best) { best = d; chosen = id; }
+    }
+    if (chosen) {
+      const id = chosen, pending = this.lodQueue.get(id)!, rec = this.loaded.get(id)!;
+      try {
+        if (pending.index < pending.steps.length) {
+          if (pending.steps[pending.index].step().done) pending.index++;
+        } else if (!pending.terrain) {
+          // Terrain building is an existing cost, separate from the road
+          // CPU slices. Neither this geometry nor the roads are visible yet.
+          pending.terrain = this.makeTerrain(rec.meta,rec.terrainHeights,1);
+          const terrainUpload=new THREE.Mesh(pending.terrain,rec.terrainMesh.material);
+          terrainUpload.receiveShadow=rec.terrainMesh.receiveShadow;
+          pending.uploads=[terrainUpload,...pending.steps.flatMap(step=>step.uploadObjects?.()??[])];
+        } else if (pending.uploadIndex < pending.uploads!.length && this.preparer) {
+          // One material/mesh upload per frame, outside the visible scene.
+          // The old far terrain remains until every upload has completed.
+          this.preparer.uploadObjects([pending.uploads![pending.uploadIndex++]]);
+        } else {
+          const terrain=pending.terrain;pending.terrain=undefined;
+          this.switchTerrainLod(rec,1,terrain,()=>{for(const step of pending.steps)step.commit();});
+          this.lodQueue.delete(id);
+          this.failed.delete(id);
+        }
+      } catch (err) {
+        this.cancelLod(id);
+        this.recordFailure(id, err);
+      }
+    }
+    this.scheduleWork();
+    this.notifyStateChanged();
+  }
+
+  private switchTerrainLod(rec: LoadedChunkRecord, newStride: 1 | 4, prepared?:THREE.BufferGeometry, beforeSwap?:()=>void): void {
+    const newGeo = prepared ?? this.makeTerrain(rec.meta, rec.terrainHeights, newStride);
+    const oldGeo = rec.terrainMesh.geometry, oldStride=rec.terrainStride;
+    try {
+      beforeSwap?.();
+      rec.terrainMesh.geometry = newGeo;
+      rec.terrainStride = newStride;
+      const ctx = this.makeChunkContext(rec);
+      for (const layer of this.layers) layer.setStride(ctx);
+    } catch (error) {
+      // Keep drawable old terrain and restore layer LODs if any installation
+      // fails. The old geometry is still alive until a full swap succeeds.
+      rec.terrainMesh.geometry=oldGeo;rec.terrainStride=oldStride;
+      const previous=this.makeChunkContext(rec);
+      for(const layer of this.layers) {
+        try { layer.setStride(previous); } catch { /* preserve original failure */ }
+      }
+      newGeo.dispose();
+      throw error;
+    }
+    oldGeo.dispose();
     if (rec.hidden) this.queuePrepare(rec);
   }
 
   private unloadChunk(id: string): void {
+    this.cancelLod(id);
     const rec = this.loaded.get(id);
     if (!rec) return;
 

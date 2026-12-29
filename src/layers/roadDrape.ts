@@ -119,14 +119,15 @@ function subtractLot(p:Corner[],ex:RoadExclusion):Corner[][]{
  }
  return inside.length>=3&&Math.abs(signedArea(inside))>1e-9?outside:[p];
 }
-function drapePolygon(acc:DrapeAccumulator,polygon:Corner[],heights:RoadDrapeSampler,chunk:ChunkContext,collector?:RoadDrapeCollector,exclude:readonly RoadExclusion[]=[]): void {
+function* drapePolygon(acc:DrapeAccumulator,polygon:Corner[],heights:RoadDrapeSampler,chunk:ChunkContext,collector?:RoadDrapeCollector,exclude:readonly RoadExclusion[]=[]): Generator<void> {
   // Clip ownership to the actual drawn tile, then exact DGM planes. Far tiles
   // draw the orthophoto and no road overlay, including a neighbor's ribbon.
   let patches=[clipToChunk(polygon,chunk)].filter(p=>p.length>=3);
-  for(const ring of exclude)patches=patches.flatMap(p=>subtractLot(p,ring));
+  for(const ring of exclude){patches=patches.flatMap(p=>subtractLot(p,ring));yield;}
   for(const patch of patches)for(const {poly,key} of terrainPieces(patch,heights,!!collector)){
     if(collector){const list=collector.get(key)??[];list.push(poly);collector.set(key,list);}
     else emit(acc,poly,heights);
+    yield; // one independently clipped terrain polygon
   }
 }
 function corner(p: Vec3,heights:RoadDrapeSampler,u:number,v:number): Corner | null {
@@ -134,7 +135,7 @@ function corner(p: Vec3,heights:RoadDrapeSampler,u:number,v:number): Corner | nu
   return ground===null?null:{x:p[0],z:p[2],lift:p[1]-ground,u,v};
 }
 /** Drape a convex strip polygon exactly onto the drawn near-ground planes. */
-export function drapeRoadPatch(acc:DrapeAccumulator,patch:RoadPatch,heights:RoadDrapeSampler,chunk:ChunkContext,collector?:RoadDrapeCollector,exclude?:readonly RoadExclusion[]):void {
+export function* drapeRoadPatchSteps(acc:DrapeAccumulator,patch:RoadPatch,heights:RoadDrapeSampler,chunk:ChunkContext,collector?:RoadDrapeCollector,exclude?:readonly RoadExclusion[]):Generator<void> {
   const {p,u0,v0,u1,v1}=patch;
   const q=[corner(p[0],heights,u0,v0),corner(p[1],heights,u1,v0),corner(p[3],heights,u1,v1),corner(p[2],heights,u0,v1)];
   if(q.some(c=>!c))return;
@@ -142,12 +143,12 @@ export function drapeRoadPatch(acc:DrapeAccumulator,patch:RoadPatch,heights:Road
   const turns=ring.map((c,i)=>cross(c,ring[(i+1)%4],ring[(i+2)%4]));
   // Convex strips can be intersected without the old (unnecessary) interior
   // ribbon diagonal. At sharply folded/crossed joints retain original faces.
-  if(turns.every(a=>a<=EPS)||turns.every(a=>a>=-EPS))drapePolygon(acc,ring,heights,chunk,collector,exclude);
-  else {drapePolygon(acc,[ring[0],ring[1],ring[3]],heights,chunk,collector,exclude);drapePolygon(acc,[ring[1],ring[2],ring[3]],heights,chunk,collector,exclude);}
+  if(turns.every(a=>a<=EPS)||turns.every(a=>a>=-EPS))yield* drapePolygon(acc,ring,heights,chunk,collector,exclude);
+  else {yield* drapePolygon(acc,[ring[0],ring[1],ring[3]],heights,chunk,collector,exclude);yield* drapePolygon(acc,[ring[1],ring[2],ring[3]],heights,chunk,collector,exclude);}
 }
-export function drapeRoadTriangle(acc:DrapeAccumulator,p:Vec3[],heights:RoadDrapeSampler,chunk:ChunkContext,exclude?:readonly RoadExclusion[]):void {
+export function* drapeRoadTriangleSteps(acc:DrapeAccumulator,p:Vec3[],heights:RoadDrapeSampler,chunk:ChunkContext,exclude?:readonly RoadExclusion[]):Generator<void> {
   const points=p.map(v=>corner(v,heights,0,0));if(points.some(c=>!c))return;
-  drapePolygon(acc,points as Corner[],heights,chunk,undefined,exclude);
+  yield* drapePolygon(acc,points as Corner[],heights,chunk,undefined,exclude);
 }
 export function patchOverlapsChunk(points:readonly Vec3[],chunk:ChunkContext):boolean{
   const xs=points.map(p=>p[0]),zs=points.map(p=>p[2]);
@@ -179,9 +180,10 @@ export function convexRoadPatch(p:RoadPatch['p']):boolean{
 export type RoadDrapeCollector=Map<string,Corner[][]>;
 const pointKey=(p:Corner)=>`${Math.round(p.x*1e7)},${Math.round(p.z*1e7)}`;
 const signedArea=(p:Corner[])=>p.reduce((s,a,i)=>s+a.x*p[(i+1)%p.length].z-a.z*p[(i+1)%p.length].x,0)/2;
-function mergePlanarPieces(polys:Corner[][]):Corner[][]|null{
+function* mergePlanarPieces(polys:Corner[][]):Generator<void,Corner[][]|null>{
  const edges=new Map<string,{a:Corner,b:Corner,ak:string,bk:string}>();let inputArea=0;
  for(const source of polys){
+  yield;
   const p=source.filter((c,i)=>pointKey(c)!==pointKey(source[(i+source.length-1)%source.length]));if(p.length<3)continue;
   const a=signedArea(p);if(Math.abs(a)<1e-9)continue;inputArea+=Math.abs(a);if(a<0)p.reverse();
   for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],ak=pointKey(a),bk=pointKey(b),key=ak+'|'+bk,reverse=bk+'|'+ak;if(ak===bk)continue;
@@ -189,11 +191,11 @@ function mergePlanarPieces(polys:Corner[][]):Corner[][]|null{
   }
  }
  const outgoing=new Map<string,{a:Corner,b:Corner,ak:string,bk:string}>(),incoming=new Set<string>();
- for(const e of edges.values()){if(outgoing.has(e.ak)||incoming.has(e.bk))return null;outgoing.set(e.ak,e);incoming.add(e.bk);}
+ for(const e of edges.values()){yield;if(outgoing.has(e.ak)||incoming.has(e.bk))return null;outgoing.set(e.ak,e);incoming.add(e.bk);}
  if(outgoing.size!==incoming.size||[...outgoing.keys()].some(k=>!incoming.has(k)))return null;
  const loops:Corner[][]=[];let mergedArea=0;
  while(outgoing.size){const first=outgoing.keys().next().value as string;let key=first;const loop:Corner[]=[];
-  do{const e=outgoing.get(key);if(!e)return null;loop.push(e.a);outgoing.delete(key);key=e.bk;}while(key!==first);
+  do{yield;const e=outgoing.get(key);if(!e)return null;loop.push(e.a);outgoing.delete(key);key=e.bk;}while(key!==first);
   if(loop.length<3)return null;
   // A hole has reversed orientation. Fallback rather than fill it.
   const a=signedArea(loop);if(a<=0)return null;mergedArea+=a;
@@ -202,15 +204,16 @@ function mergePlanarPieces(polys:Corner[][]):Corner[][]|null{
  }
  return Math.abs(mergedArea-inputArea)<Math.max(1e-5,inputArea*1e-8)?loops:null;
 }
-export function flushRoadDrapeCollector(acc:DrapeAccumulator,collector:RoadDrapeCollector,heights:RoadDrapeSampler):void{
+export function* flushRoadDrapeCollectorSteps(acc:DrapeAccumulator,collector:RoadDrapeCollector,heights:RoadDrapeSampler):Generator<void>{
  for(const polys of collector.values()){
+  yield;
   if(polys.length===1){emit(acc,polys[0],heights);continue;}
-  const loops=mergePlanarPieces(polys);
-  if(!loops){for(const p of polys)emit(acc,p,heights);continue;}
+  const loops=yield* mergePlanarPieces(polys);
+  if(!loops){for(const p of polys){emit(acc,p,heights);yield;}continue;}
   const meshes=loops.map(p=>({p,indices:p.every((c,i)=>cross(c,p[(i+1)%p.length],p[(i+2)%p.length])>=-EPS)?Array.from({length:p.length-2},(_,i)=>[0,i+1,i+2]):ShapeUtils.triangulateShape(p.map(c=>new Vector2(c.x,c.z)),[])}));
   if(meshes.some(({p,indices})=>Math.abs(indices.reduce((a,[i,j,k])=>a+Math.abs(cross(p[i],p[j],p[k]))*.5,0)-Math.abs(signedArea(p)))>1e-5)){
-    for(const p of polys)emit(acc,p,heights);continue;
+    for(const p of polys){emit(acc,p,heights);yield;}continue;
   }
-  for(const {p,indices} of meshes)emit(acc,p,heights,indices);
+  for(const {p,indices} of meshes){emit(acc,p,heights,indices);yield;}
  }
 }
