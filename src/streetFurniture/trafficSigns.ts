@@ -62,6 +62,17 @@ export function makeSignGeometry(kind: SignKind, lod: Lod): THREE.BufferGeometry
     art([[a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny], [a[0] + nx, a[1] + ny]], hex, l);
   };
   const diamond = (x: number, y: number, r: number, hex: string, l = 1) => art([[x, y - r], [x + r, y], [x, y + r], [x - r, y]], hex, l);
+  const wheelRing = (cx: number, cy: number, rOuter: number, rInner: number, sides: number, hex: string, l = 1) => {
+    const outer = Array.from({ length: sides }, (_, i): P2 => {
+      const a = (i * Math.PI * 2) / sides;
+      return [cx + rOuter * Math.cos(a), cy + rOuter * Math.sin(a)];
+    });
+    const inner = Array.from({ length: sides }, (_, i): P2 => {
+      const a = (i * Math.PI * 2) / sides;
+      return [cx + rInner * Math.cos(a), cy + rInner * Math.sin(a)];
+    });
+    ring(outer, inner, hex, l);
+  };
 
   // Four-sided tube centred at x=0, z=0 (frontmost pole vertex at z=+0.03, clear of plate back at z=+0.04).
   const poleRing = Array.from({ length: 4 }, (_, i) => [SIGN_POLE_RADIUS * Math.cos(i * Math.PI / 2), SIGN_POLE_RADIUS * Math.sin(i * Math.PI / 2)] as P2);
@@ -165,14 +176,18 @@ export function makeSignGeometry(kind: SignKind, lod: Lod): THREE.BufferGeometry
     case '240': {
       polygon(front, BLUE);
       if (near) {
-        person(0, .18, .56);
-        rect(-.26, -.02, .26, .015, WHITE, 1);
-        diamond(-.17, -.23, .077, WHITE, 1);
-        diamond(.17, -.23, .077, WHITE, 1);
-        line([-.17, -.23], [-.04, -.10], .038, WHITE, 1);
-        line([-.04, -.10], [.04, -.23], .038, WHITE, 1);
-        line([.04, -.23], [.17, -.23], .038, WHITE, 1);
-        line([.17, -.23], [.10, -.08], .038, WHITE, 1);
+        person(0, .20, .54);
+        rect(-.30, -.01, .30, .02, WHITE, 1);
+        // Classic bicycle silhouette: two hollow circular wheels, diamond frame, saddle & handlebars.
+        wheelRing(-.16, -.22, .105, .068, 8, WHITE, 1);
+        wheelRing(.16, -.22, .105, .068, 8, WHITE, 1);
+        line([-.16, -.22], [-.06, -.10], .028, WHITE, 1); // rear stay
+        line([-.01, -.22], [-.07, -.07], .028, WHITE, 1); // seat post
+        rect(-.115, -.08, -.025, -.055, WHITE, 1); // saddle
+        line([-.06, -.105], [.085, -.105], .028, WHITE, 1); // top tube
+        line([-.01, -.22], [.085, -.105], .028, WHITE, 1); // down tube
+        line([.16, -.22], [.08, -.055], .028, WHITE, 1); // front fork
+        line([.06, -.055], [.125, -.055], .026, WHITE, 1); // handlebar
       }
       break;
     }
@@ -195,10 +210,17 @@ export function makeSignGeometry(kind: SignKind, lod: Lod): THREE.BufferGeometry
       ring(p, inner, RED, 0);
       art(inner, WHITE, 0);
       if (near) {
-        diamond(-.13, .13, .06, BLACK, 1);
-        diamond(.13, .13, .06, BLACK, 1);
-        line([-.13, .15], [.12, .17], .07, BLACK, 1);
-        line([.11, .16], [.07, .26], .045, BLACK, 1);
+        // Upper motorbike with rider (German StVO 260 silhouette facing left).
+        wheelRing(-.145, .095, .068, .036, 6, BLACK, 1);
+        wheelRing(.145, .095, .068, .036, 6, BLACK, 1);
+        line([-.145, .095], [-.085, .225], .03, BLACK, 1); // front fork
+        rect(-.13, .21, -.06, .245, BLACK, 1); // headlamp / handlebars
+        art([[-.07, .095], [.145, .095], [.17, .165], [.03, .165], [-.085, .195]], BLACK, 1); // tank, seat & engine (CCW)
+        // Rider: leaning torso, arm to handlebar, helmeted head.
+        line([.03, .16], [-.015, .245], .052, BLACK, 1);
+        line([-.015, .23], [-.085, .225], .024, BLACK, 1);
+        art(scale(regular(6), .078, -.025, .29), BLACK, 1);
+        // Lower passenger car silhouette.
         rect(-.22, -.23, .22, -.10, BLACK, 1);
         art([[-.17, -.10], [.17, -.10], [.105, -.025], [-.105, -.025]], BLACK, 1);
         rect(-.17, -.27, -.11, -.22, BLACK, 1);
