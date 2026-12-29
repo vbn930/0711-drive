@@ -51,9 +51,13 @@ async function measure(page: Page, profile: 'desktop' | 'mobile') {
   }
 
   for (const { name, x, z, heading, building } of BUILDING_SPOTS) {
+    expect(Object.hasOwn(spots, name), `duplicate budget spot ${name}`).toBe(false);
     await teleport(page, x, z, heading);
     const s = await settle(page);
     expect((await hook(page, (g) => g.getBuildingLevels()))[building], name).toBe('near');
+    expect(s.profile, name).toBe(profile);
+    expect(s.drawCalls, name).toBeGreaterThan(0);
+    expect(s.triangles, name).toBeGreaterThan(0);
     expect(s.worldTextureBytes / MiB).toBeLessThanOrEqual(limit.textureMiB);
     spots[name] = { drawCalls: s.drawCalls, triangles: s.triangles, textureMiB: +(s.worldTextureBytes / MiB).toFixed(1) };
   }

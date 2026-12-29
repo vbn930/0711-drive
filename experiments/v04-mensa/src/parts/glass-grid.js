@@ -30,7 +30,7 @@ export function glassGrid(mesh, f, {
       if (!framed(b, l)) continue;
       let e = b;
       while (e + 1 < bays && framed(e + 1, l)) e++;
-      box(mesh, f, frame, [line(b), line(e + 1)], [-depth + 0.02, -0.02], [levels[l + 1] - h, levels[l + 1]]);
+      box(mesh, f, frame, [b === 0 && !ends[0] ? Math.max(line(b), depth + .002) : line(b), e === bays - 1 && !ends[1] ? Math.min(line(e + 1), length - depth - .002) : line(e + 1)], [-depth + 0.02, -0.02], [levels[l + 1] - h, levels[l + 1]]);
       b = e;
     }
     for (let b = 0; b < bays; b++) {

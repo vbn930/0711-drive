@@ -77,7 +77,10 @@ describe('driving around the two buildings', () => {
   it('blocks no open ground that LoD2 left free, apart from bollards and sign pillars', () => {
     const before = createGame(undefined, false).world;
     const after = createGame().world;
-    // The Mensa stands on columns: its colliders are compared with the model itself below.
+    // This two-building heuristic assumes one main outline and small pillars.
+    // Mensa uses its actual model checks below; NWZ I, Library and IZ use the
+    // independent exhaustive GLB/body-height audit in building-collider-alignment.test.ts.
+    // Do not mistake a large secondary outline or a height-aware surface for a pillar.
     for (const b of [informatik, nwz2]) {
       const main = b.colliders.outlines[0];
       const solids = [

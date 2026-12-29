@@ -61,10 +61,29 @@ describe('buildings.json', () => {
     ['a malformed 3D surface', (d: any) => (d.buildings[0].colliders.surfaces = [[[0,0],[1,1,1],[2,2,2]]])],
     ['a degenerate 3D surface', (d: any) => (d.buildings[0].colliders.surfaces = [[[0,0,0],[1,1,1],[2,2,2]]])],
     ['a reversed solid volume', (d: any) => (d.buildings[0].colliders.volumes = [{outline:[[0,0],[1,0],[1,1]],minY:3,maxY:2}])],
+    ['a bad far collision policy', (d: any) => (d.buildings[0].farCollisionSafe = 'yes')],
+    ['empty hide ids', (d: any) => (d.buildings[0].hideLod2Ids = [])],
+    ['duplicate hide owner', (d: any) => d.buildings[1].hideLod2Ids.push(d.buildings[0].hideLod2Ids[0])],
+    ['duplicate local hide id', (d: any) => d.buildings[0].hideLod2Ids.push(d.buildings[0].hideLod2Ids[0])],
+    ['zero mobile switch distance', (d: any) => (d.buildings[0].switchDistanceMobileM = 0)],
+    ['coincident ring', (d: any) => (d.buildings[0].colliders.outlines = [[[0,0],[0,0],[0,0]]])],
+    ['collinear ring', (d: any) => (d.buildings[0].colliders.outlines = [[[0,0],[1,1],[2,2]]])],
+    ['array-like collider object', (d: any) => (d.buildings[0].colliders.outlines = {length: 1})],
+    ['missing circle array', (d: any) => delete d.buildings[0].colliders.circles],
+    ['duplicate budget spot', (d: any) => {d.buildings[0].budgetSpots = [{name:'same',x:1,z:2,heading:0}];d.buildings[1].budgetSpots = [{name:'same',x:2,z:3,heading:0}];}],
+    ['non-array budget spots', (d: any) => (d.buildings[0].budgetSpots = {})],
     ['no colliders', (d: any) => (d.buildings[0].colliders.outlines = [])],
     ['an unknown ground material', (d: any) => (d.ground[0].zones[0].material = 'lava')],
   ])('refuses %s', (_name, edit) => {
     expect(changed(edit)).toThrow(/Invalid buildings file/);
+  });
+
+  it('matches generated collider source, including all outlines and circles', () => {
+    for (const b of raw.buildings) {
+      if ('colliderSource' in b && typeof b.colliderSource === 'string') {
+        expect(b.colliders, b.id).toEqual(JSON.parse(fs.readFileSync(path.resolve(b.colliderSource), 'utf8')).ground);
+      }
+    }
   });
 
   it('reports a missing file', async () => {

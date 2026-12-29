@@ -63,6 +63,7 @@ function nonIndexedGlb(positions: number[], mixed = false): Uint8Array {
 
 function setup(options: {
   building?: BuildingEntry;
+  profile?: 'desktop' | 'mobile';
   missing?: (url: string) => boolean;
   empty?: (url: string) => boolean;
   collapsed?: (url: string) => boolean;
@@ -76,6 +77,7 @@ function setup(options: {
   const signals: AbortSignal[] = [];
   let time = 0;
   const state = { missing: options.missing ?? (() => false) };
+  const profile = options.profile ?? 'desktop';
   const fetchImpl = async (url: string, init?: RequestInit) => {
     requests.push(url.slice(BASE.length));
     if (init?.signal) signals.push(init.signal);
@@ -109,11 +111,11 @@ function setup(options: {
     return { width: 512, height: 512 } as unknown as TexImageSource;
   };
   const dataUrl = `${BASE}buildings.json`;
-  const materials = createSharedMaterials({ data, dataUrl, profile: 'desktop', maxAnisotropy: 1, loadImage });
+  const materials = createSharedMaterials({ data, dataUrl, profile, maxAnisotropy: 1, loadImage });
   const layer = createBuildingLayer({
-    // These tests isolate one building; manifest-wide lifecycle tests exercise shared chunks.
+    // Isolate per-building behaviors; manifest-wide lifecycle tests exercise shared chunks.
     data: { ...data, buildings: [entry] },
-    dataUrl, materials, profile: 'desktop', maxAnisotropy: 1, chunkSize: 250, fetchImpl, loadImage,
+    dataUrl, materials, profile, maxAnisotropy: 1, chunkSize: 250, fetchImpl, loadImage,
     onShown: (id, on) => shown.push([id, on]),
     now: () => time,
     nextFrame: (callback) => void setTimeout(callback, 0),
@@ -394,16 +396,69 @@ describe('building layer', () => {
     expect(t.requests).toEqual([building.distantGlb]);
     expect(t.visible()).toEqual([`${building.id}:far`]);
     t.view(20);
+    if (building.farCollisionSafe === false) expect(t.layer.shownLevels()).toEqual({[building.id]:null});
     await t.idle();
     expect(t.visible()).toEqual([`${building.id}:near`]);
     t.layer.unmount(building.chunk);
-    const unsafe = (building as BuildingEntry & {farCollisionSafe?: boolean}).farCollisionSafe === false;
-    expect(t.shown).toEqual(unsafe
+    expect(t.shown).toEqual(building.farCollisionSafe === false
       ? [[building.id,true],[building.id,false],[building.id,true],[building.id,false]]
       : [[building.id,true],[building.id,false]]);
   });
   });
 
+  describe.each(['desktop', 'mobile'] as const)('Mensa actual asset, %s', (profile) => {
+    const m = data.buildings.find(b => b.id === 'mensa')!;
+    it('does not request model at boot, loads on travel, restores fallback if near fails and recovers', async () => {
+      const t = setup({ building: m, profile, missing: (url) => url.endsWith(m.detailedGlb) });
+      try {
+        await t.layer.ensureLoaded(-145.0853, -66.0045);
+        expect(t.requests).toEqual([]);
+        expect(t.shown).toEqual([]);
+        const farPos = eastOf(m, m.switchDistanceM+80);
+        t.layer.updateView(...farPos);
+        await t.idle();
+        expect(t.visible()).toEqual(['mensa:far']);
+        t.view(5);
+        await t.idle();
+        expect(t.layer.shownLevels()).toEqual({mensa:null});
+        expect(t.shown.at(-1)).toEqual(['mensa',false]);
+        t.state.missing = () => false;
+        t.advance(30_001);
+        t.view(5);
+        await t.idle();
+        expect(t.visible()).toEqual(['mensa:near']);
+        expect(t.shown.at(-1)).toEqual(['mensa',true]);
+        t.layer.unmount(m.chunk);
+        expect(t.shown.at(-1)).toEqual(['mensa',false]);
+        expect(t.layer.shownLevels()).toEqual({});
+      } finally { t.layer.dispose(); }
+    });
+    it('fast-travels to the actual Mensa from a stationary boot', async () => {
+      const t=setup({ building:m, profile });
+      try {
+        await t.layer.ensureLoaded(-145.0853,-66.0045);
+        expect(t.requests).toEqual([]);
+        await t.layer.ensureLoaded(-447,-245);
+        expect(t.requests).toEqual([m.distantGlb,m.detailedGlb]);
+        t.layer.updateView(-447,-245);
+        await t.idle();
+        expect(t.visible()).toEqual(['mensa:near']);
+      } finally { t.layer.dispose(); }
+    });
+    it('cancels actual Mensa download when leaving the chunk', async () => {
+      const t = setup({ building:m, profile });
+      try {
+        await t.layer.ensureLoaded(-145.0853,-66.0045);
+        t.layer.updateView(...eastOf(m,5));
+        t.layer.unmount(m.chunk);
+        expect(t.signals.length).toBeGreaterThan(0);
+        expect(t.signals.every(s=>s.aborted)).toBe(true);
+        await t.idle();
+        expect(t.shown).toEqual([]);
+        expect(t.layer.shownLevels()).toEqual({});
+      } finally { t.layer.dispose(); }
+    });
+  });
   describe('a building kept out of the first download', () => {
     const held = { ...informatik, fetchAfterStart: true };
     const far = informatik.switchDistanceM + 80;

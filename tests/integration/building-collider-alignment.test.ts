@@ -90,8 +90,8 @@ for(const cse of cases) it(`${cse.id}: near/far actual model and physics agreeme
   else {
     // Must remain explicitly unsafe while this authored far model omits
     // near-car obstacles. This is a declared incompatibility, not a PASS of
-    // far geometry alignment. The runtime policy is handled separately.
-    expect((entry as typeof entry&{farCollisionSafe?:boolean}).farCollisionSafe).toBe(false);
+    // far geometry alignment. The runtime retains the LoD2 fallback in range.
+    expect(entry.farCollisionSafe).toBe(false);
     expect(wrong.length).toBeGreaterThan(0);
   }
  }

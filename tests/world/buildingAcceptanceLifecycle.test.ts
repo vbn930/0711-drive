@@ -189,9 +189,8 @@ describe('manifest-wide building acceptance lifecycle', () => {
         try {
           await t.initial(0);
           expect(t.requests).toContain(t.nearUrl);
-          if (mode === 'invalid-near' && (entry as BuildingEntry & {farCollisionSafe?: boolean}).farCollisionSafe === false) {
+          if (mode === 'invalid-near' && entry.farCollisionSafe === false) {
             // Unsafe far geometry must not be used in the interaction range.
-            // Requires the separately reviewed farCollisionSafe runtime patch.
             t.state(null);
             t.view(entry.switchDistanceM * SWITCH_HYSTERESIS + 5);
             t.state('far');
