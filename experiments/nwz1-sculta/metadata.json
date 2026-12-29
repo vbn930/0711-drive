@@ -1,0 +1,354 @@
+{
+  "schema": "nwz1-sculta/3",
+  "building": "Naturwissenschaftliches Zentrum I, Pfaffenwaldring 55",
+  "sourceCard": {
+    "file": "DOC/data/building-cards/nwz-1.json"
+  },
+  "sourceLocation": "assets/world/campus/chunks/c_2030_21596/buildings.json, DEBW_5221000QfQm; manifest.json; landmarks.json",
+  "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
+  "sources": [
+    {
+      "url": "https://www.ub.uni-stuttgart.de/ubs/campus/stationen/vaihingen/west/info_station_c1.pdf",
+      "use": "historical complex and 7.2 m structural axis; emergency stair concept"
+    },
+    {
+      "url": "https://www.uni-stuttgart.de/universitaet/unser-campus/barriere-informationen/Naturwissenschaftliches-Zentrum-I---Universitaetsbibliothek-Vaihingen/",
+      "use": "library north entrance"
+    },
+    {
+      "key": "A",
+      "url": "https://commons.wikimedia.org/wiki/File:Pfaffenwaldring_55_57_Universit%C3%A4t_Stuttgart_2015_01.jpg",
+      "author": "Julian Herzog",
+      "captured": "2015-06-03",
+      "license": "CC BY 4.0 or GFDL"
+    },
+    {
+      "key": "B",
+      "url": "https://commons.wikimedia.org/wiki/File:Landappbw_97885_1819_Universit%C3%A4t_Naturwissenschaftliches_Zentrum_Stuttgart-Vaihingen.jpg",
+      "author": "Martin Hahn",
+      "captured": "2019-05-05 (original upload; capture unknown)",
+      "license": "CC0"
+    },
+    {
+      "key": "C",
+      "url": "https://commons.wikimedia.org/wiki/File:Universit%C3%A4t_Stuttgart_(Vaihingen)_005.JPG",
+      "author": "Christoph Hoffmann",
+      "captured": "2006-02-03",
+      "license": "CC BY-SA 2.0 DE"
+    },
+    {
+      "key": "D",
+      "url": "https://commons.wikimedia.org/wiki/File:Stuttgart_Uni_Vaihingen_01.jpg",
+      "author": "Ra Boe/Wikipedia",
+      "captured": "spring 2008",
+      "license": "CC BY-SA 2.5 / CC BY-SA 3.0 DE (both appear)"
+    },
+    {
+      "key": "E",
+      "url": "https://www.uni-stuttgart.de/universitaet/profil/nachhaltigkeit/energie/energieausweise/doc/Energieausweis_EnEV_2013_Pfaffenwald_55.pdf#page=1",
+      "author": "not_found",
+      "captured": "not_found (certificate 2020-01-31)",
+      "license": "not_found"
+    },
+    {
+      "key": "F",
+      "url": "https://www.uni-stuttgart.de/en/university/our-campus/accessibility-descriptions/Natural-Sciences-Center-I---Vaihingen-University-Library/",
+      "author": "not_found",
+      "captured": "not_found",
+      "license": "not_found"
+    },
+    {
+      "key": "G",
+      "url": "https://commons.wikimedia.org/wiki/File:Universit%C3%A4t_Stuttgart_(Vaihingen)_001.JPG",
+      "author": "Christoph Hoffmann",
+      "captured": "2006-02-03",
+      "license": "CC BY-SA 2.0 DE"
+    },
+    {
+      "key": "H",
+      "url": "https://api.panoramax.xyz/?focus=pic&pic=d8f6ac6a-a81a-48e1-90b7-4413606626a1",
+      "author": "ZX Streetview",
+      "captured": "2025-10-31",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "key": "I",
+      "url": "https://api.panoramax.xyz/?focus=pic&pic=f683f968-89ee-44ac-b7dc-6a03e122cf76",
+      "author": "ZX Streetview",
+      "captured": "2025-10-31",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "key": "J",
+      "url": "https://api.panoramax.xyz/?focus=pic&pic=6b495647-4b47-4404-bea5-a3356551034f",
+      "author": "ZX Streetview",
+      "captured": "2025-10-31",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "key": "K",
+      "url": "https://www.mapillary.com/app/?pKey=1224477296396488",
+      "author": "ZXStreetview",
+      "captured": "2025-10-31",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "key": "L",
+      "url": "https://api.panoramax.xyz/?focus=pic&pic=a6365165-be48-4183-af74-0adac83d0ae7",
+      "author": "ZX Streetview",
+      "captured": "2025-10-31",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "frame": {
+    "value": {
+      "scultaAxes": "x east of west tower wall; y north along tower axis; z NHN−450",
+      "gltfAxes": "x east, y up, z south",
+      "worldPosition": [
+        -332,
+        0,
+        -56.5
+      ],
+      "rotationYDeg": -3.8682499,
+      "scale": 1,
+      "chunkAnchorXZ": [
+        168,
+        193.5
+      ],
+      "utmOrigin": [
+        507668,
+        5399056.5
+      ]
+    },
+    "status": "estimated",
+    "evidence": "LoD2 west-south high wall anchor and axis estimate, source coordinate transform from manifest"
+  },
+  "values": {
+    "base": {
+      "status": "confirmed",
+      "value": -0.53,
+      "evidence": "LoD2 baseY"
+    },
+    "highExtent": {
+      "status": "estimated",
+      "value": [
+        127.9,
+        23.4
+      ],
+      "evidence": "LoD2 length retained; main model core width 23.4, balcony width 25.9 incl. extensions. PLAN7 22.9/25.2 estimate not substituted."
+    },
+    "roofLevels": {
+      "status": "confirmed",
+      "value": [
+        49.3,
+        53.31,
+        55.92
+      ],
+      "evidence": "LoD2 roof vertices ~49.0–49.6, 53.31,55.92; low terrace flat intermediate estimate"
+    },
+    "upperSetback": {
+      "status": "estimated",
+      "value": [
+        93.5,
+        23.4
+      ],
+      "evidence": "LoD2 high roof span y23.3–116.7 and width; segmented blocks plus narrow central bar"
+    },
+    "structuralAxis": {
+      "status": "confirmed",
+      "value": 7.2,
+      "evidence": "university archive; placement phase estimated"
+    },
+    "windowRhythm": {
+      "status": "estimated",
+      "value": 2.4,
+      "evidence": "photo rhythm and NWZ II comparison; exact count unknown"
+    },
+    "floorRepeat": {
+      "status": "estimated",
+      "value": {
+        "galleryCount": 7,
+        "windowRows": 7,
+        "pitchM": 4.08,
+        "firstGalleryDeckY": 20.35,
+        "topGalleryDeckY": 44.83,
+        "roofEdgeY": 49.3,
+        "aboveTopGalleryDeckM": 4.47
+      },
+      "evidence": "2015 north crop, pinhole fit to the LoD2-aligned 127.9 by 23.4 m envelope and three visible roof-edge corners. The fixed optical-centre fit gave 4.05 m repeat and 45.60 m top rail, with 5 px coordinate RMS. Allowing crop offset gave 4.25 m and 45.37 m, with 3.2 px RMS. Chosen 4.08 m pitch plus a raised first gallery. Roof-to-deck and roof-to-rail use different datums."
+    },
+    "lowWingRoofHeights": {
+      "status": "confirmed",
+      "value": [
+        9.4,
+        9.8,
+        14.1,
+        17,
+        17.1
+      ],
+      "evidence": "LoD2 roof vertices, axis-aligned simplified footprint and slope"
+    },
+    "stairsBothEnds": {
+      "status": "confirmed",
+      "value": true,
+      "evidence": "official historic archive and 2008 southern photo; coordinator crosscheck"
+    },
+    "stair_geometry": {
+      "status": "estimated",
+      "value": "Seven flights per end including the open-storey flights. Both rise screen-right when seen from their respective ends. Near uses simplified flights, landings and handrails.",
+      "evidence": "Observed end stair arrangement; dimensional values and detailed treads unmeasured."
+    },
+    "blindShafts": {
+      "status": "estimated",
+      "value": [
+        [
+          41.42,
+          43.98
+        ],
+        [
+          84.62,
+          87.18
+        ]
+      ],
+      "evidence": "LoD2 elevated roof blocks and nwz-1-card photo pattern, not measured shaft widths"
+    },
+    "photoTexture": {
+      "status": "confirmed",
+      "value": false,
+      "evidence": "GLB inspection no embedded textures"
+    },
+    "libraryExcluded": {
+      "status": "confirmed",
+      "value": true,
+      "evidence": "Separate cadastral LoD2 DEBW_5221000Qyf4 per coordinator. QfQm mass retained; library window and entrance features removed."
+    },
+    "podium": {
+      "status": "estimated",
+      "value": {
+        "deckY": 14.65,
+        "soffitY": 19.5,
+        "clearHeightM": 4.85
+      },
+      "evidence": "2015 crop comparison against the lowest gallery and the roughly 100 px open bay below its soffit. The ground-level library photo and 2008 southwest crop confirm columns and stair flights over a deck at both ends."
+    },
+    "facade": {
+      "status": "estimated",
+      "value": {
+        "segments": 3,
+        "window_groups_per_segment": 2,
+        "transom": true,
+        "ends": "continuous pale double-profile gallery edges with recessed stairs and narrow openings",
+        "roof": "plain upper wall above the seventh window row, grey-taupe plant between pale piers, low slotted end boxes, two silver north elbows and near-model antenna masts",
+        "lowBlock": "pale concrete with framed windows along the visible north and west faces"
+      },
+      "evidence": "Photo-driven schematic. Exact mullion count, seams and physical stair details not measured."
+    },
+    "plan7Reference": {
+      "status": "estimated",
+      "value": {
+        "storeySpacing": 4,
+        "balconyRows": 7,
+        "openFloorHeightAboveGround": 10.8,
+        "clearHeight": 4.4,
+        "aboveUpperFloorToRoof": 28.2,
+        "penthouseWidth": 10.8,
+        "penthouseHeight": 3.8,
+        "coreWidth": 22.9,
+        "balconyWidth": 25.2,
+        "interiorAxis": 1.2,
+        "structuralAxis": 7.2
+      },
+      "evidence": "Coordinator checked PLAN7 Schnitt_1; building NWZ I vs II not specified, estimates only. 1.2/7.2 also university archive."
+    },
+    "libraryJoin": {
+      "status": "estimated",
+      "value": {
+        "northWestReturnLocalYM": [
+          95,
+          127.84
+        ],
+        "northWestReturnLocalXM": [
+          23.414,
+          23.434
+        ],
+        "podiumDeckY": 14.65
+      },
+      "evidence": "Transformed the library west return into the tower frame. The proposed lower join spans the library return and visually follows the existing terrain. At sampled corners around the podium and halls DGM1 height is -0.19 to 5.08 m. The podium base is -0.53 m."
+    }
+  },
+  "stats": {
+    "nwz1.glb": {
+      "bytes": 1720812,
+      "triangles": 29690,
+      "drawCalls": 6,
+      "sha256": "b3f8736013bfce7a439a2e59ed6e278e07cdf8ee8a89681b1fd265749699bdd4",
+      "bounds": [
+        [
+          -1.4800000190734863,
+          -0.5299999713897705,
+          -129.14999389648438
+        ],
+        [
+          82,
+          57.84000015258789,
+          6.800000190734863
+        ]
+      ],
+      "materialNames": [
+        "concrete",
+        "window_frame",
+        "glass",
+        "metal_panel",
+        "concrete_precast",
+        "roof_gravel"
+      ],
+      "embeddedTextures": 0
+    },
+    "nwz1-far.glb": {
+      "bytes": 87556,
+      "triangles": 1478,
+      "drawCalls": 2,
+      "sha256": "796ffdbad98393473dcf33312708fb62e8d7c24367023af2613ec29832b0a0b3",
+      "bounds": [
+        [
+          -1.4800000190734863,
+          -0.5299999713897705,
+          -129.14999389648438
+        ],
+        [
+          82,
+          55.91999816894531,
+          6.800000190734863
+        ]
+      ],
+      "materialNames": [
+        "concrete_precast",
+        "glass"
+      ],
+      "embeddedTextures": 0
+    }
+  },
+  "validation": "Sculta 0.6.0 on Windows, two byte-identical rebuilds, independent packed-GLB checks and npm project build passed.",
+  "photoComparison": [
+    {
+      "reference": "A",
+      "view": "2015 north, LoD2 fit with matched crop",
+      "difference": "Photo shows more roof fittings and finer stair structure. Gallery brackets, panel seams, glass tint and the lower wings are schematic."
+    },
+    {
+      "reference": "D",
+      "view": "2008 southwest, approximate matched crop",
+      "difference": "End stair and open floor match the overall silhouette. Camera, south roof hardware and low halls are approximated."
+    },
+    {
+      "reference": "p0",
+      "view": "Library-side street view, with finished library and NWZ II",
+      "difference": "The attached mass reads as one complex. The deck steps below the library roof; podium window rhythm and the precise perspective differ from the photo."
+    },
+    {
+      "reference": "p4",
+      "view": "Close northeast photo used for gallery and frame details",
+      "difference": "Reference gallery brackets have finer paired detail, and real pane divisions and soffit finishes vary."
+    }
+  ]
+}

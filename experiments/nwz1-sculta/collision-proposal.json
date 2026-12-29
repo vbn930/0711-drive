@@ -1,0 +1,2053 @@
+{
+  "schema": "0711-nwz1-collision-proposal/2.0",
+  "status": "illustrative_review_only_not_live_game_collider",
+  "building_id": "DEBW_5221000QfQm",
+  "base_commit": "5a80a91b925dfc861d2216a3f76aeb0ada96d691",
+  "scope": "NWZ I (Pfaffenwaldring 55), DEBW_5221000QfQm only; separate library Qyf4 excluded. All 14 source ground solids and existing vehicle behavior preserved; no production collision change.",
+  "coordinate_frames": {
+    "units": "metres",
+    "chunk_id": "c_2030_21596",
+    "chunk_origin_world_xyz": [
+      -500,
+      0,
+      -250
+    ],
+    "anchor_in_chunk_xz": [
+      168,
+      193.5
+    ],
+    "model_placement_world_xyz": [
+      -332,
+      0,
+      -56.5
+    ],
+    "rotation_Y_degrees": -3.8682499,
+    "sculta_axes": "x=east-ish across tower, y=north-ish along tower, z=height NHN−450 (not true geographic east/north after rotation)",
+    "glb_local_xyz_formula": "[sculta.x, sculta.z, -sculta.y]",
+    "forward_world_xyz_formula": "[-332+cos(theta)*x−sin(theta)*y, z, −56.5−sin(theta)*x−cos(theta)*y] (theta=−3.8682499°)",
+    "inverse_sculta_xyz_formula": "[cos(theta)*(world.x+332)−sin(theta)*(world.z+56.5), −sin(theta)*(world.x+332)−cos(theta)*(world.z+56.5), world.y]",
+    "chunk_xyz_to_world_xyz": "[chunk.x−500,chunk.y,chunk.z−250]",
+    "base_world_y": -0.53,
+    "ground_nhn_m": 449.47,
+    "roof_top_world_y": 55.92,
+    "height_reference": "World Y=NHN−450; LoD2 base −0.53, max roof 55.92; rounded difference 56.45m vs measuredHeight 56.453m. Terrain grade varies, not known under passages."
+  },
+  "sources": {
+    "lod2": {
+      "path": "assets/world/campus/chunks/c_2030_21596/buildings.json",
+      "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
+      "provider": "https://www.lgl-bw.de/Produkte/Open-Data/"
+    },
+    "current_colliders": {
+      "path": "assets/world/colliders.json",
+      "id_index_0_based": 74,
+      "source_footprint_indices": [
+        1252,
+        1253,
+        1254,
+        1255,
+        1256,
+        1257,
+        1258,
+        1259,
+        1260,
+        1261,
+        1262,
+        1263,
+        1264,
+        1265
+      ],
+      "source_segment_indices": [
+        780,
+        781
+      ],
+      "runtime_behavior": "src/world3d/colliders.ts parseCollidersFile creates 2D boundary segments; src/contracts/world.ts BuildingFootprint and src/physics/collisionWorld.ts isClear reject interior; corridor is explicit opt-out. No vertical ranges in current contract."
+    },
+    "photo_evidence": {
+      "note": "Verified prior NWZ I card / photo observations; photos are reference only and prove presence, not georeferenced precise extents.",
+      "official_accessibility": "https://www.uni-stuttgart.de/universitaet/unser-campus/barriere-informationen/Naturwissenschaftliches-Zentrum-I---Universitaetsbibliothek-Vaihingen/",
+      "ipc_entry": "https://www.ipc.uni-stuttgart.de/contact/",
+      "historical_low_wing_piloti": "https://commons.wikimedia.org/wiki/File:Landappbw_97885_1819_Universit%C3%A4t_Naturwissenschaftliches_Zentrum_Stuttgart-Vaihingen.jpg",
+      "historical_external_stairs": "https://commons.wikimedia.org/wiki/File:Universit%C3%A4t_Stuttgart_(Vaihingen)_005.JPG",
+      "library_north_entry": "https://commons.wikimedia.org/wiki/File:Universit%C3%A4t_Stuttgart_(Vaihingen)_001.JPG",
+      "covered_entry_E": [
+        "https://api.panoramax.xyz/?focus=pic&pic=d8f6ac6a-a81a-48e1-90b7-4413606626a1",
+        "https://api.panoramax.xyz/?focus=pic&pic=6b495647-4b47-4404-bea5-a3356551034f",
+        "https://api.panoramax.xyz/?focus=pic&pic=a6365165-be48-4183-af74-0adac83d0ae7"
+      ]
+    }
+  },
+  "baseline": {
+    "footprint_count": 14,
+    "closed_boundary_ring_count": 2,
+    "corridor_count": 0,
+    "world_boundary_segments": [
+      {
+        "index_0_based": 780,
+        "closed": true,
+        "world_ring_xz": [
+          [
+            -265.06,
+            -45.07
+          ],
+          [
+            -318.15,
+            -48.71
+          ],
+          [
+            -317.6,
+            -55.52
+          ],
+          [
+            -331.96,
+            -56.47
+          ],
+          [
+            -329.17,
+            -97.74
+          ],
+          [
+            -328.23,
+            -97.68
+          ],
+          [
+            -327.6,
+            -108.14
+          ],
+          [
+            -328.46,
+            -108.18
+          ],
+          [
+            -326.48,
+            -135.94
+          ],
+          [
+            -328.45,
+            -136.08
+          ],
+          [
+            -328.35,
+            -138.54
+          ],
+          [
+            -326.35,
+            -138.43
+          ],
+          [
+            -326.18,
+            -140.82
+          ],
+          [
+            -325.31,
+            -140.76
+          ],
+          [
+            -324.59,
+            -151.12
+          ],
+          [
+            -325.5,
+            -151.2
+          ],
+          [
+            -323.31,
+            -184.07
+          ],
+          [
+            -299.96,
+            -182.47
+          ],
+          [
+            -302.27,
+            -149.7
+          ],
+          [
+            -303.06,
+            -149.79
+          ],
+          [
+            -303.77,
+            -139.46
+          ],
+          [
+            -302.91,
+            -139.35
+          ],
+          [
+            -304.41,
+            -118.91
+          ],
+          [
+            -302.17,
+            -118.73
+          ],
+          [
+            -302.36,
+            -116.33
+          ],
+          [
+            -304.58,
+            -116.46
+          ],
+          [
+            -305.23,
+            -106.64
+          ],
+          [
+            -306.09,
+            -106.72
+          ],
+          [
+            -306.81,
+            -96.19
+          ],
+          [
+            -299.2,
+            -95.77
+          ],
+          [
+            -298.27,
+            -110.07
+          ],
+          [
+            -260.69,
+            -107.8
+          ],
+          [
+            -261.71,
+            -93.37
+          ],
+          [
+            -247.41,
+            -92.36
+          ],
+          [
+            -249.71,
+            -58.41
+          ],
+          [
+            -264,
+            -59.6
+          ]
+        ],
+        "sculta_ring_xy": [
+          [
+            67.5586,
+            -6.888
+          ],
+          [
+            14.344,
+            -6.8379
+          ],
+          [
+            14.4333,
+            -0.0063
+          ],
+          [
+            0.0419,
+            -0.0272
+          ],
+          [
+            0.0414,
+            41.337
+          ],
+          [
+            0.9833,
+            41.3405
+          ],
+          [
+            0.9062,
+            51.8192
+          ],
+          [
+            0.0455,
+            51.8011
+          ],
+          [
+            0.1482,
+            79.6314
+          ],
+          [
+            -1.8267,
+            79.6382
+          ],
+          [
+            -1.8929,
+            82.0993
+          ],
+          [
+            0.1099,
+            82.1245
+          ],
+          [
+            0.1183,
+            84.5205
+          ],
+          [
+            0.9904,
+            84.5194
+          ],
+          [
+            1.0098,
+            94.9043
+          ],
+          [
+            0.0965,
+            94.9228
+          ],
+          [
+            0.064,
+            127.8656
+          ],
+          [
+            23.4688,
+            127.8445
+          ],
+          [
+            23.3748,
+            94.9933
+          ],
+          [
+            22.5805,
+            95.0298
+          ],
+          [
+            22.569,
+            84.6755
+          ],
+          [
+            23.4345,
+            84.6237
+          ],
+          [
+            23.3168,
+            64.1291
+          ],
+          [
+            25.5639,
+            64.1006
+          ],
+          [
+            25.5362,
+            61.6933
+          ],
+          [
+            23.3125,
+            61.6732
+          ],
+          [
+            23.3264,
+            51.8317
+          ],
+          [
+            22.463,
+            51.8535
+          ],
+          [
+            22.455,
+            41.299
+          ],
+          [
+            30.076,
+            41.3933
+          ],
+          [
+            30.0392,
+            55.7235
+          ],
+          [
+            67.6867,
+            55.9939
+          ],
+          [
+            67.6425,
+            41.5279
+          ],
+          [
+            81.9781,
+            41.485
+          ],
+          [
+            81.9737,
+            7.4571
+          ],
+          [
+            67.6359,
+            7.6804
+          ]
+        ]
+      },
+      {
+        "index_0_based": 781,
+        "closed": true,
+        "world_ring_xz": [
+          [
+            -307.22,
+            -78.24
+          ],
+          [
+            -257.45,
+            -75.19
+          ],
+          [
+            -256.85,
+            -84.31
+          ],
+          [
+            -306.57,
+            -87.41
+          ]
+        ],
+        "sculta_ring_xy": [
+          [
+            23.2569,
+            23.3622
+          ],
+          [
+            73.1193,
+            23.6767
+          ],
+          [
+            73.1027,
+            32.8164
+          ],
+          [
+            23.2868,
+            32.5552
+          ]
+        ]
+      }
+    ],
+    "solid_footprints": [
+      {
+        "part": "tower_north_mid",
+        "footprint_source": {
+          "lod2_ground_surface_index_0_based": 4,
+          "current_footprint_index_0_based": 1252,
+          "source_roof_surface_indices_0_based": [
+            3
+          ]
+        },
+        "world_ring_xz": [
+          [
+            -302.91,
+            -139.35
+          ],
+          [
+            -325.31,
+            -140.76
+          ],
+          [
+            -324.59,
+            -151.12
+          ],
+          [
+            -303.1,
+            -149.23
+          ],
+          [
+            -303.77,
+            -139.46
+          ]
+        ],
+        "sculta_ring_xy": [
+          [
+            23.4345,
+            84.6237
+          ],
+          [
+            0.9904,
+            84.5194
+          ],
+          [
+            1.0098,
+            94.9043
+          ],
+          [
+            22.5784,
+            94.4684
+          ],
+          [
+            22.569,
+            84.6755
+          ]
+        ],
+        "lod2_ground_ring_world_xz": [
+          [
+            -324.59,
+            -151.12
+          ],
+          [
+            -303.1,
+            -149.23
+          ],
+          [
+            -303.77,
+            -139.46
+          ],
+          [
+            -302.91,
+            -139.35
+          ],
+          [
+            -315.4,
+            -140.14
+          ],
+          [
+            -316.95,
+            -140.24
+          ],
+          [
+            -325.31,
+            -140.76
+          ]
+        ],
+        "source_area_m2": 218.225,
+        "current_area_m2": 218.283,
+        "world_y_span_conservative": [
+          -0.53,
+          53.31
+        ],
+        "roof_world_y_range": [
+          53.31,
+          53.31
+        ],
+        "height_above_lod2_base_m": 53.84,
+        "solid_for_vehicle": true,
+        "solid_for_pedestrian_default": true,
+        "confidence": {
+          "source_geometry": "confirmed",
+          "vertical_span": "estimated conservative prism to corresponding roof, not a measured physical collision volume",
+          "exterior_ground_level": "not_found; LoD2 base is not surveyed walkable grade at every point",
+          "part_label": "estimated function/part name; precise function outline not verified; Qyf4 separate"
+        }
+      },
+      {
+        "part": "low_east_link_north",
+        "footprint_source": {
+          "lod2_ground_surface_index_0_based": 10,
+          "current_footprint_index_0_based": 1253,
+          "source_roof_surface_indices_0_based": [
+            8
+          ]
+        },
+        "world_ring_xz": [
+          [
+            -261.71,
+            -93.37
+          ],
+          [
+            -256.28,
+            -92.99
+          ],
+          [
+            -256.85,
+            -84.31
+          ],
+          [
+            -262.33,
+            -84.65
+          ]
+        ],
+        "sculta_ring_xy": [
+          [
+            67.6425,
+            41.5279
+          ],
+          [
+            73.0858,
+            41.5151
+          ],
+          [
+            73.1027,
+            32.8164
+          ],
+          [
+            67.6122,
+            32.786
+          ]
+        ],
+        "lod2_ground_ring_world_xz": [
+          [
+            -256.85,
+            -84.31
+          ],
+          [
+            -262.33,
+            -84.65
+          ],
+          [
+            -261.71,
+            -93.37
+          ],
+          [
+            -256.28,
+            -92.99
+          ]
+        ],
+        "source_area_m2": 47.673,
+        "current_area_m2": 47.673,
+        "world_y_span_conservative": [
+          -0.53,
+          9.82
+        ],
+        "roof_world_y_range": [
+          9.82,
+          9.82
+        ],
+        "height_above_lod2_base_m": 10.35,
+        "solid_for_vehicle": true,
+        "solid_for_pedestrian_default": true,
+        "confidence": {
+          "source_geometry": "confirmed",
+          "vertical_span": "estimated conservative prism to corresponding roof, not a measured physical collision volume",
+          "exterior_ground_level": "not_found; LoD2 base is not surveyed walkable grade at every point",
+          "part_label": "estimated function/part name; precise function outline not verified; Qyf4 separate"
+        }
+      },
+      {
+        "part": "tower_north_end",
+        "footprint_source": {
+          "lod2_ground_surface_index_0_based": 13,
+          "current_footprint_index_0_based": 1254,
+          "source_roof_surface_indices_0_based": [
+            18,
+            22,
+            23
+          ]
+        },
+        "world_ring_xz": [
+          [
+            -325.42,
+            -152.34
+          ],
+          [
+            -323.31,
+            -184.07
+          ],
+          [
+            -299.96,
+            -182.47
+          ],
+          [
+            -302.27,
+            -149.7
+          ]
+        ],
+        "sculta_ring_xy": [
+          [
+            0.0994,
+            96.0656
+          ],
+          [
+            0.064,
+            127.8656
+          ],
+          [
+            23.4688,
+            127.8445
+          ],
+          [
+            23.3748,
+            94.9933
+          ]
+        ],
+        "lod2_ground_ring_world_xz": [
+          [
+            -299.96,
+            -182.47
+          ],
+          [
+            -302.27,
+            -149.7
+          ],
+          [
+            -303.06,
+            -149.79
+          ],
+          [
+            -325.42,
+            -152.34
+          ],
+          [
+            -323.31,
+            -184.07
+          ]
+        ],
+        "source_area_m2": 754.499,
+        "current_area_m2": 754.498,
+        "world_y_span_conservative": [
+          -0.53,
+          53.33
+        ],
+        "roof_world_y_range": [
+          49.03,
+          53.33
+        ],
+        "height_above_lod2_base_m": 53.86,
+        "solid_for_vehicle": true,
+        "solid_for_pedestrian_default": true,
+        "confidence": {
+          "source_geometry": "confirmed",
+          "vertical_span": "estimated conservative prism to corresponding roof, not a measured physical collision volume",
+          "exterior_ground_level": "not_found; LoD2 base is not surveyed walkable grade at every point",
+          "part_label": "estimated function/part name; precise function outline not verified; Qyf4 separate"
+        }
+      },
+      {
+        "part": "tower_south_mid",
+        "footprint_source": {
+          "lod2_ground_surface_index_0_based": 29,
+          "current_footprint_index_0_based": 1255,
+          "source_roof_surface_indices_0_based": [
+            26
+          ]
+        },
+        "world_ring_xz": [
+          [
+            -330.39,
+            -79.66
+          ],
+          [
+            -329.17,
+            -97.74
+          ],
+          [
+            -306.8,
+            -96.31
+          ],
+          [
+            -306.81,
+            -96.19
+          ],
+          [
+            -306.51,
+            -96.17
+          ],
+          [
+            -306.85,
+            -87.43
+          ],
+          [
+            -306.57,
+            -87.41
+          ],
+          [
+            -307.22,
+            -78.24
+          ]
+        ],
+        "sculta_ring_xy": [
+          [
+            0.0439,
+            23.2159
+          ],
+          [
+            0.0414,
+            41.337
+          ],
+          [
+            22.4569,
+            41.4194
+          ],
+          [
+            22.455,
+            41.299
+          ],
+          [
+            22.7557,
+            41.2992
+          ],
+          [
+            23.0061,
+            32.5562
+          ],
+          [
+            23.2868,
+            32.5552
+          ],
+          [
+            23.2569,
+            23.3622
+          ]
+        ],
+        "lod2_ground_ring_world_xz": [
+          [
+            -306.85,
+            -87.43
+          ],
+          [
+            -306.57,
+            -87.41
+          ],
+          [
+            -307.22,
+            -78.24
+          ],
+          [
+            -315.72,
+            -78.76
+          ],
+          [
+            -330.39,
+            -79.66
+          ],
+          [
+            -329.75,
+            -89.09
+          ],
+          [
+            -329.17,
+            -97.74
+          ],
+          [
+            -328.23,
+            -97.68
+          ],
+          [
+            -306.8,
+            -96.31
+          ],
+          [
+            -306.81,
+            -96.19
+          ],
+          [
+            -306.51,
+            -96.17
+          ]
+        ],
+        "source_area_m2": 416.691,
+        "current_area_m2": 416.713,
+        "world_y_span_conservative": [
+          -0.53,
+          53.33
+        ],
+        "roof_world_y_range": [
+          53.33,
+          53.33
+        ],
+        "height_above_lod2_base_m": 53.86,
+        "solid_for_vehicle": true,
+        "solid_for_pedestrian_default": true,
+        "confidence": {
+          "source_geometry": "confirmed",
+          "vertical_span": "estimated conservative prism to corresponding roof, not a measured physical collision volume",
+          "exterior_ground_level": "not_found; LoD2 base is not surveyed walkable grade at every point",
+          "part_label": "estimated function/part name; precise function outline not verified; Qyf4 separate"
+        }
+      },
+      {
+        "part": "small_east_projection",
+        "footprint_source": {
+          "lod2_ground_surface_index_0_based": 37,
+          "current_footprint_index_0_based": 1256,
+          "source_roof_surface_indices_0_based": [
+            38
+          ]
+        },
+        "world_ring_xz": [
+          [
+            -304.36,
+            -118.91
+          ],
+          [
+            -302.17,
+            -118.73
+          ],
+          [
+            -302.36,
+            -116.33
+          ],
+          [
+            -304.53,
+            -116.46
+          ]
+        ],
+        "sculta_ring_xy": [
+          [
+            23.3667,
+            64.1325
+          ],
+          [
+            25.5639,
+            64.1006
+          ],
+          [
+            25.5362,
+            61.6933
+          ],
+          [
+            23.3624,
+            61.6766
+          ]
+        ],
+        "lod2_ground_ring_world_xz": [
+          [
+            -302.36,
+            -116.33
+          ],
+          [
+            -304.53,
+            -116.46
+          ],
+          [
+            -304.36,
+            -118.91
+          ],
+          [
+            -302.17,
+            -118.73
+          ]
+        ],
+        "source_area_m2": 5.314,
+        "current_area_m2": 5.314,
+        "world_y_span_conservative": [
+          -0.53,
+          7.82
+        ],
+        "roof_world_y_range": [
+          7.71,
+          7.82
+        ],
+        "height_above_lod2_base_m": 8.35,
+        "solid_for_vehicle": true,
+        "solid_for_pedestrian_default": true,
+        "confidence": {
+          "source_geometry": "confirmed",
+          "vertical_span": "estimated conservative prism to corresponding roof, not a measured physical collision volume",
+          "exterior_ground_level": "not_found; LoD2 base is not surveyed walkable grade at every point",
+          "part_label": "estimated function/part name; precise function outline not verified; Qyf4 separate"
+        }
+      },
+      {
+        "part": "low_south_main",
+        "footprint_source": {
+          "lod2_ground_surface_index_0_based": 50,
+          "current_footprint_index_0_based": 1257,
+          "source_roof_surface_indices_0_based": [
+            42,
+            51
+          ]
+        },
+        "world_ring_xz": [
+          [
+            -262.84,
+            -75.52
+          ],
+          [
+            -265.06,
+            -45.07
+          ],
+          [
+            -318.15,
+            -48.71
+          ],
+          [
+            -315.72,
+            -78.76
+          ]
+        ],
+        "sculta_ring_xy": [
+          [
+            67.7193,
+            23.6424
+          ],
+          [
+            67.5586,
+            -6.888
+          ],
+          [
+            14.344,
+            -6.8379
+          ],
+          [
+            14.7412,
+            23.3076
+          ]
+        ],
+        "lod2_ground_ring_world_xz": [
+          [
+            -318.15,
+            -48.71
+          ],
+          [
+            -317.6,
+            -55.52
+          ],
+          [
+            -315.72,
+            -78.76
+          ],
+          [
+            -307.22,
+            -78.24
+          ],
+          [
+            -262.84,
+            -75.52
+          ],
+          [
+            -264.0,
+            -59.6
+          ],
+          [
+            -265.06,
+            -45.07
+          ]
+        ],
+        "source_area_m2": 1610.836,
+        "current_area_m2": 1610.794,
+        "world_y_span_conservative": [
+          -0.53,
+          16.97
+        ],
+        "roof_world_y_range": [
+          9.37,
+          16.97
+        ],
+        "height_above_lod2_base_m": 17.5,
+        "solid_for_vehicle": true,
+        "solid_for_pedestrian_default": true,
+        "confidence": {
+          "source_geometry": "confirmed",
+          "vertical_span": "estimated conservative prism to corresponding roof, not a measured physical collision volume",
+          "exterior_ground_level": "not_found; LoD2 base is not surveyed walkable grade at every point",
+          "part_label": "estimated function/part name; precise function outline not verified; Qyf4 separate"
+        }
+      },
+      {
+        "part": "low_south_east",
+        "footprint_source": {
+          "lod2_ground_surface_index_0_based": 55,
+          "current_footprint_index_0_based": 1258,
+          "source_roof_surface_indices_0_based": [
+            56
+          ]
+        },
+        "world_ring_xz": [
+          [
+            -249.71,
+            -58.41
+          ],
+          [
+            -264,
+            -59.6
+          ],
+          [
+            -262.84,
+            -75.52
+          ],
+          [
+            -248.61,
+            -74.65
+          ]
+        ],
+        "sculta_ring_xy": [
+          [
+            81.9737,
+            7.4571
+          ],
+          [
+            67.6359,
+            7.6804
+          ],
+          [
+            67.7193,
+            23.6424
+          ],
+          [
+            81.9756,
+            23.7343
+          ]
+        ],
+        "lod2_ground_ring_world_xz": [
+          [
+            -262.84,
+            -75.52
+          ],
+          [
+            -257.45,
+            -75.19
+          ],
+          [
+            -248.61,
+            -74.65
+          ],
+          [
+            -249.71,
+            -58.41
+          ],
+          [
+            -264.0,
+            -59.6
+          ]
+        ],
+        "source_area_m2": 230.461,
+        "current_area_m2": 230.465,
+        "world_y_span_conservative": [
+          -0.53,
+          17.13
+        ],
+        "roof_world_y_range": [
+          17.13,
+          17.13
+        ],
+        "height_above_lod2_base_m": 17.66,
+        "solid_for_vehicle": true,
+        "solid_for_pedestrian_default": true,
+        "confidence": {
+          "source_geometry": "confirmed",
+          "vertical_span": "estimated conservative prism to corresponding roof, not a measured physical collision volume",
+          "exterior_ground_level": "not_found; LoD2 base is not surveyed walkable grade at every point",
+          "part_label": "estimated function/part name; precise function outline not verified; Qyf4 separate"
+        }
+      },
+      {
+        "part": "low_east_wing_qfqm",
+        "footprint_source": {
+          "lod2_ground_surface_index_0_based": 64,
+          "current_footprint_index_0_based": 1259,
+          "source_roof_surface_indices_0_based": [
+            63
+          ]
+        },
+        "world_ring_xz": [
+          [
+            -298.27,
+            -110.07
+          ],
+          [
+            -260.69,
+            -107.8
+          ],
+          [
+            -262.33,
+            -84.65
+          ],
+          [
+            -299.77,
+            -86.99
+          ]
+        ],
+        "sculta_ring_xy": [
+          [
+            30.0392,
+            55.7235
+          ],
+          [
+            67.6867,
+            55.9939
+          ],
+          [
+            67.6122,
+            32.786
+          ],
+          [
+            30.0996,
+            32.5949
+          ]
+        ],
+        "lod2_ground_ring_world_xz": [
+          [
+            -262.33,
+            -84.65
+          ],
+          [
+            -299.77,
+            -86.99
+          ],
+          [
+            -299.2,
+            -95.77
+          ],
+          [
+            -298.27,
+            -110.07
+          ],
+          [
+            -260.69,
+            -107.8
+          ],
+          [
+            -261.71,
+            -93.37
+          ]
+        ],
+        "source_area_m2": 870.696,
+        "current_area_m2": 870.662,
+        "world_y_span_conservative": [
+          -0.53,
+          9.8
+        ],
+        "roof_world_y_range": [
+          9.8,
+          9.8
+        ],
+        "height_above_lod2_base_m": 10.33,
+        "solid_for_vehicle": true,
+        "solid_for_pedestrian_default": true,
+        "confidence": {
+          "source_geometry": "confirmed",
+          "vertical_span": "estimated conservative prism to corresponding roof, not a measured physical collision volume",
+          "exterior_ground_level": "not_found; LoD2 base is not surveyed walkable grade at every point",
+          "part_label": "estimated function/part name; precise function outline not verified; Qyf4 separate"
+        }
+      },
+      {
+        "part": "low_wing_tower_link",
+        "footprint_source": {
+          "lod2_ground_surface_index_0_based": 68,
+          "current_footprint_index_0_based": 1260,
+          "source_roof_surface_indices_0_based": [
+            67
+          ]
+        },
+        "world_ring_xz": [
+          [
+            -299.77,
+            -86.99
+          ],
+          [
+            -306.85,
+            -87.43
+          ],
+          [
+            -306.51,
+            -96.17
+          ],
+          [
+            -299.2,
+            -95.77
+          ]
+        ],
+        "sculta_ring_xy": [
+          [
+            30.0996,
+            32.5949
+          ],
+          [
+            23.0061,
+            32.5562
+          ],
+          [
+            22.7557,
+            41.2992
+          ],
+          [
+            30.076,
+            41.3933
+          ]
+        ],
+        "lod2_ground_ring_world_xz": [
+          [
+            -306.51,
+            -96.17
+          ],
+          [
+            -299.2,
+            -95.77
+          ],
+          [
+            -299.77,
+            -86.99
+          ],
+          [
+            -306.57,
+            -87.41
+          ],
+          [
+            -306.85,
+            -87.43
+          ]
+        ],
+        "source_area_m2": 63.228,
+        "current_area_m2": 63.219,
+        "world_y_span_conservative": [
+          -0.53,
+          9.81
+        ],
+        "roof_world_y_range": [
+          9.81,
+          9.81
+        ],
+        "height_above_lod2_base_m": 10.34,
+        "solid_for_vehicle": true,
+        "solid_for_pedestrian_default": true,
+        "confidence": {
+          "source_geometry": "confirmed",
+          "vertical_span": "estimated conservative prism to corresponding roof, not a measured physical collision volume",
+          "exterior_ground_level": "not_found; LoD2 base is not surveyed walkable grade at every point",
+          "part_label": "estimated function/part name; precise function outline not verified; Qyf4 separate"
+        }
+      },
+      {
+        "part": "low_east_outer_link",
+        "footprint_source": {
+          "lod2_ground_surface_index_0_based": 72,
+          "current_footprint_index_0_based": 1261,
+          "source_roof_surface_indices_0_based": [
+            73
+          ]
+        },
+        "world_ring_xz": [
+          [
+            -247.41,
+            -92.36
+          ],
+          [
+            -248.61,
+            -74.65
+          ],
+          [
+            -257.45,
+            -75.19
+          ],
+          [
+            -256.28,
+            -92.99
+          ]
+        ],
+        "sculta_ring_xy": [
+          [
+            81.9781,
+            41.485
+          ],
+          [
+            81.9756,
+            23.7343
+          ],
+          [
+            73.1193,
+            23.6767
+          ],
+          [
+            73.0858,
+            41.5151
+          ]
+        ],
+        "lod2_ground_ring_world_xz": [
+          [
+            -257.45,
+            -75.19
+          ],
+          [
+            -256.85,
+            -84.31
+          ],
+          [
+            -256.28,
+            -92.99
+          ],
+          [
+            -247.41,
+            -92.36
+          ],
+          [
+            -248.61,
+            -74.65
+          ]
+        ],
+        "source_area_m2": 157.909,
+        "current_area_m2": 157.914,
+        "world_y_span_conservative": [
+          -0.53,
+          9.78
+        ],
+        "roof_world_y_range": [
+          9.78,
+          9.78
+        ],
+        "height_above_lod2_base_m": 10.31,
+        "solid_for_vehicle": true,
+        "solid_for_pedestrian_default": true,
+        "confidence": {
+          "source_geometry": "confirmed",
+          "vertical_span": "estimated conservative prism to corresponding roof, not a measured physical collision volume",
+          "exterior_ground_level": "not_found; LoD2 base is not surveyed walkable grade at every point",
+          "part_label": "estimated function/part name; precise function outline not verified; Qyf4 separate"
+        }
+      },
+      {
+        "part": "tower_roof_plant_zone",
+        "footprint_source": {
+          "lod2_ground_surface_index_0_based": 85,
+          "current_footprint_index_0_based": 1262,
+          "source_roof_surface_indices_0_based": [
+            78,
+            83,
+            87
+          ]
+        },
+        "world_ring_xz": [
+          [
+            -306.8,
+            -96.31
+          ],
+          [
+            -328.23,
+            -97.68
+          ],
+          [
+            -327.6,
+            -108.14
+          ],
+          [
+            -328.46,
+            -108.18
+          ],
+          [
+            -328.42,
+            -108.8
+          ],
+          [
+            -306.09,
+            -106.72
+          ]
+        ],
+        "sculta_ring_xy": [
+          [
+            22.4569,
+            41.4194
+          ],
+          [
+            0.9833,
+            41.3405
+          ],
+          [
+            0.9062,
+            51.8192
+          ],
+          [
+            0.0455,
+            51.8011
+          ],
+          [
+            0.0436,
+            52.4224
+          ],
+          [
+            22.463,
+            51.8535
+          ]
+        ],
+        "lod2_ground_ring_world_xz": [
+          [
+            -327.6,
+            -108.14
+          ],
+          [
+            -328.46,
+            -108.18
+          ],
+          [
+            -328.42,
+            -108.8
+          ],
+          [
+            -319.22,
+            -107.94
+          ],
+          [
+            -317.68,
+            -107.8
+          ],
+          [
+            -306.09,
+            -106.72
+          ],
+          [
+            -306.16,
+            -105.65
+          ],
+          [
+            -306.73,
+            -97.36
+          ],
+          [
+            -306.8,
+            -96.31
+          ],
+          [
+            -328.23,
+            -97.68
+          ],
+          [
+            -328.15,
+            -99.04
+          ],
+          [
+            -327.65,
+            -107.33
+          ]
+        ],
+        "source_area_m2": 231.765,
+        "current_area_m2": 231.758,
+        "world_y_span_conservative": [
+          -0.53,
+          55.92
+        ],
+        "roof_world_y_range": [
+          52.71,
+          55.92
+        ],
+        "height_above_lod2_base_m": 56.45,
+        "solid_for_vehicle": true,
+        "solid_for_pedestrian_default": true,
+        "confidence": {
+          "source_geometry": "confirmed",
+          "vertical_span": "estimated conservative prism to corresponding roof, not a measured physical collision volume",
+          "exterior_ground_level": "not_found; LoD2 base is not surveyed walkable grade at every point",
+          "part_label": "estimated function/part name; precise function outline not verified; Qyf4 separate"
+        }
+      },
+      {
+        "part": "tower_middle_notches",
+        "footprint_source": {
+          "lod2_ground_surface_index_0_based": 104,
+          "current_footprint_index_0_based": 1263,
+          "source_roof_surface_indices_0_based": [
+            91,
+            98,
+            101
+          ]
+        },
+        "world_ring_xz": [
+          [
+            -302.91,
+            -139.35
+          ],
+          [
+            -304.41,
+            -118.91
+          ],
+          [
+            -304.36,
+            -118.91
+          ],
+          [
+            -304.53,
+            -116.46
+          ],
+          [
+            -304.58,
+            -116.46
+          ],
+          [
+            -305.23,
+            -106.64
+          ],
+          [
+            -328.42,
+            -108.8
+          ],
+          [
+            -326.48,
+            -135.94
+          ],
+          [
+            -328.45,
+            -136.08
+          ],
+          [
+            -328.35,
+            -138.54
+          ],
+          [
+            -326.35,
+            -138.43
+          ],
+          [
+            -326.18,
+            -140.82
+          ]
+        ],
+        "sculta_ring_xy": [
+          [
+            23.4345,
+            84.6237
+          ],
+          [
+            23.3168,
+            64.1291
+          ],
+          [
+            23.3667,
+            64.1325
+          ],
+          [
+            23.3624,
+            61.6766
+          ],
+          [
+            23.3125,
+            61.6732
+          ],
+          [
+            23.3264,
+            51.8317
+          ],
+          [
+            0.0436,
+            52.4224
+          ],
+          [
+            0.1482,
+            79.6314
+          ],
+          [
+            -1.8267,
+            79.6382
+          ],
+          [
+            -1.8929,
+            82.0993
+          ],
+          [
+            0.1099,
+            82.1245
+          ],
+          [
+            0.1183,
+            84.5205
+          ]
+        ],
+        "lod2_ground_ring_world_xz": [
+          [
+            -328.42,
+            -108.8
+          ],
+          [
+            -326.48,
+            -135.94
+          ],
+          [
+            -328.45,
+            -136.08
+          ],
+          [
+            -328.35,
+            -138.54
+          ],
+          [
+            -326.35,
+            -138.43
+          ],
+          [
+            -326.18,
+            -140.82
+          ],
+          [
+            -325.31,
+            -140.76
+          ],
+          [
+            -325.31,
+            -140.76
+          ],
+          [
+            -316.95,
+            -140.24
+          ],
+          [
+            -315.4,
+            -140.14
+          ],
+          [
+            -302.91,
+            -139.35
+          ],
+          [
+            -304.41,
+            -118.91
+          ],
+          [
+            -304.36,
+            -118.91
+          ],
+          [
+            -304.53,
+            -116.46
+          ],
+          [
+            -304.58,
+            -116.46
+          ],
+          [
+            -304.75,
+            -113.94
+          ],
+          [
+            -305.13,
+            -108.11
+          ],
+          [
+            -305.23,
+            -106.64
+          ],
+          [
+            -306.09,
+            -106.72
+          ],
+          [
+            -317.68,
+            -107.8
+          ],
+          [
+            -319.22,
+            -107.94
+          ]
+        ],
+        "source_area_m2": 759.57,
+        "current_area_m2": 759.56,
+        "world_y_span_conservative": [
+          -0.53,
+          53.33
+        ],
+        "roof_world_y_range": [
+          48.11,
+          53.33
+        ],
+        "height_above_lod2_base_m": 53.86,
+        "solid_for_vehicle": true,
+        "solid_for_pedestrian_default": true,
+        "confidence": {
+          "source_geometry": "confirmed",
+          "vertical_span": "estimated conservative prism to corresponding roof, not a measured physical collision volume",
+          "exterior_ground_level": "not_found; LoD2 base is not surveyed walkable grade at every point",
+          "part_label": "estimated function/part name; precise function outline not verified; Qyf4 separate"
+        }
+      },
+      {
+        "part": "tower_north_transition",
+        "footprint_source": {
+          "lod2_ground_surface_index_0_based": 116,
+          "current_footprint_index_0_based": 1264,
+          "source_roof_surface_indices_0_based": [
+            118
+          ]
+        },
+        "world_ring_xz": [
+          [
+            -303.1,
+            -149.23
+          ],
+          [
+            -325.5,
+            -151.2
+          ],
+          [
+            -325.42,
+            -152.34
+          ],
+          [
+            -303.06,
+            -149.79
+          ]
+        ],
+        "sculta_ring_xy": [
+          [
+            22.5784,
+            94.4684
+          ],
+          [
+            0.0965,
+            94.9228
+          ],
+          [
+            0.0994,
+            96.0656
+          ],
+          [
+            22.5805,
+            95.0298
+          ]
+        ],
+        "lod2_ground_ring_world_xz": [
+          [
+            -325.5,
+            -151.2
+          ],
+          [
+            -325.42,
+            -152.34
+          ],
+          [
+            -303.06,
+            -149.79
+          ],
+          [
+            -303.1,
+            -149.23
+          ],
+          [
+            -324.59,
+            -151.12
+          ]
+        ],
+        "source_area_m2": 19.158,
+        "current_area_m2": 19.159,
+        "world_y_span_conservative": [
+          -0.53,
+          53.31
+        ],
+        "roof_world_y_range": [
+          53.31,
+          53.31
+        ],
+        "height_above_lod2_base_m": 53.84,
+        "solid_for_vehicle": true,
+        "solid_for_pedestrian_default": true,
+        "confidence": {
+          "source_geometry": "confirmed",
+          "vertical_span": "estimated conservative prism to corresponding roof, not a measured physical collision volume",
+          "exterior_ground_level": "not_found; LoD2 base is not surveyed walkable grade at every point",
+          "part_label": "estimated function/part name; precise function outline not verified; Qyf4 separate"
+        }
+      },
+      {
+        "part": "tower_south_end",
+        "footprint_source": {
+          "lod2_ground_surface_index_0_based": 124,
+          "current_footprint_index_0_based": 1265,
+          "source_roof_surface_indices_0_based": [
+            126
+          ]
+        },
+        "world_ring_xz": [
+          [
+            -315.72,
+            -78.76
+          ],
+          [
+            -317.6,
+            -55.52
+          ],
+          [
+            -331.96,
+            -56.47
+          ],
+          [
+            -330.39,
+            -79.66
+          ]
+        ],
+        "sculta_ring_xy": [
+          [
+            14.7412,
+            23.3076
+          ],
+          [
+            14.4333,
+            -0.0063
+          ],
+          [
+            0.0419,
+            -0.0272
+          ],
+          [
+            0.0439,
+            23.2159
+          ]
+        ],
+        "lod2_ground_ring_world_xz": [
+          [
+            -331.96,
+            -56.47
+          ],
+          [
+            -330.86,
+            -72.66
+          ],
+          [
+            -330.39,
+            -79.66
+          ],
+          [
+            -315.72,
+            -78.76
+          ],
+          [
+            -317.6,
+            -55.52
+          ]
+        ],
+        "source_area_m2": 338.516,
+        "current_area_m2": 338.561,
+        "world_y_span_conservative": [
+          -0.53,
+          49.41
+        ],
+        "roof_world_y_range": [
+          49.41,
+          49.41
+        ],
+        "height_above_lod2_base_m": 49.94,
+        "solid_for_vehicle": true,
+        "solid_for_pedestrian_default": true,
+        "confidence": {
+          "source_geometry": "confirmed",
+          "vertical_span": "estimated conservative prism to corresponding roof, not a measured physical collision volume",
+          "exterior_ground_level": "not_found; LoD2 base is not surveyed walkable grade at every point",
+          "part_label": "estimated function/part name; precise function outline not verified; Qyf4 separate"
+        }
+      }
+    ],
+    "intended_behavior": "Keep these source-derived polygons and perimeter segments for vehicles unchanged. Do not treat all solid prism boundaries as measured walls; they deliberately overapproximate LoD2 ground footprints and could cover real piloti."
+  },
+  "pedestrian_pass_through": [
+    {
+      "id": "east_covered_walkway_to_main_entry",
+      "status": "confirmed_existence_not_located_precisely",
+      "evidence": [
+        "https://www.uni-stuttgart.de/universitaet/unser-campus/barriere-informationen/Naturwissenschaftliches-Zentrum-I---Universitaetsbibliothek-Vaihingen/",
+        "https://www.ipc.uni-stuttgart.de/contact/",
+        "https://api.panoramax.xyz/?focus=pic&pic=d8f6ac6a-a81a-48e1-90b7-4413606626a1",
+        "https://api.panoramax.xyz/?focus=pic&pic=6b495647-4b47-4404-bea5-a3356551034f",
+        "https://api.panoramax.xyz/?focus=pic&pic=a6365165-be48-4183-af74-0adac83d0ae7"
+      ],
+      "description": "Official directions state pedestrian entry under covered passage after passing library and turning toward glass doors. Photos show sheltered route and columns. Door access is pedestrian, not a through-driving tunnel.",
+      "approx_region_description": "East side of NWZ I, attached low wings near library and entrance. No numerical cut because image/campus map not sufficient to choose exact outline.",
+      "sculta_polygon_xy": null,
+      "world_polygon_xz": null,
+      "clearance_world_y_range": null,
+      "vehicle_allowed": false,
+      "pedestrian_candidate": true,
+      "activation": "Only after survey/registered reference verifies floor level, soffit, column locations, actual walkable route and doors; then separate pedestrian collision layers. Keep baseline unchanged."
+    },
+    {
+      "id": "tower_lower_piloti_and_stair",
+      "status": "confirmed_visual_existence_geometry_unknown",
+      "evidence": [
+        "https://commons.wikimedia.org/wiki/File:Landappbw_97885_1819_Universit%C3%A4t_Naturwissenschaftliches_Zentrum_Stuttgart-Vaihingen.jpg",
+        "https://commons.wikimedia.org/wiki/File:Universit%C3%A4t_Stuttgart_(Vaihingen)_005.JPG"
+      ],
+      "description": "Images show lower exterior stairs and column-supported portions beneath a tower slab. Stairs/changes of grade are obstacles, not inferred pass-through road.",
+      "sculta_polygon_xy": null,
+      "world_polygon_xz": null,
+      "clearance_world_y_range": null,
+      "vehicle_allowed": false,
+      "pedestrian_candidate": true,
+      "activation": "Survey column extents, stair and underfloor clearance; model visual open space is not physical access evidence."
+    },
+    {
+      "id": "interior_lod2_open_void",
+      "status": "confirmed_geometry_only_not_confirmed_access",
+      "evidence": [
+        "assets/world/campus/chunks/c_2030_21596/buildings.json",
+        "assets/world/colliders.json"
+      ],
+      "description": "Existing second closed collision boundary encloses a LoD2 ground-footprint void. This is a geometric courtyard-like gap, not evidence that access is public, unobstructed, or open overhead. Retain all boundary edges.",
+      "source_segment_index_0_based": 781,
+      "sculta_polygon_xy": [
+        [
+          23.2569,
+          23.3622
+        ],
+        [
+          73.1193,
+          23.6767
+        ],
+        [
+          73.1027,
+          32.8164
+        ],
+        [
+          23.2868,
+          32.5552
+        ]
+      ],
+      "world_polygon_xz": [
+        [
+          -307.22,
+          -78.24
+        ],
+        [
+          -257.45,
+          -75.19
+        ],
+        [
+          -256.85,
+          -84.31
+        ],
+        [
+          -306.57,
+          -87.41
+        ]
+      ],
+      "clearance_world_y_range": null,
+      "vehicle_allowed": false,
+      "pedestrian_candidate": false,
+      "activation": "Not a route; no pass-through inferred. Need physical evidence of accessible entrances and grade."
+    }
+  ],
+  "future_integration": {
+    "vehicle": "No cuts. Existing 2D runtime unchanged, even if pilotis visually open.",
+    "pedestrian": "Potential separate path/collision layer only after surveys; roof obstruction intervals and column footprints separately stored with measured bounds; never re-use vehicle corridor without verified vehicle roadway.",
+    "required_checks": [
+      "Confirm path entrance/exit, measured width/height and actual grade over complete route",
+      "Verify columns and stairs, glass doors and low-wing enclosed walls against registered geometry",
+      "If integrated later, test full vehicle swept pose and spawn rejection as well as pedestrian route; do not activate from this document."
+    ]
+  },
+  "validation": {
+    "method": "Generated from repository LoD2 ground and colliders arrays; all 14 source bbox pairs match within 0.02m; local/world round-trip <0.1mm for rounded local coordinates; all polygon areas positive; roof tops above ground and all heights finite; current 2 boundary rings closed and no corridor for ID. Not a real-world site survey.",
+    "max_ground_vs_simplified_current_area_difference_m2": 0.0576,
+    "footprint_world_bbox_xz": [
+      -331.96,
+      -184.07,
+      -247.41,
+      -45.07
+    ],
+    "footprint_sculta_bbox_xy": [
+      -1.8929,
+      -6.888,
+      81.9781,
+      127.8656
+    ],
+    "roof_top_y": 55.92,
+    "vehicle_cut_count": 0,
+    "pedestrian_activated_cut_count": 0
+  },
+  "model_only_visual_geometry": {
+    "status": "estimated_illustrative_model_parameters_not_actual_access",
+    "note": "Shared with model author nobel_names. These are visual geometry assumptions, NOT measured clearances, pedestrian navmesh, or vehicle cuts. The height range for tower piloti is elevated (not accessible ground-level). All baseline footprints remain solid in collision proposal.",
+    "tower_recessed_perimeter": {
+      "sculta_local_x_ranges_m": [
+        [
+          0,
+          1.7
+        ],
+        [
+          21.7,
+          23.4
+        ]
+      ],
+      "sculta_local_z_range_m": [
+        13.7,
+        17.45
+      ],
+      "column_spacing_m": 7.2,
+      "walkable_ground_clearance_m": null,
+      "vehicle_allowed": false,
+      "pedestrian_activated": false
+    },
+    "north_setback": {
+      "status": "estimated_model_only",
+      "sculta_xy_bbox_m": [
+        1.7,
+        117.9,
+        21.7,
+        127.9
+      ],
+      "clear_floor_elevated_z_range_m": [
+        13.7,
+        17.45
+      ],
+      "ground_access_verified": false,
+      "vehicle_allowed": false,
+      "pedestrian_activated": false
+    }
+  }
+}

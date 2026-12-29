@@ -1,0 +1,388 @@
+# Universitaetsbibliothek (Pfaffenwaldring 55, DEBW_5221000Qyf4) — Detailed model for Sculta 0.6.0.
+# Frame: metres, Z up. Origin = (-303.204, 0, -135.419) in campus world, rotated -3.9027 deg about Y.
+# x = east (0 at west join with NWZ I, 44.21 at east alley), y = north (0 at south edge of V55, 47.16 at north face), z = NHN - 450.
+# [D] LoD2 / LGL orthophoto / DGM1   [P] measured in reference photos fitted to LoD2   [A] estimated (west/south continuation).
+
+FOOT = 4.40         # below LoD2 baseY (4.51) and DGM1 terrain (5.04..5.16) [D]
+PLAZA = 5.08        # mean plaza ground level [D]
+SOFFIT = 8.83       # underside of projecting dark-grey box (+3.75 m above plaza) [P]
+W1_0 = 10.43        # 1st-floor ribbon window sill [P]
+W1_1 = 11.85        # 1st-floor ribbon window head [P]
+W2_0 = 13.47        # 2nd-floor ribbon window sill [P]
+W2_1 = 14.92        # 2nd-floor ribbon window head [P]
+TOP = 16.16         # main library roof top [D]
+M = 1.803           # facade panel & window module (16 modules = 28.85 m north, 5 modules = 9.01 m west return) [D/P]
+J = 0.015           # vertical joint between precast dark-grey cladding panels [P]
+
+def bx(x0, x1, y0, y1, z0, z1) = box(x1 - x0, y1 - y0, z1 - z0, at=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+
+# Subtle per-panel tone variation for mid-grey exposed concrete cladding on concrete_precast (#d9d5ce)
+def dtone(k) = 0.85 + 0.05 * ((k * 0.6180339) % 1)
+def darkp(m, k) = m | vcolor(color=(dtone(k) * 0.97, dtone(k) * 0.99, dtone(k) * 1.03))
+def gshade(k) = (0.58 + 0.34 * ((k * 0.6180339) % 1), 0.68 + 0.26 * ((k * 0.6180339) % 1), 0.68 + 0.24 * ((k * 0.6180339) % 1))
+
+# ---------- 1. CONCRETE_PRECAST: mid-grey cladding panels (separate faces per bay for future mural), columns, soffit, V55 ----------
+# North facade runs continuously x = 0.02..44.21 (24 bays x 1.803 m + 0.92 m east corner) [D LoD2/ortho + P unibib-2, p_00]:
+#   k = 0..8   (9 bays, x = 0.02..16.25): regular 2-band facade + "Universitaetsbibliothek"
+#   k = 9..13  (5 bays, x = 16.25..25.26): tall double-height white-grid glass (middle concrete band replaced by glass)
+#   k = 14..20 (7 bays, x = 25.26..37.88): concrete spandrel bands (separate panel boxes ready for mural) + lower + narrow upper ribbon
+#   k = 21..23 (3 bays, x = 37.88..43.29): east tall double-height white-grid glass
+#   east corner (x = 43.29..44.21): solid concrete end pier
+_np_bot = [darkp(bx(0.02 + k * M + J, 0.02 + (k + 1) * M - J, 46.96, 47.16, SOFFIT, W1_0), k + 1) for k in range(24)]
+_np_mid = [darkp(bx(0.02 + k * M + J, 0.02 + (k + 1) * M - J, 46.96, 47.16, W1_1, W2_0), k + 21) for k in range(9)] + [darkp(bx(0.02 + k * M + J, 0.02 + (k + 1) * M - J, 46.96, 47.16, W1_1, W2_0 + 0.72), k + 21) for k in range(14, 21)]
+_np_top = [darkp(bx(0.02 + k * M + J, 0.02 + (k + 1) * M - J, 46.96, 47.16, W2_1, TOP), k + 41) for k in range(24)]
+_np_end = darkp(bx(43.29 + J, 44.21, 46.96, 47.16, SOFFIT, TOP), 55)
+# Backing core behind north wing panels & soffit ceiling (extends continuously to x = 44.15)
+_n_core = bx(0.18, 44.10, 38.25, 46.96, SOFFIT, TOP - 0.12) | vcolor(color=(0.68, 0.69, 0.71))
+_n_soffit = bx(0.02, 44.21, 38.17, 47.15, SOFFIT, SOFFIT + 0.12) | vcolor(color=(0.76, 0.77, 0.79))
+
+# West return (5 panels, visible in uni_overview.jpg) + west wing continuation along NWZ I [A]
+_wp_bot = [darkp(bx(0.00, 0.20, 38.17 + k * M + J, 38.17 + (k + 1) * M - J, SOFFIT, W1_0), k + 60) for k in range(5)]
+_wp_mid = [darkp(bx(0.00, 0.20, 38.17 + k * M + J, 38.17 + (k + 1) * M - J, W1_1, W2_0), k + 70) for k in range(5)]
+_wp_top = [darkp(bx(0.00, 0.20, 38.17 + k * M + J, 38.17 + (k + 1) * M - J, W2_1, TOP), k + 80) for k in range(5)]
+_w_wing = union([bx(0.00, 7.16, 23.07, 38.30, SOFFIT, 16.12), bx(0.00, 6.78, 14.31, 23.10, SOFFIT, TOP)]) | vcolor(color=(0.88, 0.89, 0.91))
+
+# East reading-room wing (22.49..44.21, 22.88..38.90): dark-grey spandrels on east face (9 panels) + backing core
+_ep_bot = [darkp(bx(44.01, 44.21, 22.88 + k * 1.78 + J, 22.88 + (k + 1) * 1.78 - J, SOFFIT, W1_0), k + 90) for k in range(9)]
+_ep_mid = [darkp(bx(44.01, 44.21, 22.88 + k * 1.78 + J, 22.88 + (k + 1) * 1.78 - J, W1_1, W2_0), k + 100) for k in range(9)]
+_ep_top = [darkp(bx(44.01, 44.21, 22.88 + k * 1.78 + J, 22.88 + (k + 1) * 1.78 - J, W2_1, 16.12), k + 110) for k in range(9)]
+_e_core = bx(22.49, 44.03, 22.88, 38.90, FOOT, 16.05) | vcolor(color=(0.86, 0.87, 0.89))
+_e_step = bx(23.8, 43.8, 23.4, 38.2, 16.05, 19.60) | vcolor(color=(0.88, 0.88, 0.86))
+# SE annex (36.83..44.21, 7.01..22.92) [D]
+_se_box = bx(36.83, 44.21, 7.01, 22.92, FOOT, 16.07) | vcolor(color=(0.86, 0.85, 0.82))
+
+# Joined Hoersaal V55 block (south half of Qyf4: 6.75..37.06, 0..23.08) [D]
+_v55_wall = bx(6.75, 37.06, 0.0, 23.08, FOOT, 23.00) | vcolor(color=(0.88, 0.86, 0.82))
+
+# Light-grey concrete columns under the projecting north & west box (0.55 x 0.55 m, 5.41 m pitch across full 44 m) [P]
+_col_c = (0.99, 0.99, 0.98)
+_cols_n = [bx(x - 0.275, x + 0.275, 46.50, 47.05, FOOT, SOFFIT) | vcolor(color=_col_c) for x in [0.55, 5.96, 11.37, 16.78, 22.19, 27.60, 33.01, 38.42, 43.60]]
+_cols_w = [bx(0.28, 0.83, y - 0.275, y + 0.275, FOOT, SOFFIT) | vcolor(color=_col_c) for y in [42.65, 38.50]]
+
+# Ground-floor structural core strictly behind recessed glass curtain walls (zero coplanar z-fighting)
+_g_core = union([
+  bx(2.35, 7.06, 38.17, 44.10, FOOT, SOFFIT),
+  bx(7.06, 17.56, 38.17, 42.32, FOOT, SOFFIT),
+  bx(17.56, 28.87, 38.17, 44.10, FOOT, SOFFIT),
+  bx(2.35, 7.16, 14.31, 38.17, FOOT, SOFFIT),
+]) | vcolor(color=(0.36, 0.37, 0.38))
+
+# Sheltered open concrete colonnade & underpass back wall under east north-wing (x = 28.87..44.21, seen in unibib-2 & p_00)
+_ne_underpass = union([
+  bx(28.87, 44.03, 38.80, 39.15, FOOT, SOFFIT),
+  bx(33.01 - 0.275, 33.01 + 0.275, 42.50, 43.05, FOOT, SOFFIT),
+  bx(38.42 - 0.275, 38.42 + 0.275, 42.50, 43.05, FOOT, SOFFIT),
+]) | vcolor(color=(0.82, 0.81, 0.78))
+# Pedestrian footbridge stub heading east toward Qxpc (seen in p_05, p_08)
+_bridge = bx(44.21, 52.8, 43.2, 46.0, 12.15, 12.60) | vcolor(color=(0.88, 0.87, 0.85))
+
+# Entrance details: semicircular dark-grey entrance mat + book-return totem "55" (seen in uni_entrance.jpg)
+_mat = cyl(3.1, 0.05, segs=20, at=(12.25, 43.35, PLAZA + 0.11)) | vcolor(color=(0.36, 0.37, 0.39))
+_totem = bx(7.8, 9.2, 44.2, 44.9, PLAZA, PLAZA + 1.72) | vcolor(color=(0.45, 0.48, 0.46))
+
+# Low concrete retaining curb around the raised north lawn [D ortho + P commons_front, p_00]
+_curb = union([
+  bx(0.2, 25.4, 50.1, 50.45, PLAZA - 0.2, PLAZA + 0.42),
+  bx(0.2, 21.5, 65.8, 66.15, PLAZA - 0.2, PLAZA + 0.42),
+  bx(0.2, 0.55, 50.1, 66.15, PLAZA - 0.2, PLAZA + 0.42),
+  bx(25.05, 25.4, 50.1, 59.0, PLAZA - 0.2, PLAZA + 0.42),
+]) | vcolor(color=(0.84, 0.83, 0.80))
+
+# Own simple deterministic book-spine mural pattern on the 3 north concrete bands (0 new textures, 0 copy of photo):
+#   Roof band:   k = 13..21 (x = 23.46..39.69, z = 14.94..16.14)
+#   Middle band: k = 14..20 (x = 25.26..37.88, z = 11.87..14.17)
+#   Lower band:  k = 10..22 (x = 18.05..41.49, z = 8.85..10.41)
+# Non-overlapping layers: dark-brown backing y=47.162..47.172, book faces y=47.174..47.186, spine bands y=47.188..47.196 (zero flicker).
+_m_bg  = (0.26, 0.21, 0.18)
+_m_red = (0.58, 0.24, 0.22)
+_m_blu = (0.30, 0.42, 0.50)
+_m_olv = (0.42, 0.48, 0.30)
+_m_crm = (0.84, 0.80, 0.70)
+_m_och = (0.74, 0.58, 0.30)
+_m_bnd = (0.86, 0.82, 0.72)
+
+def mbook(x0, x1, z0, z1, c) = bx(x0 + 0.02, x1 - 0.02, 47.174, 47.186, z0, z1) | vcolor(color=c)
+def mband(x0, x1, z, h, c) = bx(x0 + 0.04, x1 - 0.04, 47.188, 47.196, z, z + h) | vcolor(color=c)
+
+_mural_bg = union([
+  bx(23.46, 39.69, 47.162, 47.172, 14.94, 16.14),
+  bx(25.26, 37.88, 47.162, 47.172, 11.87, 14.17),
+  bx(18.05, 41.49, 47.162, 47.172, 8.85, 10.41),
+]) | vcolor(color=_m_bg)
+
+# Middle band: own sequence of upright spines + two lying stacks (no mug, no letters, no ornaments)
+_m_mid_books = [
+  mbook(25.30, 26.25, 11.90, 14.12, _m_blu), mband(25.30, 26.25, 12.35, 0.14, _m_crm), mband(25.30, 26.25, 13.65, 0.12, _m_crm),
+  mbook(26.28, 27.10, 11.90, 13.95, _m_och), mband(26.28, 27.10, 13.35, 0.14, _m_bg),
+  mbook(27.14, 28.20, 11.90, 14.15, _m_red), mband(27.14, 28.20, 12.40, 0.16, _m_och), mband(27.14, 28.20, 13.70, 0.14, _m_och),
+  mbook(28.24, 29.05, 11.90, 14.02, _m_olv), mband(28.24, 29.05, 12.90, 0.15, _m_crm),
+  mbook(29.08, 29.75, 11.90, 13.88, _m_crm), mband(29.08, 29.75, 12.30, 0.12, _m_red),
+  # Lying stack 1 (4 horizontal books)
+  mbook(29.85, 32.35, 11.90, 12.36, _m_red), mbook(29.95, 32.15, 12.40, 12.84, _m_crm),
+  mbook(30.10, 32.45, 12.88, 13.32, _m_blu), mbook(30.25, 32.00, 13.36, 13.76, _m_och),
+  # Upright spines right of stack 1
+  mbook(32.55, 33.45, 11.90, 14.12, _m_olv), mband(32.55, 33.45, 12.45, 0.14, _m_och), mband(32.55, 33.45, 13.60, 0.14, _m_och),
+  mbook(33.48, 34.55, 11.90, 14.16, _m_blu), mband(33.48, 34.55, 13.45, 0.18, _m_crm),
+  mbook(34.58, 35.42, 11.90, 13.98, _m_red), mband(34.58, 35.42, 12.50, 0.14, _m_crm),
+  # Lying stack 2 (3 horizontal books)
+  mbook(35.55, 37.82, 11.90, 12.42, _m_och), mbook(35.70, 37.70, 12.46, 12.96, _m_olv), mbook(35.85, 37.55, 13.00, 13.48, _m_crm),
+]
+
+# Lower spandrel band (x = 18.05..41.49): upright spines & lying stacks
+_m_low_books = [
+  mbook(18.12, 19.30, 8.88, 10.36, _m_olv), mband(18.12, 19.30, 9.85, 0.12, _m_crm),
+  mbook(19.35, 20.55, 8.88, 10.38, _m_red), mband(19.35, 20.55, 9.30, 0.12, _m_och),
+  mbook(20.60, 21.65, 8.88, 10.30, _m_blu),
+  mbook(21.75, 24.40, 8.88, 9.34, _m_crm), mbook(21.90, 24.20, 9.38, 9.82, _m_och), mbook(22.05, 23.95, 9.86, 10.28, _m_red),
+  mbook(24.55, 25.70, 8.88, 10.38, _m_blu), mband(24.55, 25.70, 9.60, 0.14, _m_crm),
+  mbook(25.75, 26.80, 8.88, 10.34, _m_olv), mband(25.75, 26.80, 9.25, 0.12, _m_och),
+  mbook(26.85, 28.05, 8.88, 10.38, _m_och), mband(26.85, 28.05, 9.85, 0.12, _m_bg),
+  mbook(28.10, 29.25, 8.88, 10.36, _m_red), mband(28.10, 29.25, 9.50, 0.14, _m_crm),
+  mbook(29.35, 32.20, 8.88, 9.36, _m_olv), mbook(29.50, 32.00, 9.40, 9.86, _m_crm), mbook(29.65, 31.80, 9.90, 10.32, _m_blu),
+  mbook(32.35, 33.55, 8.88, 10.38, _m_red), mband(32.35, 33.55, 9.75, 0.14, _m_och),
+  mbook(33.60, 34.75, 8.88, 10.34, _m_crm), mband(33.60, 34.75, 9.35, 0.12, _m_red),
+  mbook(34.80, 36.10, 8.88, 10.38, _m_blu), mband(34.80, 36.10, 9.80, 0.14, _m_crm),
+  mbook(36.15, 37.35, 8.88, 10.36, _m_olv), mband(36.15, 37.35, 9.45, 0.12, _m_och),
+  mbook(37.45, 40.10, 8.88, 9.36, _m_och), mbook(37.65, 39.90, 9.40, 9.88, _m_red), mbook(37.80, 39.65, 9.92, 10.32, _m_crm),
+  mbook(40.20, 41.40, 8.88, 10.36, _m_blu), mband(40.20, 41.40, 9.55, 0.14, _m_crm),
+]
+
+# Roof parapet band (x = 23.46..39.69): upright spines & one lying stack
+_m_top_books = [
+  mbook(23.52, 24.45, 14.96, 16.10, _m_red), mband(23.52, 24.45, 15.60, 0.10, _m_crm),
+  mbook(24.50, 25.45, 14.96, 16.08, _m_crm),
+  mbook(25.50, 26.55, 14.96, 16.12, _m_blu), mband(25.50, 26.55, 15.40, 0.12, _m_och),
+  mbook(26.60, 27.60, 14.96, 16.10, _m_olv),
+  mbook(27.65, 28.75, 14.96, 16.12, _m_och), mband(27.65, 28.75, 15.65, 0.10, _m_bg),
+  mbook(28.80, 29.85, 14.96, 16.08, _m_red),
+  mbook(29.95, 32.30, 14.96, 15.42, _m_blu), mbook(30.10, 32.10, 15.46, 15.92, _m_crm),
+  mbook(32.40, 33.45, 14.96, 16.12, _m_olv), mband(32.40, 33.45, 15.55, 0.12, _m_crm),
+  mbook(33.50, 34.60, 14.96, 16.10, _m_red),
+  mbook(34.65, 35.75, 14.96, 16.12, _m_och), mband(34.65, 35.75, 15.45, 0.10, _m_bg),
+  mbook(35.80, 36.90, 14.96, 16.08, _m_blu),
+  mbook(36.95, 38.10, 14.96, 16.12, _m_crm), mband(36.95, 38.10, 15.55, 0.10, _m_red),
+  mbook(38.15, 39.60, 14.96, 16.10, _m_olv),
+]
+
+concrete = union([
+  union(_np_bot), union(_np_mid), union(_np_top), _np_end, _n_core, _n_soffit,
+  union(_wp_bot), union(_wp_mid), union(_wp_top), _w_wing,
+  union(_ep_bot), union(_ep_mid), union(_ep_top), _e_core, _e_step, _se_box,
+  _v55_wall, union(_cols_n), union(_cols_w), _g_core,
+  _ne_underpass, _bridge,
+  _mat, _totem, _curb,
+]) | mat("concrete_precast", color=(1, 1, 1))
+
+# ---------- 2. GLASS: stripe-free clear dark glass on north face & ground floor, tall glass sections (unibib-2) ----------
+# North face: regular 2-band (k=0..8), tall double-height glass (k=9..13 & k=21..23), mural-band lower + narrow upper (k=14..20)
+_gn1 = [bx(0.02 + k * M + 0.05, 0.02 + (k + 1) * M - 0.05, 46.96, 47.02, W1_0 + 0.05, W1_1 - 0.05) | vcolor(color=gshade(k + 5)) for k in range(9)] + [bx(0.02 + k * M + 0.05, 0.02 + (k + 1) * M - 0.05, 46.96, 47.02, W1_0 + 0.05, W1_1 - 0.05) | vcolor(color=gshade(k + 5)) for k in range(14, 21)]
+_gn2 = [bx(0.02 + k * M + 0.05, 0.02 + (k + 1) * M - 0.05, 46.96, 47.02, W2_0 + 0.05, W2_1 - 0.05) | vcolor(color=gshade(k + 35)) for k in range(9)] + [bx(0.02 + k * M + 0.05, 0.02 + (k + 1) * M - 0.05, 46.96, 47.02, W2_0 + 0.74, W2_1 - 0.05) | vcolor(color=gshade(k + 35)) for k in range(14, 21)]
+_gn_tall = [bx(0.02 + k * M + 0.05, 0.02 + (k + 1) * M - 0.05, 46.96, 47.02, W1_0 + 0.05, W2_1 - 0.05) | vcolor(color=gshade(k + 15)) for k in [9, 10, 11, 12, 13, 21, 22, 23]]
+_gw1 = [bx(0.12, 0.18, 38.17 + k * M + 0.05, 38.17 + (k + 1) * M - 0.05, W1_0 + 0.05, W1_1 - 0.05) | vcolor(color=gshade(k + 65)) for k in range(5)]
+_gw2 = [bx(0.12, 0.18, 38.17 + k * M + 0.05, 38.17 + (k + 1) * M - 0.05, W2_0 + 0.05, W2_1 - 0.05) | vcolor(color=gshade(k + 75)) for k in range(5)]
+_ge1 = [bx(44.03, 44.09, 22.88 + k * 1.78 + 0.05, 22.88 + (k + 1) * 1.78 - 0.05, W1_0 + 0.05, W1_1 - 0.05) | vcolor(color=gshade(k + 95)) for k in range(9)]
+_ge2 = [bx(44.03, 44.09, 22.88 + k * 1.78 + 0.05, 22.88 + (k + 1) * 1.78 - 0.05, W2_0 + 0.05, W2_1 - 0.05) | vcolor(color=gshade(k + 115)) for k in range(9)]
+
+# Recessed ground-floor mid grey-green glazing (matches upper windows in tone, stripe-free UV in build-models.mjs)
+_gd = (0.76, 0.84, 0.82)
+_gg_n1 = [bx(2.35 + k * 0.96 + 0.04, 2.35 + (k + 1) * 0.96 - 0.04, 44.16, 44.23, PLAZA + 0.12, SOFFIT - 0.08) | vcolor(color=_gd) for k in range(5)]
+_gg_ent = [bx(7.20, 17.50, 42.44, 42.51, PLAZA + 0.12, SOFFIT - 0.08) | vcolor(color=_gd)]
+_gg_n2 = [bx(17.55 + k * 1.02 + 0.04, 17.55 + (k + 1) * 1.02 - 0.04, 44.16, 44.23, PLAZA + 0.12, SOFFIT - 0.08) | vcolor(color=_gd) for k in range(11)]
+_gg_side = union([bx(7.17, 7.22, 42.55, 44.24, PLAZA + 0.12, SOFFIT - 0.08), bx(17.44, 17.49, 42.55, 44.24, PLAZA + 0.12, SOFFIT - 0.08)]) | vcolor(color=_gd)
+_gg_w = [bx(2.32, 2.38, 38.20 + k * 1.00 + 0.04, 38.20 + (k + 1) * 1.00 - 0.04, PLAZA + 0.12, SOFFIT - 0.08) | vcolor(color=_gd) for k in range(6)]
+
+# Revolving door glass leaves inside the open blue cylindrical drums (mid grey-green clear glass, no solid blue slab!)
+_rev_gl = [
+  union([
+    bx(cx - 0.61, cx + 0.61, 43.32, 43.38, PLAZA + 0.08, PLAZA + 2.22),
+    bx(cx - 0.02, cx + 0.02, 42.66, 44.10, PLAZA + 0.08, PLAZA + 2.22),
+  ]) | vcolor(color=(0.66, 0.74, 0.72)) for cx in [10.8, 13.7]
+]
+
+# Emissive disc lamp underside lenses (in glass draw call so they glow warm at night with 0 extra draw calls)
+_lamp_lenses = [cyl(0.26, 0.06, segs=16, at=(lx, ly, PLAZA + 3.35)) | vcolor(color=(0.99, 0.96, 0.88)) for (lx, ly) in [(26.2, 51.5), (24.5, 58.5), (22.4, 65.8), (15.0, 67.2), (7.5, 67.2), (0.8, 67.2)]]
+
+glass = union([
+  union(_gn1), union(_gn2), union(_gn_tall), union(_gw1), union(_gw2), union(_ge1), union(_ge2),
+  union(_gg_n1), union(_gg_ent), union(_gg_n2), _gg_side, union(_gg_w), union(_rev_gl), union(_lamp_lenses),
+]) | mat("glass", color=(1, 1, 1))
+
+# ---------- 3. WINDOW_FRAME: white window frames, blue revolving doors, white lettering, roof coping/rail, disc lamps ----------
+_wh = (0.95, 0.96, 0.96)
+_blue = (0.06, 0.22, 0.52)
+_darkm = (0.28, 0.30, 0.32)
+
+# White horizontal rails & transoms for North facade (24 bays: regular, tall-glass k=9..13 & 21..23, mural-band k=14..20)
+_fn_h = (
+  [bx(0.02, 43.29, 47.02, 47.07, z, z + 0.08) | vcolor(color=_wh) for z in [W1_0, W1_0 + 0.94, W1_1 - 0.08, W2_1 - 0.08]] +
+  [bx(0.02, 16.25, 47.02, 47.07, z, z + 0.08) | vcolor(color=_wh) for z in [W2_0, W2_0 + 0.96]] +
+  [bx(16.25, 25.26, 47.02, 47.07, z, z + 0.08) | vcolor(color=_wh) for z in [W1_1 + 0.78, W2_0, W2_0 + 0.96]] +
+  [bx(25.26, 37.88, 47.02, 47.07, W2_0 + 0.70, W2_0 + 0.78) | vcolor(color=_wh)] +
+  [bx(37.88, 43.29, 47.02, 47.07, z, z + 0.08) | vcolor(color=_wh) for z in [W1_1 + 0.78, W2_0, W2_0 + 0.96]]
+)
+_fn_v = (
+  [bx(0.02 + k * M - 0.05, 0.02 + k * M + 0.05, 47.075, 47.14, W1_0, W1_1) | vcolor(color=_wh) for k in range(10)] +
+  [bx(0.02 + k * M - 0.05, 0.02 + k * M + 0.05, 47.075, 47.14, W2_0, W2_1) | vcolor(color=_wh) for k in range(10)] +
+  [bx(0.02 + k * M - 0.05, 0.02 + k * M + 0.05, 47.075, 47.14, W1_0, W2_1) | vcolor(color=_wh) for k in range(10, 15)] +
+  [bx(0.02 + k * M - 0.05, 0.02 + k * M + 0.05, 47.075, 47.14, W1_0, W1_1) | vcolor(color=_wh) for k in range(15, 22)] +
+  [bx(0.02 + k * M - 0.05, 0.02 + k * M + 0.05, 47.075, 47.14, W2_0 + 0.70, W2_1) | vcolor(color=_wh) for k in range(15, 22)] +
+  [bx(0.02 + k * M - 0.05, 0.02 + k * M + 0.05, 47.075, 47.14, W1_0, W2_1) | vcolor(color=_wh) for k in range(21, 25)] +
+  # Slightly tilted-open lower window sashes (as seen in unibib-2.jpg & unibib-3.jpg)
+  [bx(0.02 + k * M + 0.08, 0.02 + (k + 1) * M - 0.08, 47.08, 47.20, W1_0 + 0.86, W1_0 + 0.93) | vcolor(color=(0.86, 0.88, 0.89)) for k in [16, 19, 21]]
+)
+
+# White frames for West return ribbon windows (5 bays)
+_fw_h = [bx(0.08, 0.14, 38.17, 47.015, z, z + 0.08) | vcolor(color=_wh) for z in [W1_0, W1_0 + 0.94, W1_1 - 0.08, W2_0, W2_0 + 0.96, W2_1 - 0.08]]
+_fw_v = [bx(0.02, 0.075, 38.17 + k * M - 0.05, 38.17 + k * M + 0.05, W1_0, W1_1) | vcolor(color=_wh) for k in range(6)] + [bx(0.02, 0.075, 38.17 + k * M - 0.05, 38.17 + k * M + 0.05, W2_0, W2_1) | vcolor(color=_wh) for k in range(6)]
+
+# White frames for East reading room ribbon windows (9 bays)
+_fe_h = [bx(44.07, 44.13, 22.88, 38.90, z, z + 0.08) | vcolor(color=_wh) for z in [W1_0, W1_0 + 0.94, W1_1 - 0.08, W2_0, W2_0 + 0.96, W2_1 - 0.08]]
+_fe_v = [bx(44.135, 44.19, 22.88 + k * 1.78 - 0.05, 22.88 + k * 1.78 + 0.05, W1_0, W1_1) | vcolor(color=_wh) for k in range(10)] + [bx(44.135, 44.19, 22.88 + k * 1.78 - 0.05, 22.88 + k * 1.78 + 0.05, W2_0, W2_1) | vcolor(color=_wh) for k in range(10)]
+
+# Finer white mullions & multiple horizontal bars on ground-floor glazing (offset 0.005 m to avoid CSG subdivision)
+_gz = [PLAZA + 0.08, PLAZA + 0.88, PLAZA + 1.72, PLAZA + 2.55, SOFFIT - 0.08]
+_fg_n = (
+  [bx(2.35 + k * 0.96 - 0.04, 2.35 + k * 0.96 + 0.04, 44.305, 44.36, PLAZA, SOFFIT) | vcolor(color=_wh) for k in range(6)] +
+  [bx(x - 0.04, x + 0.04, 42.605, 42.66, PLAZA, SOFFIT) | vcolor(color=_wh) for x in [7.20, 8.20, 9.68, 11.92, 12.58, 14.82, 16.15, 17.50]] +
+  [bx(17.55 + k * 1.02 - 0.04, 17.55 + k * 1.02 + 0.04, 44.305, 44.36, PLAZA, SOFFIT) | vcolor(color=_wh) for k in range(12)]
+)
+_fg_h = (
+  [bx(2.35, 7.16, 44.24, 44.30, z, z + 0.07) | vcolor(color=_wh) for z in _gz] +
+  [bx(7.20, 17.50, 42.54, 42.60, z, z + 0.07) | vcolor(color=_wh) for z in [PLAZA + 0.08, PLAZA + 2.55, SOFFIT - 0.08]] +
+  [bx(7.20, 9.68, 42.54, 42.60, z, z + 0.07) | vcolor(color=_wh) for z in [PLAZA + 0.88, PLAZA + 1.72]] +
+  [bx(11.92, 12.58, 42.54, 42.60, z, z + 0.07) | vcolor(color=_wh) for z in [PLAZA + 0.88, PLAZA + 1.72]] +
+  [bx(14.82, 17.50, 42.54, 42.60, z, z + 0.07) | vcolor(color=_wh) for z in [PLAZA + 0.88, PLAZA + 1.72]] +
+  [bx(17.55, 28.85, 44.24, 44.30, z, z + 0.07) | vcolor(color=_wh) for z in _gz] +
+  [bx(7.08, 7.16, 42.60, 44.24, z, z + 0.07) | vcolor(color=_wh) for z in _gz] +
+  [bx(17.50, 17.58, 42.62, 44.24, z, z + 0.07) | vcolor(color=_wh) for z in _gz]
+)
+_fg_w = (
+  [bx(2.20, 2.255, 38.20 + k * 1.00 - 0.04, 38.20 + k * 1.00 + 0.04, PLAZA, SOFFIT) | vcolor(color=_wh) for k in range(7)] +
+  [bx(2.26, 2.32, 38.20, 44.25, z, z + 0.07) | vcolor(color=_wh) for z in _gz]
+)
+
+# TWO BLUE CYLINDRICAL REVOLVING DOORS (only outer drum is muted navy; glass leaves have thin dark frames & 1 blue push bar)
+def arc_shell(cx, cy, a0, a1, n) = extrude2d(
+  [(cx + 1.03 * cos((a0 + (a1 - a0) * i / n) * 0.01745329), cy + 1.03 * sin((a0 + (a1 - a0) * i / n) * 0.01745329)) for i in range(n + 1)] +
+  [(cx + 0.96 * cos((a1 - (a1 - a0) * i / n) * 0.01745329), cy + 0.96 * sin((a1 - (a1 - a0) * i / n) * 0.01745329)) for i in range(n + 1)],
+  PLAZA, PLAZA + 2.28
+)
+def rev_door(cx) = union([
+  union([
+    cyl(1.03, 0.28, segs=32, at=(cx, 43.35, PLAZA + 2.38)),
+    arc_shell(cx, 43.35, 121.5, 238.5, 12),
+    arc_shell(cx, 43.35, -58.5, 58.5, 12),
+    # One muted navy horizontal push bar on the glass door leaves
+    bx(cx - 0.56, cx + 0.56, 43.39, 43.43, PLAZA + 1.05, PLAZA + 1.11),
+  ]) | vcolor(color=(0.24, 0.34, 0.46)),
+  # Thin dark charcoal frame around the glass revolving leaves (center axle + vertical stiles + top/bottom rails)
+  union([
+    cyl(0.04, 2.22, segs=10, at=(cx, 43.35, PLAZA + 1.15)),
+    bx(cx - 0.025, cx + 0.025, 44.08, 44.14, PLAZA + 0.06, PLAZA + 2.24),
+    bx(cx - 0.62, cx + 0.62, 43.31, 43.39, PLAZA + 0.06, PLAZA + 0.11),
+    bx(cx - 0.62, cx + 0.62, 43.31, 43.39, PLAZA + 2.19, PLAZA + 2.24),
+    bx(cx - 0.025, cx + 0.025, 42.65, 44.12, PLAZA + 0.06, PLAZA + 0.11),
+    bx(cx - 0.025, cx + 0.025, 42.65, 44.12, PLAZA + 2.19, PLAZA + 2.24),
+  ]) | vcolor(color=(0.18, 0.20, 0.22)),
+])
+_revolving = [rev_door(10.8), rev_door(13.7)]
+
+# Roof parapet coping + thin dark roof safety railing across full 44.21 m north facade
+_coping = union([
+  bx(0.0, 44.23, 47.06, 47.20, TOP - 0.02, TOP + 0.10),
+  bx(-0.04, 0.10, 38.15, 47.20, TOP - 0.02, TOP + 0.10),
+]) | vcolor(color=(0.76, 0.78, 0.79))
+_rail = union([
+  bx(0.2, 43.9, 46.75, 46.81, TOP + 0.95, TOP + 1.01),
+] + [bx(0.4 + k * 2.8, 0.46 + k * 2.8, 46.75, 46.81, TOP, TOP + 1.0) for k in range(16)]) | vcolor(color=_darkm)
+
+# WHITE LETTERING (smooth parametric sans-serif extrude2d contours, own work, no external font)
+_letters = union([
+  extrude2d([(13.05,9.5),(13.0412,9.4444),(13.0156,9.3942),(12.9758,9.3544),(12.9256,9.3288),(12.87,9.32),(12.8144,9.3288),(12.7642,9.3544),(12.7244,9.3942),(12.6988,9.4444),(12.69,9.5),(12.69,9.88),(12.758,9.88),(12.758,9.5),(12.7665,9.4571),(12.7908,9.4208),(12.8271,9.3965),(12.87,9.388),(12.9129,9.3965),(12.9492,9.4208),(12.9735,9.4571),(12.982,9.5),(12.982,9.88),(13.05,9.88)], 47.15, 47.20, plane="xz"),
+  extrude2d([(12.628,9.32),(12.56,9.32),(12.56,9.5786),(12.5328,9.5786),(12.5272,9.6067),(12.5113,9.6305),(12.4875,9.6464),(12.4594,9.652),(12.4313,9.6464),(12.4075,9.6305),(12.3916,9.6067),(12.386,9.5786),(12.386,9.32),(12.318,9.32),(12.318,9.5786),(12.3225,9.614),(12.3357,9.6472),(12.3568,9.6759),(12.3845,9.6985),(12.4169,9.7135),(12.452,9.7198),(12.4876,9.7172),(12.5214,9.7057),(12.5512,9.6861),(12.5752,9.6597),(12.56,9.72),(12.628,9.72)], 47.15, 47.20, plane="xz"),
+  extrude2d([(12.246,9.32),(12.178,9.32),(12.178,9.72),(12.246,9.72)], 47.15, 47.20, plane="xz"),
+  extrude2d([(12.172,9.83),(12.1796,9.8535),(12.1996,9.868),(12.2244,9.868),(12.2444,9.8535),(12.252,9.83),(12.2444,9.8065),(12.2244,9.792),(12.1996,9.792),(12.1796,9.8065)], 47.15, 47.20, plane="xz"),
+  extrude2d([(11.9794,9.32),(11.9086,9.32),(11.784,9.72),(11.8574,9.72),(11.944,9.41),(12.0306,9.72),(12.104,9.72)], 47.15, 47.20, plane="xz"),
+  extrude2d([(11.412,9.52),(11.42,9.5833),(11.443,9.6401),(11.4788,9.6845),(11.5237,9.712),(11.573,9.7198),(11.6217,9.7071),(11.6648,9.6752),(11.6978,9.6273),(11.7174,9.5684),(11.7215,9.5045),(11.7098,9.4422),(11.6834,9.3879),(11.645,9.3472),(11.5986,9.3242),(11.549,9.3214),(11.5012,9.3389),(11.4602,9.3751),(11.4301,9.4261),(11.4902,9.458),(11.5131,9.4164),(11.5451,9.3922),(11.5808,9.3897),(11.6142,9.4091),(11.6396,9.4473),(11.6528,9.4977),(11.6514,9.5519),(11.6358,9.6007),(11.6086,9.6359),(11.5744,9.6515),(11.5389,9.6449),(11.5081,9.6172),(11.4873,9.5731),(11.48,9.52)], 47.15, 47.20, plane="xz"),
+  extrude2d([(11.688,9.492),(11.422,9.492),(11.422,9.552),(11.688,9.552)], 47.15, 47.20, plane="xz"),
+  extrude2d([(11.35,9.32),(11.282,9.32),(11.282,9.56),(11.28,9.56),(11.2762,9.5872),(11.2652,9.6122),(11.2479,9.6328),(11.2256,9.6472),(11.2004,9.6544),(11.1744,9.6536),(11.14,9.6588),(11.14,9.72),(11.19,9.72),(11.2201,9.7171),(11.2491,9.7087),(11.276,9.6949),(11.2998,9.6764),(11.3197,9.6537),(11.335,9.6276),(11.282,9.72),(11.35,9.72)], 47.15, 47.20, plane="xz"),
+  extrude2d([(10.8096,9.6474),(10.8325,9.6805),(10.8688,9.7052),(10.914,9.7183),(10.9622,9.7183),(11.0074,9.7051),(11.0437,9.6804),(11.0665,9.6473),(11.0729,9.6101),(11.062,9.5736),(11.0354,9.5423),(10.9963,9.5203),(10.9498,9.5104),(10.9443,9.5672),(10.9737,9.5733),(10.9965,9.5871),(11.0087,9.6059),(11.0079,9.6264),(10.9943,9.6449),(10.9705,9.6578),(10.9406,9.663),(10.9103,9.6593),(10.8851,9.6476),(10.8695,9.6298)], 47.15, 47.20, plane="xz"),
+  extrude2d([(11.0696,9.3891),(11.0446,9.3569),(11.0062,9.3333),(10.9593,9.3212),(10.9097,9.3222),(10.8636,9.336),(10.8269,9.3611),(10.8042,9.3942),(10.7982,9.4311),(10.8099,9.4673),(10.8376,9.4982),(10.8779,9.5198),(10.9258,9.5296),(10.9315,9.4728),(10.9011,9.4668),(10.8773,9.4532),(10.8645,9.4346),(10.8649,9.4142),(10.8785,9.3958),(10.9028,9.3826),(10.9334,9.3771),(10.9649,9.3802),(10.9915,9.3914),(11.0085,9.4086)], 47.15, 47.20, plane="xz"),
+  extrude2d([(10.726,9.32),(10.658,9.32),(10.658,9.72),(10.726,9.72)], 47.15, 47.20, plane="xz"),
+  extrude2d([(10.652,9.83),(10.6596,9.8535),(10.6796,9.868),(10.7044,9.868),(10.7244,9.8535),(10.732,9.83),(10.7244,9.8065),(10.7044,9.792),(10.6796,9.792),(10.6596,9.8065)], 47.15, 47.20, plane="xz"),
+  extrude2d([(10.524,9.4),(10.5196,9.3753),(10.5068,9.353),(10.4869,9.3353),(10.4618,9.3239),(10.434,9.32),(10.364,9.32),(10.364,9.375),(10.424,9.375),(10.4362,9.3769),(10.4466,9.3823),(10.4536,9.3904),(10.456,9.4),(10.456,9.83),(10.524,9.83),(10.524,9.39)], 47.15, 47.20, plane="xz"),
+  extrude2d([(10.584,9.66),(10.364,9.66),(10.364,9.7226),(10.584,9.7226)], 47.15, 47.20, plane="xz"),
+  extrude2d([(10.012,9.495),(10.023,9.562),(10.0545,9.6187),(10.1015,9.6567),(10.157,9.67),(10.2125,9.6567),(10.2595,9.6187),(10.291,9.562),(10.302,9.495),(10.291,9.428),(10.2595,9.3713),(10.2125,9.3333),(10.157,9.32),(10.1015,9.3333),(10.0545,9.3713),(10.023,9.428)], 47.15, 47.20, plane="xz", holes=[[(10.0903,9.4415),(10.1185,9.4023),(10.157,9.388),(10.1955,9.4023),(10.2237,9.4415),(10.234,9.495),(10.2237,9.5485),(10.1955,9.5877),(10.157,9.602),(10.1185,9.5877),(10.0903,9.5485),(10.08,9.495)]]),
+  extrude2d([(10.06,9.32),(9.992,9.32),(9.992,9.59),(10.001,9.6345),(10.0271,9.6736),(10.067,9.7026),(10.116,9.718),(10.168,9.718),(10.217,9.7026),(10.2569,9.6736),(10.283,9.6345),(10.222,9.64),(10.2163,9.6187),(10.1938,9.6427),(10.1609,9.6562),(10.1243,9.6564),(10.0911,9.6433),(10.0682,9.6196),(10.06,9.59)], 47.15, 47.20, plane="xz"),
+  extrude2d([(10.166,9.81),(10.1765,9.8355),(10.202,9.846),(10.2275,9.8355),(10.238,9.81),(10.2275,9.7845),(10.202,9.774),(10.1765,9.7845)], 47.15, 47.20, plane="xz"),
+  extrude2d([(10.046,9.81),(10.0565,9.8355),(10.082,9.846),(10.1075,9.8355),(10.118,9.81),(10.1075,9.7845),(10.082,9.774),(10.0565,9.7845)], 47.15, 47.20, plane="xz"),
+  extrude2d([(9.87,9.4),(9.8656,9.3753),(9.8528,9.353),(9.8329,9.3353),(9.8078,9.3239),(9.78,9.32),(9.71,9.32),(9.71,9.375),(9.77,9.375),(9.7822,9.3769),(9.7926,9.3823),(9.7996,9.3904),(9.802,9.4),(9.802,9.83),(9.87,9.83),(9.87,9.39)], 47.15, 47.20, plane="xz"),
+  extrude2d([(9.93,9.66),(9.71,9.66),(9.71,9.7226),(9.93,9.7226)], 47.15, 47.20, plane="xz"),
+  extrude2d([(9.3796,9.6474),(9.4025,9.6805),(9.4388,9.7052),(9.484,9.7183),(9.5322,9.7183),(9.5774,9.7051),(9.6137,9.6804),(9.6365,9.6473),(9.6429,9.6101),(9.632,9.5736),(9.6054,9.5423),(9.5663,9.5203),(9.5198,9.5104),(9.5143,9.5672),(9.5437,9.5733),(9.5665,9.5871),(9.5787,9.6059),(9.5779,9.6264),(9.5643,9.6449),(9.5405,9.6578),(9.5106,9.663),(9.4803,9.6593),(9.4551,9.6476),(9.4395,9.6298)], 47.15, 47.20, plane="xz"),
+  extrude2d([(9.6396,9.3891),(9.6146,9.3569),(9.5762,9.3333),(9.5293,9.3212),(9.4797,9.3222),(9.4336,9.336),(9.3969,9.3611),(9.3742,9.3942),(9.3682,9.4311),(9.3799,9.4673),(9.4076,9.4982),(9.4479,9.5198),(9.4958,9.5296),(9.5015,9.4728),(9.4711,9.4668),(9.4473,9.4532),(9.4345,9.4346),(9.4349,9.4142),(9.4485,9.3958),(9.4728,9.3826),(9.5034,9.3771),(9.5349,9.3802),(9.5615,9.3914),(9.5785,9.4086)], 47.15, 47.20, plane="xz"),
+  extrude2d([(9.306,9.32),(9.238,9.32),(9.238,9.88),(9.306,9.88)], 47.15, 47.20, plane="xz"),
+  extrude2d([(8.986,9.52),(8.9978,9.5965),(9.0314,9.6614),(9.0817,9.7048),(9.141,9.72),(9.2003,9.7048),(9.2506,9.6614),(9.2842,9.5965),(9.296,9.52),(9.2842,9.4435),(9.2506,9.3786),(9.2003,9.3352),(9.141,9.32),(9.0817,9.3352),(9.0314,9.3786),(8.9978,9.4435)], 47.15, 47.20, plane="xz", holes=[[(9.0657,9.454),(9.0975,9.4057),(9.141,9.388),(9.1845,9.4057),(9.2163,9.454),(9.228,9.52),(9.2163,9.586),(9.1845,9.6343),(9.141,9.652),(9.0975,9.6343),(9.0657,9.586),(9.054,9.52)]]),
+  extrude2d([(8.914,9.32),(8.846,9.32),(8.846,9.72),(8.914,9.72)], 47.15, 47.20, plane="xz"),
+  extrude2d([(8.84,9.83),(8.8476,9.8535),(8.8676,9.868),(8.8924,9.868),(8.9124,9.8535),(8.92,9.83),(8.9124,9.8065),(8.8924,9.792),(8.8676,9.792),(8.8476,9.8065)], 47.15, 47.20, plane="xz"),
+  extrude2d([(8.772,9.32),(8.704,9.32),(8.704,9.88),(8.772,9.88)], 47.15, 47.20, plane="xz"),
+  extrude2d([(8.452,9.52),(8.4638,9.5965),(8.4974,9.6614),(8.5477,9.7048),(8.607,9.72),(8.6663,9.7048),(8.7166,9.6614),(8.7502,9.5965),(8.762,9.52),(8.7502,9.4435),(8.7166,9.3786),(8.6663,9.3352),(8.607,9.32),(8.5477,9.3352),(8.4974,9.3786),(8.4638,9.4435)], 47.15, 47.20, plane="xz", holes=[[(8.5317,9.454),(8.5635,9.4057),(8.607,9.388),(8.6505,9.4057),(8.6823,9.454),(8.694,9.52),(8.6823,9.586),(8.6505,9.6343),(8.607,9.652),(8.5635,9.6343),(8.5317,9.586),(8.52,9.52)]]),
+  extrude2d([(8.38,9.32),(8.312,9.32),(8.312,9.88),(8.38,9.88)], 47.15, 47.20, plane="xz"),
+  extrude2d([(8.228,9.32),(8.16,9.32),(8.16,9.72),(8.228,9.72)], 47.15, 47.20, plane="xz"),
+  extrude2d([(8.154,9.83),(8.1616,9.8535),(8.1816,9.868),(8.2064,9.868),(8.2264,9.8535),(8.234,9.83),(8.2264,9.8065),(8.2064,9.792),(8.1816,9.792),(8.1616,9.8065)], 47.15, 47.20, plane="xz"),
+  extrude2d([(7.766,9.52),(7.7782,9.5965),(7.8129,9.6614),(7.8648,9.7048),(7.926,9.72),(7.9872,9.7048),(8.0391,9.6614),(8.0738,9.5965),(8.086,9.52),(8.0738,9.4435),(8.0391,9.3786),(7.9872,9.3352),(7.926,9.32),(7.8648,9.3352),(7.8129,9.3786),(7.7782,9.4435)], 47.15, 47.20, plane="xz", holes=[[(7.8463,9.454),(7.88,9.4057),(7.926,9.388),(7.972,9.4057),(8.0057,9.454),(8.018,9.52),(8.0057,9.586),(7.972,9.6343),(7.926,9.652),(7.88,9.6343),(7.8463,9.586),(7.834,9.52)]]),
+  extrude2d([(7.644,9.4),(7.6396,9.3753),(7.6268,9.353),(7.6069,9.3353),(7.5818,9.3239),(7.554,9.32),(7.484,9.32),(7.484,9.375),(7.544,9.375),(7.5562,9.3769),(7.5666,9.3823),(7.5736,9.3904),(7.576,9.4),(7.576,9.83),(7.644,9.83),(7.644,9.39)], 47.15, 47.20, plane="xz"),
+  extrude2d([(7.704,9.66),(7.484,9.66),(7.484,9.7226),(7.704,9.7226)], 47.15, 47.20, plane="xz"),
+  extrude2d([(7.422,9.32),(7.354,9.32),(7.354,9.5786),(7.3268,9.5786),(7.3212,9.6067),(7.3053,9.6305),(7.2815,9.6464),(7.2534,9.652),(7.2253,9.6464),(7.2015,9.6305),(7.1856,9.6067),(7.18,9.5786),(7.18,9.32),(7.112,9.32),(7.112,9.5786),(7.1165,9.614),(7.1297,9.6472),(7.1508,9.6759),(7.1785,9.6985),(7.2109,9.7135),(7.246,9.7198),(7.2816,9.7172),(7.3154,9.7057),(7.3452,9.6861),(7.3692,9.6597),(7.354,9.88),(7.422,9.88)], 47.15, 47.20, plane="xz"),
+  extrude2d([(6.74,9.52),(6.748,9.5833),(6.771,9.6401),(6.8068,9.6845),(6.8517,9.712),(6.901,9.7198),(6.9497,9.7071),(6.9928,9.6752),(7.0258,9.6273),(7.0454,9.5684),(7.0495,9.5045),(7.0378,9.4422),(7.0114,9.3879),(6.973,9.3472),(6.9266,9.3242),(6.877,9.3214),(6.8292,9.3389),(6.7882,9.3751),(6.7581,9.4261),(6.8182,9.458),(6.8411,9.4164),(6.8731,9.3922),(6.9088,9.3897),(6.9422,9.4091),(6.9676,9.4473),(6.9808,9.4977),(6.9794,9.5519),(6.9638,9.6007),(6.9366,9.6359),(6.9024,9.6515),(6.8669,9.6449),(6.8361,9.6172),(6.8153,9.5731),(6.808,9.52)], 47.15, 47.20, plane="xz"),
+  extrude2d([(7.016,9.492),(6.75,9.492),(6.75,9.552),(7.016,9.552)], 47.15, 47.20, plane="xz"),
+  extrude2d([(6.678,9.32),(6.61,9.32),(6.61,9.88),(6.678,9.88)], 47.15, 47.20, plane="xz"),
+  extrude2d([(6.5602,9.46),(6.378,9.72),(6.4392,9.72),(6.6202,9.48)], 47.15, 47.20, plane="xz"),
+  extrude2d([(6.4562,9.32),(6.378,9.32),(6.508,9.57),(6.568,9.55)], 47.15, 47.20, plane="xz")
+]) | vcolor(color=(0.95, 0.96, 0.96))
+
+# DISC-SHAPED LAMPS along the north lawn path (underside emissive lenses are in glass so draw calls stay 7)
+def lamp(lx, ly) = union([
+  cyl(0.05, 3.40, segs=8, at=(lx, ly, PLAZA + 1.70)) | vcolor(color=(0.64, 0.66, 0.68)),
+  cyl(0.36, 0.08, segs=16, at=(lx, ly, PLAZA + 3.42)) | vcolor(color=(0.86, 0.88, 0.89)),
+])
+_lamps = [lamp(lx, ly) for (lx, ly) in [(26.2, 51.5), (24.5, 58.5), (22.4, 65.8), (15.0, 67.2), (7.5, 67.2), (0.8, 67.2)]]
+
+frame = union([
+  union(_fn_h), union(_fn_v), union(_fw_h), union(_fw_v), union(_fe_h), union(_fe_v),
+  union(_fg_n), union(_fg_h), union(_fg_w),
+  union(_revolving), _coping, _rail, union(_lamps),
+]) | mat("window_frame", color=(1, 1, 1))
+
+# ---------- 8. RENDER: painted mural & white lettering (matte shared material; faintly lit at night in viewer) ----------
+painted = union([
+  _mural_bg, union(_m_mid_books), union(_m_low_books), union(_m_top_books), _letters,
+]) | mat("render", color=(1, 1, 1))
+
+# ---------- 4. ROOF_GRAVEL: flat roofs of north, west, east wings & SE annex ----------
+roof = union([
+  bx(0.15, 44.05, 38.22, 47.00, TOP - 0.14, TOP + 0.01),
+  bx(0.10, 7.05, 14.40, 38.25, 16.00, 16.13),
+  bx(22.60, 44.05, 22.95, 38.80, 15.98, 16.13),
+  bx(23.85, 43.75, 23.45, 38.15, 19.45, 19.62),
+  bx(36.90, 44.10, 7.10, 22.85, 15.95, 16.08),
+]) | mat("roof_gravel", color=(1, 1, 1)) | vcolor(color=(0.88, 0.86, 0.84))
+
+# ---------- 5. METAL_PANEL: patinated copper-green hipped roof of joined Hoersaal V55 [D ortho + LoD2] ----------
+_v55_hip = union([
+  bx(6.85, 36.95, 0.10, 22.98, 22.95, 23.70),
+  bx(9.5, 34.3, 2.8, 20.3, 23.70, 24.55),
+  bx(13.0, 30.8, 6.2, 16.9, 24.55, 25.37),
+]) | vcolor(color=(0.46, 0.68, 0.56))
+metal = _v55_hip | mat("metal_panel", color=(1, 1, 1))
+
+# ---------- 6. GRASS: raised north lawn + inner courtyard lawn [D ortho + P commons_front, p_00] ----------
+lawn = union([
+  extrude2d([(0.55, 50.45), (25.05, 50.45), (21.5, 65.8), (0.55, 65.8)], PLAZA, PLAZA + 0.36),
+  bx(7.4, 22.2, 23.4, 37.9, PLAZA - 0.1, PLAZA + 0.16),
+]) | mat("grass", color=(1, 1, 1)) | vcolor(color=(0.94, 0.96, 0.92))
+
+# ---------- 7. PAVING: entrance plaza apron under colonnade, along north lawn, and under NE deck ----------
+apron = union([
+  bx(0.0, 28.9, 42.4, 50.15, PLAZA - 0.15, PLAZA + 0.10),
+  bx(28.85, 44.21, 35.5, 47.2, PLAZA - 0.15, PLAZA + 0.10),
+]) | mat("paving", color=(1, 1, 1)) | vcolor(color=(0.90, 0.89, 0.88))

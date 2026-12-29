@@ -1,0 +1,74 @@
+{
+ "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "models": {
+  "library": {
+   "triangles": 14836,
+   "drawCalls": 8,
+   "geometryBytes": 695216,
+   "sharedTextures": 8,
+   "sharedTextureBytes": 9087659,
+   "ownTextureBytes": 0,
+   "east": [
+    -0.04,
+    52.8
+   ],
+   "north": [
+    0,
+    67.56
+   ],
+   "height": [
+    4.4,
+    25.37
+   ],
+   "fileBytes": 704780,
+   "withinBudget": true
+  },
+  "library-far": {
+   "triangles": 1252,
+   "drawCalls": 2,
+   "geometryBytes": 56764,
+   "sharedTextures": 3,
+   "sharedTextureBytes": 4194304,
+   "ownTextureBytes": 0,
+   "east": [
+    -0.04,
+    52.8
+   ],
+   "north": [
+    0,
+    66.15
+   ],
+   "height": [
+    4.4,
+    25.37
+   ],
+   "fileBytes": 59436,
+   "withinBudget": true
+  }
+ },
+ "libraryLod2": {
+  "east": [
+   -0.04,
+   44.209
+  ],
+  "north": [
+   -0.056,
+   47.163
+  ],
+  "height": [
+   4.51,
+   25.37
+  ]
+ },
+ "scene": {
+  "north-30 near, with shadow pass": {
+   "drawCalls": 102,
+   "triangles": 350314
+  },
+  "north-30 far, with shadow pass": {
+   "drawCalls": 76,
+   "triangles": 209242
+  }
+ },
+ "consoleProblems": []
+}
