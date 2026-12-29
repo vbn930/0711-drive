@@ -25,6 +25,10 @@ const MiB = 1024 * 1024;
 async function measure(page: Page, profile: 'desktop' | 'mobile') {
   const limit = LIMITS[profile];
   const transferred = async () => (await stats(page)).transferBytes / MiB;
+  if (process.env.PLAYWRIGHT_DISABLE_HTTP_CACHE === '1') {
+    // Playwright disables the browser HTTP cache while request routing is active.
+    await page.route('**/*', (route) => route.continue());
+  }
   await open(page);
   const playableS = (await page.evaluate(() => performance.now())) / 1000;
   const playableMiB = await transferred();
