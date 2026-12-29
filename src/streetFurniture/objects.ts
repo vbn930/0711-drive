@@ -126,7 +126,7 @@ function bentTube(b: MeshBuilder, path: readonly (readonly [number, number])[], 
 function roadLamp(b: MeshBuilder, near: boolean): void {
   const pole = color('#8B9291'), head = color('#A3A6A2'), lens = color('#E3E4DF');
   if (near) {
-    tube(b, 0, 6.955, .07, .038, 8, pole);
+    tube(b, 0, 6.955, .07, .038, 6, pole);
     // Horizontal 6-sided tube, extending from the post's tip to the light head.
     bentTube(b, [[0, 6.955], [1.5, 6.955]], [.038, .038], 6, pole);
     cuboid(b, 1.5, 0, .45, .20, 6.91, 7, head);
@@ -142,7 +142,7 @@ function roadLamp(b: MeshBuilder, near: boolean): void {
 function pedestrianLamp(b: MeshBuilder, near: boolean): void {
   const pole = color('#9CA3A3'), disc = color('#A9AAA0'), lens = color('#E2E0C8');
   if (near) {
-    tube(b, 0, 3.765, .045, .045, 10, pole);
+    tube(b, 0, 3.765, .045, .045, 8, pole);
     const bot = circle(3.73, .30, 8), mid = circle(3.765, .375, 8), top = circle(3.8, .32, 8);
     b.cap(bot, false, lens, 1);
     b.connect(bot, mid, lens, 1);
