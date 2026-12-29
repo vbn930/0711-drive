@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {expect, type Page} from '@playwright/test';
-import {test,open,hook,settle,stats,teleport,shot,OUT_DIR,ORIGIN} from './helpers.ts';
+import {test,open,hook,settle,stats,teleport,OUT_DIR,ORIGIN} from './helpers.ts';
 
 const conditions=['clear','cloudy','fog','rain','snow'] as const;
 const times=['day','dusk','night'] as const;
@@ -14,16 +14,24 @@ async function countLinks(page:Page){
   });
   return ()=>page.evaluate(()=>Number((window as any).__weatherLinks));
 }
+async function renderedShot(page:Page,name:string){
+  const session=await page.context().newCDPSession(page);
+  try{const {data}=await session.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});fs.writeFileSync(path.join(OUT_DIR,name+'.png'),Buffer.from(data,'base64'));}
+  finally{await session.detach();}
+}
 async function setWeather(page:Page,kind:typeof conditions[number]){
-  await hook(page,(g,k)=>g.setWeatherMode(k),kind);
-  await page.waitForFunction(k=>{
+  await hook(page,async(g,k)=>{g.setWeatherMode(k);await g.advanceWeatherForTest();},kind);
+  const settled=await page.evaluate(k=>{
     const a=(window as any).__VAIHINGEN_TEST__.getEnvironment().appearance;
     if(k==='rain')return a.wet>.96&&a.snow<.002;
     if(k==='snow')return a.snow>.96&&a.wet<.002;
     if(a.wet>=.002||a.snow>=.002)return false;
     return k==='clear'?a.overcast<.002&&a.haze<.002:k==='cloudy'?a.overcast>.75&&a.haze<.15:a.haze>.8&&a.overcast<.2;
-  },kind,{timeout:30_000});
-  return settle(page);
+  },kind);
+  expect(settled,kind+' reaches the actual interpolated appearance thresholds').toBe(true);
+  const s=await stats(page);
+  expect(s.pending).toBe(0);expect(s.chunksFailed).toBe(0);
+  return s;
 }
 test('weather/time: real campus 15 states, no late shader links or external requests',async({page})=>{
   test.setTimeout(240_000);
@@ -40,7 +48,7 @@ test('weather/time: real campus 15 states, no late shader links or external requ
   expect((await hook(page,g=>g.getEnvironment())).weather).toBe('fog');
   await page.keyboard.press('Escape');
   await hook(page,g=>g.setSolarMode('day'));
-  await setWeather(page,'clear');
+  await settle(page);await setWeather(page,'clear');
   await hook(page,g=>g.setQualityMode('high'));
   await teleport(page,-274.4,-168.4,2.62);await settle(page);
   const initial=await links(),report=[];
@@ -54,7 +62,7 @@ test('weather/time: real campus 15 states, no late shader links or external requ
       expect(e.streetFurnitureGlow).toBe(time==='day'?0:time==='dusk'?0.5:1);
       expect(s.drawCalls).toBeGreaterThan(0);expect(s.triangles).toBeGreaterThan(0);
       report.push({time,kind,appearance:e.appearance,drawCalls:s.drawCalls,triangles:s.triangles,textureBytes:s.worldTextureBytes});
-      await shot(page,'weather-'+time+'-'+kind);
+      await renderedShot(page,'weather-'+time+'-'+kind);
     }
   }
   expect(await links()).toBe(initial);
@@ -79,7 +87,7 @@ test.describe('phone',()=>{
       expect(s.triangles-clear.triangles).toBeLessThanOrEqual(2000);
       expect(s.triangles).toBeGreaterThan(clear.triangles);
       report.push({kind,drawCalls:s.drawCalls,triangles:s.triangles,textureBytes:s.worldTextureBytes});
-      await shot(page,'weather-phone-'+kind);
+      await renderedShot(page,'weather-phone-'+kind);
     }
     await page.locator('.touch-btn[data-control="pause"]').tap();
     await expect(page.locator('#pause-overlay')).toBeVisible();
@@ -182,7 +190,7 @@ test('weather/time: new ETI near passage enables exact sheltered roof during rai
     const e=await hook(page,g=>g.getEnvironment());
     expect(e.weatherCoverMask & 16).toBe(16);
     expect(s.drawCalls).toBeGreaterThan(0);
-    await shot(page,'weather-eti-passage-'+kind);
+    await renderedShot(page,'weather-eti-passage-'+kind);
     pixelChanges[kind]=await checkPassagePixels(page);
   }
   expect(await links()).toBe(initial);

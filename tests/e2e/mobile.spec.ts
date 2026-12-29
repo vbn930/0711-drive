@@ -56,8 +56,12 @@ async function expectLayout(
     }
   }
   expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
-  const canvas = (await page.locator('#canvas-host canvas').boundingBox())!;
-  expect([canvas.width, canvas.height]).toEqual([viewport.width, viewport.height]);
+  // ResizeObserver and the renderer can lag a viewport mutation under software GL.
+  // Wait for the exact existing assertion, not an arbitrary sleep or tolerance.
+  await expect.poll(async()=>{
+    const canvas=await page.locator('#canvas-host canvas').boundingBox();
+    return canvas&&[canvas.width,canvas.height];
+  },{message:'Canvas matches the resized viewport'}).toEqual([viewport.width,viewport.height]);
 }
 
 test('M1 the touch UI fits a landscape phone with clear word labels', async ({ page }) => {

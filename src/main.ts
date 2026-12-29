@@ -623,6 +623,7 @@ class DriveApp {
       return { ...stats, worldTextureBytes: stats.worldTextureBytes + (signs?.textureBytes ?? 0) };
     };
     let firstFrame: (() => void) | undefined;
+    let weatherTestFrame: (() => void) | undefined;
     const ready = new Promise<void>((resolve) => { firstFrame = resolve; });
     this.installTestHook({
       ready,
@@ -657,6 +658,13 @@ class DriveApp {
       setWeatherMode: (mode: WeatherMode) => {
         if (WEATHER_MODES.includes(mode)) setEnvironment({ ...environment, weather: mode }, false);
       },
+      // Only exposed by the localhost test hook. Drive the real capped weather
+      // integrator for eight simulated seconds on its next rendered frame;
+      // do not accelerate the car, world streamer, solar clock, or RAF clock.
+      advanceWeatherForTest: () => new Promise<void>((resolve, reject) => {
+        if (weatherTestFrame) { reject(new Error('Weather test frame already pending')); return; }
+        weatherTestFrame = resolve;
+      }),
       getBuildingLevels: () => runtime.buildingLevels(),
       getStationLevels: () => runtime.stationLevels(),
       getStreetFurnitureStats: () => streetFurniture?.stats() ?? null,
@@ -715,12 +723,16 @@ class DriveApp {
       streetFurniture?.update(sim.currState.x, sim.currState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
       weather.setCoverActive(runtime.weatherCoverMask());
       weather.update(dtSec, cam.camera.position, Math.abs(renderState.speedKmh) / 3.6);
+      if (weatherTestFrame) {
+        for (let i = 0; i < 32; i++) weather.update(.25, cam.camera.position, Math.abs(renderState.speedKmh) / 3.6);
+      }
       applyAppearance();
       if (refreshDisplay) controls.sync(environment, solar, reading);
 
       updateHUD(renderState);
       renderer.info.reset();
       renderer.render(scene, cam.camera);
+      if (weatherTestFrame) { const finished = weatherTestFrame; weatherTestFrame = undefined; finished(); }
       if (!sim.paused && !orientationGuard.isBlocked) orientationGuard.markStarted();
       if (firstFrame) {
         qualityCtrl.setSuspended('loading', false, now);
