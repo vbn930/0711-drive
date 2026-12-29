@@ -72,3 +72,32 @@ test('starts without the buildings file', async ({ page, problems }) => {
   expect(problems.every((p) => p.includes('404'))).toBe(true);
   problems.length = 0;
 });
+
+test('starts without the campus signs and keeps world layers usable', async ({ page, problems }) => {
+  await page.route('**/derived/signs/signs.json', (route) => route.fulfill({ status: 404 }));
+  await open(page);
+  expect(await hook(page, (g) => g.fastTravel('nwz'))).toBe(true);
+  const loaded = await settle(page);
+  expect(loaded.triangles).toBeGreaterThan(50_000);
+  expect((await levels(page)).nwz2).toMatch(/near|far/);
+  expect(problems.length).toBeGreaterThan(0);
+  expect(problems.every((p) => p.includes('404') && !p.includes('pageerror:'))).toBe(true);
+  problems.length = 0;
+});
+
+test('settling ignores a short idle gap before a queued chunk starts', async ({ page }) => {
+  await page.evaluate(() => {
+    let sample = 0;
+    (window as any).__VAIHINGEN_TEST__ = {
+      getRenderStats() {
+        sample++;
+        return {
+          chunksFailed: 0,
+          pending: sample === 4 || sample === 5 ? 1 : 0,
+          chunkIds: sample > 5 ? ['initial', 'queued'] : ['initial'],
+        };
+      },
+    };
+  });
+  expect((await settle(page)).chunkIds).toEqual(['initial', 'queued']);
+});
