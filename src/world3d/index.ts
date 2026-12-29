@@ -39,6 +39,7 @@ export * from './loader.ts';
 export * from './materials.ts';
 export * from './streamer.ts';
 export * from './terrain.ts';
+export * from './openings.ts';
 export * from './types.ts';
 
 function ensureTrailingSlash(url: string): string {

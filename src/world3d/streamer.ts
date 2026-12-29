@@ -24,6 +24,7 @@ import {
   type FacadeMaterialLibrary,
   type GpuPreparer,
 } from './materials.ts';
+import { cutGroundOpenings, type GroundOpening } from './openings.ts';
 import { buildTerrainGeometry, sampleTerrainHeight } from './terrain.ts';
 import type {
   BuildingData,
@@ -175,6 +176,8 @@ export interface ChunkStreamerOptions {
   preparer?: GpuPreparer;
   /** Replacements drawn by the building layer; their LoD2 bodies follow `setReplacementShown`. */
   managedReplacements?: readonly BuildingReplacementRef[];
+  /** Changes the LoD2 buildings of a chunk (in chunk coordinates) before they are drawn. */
+  correctBuildings?: (chunk: ChunkManifest, buildings: readonly BuildingData[]) => BuildingData[];
   /** Called for each new chunk before its layers are mounted. */
   onChunkBuilt?: (chunk: BuiltChunk) => void;
   /** Runs one preparation slice later (default: next animation frame). */
@@ -219,7 +222,9 @@ export class ChunkStreamer {
   private readonly loadTextureFn: LoadTextureFn;
   private readonly onChunksChanged?: () => void;
   private readonly managedReplacements: readonly BuildingReplacementRef[];
+  private readonly correctBuildings?: ChunkStreamerOptions['correctBuildings'];
   private readonly onChunkBuilt?: (chunk: BuiltChunk) => void;
+  private openings: readonly GroundOpening[] = [];
   private readonly shownReplacements = new Set<string>();
   private readonly now: () => number;
   private readonly requestTimeoutMs: number;
@@ -244,6 +249,7 @@ export class ChunkStreamer {
     this.loadTextureFn = options.loadTextureFn ?? createChunkOrthoTexture;
     this.onChunksChanged = options.onChunksChanged;
     this.managedReplacements = options.managedReplacements ?? [];
+    this.correctBuildings = options.correctBuildings;
     this.onChunkBuilt = options.onChunkBuilt;
     this.now = options.now ?? (() => performance.now());
     this.requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
@@ -1096,15 +1102,7 @@ export class ChunkStreamer {
 
       try {
         // Terrain mesh
-        terrainGeo = buildTerrainGeometry(
-          payload.terrainHeights,
-          meta.terrain.width,
-          meta.terrain.height,
-          meta.terrain.spacing,
-          stride,
-          this.manifest.chunkSize,
-          3,
-        );
+        terrainGeo = this.makeTerrain(meta, payload.terrainHeights, stride);
         const terrainMat = new THREE.MeshStandardMaterial({
           map: terrainTex.texture,
           roughness: 0.94,
@@ -1126,7 +1124,7 @@ export class ChunkStreamer {
 
         const passThroughSpecs: PassThroughSpec[] = this.route.passThrough ?? [];
         const { kept, replaced } = splitReplacedBuildings(
-          payload.buildings.buildings,
+          this.correctBuildings?.(meta, payload.buildings.buildings) ?? payload.buildings.buildings,
           this.managedReplacements,
           [wx, wz],
         );
@@ -1265,16 +1263,34 @@ export class ChunkStreamer {
     }
   }
 
+  /** Terrain of one chunk with the current openings cut out. */
+  private makeTerrain(meta: ChunkManifest, heights: Float32Array, stride: 1 | 4): THREE.BufferGeometry {
+    const { width, height, spacing } = meta.terrain;
+    const geometry = buildTerrainGeometry(heights, width, height, spacing, stride, this.manifest.chunkSize, 3);
+    const [originX, , originZ] = meta.worldPosition;
+    geometry.userData.cut =
+      this.openings.length > 0 && cutGroundOpenings(geometry, this.openings, originX, originZ);
+    return geometry;
+  }
+
+  /**
+   * Openings in the ground (world x/z). Loaded chunks change at once and later ones are built
+   * with them, so the caller must show what fills an opening in the same frame.
+   */
+  setGroundOpenings(openings: readonly GroundOpening[]): void {
+    this.openings = openings;
+    if (this.disposed) return;
+    for (const rec of this.loaded.values()) {
+      const before = rec.terrainMesh.geometry;
+      const after = this.makeTerrain(rec.meta, rec.terrainHeights, rec.terrainStride);
+      if (!after.userData.cut && !before.userData.cut) continue;
+      before.dispose();
+      rec.terrainMesh.geometry = after;
+    }
+  }
+
   private switchTerrainLod(rec: LoadedChunkRecord, newStride: 1 | 4): void {
-    const newGeo = buildTerrainGeometry(
-      rec.terrainHeights,
-      rec.meta.terrain.width,
-      rec.meta.terrain.height,
-      rec.meta.terrain.spacing,
-      newStride,
-      this.manifest.chunkSize,
-      3,
-    );
+    const newGeo = this.makeTerrain(rec.meta, rec.terrainHeights, newStride);
     const oldGeo = rec.terrainMesh.geometry;
     rec.terrainMesh.geometry = newGeo;
     oldGeo.dispose();
