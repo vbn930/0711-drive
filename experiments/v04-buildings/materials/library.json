@@ -234,6 +234,21 @@
    "roughness": 0.4,
    "metalness": 0.3,
    "envMapIntensity": 0.6
+  },
+  "glass_roof": {
+   "use": "see-through roof glass; same texture as glass",
+   "file": "glass.png",
+   "size": 256,
+   "bytes": 1192,
+   "sha256": "de0d6608ec1e840e0ed78f9758a674e0b1bcd9be634ad3056ee5982f8ffc6269",
+   "gpuBytes": 349525,
+   "meanColour": "#808d89",
+   "metresPerTile": 2,
+   "pixelsPerMetre": 128,
+   "roughness": 0.12,
+   "metalness": 0,
+   "envMapIntensity": 0.8,
+   "opacity": 0.5
   }
  }
 }

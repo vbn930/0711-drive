@@ -60,13 +60,20 @@ export async function teleport(page: Page, x: number, z: number, heading: number
 
 /** Waits until chunk streaming has stopped changing what is resident. */
 export async function settle(page: Page): Promise<any> {
-  await page.waitForFunction(() => (window as any).__VAIHINGEN_TEST__.getRenderStats().pending === 0);
-  // Render the last mounted chunks before reading renderer.info.
-  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
-  const s = await stats(page);
-  expect(s.pending).toBe(0);
-  expect(s.chunksFailed).toBe(0);
-  return s;
+  const settled = await page.waitForFunction((quiet) => {
+    const s = (window as any).__VAIHINGEN_TEST__.getRenderStats();
+    const resident = s.chunkIds.join();
+    if (s.pending !== 0 || resident !== quiet.resident) quiet.frames = 0;
+    quiet.resident = resident;
+    return s.pending === 0 && ++quiet.frames >= 5 ? s : false;
+  }, { frames: 0, resident: '' }, { polling: 'raf' });
+  try {
+    const s = await settled.jsonValue();
+    expect(s.chunksFailed).toBe(0);
+    return s;
+  } finally {
+    await settled.dispose();
+  }
 }
 
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

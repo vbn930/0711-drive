@@ -12,6 +12,12 @@ const installedThreeLicense = readFileSync(new URL('../node_modules/three/LICENS
 assert.deepEqual(bundledThreeLicense, installedThreeLicense, 'Three.js MIT notice missing or changed');
 console.log('THREE-LICENSE.txt	Three.js MIT licence (full notice)');
 const creditsHtml = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
+const bundledFflate = readFileSync(new URL('../dist/FFLATE-LICENSE.txt', import.meta.url));
+const fflateNotice = readFileSync(new URL('../public/FFLATE-LICENSE.txt', import.meta.url));
+assert.deepEqual(bundledFflate, fflateNotice, 'fflate MIT notice missing or changed');
+assert.match(fflateNotice.toString(), /MIT License\s+Copyright \(c\) 2023 Arjun Barrett/);
+assert.ok(creditsHtml.includes('./FFLATE-LICENSE.txt'), 'Missing fflate credit');
+console.log('FFLATE-LICENSE.txt\tfflate MIT licence (full notice)');
 const creditsDoc = readFileSync(new URL('../experiments/campus/ATTRIBUTION.md', import.meta.url), 'utf8');
 const read = (file) => readFileSync(path.join(root, file));
 const json = (file) => JSON.parse(read(file));
@@ -74,10 +80,12 @@ assert.equal(json('derived/vegetation.json').license, 'ODbL 1.0');
 const signs = json('derived/signs/signs.json');
 assert.equal(signs.license, 'ODbL 1.0');
 assert.match(signs.attribution, /© OpenStreetMap contributors.*dl-de\/by-2-0/);
+assert.match(signs.sources?.osmXmlSha256 ?? '', /^[0-9a-f]{64}$/i, 'Missing sign snapshot SHA-256');
 const furniture = json('derived/street-furniture.json');
 assert.equal(furniture.schema, 'campus-street-furniture/0.1');
 assert.equal(furniture.license, 'ODbL 1.0');
 assert.match(furniture.attribution, /© OpenStreetMap contributors.*dl-de\/by-2-0/);
+assert.match(furniture.sources?.osmXmlSha256 ?? '', /^[0-9a-f]{64}$/i, 'Missing street furniture snapshot SHA-256');
 assert.match(read('derived/ODbL-NOTICE.md').toString(), /street-furniture\.json/);
 assert.match(read('derived/signs/LICENSE-DejaVu.txt').toString(), /Bitstream Vera Fonts Copyright/);
 assert.ok(creditsHtml.includes('./world/derived/signs/LICENSE-DejaVu.txt'), 'Missing sign font credit');
@@ -94,8 +102,28 @@ for (const entry of buildings.files) {
   assert.equal(read('derived/buildings/' + entry.file).byteLength, entry.bytes, entry.file);
   register('derived/buildings', entry, entry.license);
 }
-assert.match(creditsHtml, /Informatik and NWZ II/, 'Missing game credit for the hand-made buildings');
+const modelCredit = creditsHtml.match(/The models of ([^.]*?) and the ground around them/)?.[1] ?? '';
+const modelNotice = read('derived/ODbL-NOTICE.md').toString().match(/The hand-made models of ([^.]*?), their materials/)?.[1] ?? '';
+for (const { id, creditName, attribution } of buildings.buildings) {
+  assert.ok(creditName && modelCredit.includes(creditName), `Missing game credit for the building ${id}`);
+  assert.ok(modelNotice.includes(creditName), `Missing attribution notice for the building ${id}`);
+  assert.match(attribution, /Datenquelle: LGL, www\.lgl-bw\.de, dl-de\/by-2-0/, id);
+}
 assert.match(read('derived/ODbL-NOTICE.md').toString(), /buildings\/buildings\.json/);
+
+// S-Bahn station and stops. The positions come from OpenStreetMap, so the file is under ODbL.
+const station = json('derived/station/station.json');
+assert.equal(station.schema, 'campus-station/0.1');
+assert.equal(station.license, 'ODbL 1.0');
+assert.match(station.attribution, /© OpenStreetMap contributors.*dl-de\/by-2-0/);
+inventory.set('derived/station/station.json', both + ' (measured from, changed)');
+for (const entry of station.files) {
+  assert.match(entry.license, /^Own work, /, entry.file);
+  assert.equal(read('derived/station/' + entry.file).byteLength, entry.bytes, entry.file);
+  register('derived/station', entry, entry.license);
+}
+assert.match(creditsHtml, /S-Bahn station/, 'Missing game credit for the station');
+assert.match(read('derived/ODbL-NOTICE.md').toString(), /station\/station\.json/);
 
 function list(folder = '') {
   return readdirSync(path.join(root, folder), { withFileTypes: true }).flatMap((entry) => {

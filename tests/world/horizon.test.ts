@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createGpuPreparer,
   createHorizonApron,
@@ -167,6 +167,17 @@ describe('W11: horizon apron', () => {
 });
 
 describe('createGpuPreparer', () => {
+  it('disposes the PMREM render target when the returned environment texture is disposed', () => {
+    const rt = new THREE.WebGLRenderTarget(128,64), released = vi.fn();
+    rt.addEventListener('dispose', released);
+    const gen = vi.spyOn(THREE.PMREMGenerator.prototype, 'fromEquirectangular').mockReturnValue(rt);
+    const p = createGpuPreparer({compile(){}} as unknown as THREE.WebGLRenderer, new THREE.Scene());
+    try {
+      const tex = p.createEnvironment!(new THREE.Texture());
+      tex.dispose(); tex.dispose();
+      expect(released).toHaveBeenCalledTimes(1);
+    } finally { p.dispose(); gen.mockRestore(); }
+  });
   it('draws hidden objects once off screen and leaves them and the renderer as they were', () => {
     const map = new THREE.Texture();
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ map }));

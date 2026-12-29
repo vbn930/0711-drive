@@ -17,10 +17,12 @@ function skyTexture({ zenith, horizon, trees, ground }) {
   return texture;
 }
 
+const GLOWING = ['window_frame', 'metal_panel', 'glass_roof'];
 export async function createSharedMaterials(renderer, { anisotropy = 4, mobile = false } = {}) {
   const library = await (await fetch(`${base}library.json`)).json();
-  const loader = new THREE.TextureLoader(), materials = new Map(), textures = [];
-  const load = async entry => {
+  const loader = new THREE.TextureLoader(), materials = new Map(), textures = [], files = new Map();
+  const load = entry => { if (!files.has(entry.file)) files.set(entry.file, loadFile(entry)); return files.get(entry.file); };
+  const loadFile = async entry => {
     const t = await loader.loadAsync(base + entry.file);
     t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false;
     t.anisotropy = mobile ? 2 : anisotropy; textures.push(t); return t;
@@ -29,11 +31,18 @@ export async function createSharedMaterials(renderer, { anisotropy = 4, mobile =
     const m = new THREE.MeshStandardMaterial({ name, map: await load(e), vertexColors: true, roughness: e.roughness, metalness: e.metalness });
     m.envMapIntensity = e.envMapIntensity;
     if (e.emissive) { m.emissiveMap = await load(e.emissive); m.emissive.set(0xffffff); m.emissiveIntensity = 0; }
+    if (e.opacity) { m.transparent = true; m.opacity = e.opacity; m.side = THREE.DoubleSide; m.forceSinglePass = true; m.depthWrite = false; }
     if (name === 'glass') {
       // Vertex alpha is the brightness of that window at night. The material stays opaque.
       m.emissive.set(0xffc27c); m.emissiveIntensity = 0;
       m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.a;'); };
       m.customProgramCacheKey = () => 'shared-glass';
+    }
+    if (GLOWING.includes(name)) {
+      // Vertex alpha below 1 makes a part glow in its own colour when the windows are on: signs, lamps, lit undersides.
+      m.emissive.set(0xffffff); m.emissiveIntensity = 0;
+      m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor.rgb * (1. - vColor.a);'); };
+      m.customProgramCacheKey = () => 'shared-glow';
     }
     materials.set(name, m);
   }));
@@ -48,6 +57,7 @@ export async function createSharedMaterials(renderer, { anisotropy = 4, mobile =
       for (const [name, m] of materials) {
         if (library.materials[name].envMapIntensity > 0) { m.envMap = environment.texture; m.envMapIntensity = library.materials[name].envMapIntensity * preset.reflections; m.needsUpdate = true; }
         if (name === 'glass') m.emissiveIntensity = preset.windows;
+        if (GLOWING.includes(name)) m.emissiveIntensity = preset.windows * 1.6;
         if (name === 'far_windows') m.emissiveIntensity = preset.windows * 0.8;
       }
     },
@@ -58,7 +68,7 @@ export async function createSharedMaterials(renderer, { anisotropy = 4, mobile =
         if (!o.isMesh) return;
         const m = materials.get(o.material.userData.sharedMaterial);
         if (!m) throw new Error(`No shared material for ${o.material.name}`);
-        o.material = m; o.castShadow = o.receiveShadow = true;
+        o.material = m; o.castShadow = o.receiveShadow = !m.transparent;
       });
       return scene;
     },

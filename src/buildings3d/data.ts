@@ -17,6 +17,14 @@ export interface BuildingEntry extends BuildingReplacementRef {
   roofMinY: number;
   /** Model frame: metres, x east, z south, before `rotationYRad`. */
   colliders: { outlines: Vec2[][]; circles: Vec3[] };
+  /** Not part of the first download: LoD2 stands until the car has left the start, unless that is close by. */
+  fetchAfterStart?: boolean;
+  /** False when far visual simplification omits car-height collider geometry. Near missing/loading then retains LoD2 in the interaction range. */
+  farCollisionSafe?: boolean;
+  /** Name in the game credits; scripts/check-world-licenses.mjs looks for it there. */
+  creditName: string;
+  /** Extra places where the browser test measures the budget with this building near. */
+  budgetSpots?: { name: string; x: number; z: number; heading: number }[];
 }
 
 export interface SharedMaterialEntry {
@@ -27,6 +35,8 @@ export interface SharedMaterialEntry {
   roughness: number;
   metalness: number;
   envMapIntensity: number;
+  /** See-through material; everything else is opaque. */
+  opacity?: number;
 }
 
 export type GroundMaterial = 'asphalt' | 'paving' | 'grass';
@@ -53,6 +63,19 @@ export interface BuildingsData {
 const finite = (v: unknown, length: number): boolean =>
   Array.isArray(v) && v.length === length && v.every(Number.isFinite);
 const ring = (v: unknown): boolean => Array.isArray(v) && v.length >= 3 && v.every((p) => finite(p, 2));
+/** A physical outline needs real area and no zero-length closing/adjacent edge. */
+const collisionRing = (v: unknown): boolean => {
+  if (!ring(v)) return false;
+  const points = v as Vec2[];
+  let twiceArea = 0;
+  for (let i=0; i<points.length; i++) {
+    const [x,z] = points[i];
+    const [nx,nz] = points[(i+1)%points.length];
+    if (x === nx && z === nz) return false;
+    twiceArea += (x-points[0][0])*(nz-points[0][1])-(z-points[0][1])*(nx-points[0][0]);
+  }
+  return Number.isFinite(twiceArea) && Math.abs(twiceArea)>0;
+};
 const text = (v: unknown): boolean => typeof v === 'string' && v.length > 0;
 const positive = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
@@ -67,19 +90,30 @@ export function parseBuildingsData(raw: unknown): BuildingsData {
   need(!!d.materials && !!d.sky && Array.isArray(d.buildings) && Array.isArray(d.ground), 'missing section');
   need(finite(d.groundFadeM?.desktop, 2) && finite(d.groundFadeM?.mobile, 2), 'groundFadeM');
   const ids = new Set<string>();
+  const hidden = new Set<string>();
+  const budgetNames = new Set<string>();
   for (const b of d.buildings) {
     const at = `building "${b?.id}"`;
     need(text(b?.id) && !ids.has(b.id), `${at}: missing or repeated id`);
     ids.add(b.id);
     need(text(b.chunk) && text(b.detailedGlb) && text(b.distantGlb), `${at}: chunk or model file`);
     need(finite(b.worldPosition, 3) && Number.isFinite(b.rotationYRad), `${at}: position`);
-    need(Array.isArray(b.hideLod2Ids) && b.hideLod2Ids.every(text), `${at}: hideLod2Ids`);
+    need(Array.isArray(b.hideLod2Ids) && b.hideLod2Ids.length > 0 && b.hideLod2Ids.every(text), `${at}: hideLod2Ids`);
+    for (const id of b.hideLod2Ids) {
+      need(!hidden.has(id), `${at}: repeated hideLod2Id ${id}`);
+      hidden.add(id);
+    }
     need(positive(b.switchDistanceM) && positive(b.switchDistanceMobileM), `${at}: switch distances`);
     need(Number.isFinite(b.roofMinY), `${at}: roofMinY`);
+    need(b.fetchAfterStart === undefined || typeof b.fetchAfterStart === 'boolean', `${at}: fetchAfterStart`);
+    need(b.farCollisionSafe === undefined || typeof b.farCollisionSafe === 'boolean', `${at}: farCollisionSafe`);
+    need(text(b.creditName), `${at}: creditName`);
+    need(b.budgetSpots === undefined || (Array.isArray(b.budgetSpots) && b.budgetSpots.every((s) => !!s && text(s.name) && finite([s.x, s.z, s.heading], 3))), `${at}: budgetSpots`);
+    for (const spot of b.budgetSpots ?? []) { need(!budgetNames.has(spot.name), `${at}: duplicate budget spot ${spot.name}`); budgetNames.add(spot.name); }
     need((b.trim ?? []).every((t) => text(t.lod2Id) && finite(t.boxMin, 3) && finite(t.boxMax, 3)), `${at}: trim`);
     need(
-      !!b.colliders?.outlines?.length &&
-        b.colliders.outlines.every(ring) &&
+      Array.isArray(b.colliders?.outlines) && b.colliders.outlines.length > 0 &&
+        b.colliders.outlines.every(collisionRing) &&
         Array.isArray(b.colliders.circles) &&
         b.colliders.circles.every((c) => finite(c, 3) && c[2] > 0),
       `${at}: colliders`,

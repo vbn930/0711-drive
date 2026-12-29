@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error plain script module
 import { cleanText, productionPanels } from '../../scripts/signs/text.mjs';
 // @ts-expect-error plain script module
@@ -11,7 +11,7 @@ import { FAST_TRAVEL_POINTS } from '../../src/explore/fastTravel.ts';
 import { gameToWorld } from '../../src/geo/coords.ts';
 import { CAP_HEIGHT, layoutSign, splitHouseNumber, SUFFIX_SCALE, type Measure, type TextItem } from '../../src/signs/layout.ts';
 import { packFaces } from '../../src/signs/atlas.ts';
-import { ATLAS, buildSignGeometry, createSignsLayerFromParts, parseSignsAsset } from '../../src/signs/signsLayer.ts';
+import { ATLAS, buildSignGeometry, createSignsLayer, createSignsLayerFromParts, parseSignsAsset } from '../../src/signs/signsLayer.ts';
 import type { SignRecord } from '../../src/signs/types.ts';
 import { parseTtf } from './ttf.ts';
 
@@ -202,5 +202,57 @@ describe('sign layout', () => {
     expect(mesh.visible).toBe(false);
     layer.unmount('c');
     layer.dispose();
+  });
+});
+
+describe('sign font resource lifetime', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function mockAtlasDom(failData = false, failDraw = false) {
+    class MockFont {
+      async load() { return this; }
+    }
+    const registered = new Set<MockFont>();
+    const ctx = {
+      fillRect: vi.fn(() => {
+        if (failDraw) throw new Error('injected canvas draw failure');
+      }),
+      save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), rect: vi.fn(), clip: vi.fn(),
+      translate: vi.fn(), rotate: vi.fn(), arc: vi.fn(), fill: vi.fn(), fillText: vi.fn(),
+      measureText: (value: string) => ({ width: 100 * measure(value, false) }),
+    };
+    vi.stubGlobal('FontFace', MockFont);
+    vi.stubGlobal('document', {
+      fonts: registered,
+      createElement: () => ({ getContext: () => ctx }),
+    });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('.json')
+      ? { ok: !failData, status: 404, json: async () => ({ ...JSON.parse(raw), signs: signs.slice(0, 1) }) }
+      : { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }));
+    return { registered, ctx };
+  }
+
+  const heightSampler = { heightAt: () => 0, sample: () => null, contains: () => true };
+
+  it('does not retain FontFaces after successful atlas creation or reboot', async () => {
+    const { registered, ctx } = mockAtlasDom();
+    for (let i = 0; i < 3; i++) {
+      const layer = await createSignsLayer('/', heightSampler, 'mobile', 1);
+      expect(registered.size).toBe(0);
+      layer.dispose();
+    }
+    expect(ctx.fillText).toHaveBeenCalled();
+  });
+
+  it('does not retain FontFaces when sign data fails', async () => {
+    const { registered } = mockAtlasDom(true);
+    await expect(createSignsLayer('/', heightSampler, 'mobile', 1)).rejects.toThrow('Campus sign data failed');
+    expect(registered.size).toBe(0);
+  });
+
+  it('unregisters FontFaces after atlas draw failure', async () => {
+    const { registered } = mockAtlasDom(false, true);
+    await expect(createSignsLayer('/', heightSampler, 'mobile', 1)).rejects.toThrow('injected canvas draw failure');
+    expect(registered.size).toBe(0);
   });
 });

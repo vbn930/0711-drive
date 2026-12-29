@@ -12,6 +12,8 @@ import { FAST_TRAVEL_POINTS } from '../../src/explore/fastTravel.ts';
 import type { ChunkContext } from '../../src/contracts/app.ts';
 import { toWorldMap } from '../../src/geo/coords.ts';
 import type { CampusMapData } from '../../src/types/map.ts';
+// @ts-expect-error Node-only input discovery helper is plain ESM
+import { rawOsmAvailable } from '../helpers/rawOsm.mjs';
 import { createRampHeightSampler } from '../helpers/fakeWorld.ts';
 // @ts-expect-error build-vegetation.mjs is a plain ESM build script without .d.ts
 import { buildVegetation, EXCLUSIONS, FAST_TRAVEL_SEEDS, MAX_TREES, MAX_TREES_PER_CHUNK, MAX_VEGETATION_BYTES, VEGETATION_SCHEMA } from '../../scripts/build-vegetation.mjs';
@@ -79,11 +81,14 @@ describe('Track A — Compact v0.3 Vegetation Builder (S2)', () => {
   const committedRaw = fs.readFileSync(VEGETATION_JSON_PATH, 'utf8');
   const asset = JSON.parse(committedRaw) as CompactVegetationAssetV2;
 
-  it('produces byte-for-byte deterministic compact v2 output within 160 KiB matching assets/world/vegetation.json', () => {
+  it.skipIf(!rawOsmAvailable())('produces byte-for-byte deterministic compact v2 output within 160 KiB matching assets/world/vegetation.json', () => {
     const run1 = buildVegetation({ write: false });
     const run2 = buildVegetation({ write: false });
     expect(run1.json).toBe(run2.json);
     expect(run1.json).toBe(committedRaw);
+  });
+
+  it('committed vegetation stays within 160 KiB with ODbL provenance', () => {
     expect(new TextEncoder().encode(committedRaw).byteLength).toBeLessThanOrEqual(MAX_VEGETATION_BYTES);
 
     const osmSource = JSON.parse(fs.readFileSync(OSM_SOURCE_PATH, 'utf8')) as { rawXmlSha256: string };

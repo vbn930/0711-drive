@@ -226,6 +226,29 @@ describe('fast travel (U3 & U5)', () => {
     expect(m.onOpen.mock.calls).toEqual([[true], [false]]);
   });
 
+  it('rechecks the destination after loading swaps building colliders', async () => {
+    const seed = FAST_TRAVEL_POINTS[3].seed;
+    const initial = { ...seed, x: seed.x + 1 };
+    const arrival = { ...seed, x: seed.x + 2 };
+    const find = vi.fn().mockReturnValueOnce(initial).mockReturnValueOnce(arrival);
+    const m = setupMenu({ find });
+    m.menu.open();
+    await expect(m.menu.travel('mensa')).resolves.toBe(true);
+    expect(m.deps.ensureLoaded).toHaveBeenCalledWith(initial.x, initial.z);
+    expect(find).toHaveBeenCalledTimes(2);
+    expect(m.deps.place).toHaveBeenCalledWith(arrival);
+    expect(m.deps.place).not.toHaveBeenCalledWith(initial);
+  });
+
+  it('does not teleport when the destination becomes blocked during loading', async () => {
+    const find = vi.fn().mockReturnValueOnce(FAST_TRAVEL_POINTS[3].seed).mockReturnValueOnce(null);
+    const m = setupMenu({ find });
+    m.menu.open();
+    await expect(m.menu.travel('mensa')).resolves.toBe(false);
+    expect(m.deps.place).not.toHaveBeenCalled();
+    expect(m.menu.isOpen).toBe(true);
+  });
+
   it.each([
     ['no clear pose', { find: () => null }],
     ['load failure', { ensureLoaded: async () => Promise.reject(new Error('offline')) }],

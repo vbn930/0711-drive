@@ -1,0 +1,122 @@
+{
+  "id": "mensa",
+  "name": "Mensa Vaihingen",
+  "kind": "parts",
+  "lod2": [
+    "DEBW_5221000Qycz"
+  ],
+  "near": "experiments/v04-mensa/glb/mensa.glb",
+  "far": "experiments/v04-mensa/glb/mensa-far.glb",
+  "position": [-417, 0, -271],
+  "axesDeg": -3.95,
+  "build": [
+    "node",
+    "experiments/v04-mensa/scripts/build.mjs"
+  ],
+  "tests": [
+    [
+      "node",
+      "--test",
+      "experiments/v04-mensa/test/mensa.test.mjs",
+      "experiments/v04-mensa/test/parts.test.mjs"
+    ]
+  ],
+  "flatNormals": true,
+  "views": {
+    "north-10": { "eye": [-34.5, 1.8, -31], "look": [-33, 4, -18], "fov": 78, "ground": true },
+    "north-30": { "eye": [-36, 1.8, -55], "look": [-20, 6.5, -20], "fov": 66, "ground": true },
+    "north-100": { "eye": [-37, 4, -140], "look": [-12, 7, -10], "fov": 40, "ground": true },
+    "south-10": { "eye": [-30, 1.8, 54], "look": [-17, 5.5, 36], "fov": 78, "ground": true },
+    "south-30": { "eye": [-35.5, 1.8, 72], "look": [-12, 6.5, 28], "fov": 66, "ground": true, "times": [ "sunset" ] },
+    "south-100": { "eye": [-34, 5, 135], "look": [2, 6, 20], "fov": 40, "ground": true },
+    "east-10": { "eye": [60, 6, -1], "look": [40, 6.5, 8], "fov": 78 },
+    "east-30": { "eye": [80, 9, 6], "look": [40, 7, 12], "fov": 62 },
+    "east-100": { "eye": [140, 22, 30], "look": [20, 6, 5], "fov": 38 },
+    "west-10": { "eye": [-56, 1.8, 2], "look": [-38, 4.5, -4], "fov": 78, "ground": true },
+    "west-30": { "eye": [-76, 3, 14], "look": [-34, 7, 6], "fov": 66, "ground": true },
+    "west-100": { "eye": [-140, 22, 20], "look": [-10, 8, 0], "fov": 40 },
+    "above": { "eye": [-75, 78, 85], "look": [2, 4, 2], "fov": 52 },
+    "above-ne": { "eye": [85, 60, -60], "look": [8, 5, 4], "fov": 56 },
+    "drive": { "eye": [-33, 1.35, -26], "look": [-34.4, 1.2, 40], "fov": 72, "ground": true, "times": [ "day", "night" ] },
+    "drive-inside": { "eye": [-33, 1.35, -8], "look": [-34.6, 0.6, 60], "fov": 75, "ground": true },
+    "drive-south": { "eye": [-36, 1.35, 66], "look": [-34, 3.4, 0], "fov": 72, "ground": true }
+  },
+  "photos": {
+    "sw": {
+      "file": "z_sw.jpg",
+      "width": 1700,
+      "height": 1100,
+      "from": "south-west, straightened crop of a Mapillary panorama",
+      "link": "https://www.mapillary.com/app/?pKey=1866452937290159",
+      "start": { "eye": [-35, 0, 55], "look": [-21.684, 5.96, 28.786], "fov": 57 },
+      "points": [
+        ["chimney top, south-west", [-21.7, 33.7, 2.8], [667, 126]],
+        ["chimney top, south-east", [-18.2, 33.7, 2.8], [722, 139]],
+        ["hall roof corner", [-15, 14.15, 34.4], [1165, 228]],
+        ["hall upper floor corner", [-15, 10.8, 34.4], [1168, 350]],
+        ["last truss, east top", [-29.7, 9.2, 24.8], [573, 402]],
+        ["last truss, west top", [-42.6, 9.2, 24.8], [52, 313]],
+        ["footbridge column, foot", [-28.1, -2.2, 31], [665, 800]]
+      ]
+    },
+    "n2": {
+      "file": "z_n2.jpg",
+      "width": 1600,
+      "height": 1000,
+      "from": "north, straightened crop of a Mapillary panorama",
+      "link": "https://www.mapillary.com/app/?pKey=1338223088095851",
+      "start": { "eye": [-31, 1, -82], "look": [-32.516, 6.96, -52.637], "fov": 47 },
+      "points": [
+        ["kitchen roof corner", [-18.3, 14.8, -42.9], [262, 168]],
+        ["span top, east", [-28.1, 7.55, -20.1], [936, 622]],
+        ["span top, west", [-41, 7.55, -20.1], [1332, 606]],
+        ["span floor, east", [-28.1, 4.2, -20.1], [936, 716]],
+        ["span floor, west", [-41, 4.2, -20.1], [1332, 712]],
+        ["chimney top, north-west", [-21.8, 33.7, -0.7], [875, 213]],
+        ["chimney top, north-east", [-18.2, 33.7, -0.7], [820, 222]],
+        ["block beside the chimney", [-21.8, 19.4, -4.2], [866, 437]]
+      ]
+    },
+    "north": {
+      "file": "z_north.jpg",
+      "width": 1600,
+      "height": 1200,
+      "from": "north, close to the opening, straightened crop of a Panoramax panorama",
+      "link": "https://api.panoramax.xyz",
+      "start": { "eye": [-34, 0.8, -30], "look": [-34, 8.222, -0.933], "fov": 72 },
+      "points": [
+        ["span top, east", [-28.1, 7.55, -20.1], [72, 165]],
+        ["span top, west", [-41, 7.55, -20.1], [1405, 128]],
+        ["span floor, east", [-28.1, 4.2, -20.1], [5, 492]],
+        ["span floor, west", [-41, 4.2, -20.1], [1478, 462]],
+        ["middle post, top", [-34.55, 7.55, -20.1], [728, 158]],
+        ["middle post, foot", [-34.55, 4.2, -20.1], [727, 480]]
+      ]
+    },
+    "terrace": {
+      "file": "official.jpg",
+      "width": 2000,
+      "height": 1333,
+      "from": "north-east, on the terrace, press photo of the Studierendenwerk Stuttgart",
+      "link": "https://www.studierendenwerk-stuttgart.de",
+      "start": { "eye": [60, 6.6, 0], "look": [33.242, 6.6, 13.565], "fov": 70 },
+      "points": [
+        ["cafeteria corner, floor", [49.5, 4.2, 5.1], [1040, 880]],
+        ["cafeteria inner corner, floor", [36.4, 4.2, 5.1], [1248, 792]],
+        ["hall roof, north-east", [36.4, 14.15, -4.2], [1738, 335]],
+        ["hall roof, south-east", [36.4, 14.15, 34.4], [500, 483]],
+        ["hall upper floor, north-east", [36.4, 10.8, -4.2], [1722, 500]],
+        ["cafeteria corner, head", [49.5, 7.5, 5.1], [1050, 617]],
+        ["cafeteria post 4, floor", [49.5, 4.2, 24.4], [232, 778]],
+        ["cafeteria post 2, floor", [49.5, 4.2, 11.5], [670, 832]],
+        ["cafeteria post 3, floor", [49.5, 4.2, 18], [415, 800]],
+        ["cafeteria inner corner, head", [36.4, 7.5, 5.1], [1254, 658]]
+      ],
+      "cameraHeightNote": "the photographer stood on the 4.2 m plaza, which the game terrain does not have"
+    }
+  },
+  "accepted": {
+    "LoD2 top height": "the chimney, measured in the laser heights of LGL (33.5 to 33.8 m); LoD2 has none",
+    "LoD2 outline": "footbridge, west stair and terraces, from laser heights and orthophoto; LoD2 has only the building body"
+  }
+}

@@ -4,6 +4,7 @@ import path from 'node:path';
 import buildingsJson from '../../assets/world/buildings/buildings.json';
 import collidersJson from '../../assets/world/colliders.json';
 import roadsJson from '../../assets/world/roads.json';
+import stationJson from '../../assets/world/station/station.json';
 import vegetationJson from '../../assets/world/vegetation.json';
 import campusMapRaw from '../../src/data/campus-map.json';
 import {
@@ -23,6 +24,7 @@ import {
   parseCampusRoadsAsset,
   type VegetationAssetInput,
 } from '../../src/layers/index.ts';
+import { parseStationData, stationColliders } from '../../src/station3d/data.ts';
 import type { ControlState, KeyboardInputManager } from '../../src/sim/input.ts';
 import { GameSimulation } from '../../src/sim/simulation.ts';
 import type { CampusMapData } from '../../src/types/map.ts';
@@ -74,6 +76,8 @@ export const keys: Pick<KeyboardInputManager, 'clearAndRequireFreshPress'> = {
 export const buildings = parseBuildingsData(buildingsJson);
 export const groundPlan = createGroundPlan(buildings.ground);
 
+export const station = parseStationData(stationJson);
+
 export const NEUTRAL: ControlState = {
   throttle: false, brake: false, steerLeft: false, steerRight: false, handbrake: false,
 };
@@ -88,6 +92,9 @@ export function createGame(start: Pose2D = spawn, models = true) {
   world.add(vegetation.colliders);
   world.add(props.colliders);
   world.addFootprints(solid.footprints);
+  const stationSolid = stationColliders(station);
+  world.add(stationSolid.colliders);
+  world.addFootprints(stationSolid.footprints);
   for (const { id } of buildings.buildings) {
     world.setGroupEnabled(modelGroup(id), models);
     world.setGroupEnabled(lod2Group(id), !models);

@@ -2,9 +2,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, type Page } from '@playwright/test';
-import { OUT_DIR, follow, hook, open, settle, state, stats, teleport, test } from './helpers.ts';
+import { test } from './displayGuard.ts';
+import { OUT_DIR, follow, hook, open, settle, state, stats, teleport } from './helpers.ts';
 
 const SPOT_IDS = ['spawn', 'nwz', 'underpass', 'allmandring_west', 'fraunhofer', 'pfaffenwald'] as const;
+
+/** Places a hand-made building adds in buildings.json; it must really be drawn near there. */
+const BUILDING_SPOTS = (JSON.parse(fs.readFileSync(path.resolve('assets/world/buildings/buildings.json'), 'utf8')) as {
+  buildings: { id: string; budgetSpots?: { name: string; x: number; z: number; heading: number }[] }[];
+}).buildings.flatMap((b) => (b.budgetSpots ?? []).map((spot) => ({ ...spot, building: b.id })));
 
 const LIMITS = {
   desktop: { drawCalls: 200, triangles: 500_000, textureMiB: 150, playableMiB: 6.0, tourMiB: 15.0, playableS: 3.0 },
@@ -40,6 +46,18 @@ async function measure(page: Page, profile: 'desktop' | 'mobile') {
     expect(s.profile).toBe(profile);
     expect(s.drawCalls).toBeGreaterThan(0);
     expect(s.triangles).toBeGreaterThan(0);
+    expect(s.worldTextureBytes / MiB).toBeLessThanOrEqual(limit.textureMiB);
+    spots[name] = { drawCalls: s.drawCalls, triangles: s.triangles, textureMiB: +(s.worldTextureBytes / MiB).toFixed(1) };
+  }
+
+  for (const { name, x, z, heading, building } of BUILDING_SPOTS) {
+    expect(Object.hasOwn(spots, name), `duplicate budget spot ${name}`).toBe(false);
+    await teleport(page, x, z, heading);
+    const s = await settle(page);
+    expect((await hook(page, (g) => g.getBuildingLevels()))[building], name).toBe('near');
+    expect(s.profile, name).toBe(profile);
+    expect(s.drawCalls, name).toBeGreaterThan(0);
+    expect(s.triangles, name).toBeGreaterThan(0);
     expect(s.worldTextureBytes / MiB).toBeLessThanOrEqual(limit.textureMiB);
     spots[name] = { drawCalls: s.drawCalls, triangles: s.triangles, textureMiB: +(s.worldTextureBytes / MiB).toFixed(1) };
   }
@@ -97,7 +115,7 @@ test.describe('desktop', () => {
     await measure(page, 'desktop');
   });
 
-  test('frame time over a 60 s drive (p50, p95, p99, max)', async ({ page, browser }) => {
+  test('frame time over a 60 s drive (p50, p95, p99, max)', async ({ page, browser, displayGuard: _ }) => {
     const r = await drive60s(page);
     console.log(`FRAMES desktop chrome ${browser.version()} ${JSON.stringify(r)}`);
     fs.writeFileSync(path.join(OUT_DIR, 'frames-desktop.json'), JSON.stringify(r, null, 2));
@@ -109,7 +127,7 @@ test.describe('desktop', () => {
     expect(r.maxMs).toBeLessThanOrEqual(120);
   });
 
-  test('R1a/R10: first-visit travel & drive has zero late shader links and smooth frames; quality switch causes zero recompiles', async ({ page }) => {
+  test('R1a/R10: first-visit travel & drive has zero late shader links and smooth frames; quality switch causes zero recompiles', async ({ page, displayGuard: _ }) => {
     await page.addInitScript(() => {
       (window as any).__GL_PHASE__ = 'boot';
       (window as any).__GL_LATE_LINKS__ = [] as Array<{ phase: string; t: number }>;
@@ -303,7 +321,7 @@ test.describe('mobile emulation (landscape 844x390)', () => {
   });
 
   // Report only: a desktop GPU says nothing about a phone's frame rate.
-  test('frame time over a 60 s drive (report only)', async ({ page }) => {
+  test('frame time over a 60 s drive (report only)', async ({ page, displayGuard: _ }) => {
     const r = await drive60s(page);
     console.log(`FRAMES mobile-emulation ${JSON.stringify(r)}`);
     fs.writeFileSync(path.join(OUT_DIR, 'frames-mobile.json'), JSON.stringify(r, null, 2));

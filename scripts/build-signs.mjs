@@ -4,7 +4,8 @@
  * pinned OSM XML extract. Only read lines, sizes and colours are taken from the
  * research file; positions come from scripts/signs/placements.mjs.
  *
- *   node scripts/build-signs.mjs --signs <campus-signs.json> --osm <campus.osm>
+ *   node scripts/build-signs.mjs --signs <campus-signs.json> --osm <campus.osm> [--check | --update-osm]
+ * --check compares bytes without writing. --update-osm explicitly moves the pinned snapshot.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -114,7 +115,16 @@ function main() {
     if (at < 0 || !process.argv[at + 1]) throw new Error(`Missing --${name} <file>`);
     return process.argv[at + 1];
   };
+  const check = process.argv.includes('--check');
+  const updateOsm = process.argv.includes('--update-osm');
+  if (check && updateOsm) throw new Error('--check and --update-osm cannot be combined');
   const xml = fs.readFileSync(arg('osm'));
+  const osmXmlSha256 = crypto.createHash('sha256').update(xml).digest('hex').toUpperCase();
+  const previous = fs.existsSync(OUTPUT) ? fs.readFileSync(OUTPUT) : undefined;
+  const expected = previous && JSON.parse(previous.toString('utf8')).sources?.osmXmlSha256;
+  if (!updateOsm && (typeof expected !== 'string' || expected.toUpperCase() !== osmXmlSha256)) {
+    throw new Error(`Signs OSM snapshot mismatch: expected ${expected ?? '(none)'}, got ${osmXmlSha256}. Use the matching raw extract, or --update-osm for an intentional source update.`);
+  }
   const research = JSON.parse(fs.readFileSync(arg('signs'), 'utf8'));
   const { signs, omitted } = buildSigns({ research, osm: parseOsm(xml.toString('utf8')), world: loadWorld() });
   const asset = {
@@ -123,13 +133,19 @@ function main() {
     attribution: '© OpenStreetMap contributors; building outlines: LGL, www.lgl-bw.de, dl-de/by-2-0',
     sources: {
       positions: 'OpenStreetMap streets, house numbers, entrances and stops; LGL LoD2 footprints',
-      osmXmlSha256: crypto.createHash('sha256').update(xml).digest('hex').toUpperCase(),
+      osmXmlSha256,
       text: 'Wording of the physical signs, typeset anew; unconfirmed lines are blank',
     },
     signs,
   };
-  fs.mkdirSync(path.dirname(OUTPUT), { recursive: true });
-  fs.writeFileSync(OUTPUT, `${JSON.stringify(asset)}\n`.replace(/\{"id"/g, '\n{"id"'));
+  const rendered = Buffer.from(`${JSON.stringify(asset)}\n`.replace(/\{"id"/g, '\n{"id"'));
+  if (check) {
+    if (!previous?.equals(rendered)) throw new Error('Signs differ from committed asset (no files changed)');
+    console.log('Signs match the pinned asset byte for byte');
+  } else {
+    fs.mkdirSync(path.dirname(OUTPUT), { recursive: true });
+    fs.writeFileSync(OUTPUT, rendered);
+  }
   const counts = {};
   for (const s of signs) counts[s.type] = (counts[s.type] ?? 0) + 1;
   console.log(`${signs.length} signs`, counts);

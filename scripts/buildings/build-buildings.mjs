@@ -4,6 +4,7 @@
 //     the shared textures those models use
 //   - draws one ground mask per chunk from the `ground` zones (red asphalt, green paving, blue grass; their sum is how
 //     much of the made ground shows, so it fades to nothing at the edge of the area)
+//   - takes the colliders of a building with `colliderSource` from the file its model build wrote
 //   - writes the generated `materials` and `files` sections of buildings.json
 //   --check  compares with the committed files instead of writing
 // Adding a building or a ground area means editing buildings.json and running this again. No code changes.
@@ -12,6 +13,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { parseBuildingsData } from '../../src/buildings3d/data.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const dir = path.join(root, 'assets/world/buildings');
@@ -118,8 +120,12 @@ function drawMask(ground) {
 }
 
 // ---------- collect ----------
-const materialNames = new Set(data.ground.length ? GROUND : []);
+// `extraMaterials`: used by the station only, which shares this set (scripts/station/build-station.mjs).
+const materialNames = new Set([...(data.ground.length ? GROUND : []), ...(data.extraMaterials ?? [])]);
 for (const building of data.buildings) {
+  if (building.colliderSource) {
+    building.colliders = JSON.parse(fs.readFileSync(path.join(root, building.colliderSource), 'utf8')).ground;
+  }
   for (const file of [building.detailedGlb, building.distantGlb]) {
     const glb = fs.readFileSync(path.join(root, building.source, path.basename(file, '.gz')));
     const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8'));
@@ -143,7 +149,23 @@ for (const name of [...materialNames].sort()) {
     roughness: entry.roughness,
     metalness: entry.metalness,
     envMapIntensity: entry.envMapIntensity,
+    ...(entry.opacity && { opacity: entry.opacity }),
   };
+}
+// Validate the full generated registry before writing even one asset. Runtime
+// shape checks cannot consult disk/chunk manifests; this build tool can.
+parseBuildingsData(data);
+const chunkIds = new Map();
+for (const building of data.buildings) {
+  const chunk = manifest.chunks.find(c => c.id === building.chunk);
+  if (!chunk) throw new Error(`Building ${building.id}: unknown chunk ${building.chunk}`);
+  let ids = chunkIds.get(chunk.id);
+  if (!ids) {
+    const file = path.join(root, 'assets/world/campus', chunk.buildings.file);
+    ids = new Set(JSON.parse(fs.readFileSync(file, 'utf8')).buildings.map(b => b.id));
+    chunkIds.set(chunk.id, ids);
+  }
+  for (const id of building.hideLod2Ids) if (!ids.has(id)) throw new Error(`Building ${building.id}: unknown LoD2 ${id} in chunk ${chunk.id}`);
 }
 for (const ground of data.ground) output.set(ground.mask, drawMask(ground));
 

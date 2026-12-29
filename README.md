@@ -83,17 +83,27 @@ npm.cmd run dev -- --host 127.0.0.1 --port 4173 --strictPort
 
 게임 실행과 빌드는 저장소에 포함된 가공 데이터를 사용합니다. 식생 재현 테스트와 식생 재생성에는 `data/osm/SOURCE.json`에 기록된 SHA-256과 일치하는 원본이 필요합니다. `data/osm/campus-raw.osm.xml`에 두거나 `OSM_RAW_XML` 환경 변수로 파일 경로를 지정하세요. 원본 XML은 Git에 포함되지 않습니다.
 
+표지판은 별도 OSM XML 스냅숏(기준 SHA-256: `assets/world/signs/signs.json`의 `sources.osmXmlSha256`)과 비공개 표지판 조사 JSON이 필요합니다. 두 원본이 있을 때 `node scripts/build-signs.mjs --signs <campus-signs.json> --osm <signs.osm> --check`로 바이트 단위 재현 여부를 검증할 수 있습니다. 원본 OSM 스냅숏을 의도적으로 바꾸는 경우에만 `--update-osm`을 사용하세요. 일반 실행은 기존 해시와 다른 XML을 거부하며, `--check`는 파일을 변경하지 않습니다.
+
 데이터를 다시 만들려면 도로 지도는 `npm.cmd run map:build`, 건물 충돌선은 `node scripts/build-colliders.mjs`, 식생은 `node scripts/build-vegetation.mjs`를 실행합니다. Chrome만 설치된 경우 브라우저 검사는 `npm.cmd run test:e2e -- --project=chrome`으로 실행합니다. 결과와 스크린샷은 `output/playwright/`에 저장됩니다.
 
 ### 손으로 만든 건물과 바닥 추가
 
-Informatik과 NWZ II, 그 주변 바닥은 모두 `assets/world/buildings/buildings.json` 한 파일로 정합니다. 건물이나 바닥 구역을 더할 때 코드는 바꾸지 않습니다.
+Informatik, NWZ II, Mensa와 만든 바닥은 모두 `assets/world/buildings/buildings.json` 한 파일로 정합니다. 건물이나 바닥 구역을 더할 때 코드는 바꾸지 않습니다.
 
-1. `buildings[]`에 항목을 더합니다: 원본 GLB 폴더(`source`), 상세/먼 모델, 위치와 회전, 청크, 숨길 LoD2 ID, 전환 거리(데스크톱/모바일), 충돌 외곽선. 재질은 GLB 안의 이름으로 공용 세트에서 찾습니다.
+1. `buildings[]`에 항목을 더합니다: 원본 GLB 폴더(`source`), 상세/먼 모델, 위치와 회전, 청크, 숨길 LoD2 ID, 전환 거리(데스크톱/모바일), 충돌 외곽선. 모델 빌드가 충돌선도 만들면 `colliderSource`에 그 파일을 적습니다(Mensa). `creditName`은 `index.html`과 `assets/world/ODbL-NOTICE.md`의 출처 문장에도 있어야 하며 라이선스 검사가 확인합니다. `budgetSpots`(선택)는 브라우저 예산 검사가 재는 자리입니다. 재질은 GLB 안의 이름으로 공용 세트에서 찾습니다.
 2. 바닥은 `ground[]`에 다각형으로 더합니다. 도로가 지나는 주차장은 `lot: true`로 표시합니다.
 3. `node scripts/buildings/build-buildings.mjs`를 실행하면 모델, 재질, 바닥 마스크와 파일 목록을 다시 만듭니다. `--check`는 비교만 합니다.
 
+Mensa 모델은 `node experiments/v04-mensa/scripts/build.mjs`로 만듭니다(`--check`는 비교만).
+
 모델 파일을 읽지 못하면 원래 LoD2 건물이 그대로 보입니다.
+
+### S-Bahn역과 정류장
+
+역은 `assets/world/station/station.json` 한 파일로 정합니다: 땅의 구멍, 충돌선, 모델 위치와 전환 거리, LoD2 지붕 보정. 이 파일과 모델은 `experiments/v04-station`에서 `node scripts/station/build-station.mjs`로 만들며 `--check`는 비교만 합니다. 땅은 해당 모델이 화면에 있을 때만 열리고, 모델을 읽지 못하면 닫힌 채로 남습니다. 충돌선은 처음부터 끝까지 있습니다.
+
+게임은 낮으로 시작합니다. 주소 뒤에 `?time=night`를 붙이면 밤으로 시작하고, 창문과 역의 조명이 켜집니다.
 
 ---
 
@@ -103,7 +113,8 @@ Informatik과 NWZ II, 그 주변 바닥은 모두 `assets/world/buildings/buildi
 - 원본 추출 메타데이터 및 ODbL 고지는 `data/osm/SOURCE.json`, `data/osm/ODbL-NOTICE.md`, `data/osm/campus-extract.json`에 포함되어 있습니다.
 - **Datenquelle: LGL, www.lgl-bw.de, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) (Daten verändert)**. DGM1 지형을 2.5 m 간격으로 재표본화하고 LoD2 건물을 변환해 충돌선을 만들었습니다. DOP20 정사영상은 잘라서 JPEG로 압축했습니다. 원본과 체크섬은 [manifest.json](experiments/campus/fixtures/pilot/manifest.json)에 있습니다.
 - 건물 외벽은 ambientCG와 Poly Haven의 [CC0 1.0 텍스처 6종](experiments/campus/fixtures/textures/textures.json)을 512 px로 축소해 사용합니다. OSM 나무와 가로수 데이터를 사용하고 숲 내부는 절차적으로 채웠습니다. 게임의 Credits에서 지도와 나무 데이터를 내려받을 수 있습니다. [가공 데이터 고지](assets/world/ODbL-NOTICE.md)를 참조하세요.
-- Informatik과 NWZ II의 모델, 재질, 바닥 마스크는 직접 만들었으며 사진 텍스처를 쓰지 않습니다. 외곽선, 높이, 바닥 구역은 LGL LoD2, DGM1, DOP20에서 쟀습니다(dl-de/by-2-0, Daten verändert). 파일별 라이선스와 체크섬은 [buildings.json](assets/world/buildings/buildings.json)에 있습니다.
+- Informatik, NWZ II, Mensa의 모델, 재질, 바닥 마스크는 직접 만들었으며 사진 텍스처를 쓰지 않습니다. 외곽선, 높이, 바닥 구역은 LGL LoD2, DGM1, DOM1, DOP20에서 쟀습니다(dl-de/by-2-0, Daten verändert). 파일별 라이선스와 체크섬은 [buildings.json](assets/world/buildings/buildings.json)에 있습니다.
+- S-Bahn역과 정류장의 모델도 직접 만들었으며 사진 텍스처를 쓰지 않습니다. 위치는 OpenStreetMap(ODbL 1.0), 크기와 높이는 LGL DGM1, DOM1, DOP20, LoD2에서 가져왔습니다. 자세한 내용은 [station.json](assets/world/station/station.json)에 있습니다.
 
 ## 현재 제한 사항 (Current Limitations)
 

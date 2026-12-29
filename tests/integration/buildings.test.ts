@@ -1,9 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { GRAVEL_SURFACE_LIFT, ROAD_SURFACE_LIFT } from '../../src/contracts/world.ts';
 import { toModelXZ, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
 import { createRoadLayer } from '../../src/layers/index.ts';
 import { isPoseClear } from '../../src/physics/index.ts';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { THROTTLE, buildings, campusRoads, createGame, groundPlan, heights } from './realWorld.ts';
 
 const get = (id: string) => buildings.buildings.find((b) => b.id === id)!;
@@ -74,7 +77,8 @@ describe('driving around the two buildings', () => {
   it('blocks no open ground that LoD2 left free, apart from bollards and sign pillars', () => {
     const before = createGame(undefined, false).world;
     const after = createGame().world;
-    for (const b of buildings.buildings) {
+    // The Mensa stands on columns: its colliders are compared with the model itself below.
+    for (const b of buildings.buildings.filter((entry) => entry.id !== 'mensa')) {
       const main = b.colliders.outlines[0];
       const solids = [
         ...b.colliders.circles.map(([x, z]) => [x, z]),
@@ -101,6 +105,55 @@ describe('driving around the two buildings', () => {
     for (const [x, z] of [[34.2, 2.2], [38.2, 2.8]]) {
       const [wx, wz] = toWorldXZ(informatik, x, z);
       expect(isPoseClear(world, { x: wx, z: wz, heading: 0 }, 2.2)).toBe(false);
+    }
+  });
+});
+
+describe('NWZ II model geometry at the covered drive', () => {
+  it.each([
+    ['near', nwz2.detailedGlb],
+    ['far', nwz2.distantGlb],
+  ] as const)('leaves the approach clear and the terrain as the drive floor in the %s GLB', async (_lod, file) => {
+    // The committed delivery asset, not the source script or collider outline.
+    const packed = new Uint8Array(fs.readFileSync(path.resolve('assets/world/buildings', file)));
+    const bytes = await new Response(new Blob([packed]).stream()
+      .pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    const { scene } = await new GLTFLoader().parseAsync(bytes, '');
+    const meshes: THREE.Mesh[] = [];
+    scene.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      meshes.push(object);
+      // Also detect a hidden back face or misplaced solid in this recess.
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) material.side = THREE.DoubleSide;
+    });
+    expect(meshes.length).toBeGreaterThan(0);
+    scene.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster();
+    for (const x of [1, 3, 5]) {
+      for (const z of [9, 10.75, 12]) {
+        const [wx, wz] = toWorldXZ(nwz2, x, z);
+        const ground = heights.sample(wx, wz);
+        expect(ground, `terrain sample at ${x},${z}`).not.toBeNull();
+        const terrainY = ground!.terrainY;
+        ray.set(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0));
+        const hits = ray.intersectObjects(meshes, false);
+        for (const hit of hits) {
+          expect(hit.point.y + nwz2.worldPosition[1], `floor at ${x},${z}`).toBeLessThanOrEqual(terrainY + 0.05);
+        }
+      }
+    }
+    ray.set(new THREE.Vector3(-1, 1, 10.75), new THREE.Vector3(1, 0, 0));
+    const hits = ray.intersectObjects(meshes, false);
+    const hit = hits[0];
+    expect(hit, 'the recess must still have a back wall').toBeDefined();
+    expect(hit.point.x, 'visible wall matches the collider at x = 8').toBeCloseTo(8, 5);
+    if (_lod === 'near') {
+      const glass = hits.find(h => h.object.name === 'glass');
+      const backing = hits.find(h => h.object.name === 'concrete_precast');
+      expect(glass?.point.x).toBeCloseTo(8, 5);
+      expect(backing?.point.x).toBeCloseTo(8.02, 5);
+      expect(backing!.point.x-glass!.point.x).toBeGreaterThan(0.01);
     }
   });
 });

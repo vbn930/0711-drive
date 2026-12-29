@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import campusMapRaw from './data/campus-map.json';
 import type { CampusMapData } from './types/map.ts';
 import { detectProfile } from './app/profile.ts';
+import { adoptBootResource } from './app/bootOwnership.ts';
 import { createQualityController, type QualityLevelSpec, type QualityMode } from './app/quality.ts';
 import { collectRenderStats, type RenderStats } from './app/renderStats.ts';
 import { warmupSceneShaders } from './app/shaderWarmup.ts';
-import { QUALITY, mergeControls, type FastTravelId } from './contracts/app.ts';
+import { initialTimeOfDay, LIGHT, type TimeOfDay } from './app/timeOfDay.ts';
+import { QUALITY, mergeControls, type ChunkLayer, type FastTravelId } from './contracts/app.ts';
 import { toWorldMap } from './geo/coords.ts';
 import { createWorldRuntime, createGpuPreparer, type PreparableWorldRuntime } from './world3d/index.ts';
 import { createPropsLayer, createRoadLayer, createVegetation, loadCampusRoads } from './layers/index.ts';
@@ -86,6 +88,7 @@ class DriveApp {
 
   async start(): Promise<void> {
     this.dispose();
+    const generation = this.generation;
     document.getElementById('error-overlay')?.classList.add('hidden');
     this.setLoading(true);
     // The default buffer of 250 entries would undercount transfer after a long tour.
@@ -93,6 +96,7 @@ class DriveApp {
     try {
       await this.boot();
     } catch (err) {
+      if (generation !== this.generation) return;
       console.error(err);
       this.fail('0711 Drive could not start', err instanceof Error ? err.message : String(err));
     }
@@ -155,6 +159,7 @@ class DriveApp {
       assetBase,
       manifestRel: 'campus/manifest.json',
       buildingsRel: 'derived/buildings/buildings.json',
+      stationRel: 'derived/station/station.json',
       profile,
       maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
     });
@@ -163,34 +168,50 @@ class DriveApp {
       return;
     }
     this.disposers.push(() => runtime.dispose());
+    const stagedLayers = new Set<ChunkLayer>();
+    this.disposers.push(() => {
+      for (const layer of stagedLayers) layer.dispose();
+      stagedLayers.clear();
+    });
 
     const [vegetation, campusRoads, signs] = await Promise.all([
-      createVegetation(assetBase, runtime.heights, profile),
+      adoptBootResource(
+        createVegetation(assetBase, runtime.heights, profile),
+        stale, (bundle) => stagedLayers.add(bundle.layer), (bundle) => bundle.layer.dispose(),
+      ),
       loadCampusRoads(assetBase),
-      createSignsLayer(assetBase, runtime.heights, profile, renderer.capabilities.getMaxAnisotropy()),
+      adoptBootResource(
+        createSignsLayer(assetBase, runtime.heights, profile, renderer.capabilities.getMaxAnisotropy()),
+        stale, (layer) => stagedLayers.add(layer), (layer) => layer.dispose(),
+      ).catch((err: unknown) => {
+        console.warn('Could not load campus signs; driving remains available', err);
+        return null;
+      }),
     ]);
-    if (stale()) {
-      vegetation.layer.dispose();
-      signs.dispose();
-      return;
-    }
+    if (stale()) return;
     const props = createPropsLayer(worldMap, runtime.heights, campusRoads.edgeBarriers);
-    // The runtime owns the layers from here and disposes them with itself.
     runtime.addLayer(createRoadLayer(campusRoads, runtime.heights, runtime.groundPlan ?? undefined));
     runtime.addLayer(vegetation.layer);
+    stagedLayers.delete(vegetation.layer);
     runtime.addLayer(props.layer);
-    runtime.addLayer(signs);
+    if (signs) {
+      runtime.addLayer(signs);
+      stagedLayers.delete(signs);
+    }
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xbcd8ee);
-    scene.fog = new THREE.Fog(0xcce0ef, quality.fogNearM, quality.fogFarM);
+    const background = new THREE.Color();
+    const fog = new THREE.Fog(0, quality.fogNearM, quality.fogFarM);
+    scene.background = background;
+    scene.fog = fog;
     scene.add(runtime.root);
     const preparer = createGpuPreparer(renderer, scene);
     runtime.setGpuPreparer(preparer);
     this.disposers.push(() => preparer.dispose());
 
-    scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x9aa69a, 1.38));
-    const sunLight = new THREE.DirectionalLight(0xfff4dc, 1.65);
+    const skyLight = new THREE.HemisphereLight();
+    scene.add(skyLight);
+    const sunLight = new THREE.DirectionalLight();
     sunLight.castShadow = quality.shadows;
     sunLight.shadow.mapSize.set(1024, 1024);
     sunLight.shadow.camera.near = 10;
@@ -204,6 +225,18 @@ class DriveApp {
     scene.add(sunLight);
     scene.add(sunLight.target);
     this.disposers.push(() => sunLight.shadow.dispose());
+    const setTimeOfDay = (time: TimeOfDay) => {
+      const light = LIGHT[time];
+      background.set(light.background);
+      fog.color.set(light.fog);
+      skyLight.color.set(light.hemisphere.sky);
+      skyLight.groundColor.set(light.hemisphere.ground);
+      skyLight.intensity = light.hemisphere.intensity;
+      sunLight.color.set(light.sun.color);
+      sunLight.intensity = light.sun.intensity;
+      runtime.setLight(light);
+    };
+    setTimeOfDay(initialTimeOfDay(window.location.search));
 
     // --- v0.3 render & quality wiring ---
     const qualityCtrl = createQualityController({ profile });
@@ -216,10 +249,8 @@ class DriveApp {
         renderer.shadowMap.autoUpdate = spec.shadows;
         renderer.shadowMap.needsUpdate = spec.shadows;
       }
-      if (scene.fog instanceof THREE.Fog) {
-        scene.fog.near = spec.fogNearM;
-        scene.fog.far = spec.fogFarM;
-      }
+      fog.near = spec.fogNearM;
+      fog.far = spec.fogFarM;
       runtime.setViewDistanceScale(spec.viewDistanceScale);
     };
     applyQuality(qualityCtrl.getActiveSettings());
@@ -329,10 +360,10 @@ class DriveApp {
       }
     };
 
-    const snapView = () => {
+    const snapView = (arrived = false) => {
       carRig.updateFromState(sim.currState);
       cam.update(sim.currState, 0.016, true, runtime.heights, runtime.occluders());
-      runtime.updateView(cam.camera.position.x, cam.camera.position.z);
+      runtime.updateView(cam.camera.position.x, cam.camera.position.z, arrived);
       sim.cameraSnapRequested = false;
       updateHUD(sim.currState);
     };
@@ -387,7 +418,7 @@ class DriveApp {
           input.clearAndRequireFreshPress();
           touch.clear();
           runtime.update(pose.x, pose.z);
-          snapView();
+          snapView(true);
           tracker.reset(pose.x, pose.z, performance.now());
         },
       },
@@ -445,7 +476,7 @@ class DriveApp {
 
     await runtime.ensureLoaded(sim.currState.x, sim.currState.z);
     if (stale()) return;
-    snapView();
+    snapView(true);
     const spawnState = sim.currState;
     sunLight.position.set(spawnState.x + 55, spawnState.y + 92, spawnState.z + 38);
     sunLight.target.position.set(spawnState.x, spawnState.y, spawnState.z);
@@ -456,14 +487,14 @@ class DriveApp {
         ...runtime.sharedMaterials().map((material) => ({ material })),
         ...runtime.buildingMaterials(),
         ...props.warmupMaterials,
-        ...signs.warmupMaterials,
+        ...(signs?.warmupMaterials ?? []),
       ],
     });
     if (stale()) return;
 
     const renderStats = (): RenderStats => {
       const stats = collectRenderStats(renderer, runtime, profile);
-      return { ...stats, worldTextureBytes: stats.worldTextureBytes + signs.textureBytes };
+      return { ...stats, worldTextureBytes: stats.worldTextureBytes + (signs?.textureBytes ?? 0) };
     };
     let firstFrame: (() => void) | undefined;
     const ready = new Promise<void>((resolve) => { firstFrame = resolve; });
@@ -492,7 +523,16 @@ class DriveApp {
         snapView();
       },
       getRenderStats: renderStats,
+      setTimeOfDay,
       getBuildingLevels: () => runtime.buildingLevels(),
+      getStationLevels: () => runtime.stationLevels(),
+      /** What a ray from a metre above the ground meets first, null = a hole down to the sky. */
+      probeGround: (x: number, z: number) => {
+        const ray = new THREE.Raycaster(new THREE.Vector3(x, (runtime.heights.heightAt(x, z) ?? 400) + 1, z), new THREE.Vector3(0, -1, 0));
+        const visible = (o: THREE.Object3D | null): boolean => !o || (o.visible && visible(o.parent));
+        const hit = ray.intersectObject(runtime.root).find((h) => visible(h.object) && h.object.name !== 'world-horizon');
+        return hit ? { name: hit.object.name, y: hit.point.y } : null;
+      },
       fastTravel: (id: FastTravelId) => travel.travel(id),
       getDistrict: () => tracker.current,
       getCameraMode: () => cam.mode,
@@ -522,7 +562,7 @@ class DriveApp {
 
       carRig.updateFromState(renderState);
       runtime.update(renderState.x, renderState.z);
-      signs.update(renderState.x, renderState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
+      signs?.update(renderState.x, renderState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
 
       // Keep the sun shadow frustum centred on the player vehicle.
       sunLight.position.set(renderState.x + 55, renderState.y + 92, renderState.z + 38);

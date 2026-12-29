@@ -1,7 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {
-  CircleCollider,
   HeightSampler,
   SegmentCollider,
   StaticCollider,
@@ -16,7 +14,6 @@ import type {
 import type {
   BranchClosureData,
   CampusMapData,
-  TransitStopData,
 } from '../types/map.ts';
 
 function pointInChunk(x: number, z: number, chunk: ChunkContext): boolean {
@@ -121,22 +118,6 @@ interface MountedPropsChunk {
   instancedMeshes: THREE.InstancedMesh[];
 }
 
-/** A flat roof at `height` standing on posts given as [x, z] (up to the roof) or [x, z, top]. */
-function roofOnPosts(
-  [width, thickness, length]: [number, number, number],
-  height: number,
-  posts: [number, number][],
-  tall: [number, number, number][] = [],
-): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [new THREE.BoxGeometry(width, thickness, length).translate(0, height, 0)];
-  for (const [x, z, top] of [...posts.map(([x, z]) => [x, z, height]), ...tall]) {
-    parts.push(new THREE.BoxGeometry(0.1, top, 0.1).translate(x, top / 2, z));
-  }
-  const merged = mergeGeometries(parts);
-  for (const part of parts) part.dispose();
-  return merged;
-}
-
 export interface PropsWarmupSpec {
   material: THREE.Material;
   instanced?: boolean;
@@ -149,10 +130,11 @@ export interface PropsLayerBundle extends VegetationBundle {
 }
 
 /**
- * Bus stops, S-Bahn entrances, Allmandring gate, and instanced world-edge
+ * Allmandring gate and instanced world-edge
  * road barriers from the world-frame map and optional `edgeBarriers` list.
+ * Bus stops and S-Bahn exits belong to the station layer.
  * `map.signs` (v0.1 placeholders) is not drawn: the campus signs layer shows the real signs.
- * Exposed as a ChunkLayer + static colliders (finite solid gates/barriers + shelter/pole colliders).
+ * Exposed as a ChunkLayer + static colliders (finite solid gates and barriers).
  */
 export const createPropsLayer = (
   map: CampusMapData,
@@ -212,41 +194,8 @@ export const createPropsLayer = (
     colliders.push(seg);
   }
 
-  for (const stop of map.busStops) {
-    const col: CircleCollider = {
-      shape: 'circle',
-      kind: 'prop',
-      sourceId: `bus:${stop.id}`,
-      x: stop.position[0],
-      z: stop.position[1],
-      radius: 1.4,
-    };
-    colliders.push(col);
-  }
-
-  for (const ent of map.subwayEntrances) {
-    const col: CircleCollider = {
-      shape: 'circle',
-      kind: 'prop',
-      sourceId: `sbahn:${ent.id}`,
-      x: ent.position[0],
-      z: ent.position[1],
-      radius: 2.2,
-    };
-    colliders.push(col);
-  }
-
   // Shared materials
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.5 });
-  const shelterGlassMat = new THREE.MeshStandardMaterial({
-    color: 0x93c5fd,
-    transparent: true,
-    opacity: 0.55,
-    roughness: 0.15,
-  });
-  const busYellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 });
-  const sbahnGreenMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.45 });
-  const concreteMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.82 });
   const stripeTex = makeStripeTexture();
   const barrierBeamMat = new THREE.MeshStandardMaterial(
     stripeTex ? { map: stripeTex, roughness: 0.45 } : { color: 0xdc2626, roughness: 0.45 },
@@ -259,73 +208,21 @@ export const createPropsLayer = (
   });
 
   // Shared reusable geometries
-  // Roofs are merged with their posts so nothing floats and no draw call is added.
-  const shelterRoofGeo = roofOnPosts([1.8, 0.12, 4.6], 2.55, [[-0.78, -2.1], [-0.78, 2.1], [0.75, -2.15], [0.75, 2.15]], [
-    [-0.5, 2.5, 3.0], // carries the H disc
-  ]);
-  const shelterGlassGeo = new THREE.BoxGeometry(0.1, 2.2, 4.2);
-  const hDiscGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.08, 10);
-  const sbahnWellGeo = new THREE.BoxGeometry(4.4, 0.9, 3.2);
-  const sbahnCanopyGeo = roofOnPosts([5.6, 0.22, 4.4], 3.1, [[-2.1, -1.5], [-2.1, 1.5], [2.1, -1.5], [2.1, 1.5]]);
   const gatePostGeo = new THREE.BoxGeometry(0.24, 1.3, 0.28);
   const edgeBarrierGeo = createEdgeBarrierGeometry();
 
   const sharedGeometries: THREE.BufferGeometry[] = [
-    shelterRoofGeo,
-    shelterGlassGeo,
-    hDiscGeo,
-    sbahnWellGeo,
-    sbahnCanopyGeo,
     gatePostGeo,
     edgeBarrierGeo,
   ];
   const sharedMaterials: THREE.Material[] = [
     metalMat,
-    shelterGlassMat,
-    busYellowMat,
-    sbahnGreenMat,
-    concreteMat,
     barrierBeamMat,
     edgeBarrierMat,
   ];
 
   const mounted = new Map<string, MountedPropsChunk>();
   const dummy = new THREE.Object3D();
-
-  function buildBusStop(stop: TransitStopData, y: number): THREE.Group {
-    const g = new THREE.Group();
-    g.position.set(stop.position[0], y, stop.position[1]);
-    g.rotation.y = map.spawn.heading;
-
-    const roof = new THREE.Mesh(shelterRoofGeo, metalMat);
-    g.add(roof);
-
-    const glass = new THREE.Mesh(shelterGlassGeo, shelterGlassMat);
-    glass.position.set(0.75, 1.3, 0);
-    g.add(glass);
-
-    const hDisc = new THREE.Mesh(hDiscGeo, busYellowMat);
-    hDisc.rotation.z = Math.PI / 2;
-    hDisc.position.set(-0.5, 3.0, 2.5);
-    g.add(hDisc);
-
-    return g;
-  }
-
-  function buildSubwayEntrance(ent: TransitStopData, y: number): THREE.Group {
-    const g = new THREE.Group();
-    g.position.set(ent.position[0], y, ent.position[1]);
-    g.rotation.y = map.spawn.heading;
-
-    const well = new THREE.Mesh(sbahnWellGeo, concreteMat);
-    well.position.set(0, 0.45, 0);
-    g.add(well);
-
-    const canopy = new THREE.Mesh(sbahnCanopyGeo, sbahnGreenMat);
-    g.add(canopy);
-
-    return g;
-  }
 
   function buildGate(
     gate: BranchClosureData,
@@ -382,14 +279,10 @@ export const createPropsLayer = (
     id: 'props',
 
     mount(chunk: ChunkContext): THREE.Object3D | null {
-      const chunkStops = map.busStops.filter((s) => pointInChunk(s.position[0], s.position[1], chunk));
-      const chunkSubs = map.subwayEntrances.filter((s) => pointInChunk(s.position[0], s.position[1], chunk));
       const chunkGates = gates.filter((g) => pointInChunk(g.position[0], g.position[1], chunk));
       const chunkBarriers = validEdgeBarriers.filter((b) => pointInChunk(b.x, b.z, chunk));
 
       if (
-        chunkStops.length === 0 &&
-        chunkSubs.length === 0 &&
         chunkGates.length === 0 &&
         chunkBarriers.length === 0
       ) {
@@ -405,14 +298,6 @@ export const createPropsLayer = (
       const geometries: THREE.BufferGeometry[] = [];
       const instancedMeshes: THREE.InstancedMesh[] = [];
 
-      for (const stop of chunkStops) {
-        const y = heights.heightAt(stop.position[0], stop.position[1]);
-        if (y !== null) group.add(buildBusStop(stop, y));
-      }
-      for (const ent of chunkSubs) {
-        const y = heights.heightAt(ent.position[0], ent.position[1]);
-        if (y !== null) group.add(buildSubwayEntrance(ent, y));
-      }
       for (const g of chunkGates) {
         const y = heights.heightAt(g.position[0], g.position[1]);
         if (y !== null) group.add(buildGate(g, y, geometries));
@@ -456,10 +341,6 @@ export const createPropsLayer = (
 
   const warmupMaterials: PropsWarmupSpec[] = [
     { material: metalMat },
-    { material: shelterGlassMat },
-    { material: busYellowMat },
-    { material: sbahnGreenMat },
-    { material: concreteMat },
     { material: barrierBeamMat },
     { material: edgeBarrierMat, instanced: true },
   ];

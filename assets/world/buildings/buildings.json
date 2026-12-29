@@ -1,8 +1,12 @@
 {
  "schema": "campus-buildings/0.1",
- "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert). Models, materials and ground zones are drawn by this project; footprints, heights and ground areas were measured in LGL LoD2, DGM1 and DOP20 data.",
+ "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert). Models, materials and ground zones are drawn by this project; footprints, heights and ground areas were measured in LGL LoD2, DGM1, DOM1 and DOP20 data.",
  "license": "https://www.govdata.de/dl-de/by-2-0",
  "materialSource": "experiments/v04-buildings/materials/library.json",
+ "extraMaterials": [
+  "glass_roof",
+  "metal_corrugated"
+ ],
  "sky": {
   "zenith": "#7fb0e0",
   "horizon": "#dbe9f4",
@@ -38,7 +42,8 @@
     "circles": [[36.97,-82.09,0.1],[34.45,-82.09,0.1],[34.09,-82.09,0.1],[31.45,-82.09,0.1],[31.68,2.2,0.1],[34.2,2.2,0.1],[34.56,2.2,0.1],[36.96,2.2,0.1]]
    },
    "source": "experiments/v04-buildings/glb",
-   "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)"
+   "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
+   "creditName": "Informatik"
   },
   {
    "id": "nwz2",
@@ -59,7 +64,7 @@
    "detailedGlb": "models/nwz2.glb.gz",
    "distantGlb": "models/nwz2-far.glb.gz",
    "switchDistanceM": 200,
-   "switchDistanceMobileM": 100,
+   "switchDistanceMobileM": 55,
    "roofMinY": 9,
    "colliders": {
     "outlines": [
@@ -68,7 +73,65 @@
     "circles": []
    },
    "source": "experiments/nwz-sculta/glb",
-   "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)"
+   "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
+   "creditName": "NWZ II"
+  },
+  {
+   "id": "mensa",
+   "label": "Mensa, Pfaffenwaldring 45",
+   "chunk": "c_2030_21597",
+   "hideLod2Ids": [
+    "DEBW_5221000Qycz"
+   ],
+   "trim": [],
+   "worldPosition": [-417,0,-271],
+   "rotationYRad": 0,
+   "detailedGlb": "models/mensa.glb.gz",
+   "distantGlb": "models/mensa-far.glb.gz",
+   "switchDistanceM": 150,
+   "switchDistanceMobileM": 60,
+   "fetchAfterStart": true,
+   "farCollisionSafe": false,
+   "roofMinY": 7,
+   "colliders": {
+    "outlines": [
+     [[-6.643,-40.253],[23.186,-38.194],[21.622,-15.547],[-8.207,-17.607]],
+     [[-17.085,-18.22],[21.622,-15.547],[20.741,-2.778],[-17.967,-5.451]],
+     [[-21.858,-5.719],[-14.675,-5.223],[-14.93,-1.532],[-22.113,-2.028]],
+     [[-21.714,-2.001],[-18.122,-1.753],[-18.35,1.54],[-21.941,1.292]],
+     [[-14.675,-5.223],[23.783,-2.568],[21.124,35.941],[-17.334,33.285]],
+     [[23.119,7.059],[35.938,7.945],[33.944,36.826],[21.124,35.941]],
+     [[23.783,-2.568],[36.603,-1.683],[35.938,7.945],[23.119,7.059]],
+     [[14.49,35.482],[27.36,36.371],[26.912,42.856],[14.042,41.967]],
+     [[-23.839,32.836],[-23.589,32.853],[-24.264,42.63],[-24.514,42.613]],
+     [[-24.491,42.283],[-7.013,43.49],[-7.03,43.74],[-24.508,42.533]],
+     [[34.023,40.039],[36.795,43.438],[40.208,40.466],[43.28,43.886],[50.212,37.849],[47.14,34.429],[50.66,31.364],[47.581,28.044],[50.994,25.072],[48.029,21.56],[51.435,18.688],[48.563,15.282],[51.876,12.303],[45.639,5.357],[42.326,8.335],[39.361,4.823],[36.169,7.509]],
+     [[59.039,37.757],[69.479,44.793],[66.851,48.019],[58.764,41.747]],
+     [[-23.697,-18.276],[-13.821,-17.594],[-16.452,20.515],[-26.329,19.833]],
+     [[-23.236,20.047],[-16.452,20.515],[-16.9,27],[-23.684,26.532]],
+     [[-53.931,7.302],[-50.838,7.516],[-51.19,12.604],[-54.282,12.39]],
+     [[-43.358,-16.626],[-41.861,-16.523],[-42.095,-13.131],[-43.592,-13.234]]
+    ],
+    "circles": [[-15.069,-43.792,0.2],[-8.634,-43.348,0.2],[-2.2,-42.903,0.2],[4.235,-42.459,0.2],[10.67,-42.015,0.2],[17.104,-41.571,0.2],[23.14,-41.154,0.2],[-15.513,-37.357,0.2],[-15.958,-30.923,0.2],[-16.402,-24.488,0.2],[-24.369,42.412,0.2],[-19.192,42.77,0.2],[-14.004,43.128,0.2],[-8.817,43.486,0.2],[-3.629,43.844,0.2],[1.559,44.202,0.2],[7.535,44.615,0.2],[-23.73,33.144,0.2],[-24.053,37.833,0.2],[7.865,39.836,0.2],[8.175,35.347,0.2],[50.96,40.807,0.15],[51.401,34.423,0.15],[51.842,28.038,0.15],[52.283,21.653,0.15],[52.723,15.268,0.15],[53.164,8.883,0.15],[53.605,2.499,0.15],[57.979,9.567,0.15],[53.697,0.45,0.15],[47.312,0.009,0.15],[40.927,-0.432,0.15],[38.304,-3.82,0.15],[-39.38,-22.697,0.15],[-39.601,-19.504,0.15],[-39.821,-16.312,0.15],[-40.041,-13.119,0.15],[-40.262,-9.927,0.15],[-40.482,-6.735,0.15],[-40.703,-3.542,0.15],[-40.923,-0.35,0.15],[-41.144,2.843,0.15],[-41.364,6.035,0.15],[-41.584,9.227,0.15],[-41.805,12.42,0.15],[-26.81,-21.829,0.15],[-27.03,-18.636,0.15],[-27.251,-15.444,0.15],[-27.471,-12.251,0.15],[-27.692,-9.059,0.15],[-27.912,-5.867,0.15],[-28.133,-2.674,0.15],[-28.353,0.518,0.15],[-28.573,3.711,0.15],[-28.794,6.903,0.15],[-29.014,10.095,0.15],[-29.235,13.288,0.15],[-44.002,-0.031,0.15],[-45.043,15.033,0.15],[-45.383,18.518,0.15],[-42.241,18.735,0.15],[-29.721,19.599,0.15],[-45.604,21.71,0.15],[-42.461,21.927,0.15],[-29.941,22.792,0.15],[-55.309,27.255,0.15],[-49.223,27.675,0.15],[-42.888,28.112,0.15],[-30.318,28.98,0.15],[-23.784,29.432,0.15],[-55.128,24.641,0.15],[-49.043,25.061,0.15],[-42.708,25.499,0.15],[-30.138,26.367,0.15],[-42.857,-12.983,0.06],[-42.906,-12.285,0.06]]
+   },
+   "source": "experiments/v04-mensa/glb",
+   "colliderSource": "experiments/v04-mensa/glb/mensa.json",
+   "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
+   "creditName": "Mensa",
+   "budgetSpots": [
+    {
+     "name": "mensa_north",
+     "x": -446,
+     "z": -322,
+     "heading": -0.07
+    },
+    {
+     "name": "mensa_garden",
+     "x": -352,
+     "z": -240,
+     "heading": -1.6
+    }
+   ]
   }
  ],
  "ground": [
@@ -157,6 +220,10 @@
     {
      "material": "grass",
      "polygon": [[-373,-50],[-366,-50],[-352,-44],[-352,-35],[-375,-36]]
+    },
+    {
+     "material": "asphalt",
+     "polygon": [[-413.83,-95.56],[-392.88,-94.15],[-393.28,-88.26],[-414.23,-89.68]]
     }
    ]
   }
@@ -206,6 +273,16 @@
    "metalness": 0.62,
    "envMapIntensity": 1
   },
+  "glass_roof": {
+   "file": "materials/glass.png",
+   "size": 256,
+   "metresPerTile": 2,
+   "meanColour": "#808d89",
+   "roughness": 0.12,
+   "metalness": 0,
+   "envMapIntensity": 0.8,
+   "opacity": 0.5
+  },
   "grass": {
    "file": "materials/grass.png",
    "size": 512,
@@ -214,6 +291,15 @@
    "roughness": 1,
    "metalness": 0,
    "envMapIntensity": 0
+  },
+  "metal_corrugated": {
+   "file": "materials/metal_corrugated.png",
+   "size": 256,
+   "metresPerTile": 2,
+   "meanColour": "#b3b7bb",
+   "roughness": 0.5,
+   "metalness": 0.35,
+   "envMapIntensity": 0.8
   },
   "metal_panel": {
    "file": "materials/metal_panel.png",
@@ -273,8 +359,8 @@
  "files": [
   {
    "file": "ground/c_2030_21596.png",
-   "bytes": 20227,
-   "sha256": "8df8699576854a5b2a1413a79e4b8590caf7cf753a48da5ed46e3e2d509d9148",
+   "bytes": 20279,
+   "sha256": "0ee4a0a18bc08952000e902acd5a66ec3984659819f261578fc40f118727b8d4",
    "license": "Own work, traced from LGL DOP20 dl-de/by-2-0"
   },
   {
@@ -317,6 +403,12 @@
    "file": "materials/grass.png",
    "bytes": 174729,
    "sha256": "cb446d4ac07c23d71f1b0320635998ea193ba021a17ad48fb182852b39a368f3",
+   "license": "Own work, drawn from formulas"
+  },
+  {
+   "file": "materials/metal_corrugated.png",
+   "bytes": 3118,
+   "sha256": "88787d8e00c772cdfa81b7b1234cc5cb005ee8e7983248f55dfe41deb689be1a",
    "license": "Own work, drawn from formulas"
   },
   {
@@ -368,15 +460,27 @@
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
+   "file": "models/mensa-far.glb.gz",
+   "bytes": 23890,
+   "sha256": "ea2b782354630d2bec31aa04fc8ad44944e517f381ba69123368b7e1abe0d0b1",
+   "license": "Own work, measured in LGL dl-de/by-2-0 data"
+  },
+  {
+   "file": "models/mensa.glb.gz",
+   "bytes": 353839,
+   "sha256": "be5cf8bd66fc8bb594b72c0105b9250e5f482a16c80bf4f20db9dd2f0d0de075",
+   "license": "Own work, measured in LGL dl-de/by-2-0 data"
+  },
+  {
    "file": "models/nwz2-far.glb.gz",
-   "bytes": 20854,
-   "sha256": "bf9b77857d388b4699a27f5708757630d2c5d6ae898348ef645f51d094e413fa",
+   "bytes": 21288,
+   "sha256": "83dd2ce428207f93cb61f13b97ba70465aa651a7603321d39b2bf0796db1729b",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/nwz2.glb.gz",
-   "bytes": 371007,
-   "sha256": "7f288b0d46c3228e870038c4794bf13444998bf2063f9fc0310ae0e7fd8b6c57",
+   "bytes": 370853,
+   "sha256": "a64a7be1666ac8f903197814e84ab489669bd780ab8ea9b3c8950f4e4ff09621",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   }
  ]

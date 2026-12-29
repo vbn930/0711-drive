@@ -43,7 +43,7 @@
   );
   padding: 4px 10px;
   text-align: center;
-  transform: translateX(-50%) translateY(-12px);
+  transform: translateX(-50%) translateY(-8px);
 }
 .has-touch-controls .district-banner.is-visible {
   transform: translateX(-50%);
@@ -92,7 +92,7 @@
 }
 .has-touch-controls .edge-notice {
   bottom: auto;
-  top: calc(70px + var(--safe-top));
+  top: calc(86px + var(--safe-top));
   padding: 4px 12px;
   font-size: 12px;
   transform: translateX(-50%) translateY(-8px);

@@ -1,0 +1,21 @@
+{
+  "id": "iz",
+  "lod2Id": "DEBW_5221000Qh4s",
+  "worldPosition": [-484.74, 0, -45.61],
+  "values": {
+    "envelope": { "status": "confirmed", "value": [62.9, 27.6, 10.66], "source": "LGL LoD2 DEBW_5221000Qh4s" },
+    "angleDeg": { "status": "confirmed", "value": 76.996, "source": "Long eastern edge of LGL LoD2 footprint" },
+    "datum": { "status": "confirmed", "value": [3.63, 14.29], "source": "LoD2 bottom and top in game world metres" },
+    "lanes": { "status": "estimated", "value": [[0,-4.71,0,20.35],[27,27,0,27.59],[32,32,0,17.55],[46.9,46.9,0,15.51],[49,49,0,21.5],[58.22,53.57,0,22.47]], "source": "Simplified LoD2 outline, adjusted for folded construction" },
+    "levels": { "status": "confirmed", "value": { "bandTop": 11.21, "roof": 14.29 }, "source": "LGL DOM1 laser heights: both roofs are level (median 11.21 and 14.32); LoD2 top" },
+    "slabs": { "status": "measured", "value": { "roofUnder": 13.69, "bandUnder": 10.58 }, "source": "Joint camera fit of the north-east and south-east photos" },
+    "upper": { "status": "measured", "value": { "eastSlope": 0.195, "south": 48.7, "westEnd": 15.45, "glassSetback": 1.5, "glassSouth": 47.2 }, "source": "DOM1: the east edge runs away from the band by about 0.2 m per metre; the photos put its south corner at 48.7, 9.9" },
+    "base": { "status": "measured", "value": { "u": [10.1,56.9], "d": [2.2,14.8], "bottom": 3.15, "top": 7.12, "glassSouth": 41 }, "source": "North corner from both photos, packed DGM1 samples; west side estimated" },
+    "column": { "status": "measured", "value": [4.3,3.35], "source": "Crossing sight lines of both photos; no other column is visible" },
+    "sign": { "status": "estimated", "value": { "u": [4.02,5.3], "d": [13.05,22.2], "letters": { "i": 16.8, "z": [18.1,21.6], "bottom": 6.9, "top": 9.55 } }, "source": "North-east photo; it ends under the west edge of the cap" },
+    "ribbon": { "status": "measured", "value": { "north": 4.05, "south": 57.62, "east": 0.42, "west": 15.05, "slabNorth": 3.76, "slabUnder": 7.05, "sill": 7.7, "module": 1.45 }, "source": "Joint camera fit of both photos; west side estimated" },
+    "stair": { "status": "estimated", "value": { "start": [-14.3, -11.9], "endD": -2.72, "low": 1.07, "high": 3.77, "width": 7.4, "riser": 0.152 }, "source": "Photo, LGL DOP20 path alignment and packed DGM1 terrain" },
+    "detailProvenance": { "status": "estimated", "value": "All unsurveyed architectural offsets, thicknesses, spacings, mullion counts, local collider dimensions and tints in src are estimates. Viewer cameras and budgets are implementation settings.", "source": "University and architect ground photos, campus guide without scale" },
+    "bridge": { "status": "estimated", "value": { "start": [-23,21.5], "end": [-59,17.35], "ground": [4.78,4.81], "top": 5.02, "width": 2.25, "trussDepth": 0.78, "bays": 8 }, "source": "Architect bridge photo and packed DGM1 terrain" }
+  }
+}

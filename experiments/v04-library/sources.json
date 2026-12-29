@@ -1,0 +1,81 @@
+{
+  "textures": {
+    "source": "Shared procedural material set from experiments/v04-buildings/materials/library.json. No new textures, no photo pixels.",
+    "licence": "Own work of this project",
+    "downloadedFiles": []
+  },
+  "photos": [
+    {
+      "title": "Universitätsbibliothek Vaihingen, Frontalansicht",
+      "author": "Ubstuttgart, 2012-02-03",
+      "licence": "CC BY-SA 4.0",
+      "page": "https://commons.wikimedia.org/wiki/File:Universit%C3%A4tsbibliothek_Vaihingen,_Fronatalansicht.jpg",
+      "use": "Reference and single-photo measurement only. No pixels used, not stored in the repository.",
+      "seen": "North facade, lettering, concrete columns, recessed glass, lawn, NWZ I behind"
+    },
+    {
+      "title": "Universität Stuttgart Gebäudeansicht Pfaffenwaldring 55 (Unibibliothek)",
+      "author": "University of Stuttgart",
+      "licence": "not open, link only",
+      "page": "https://www.uni-stuttgart.de/universitaet/unser-campus/img/vaihingen-gebaeudeansicht/Pfaffenwaldring55_05_Unibibliothek.jpg",
+      "use": "Reference and single-photo measurement only. No pixels used, not stored in the repository.",
+      "seen": "North-west corner, north face, 5-bay west return, colonnade overhang depth"
+    },
+    {
+      "title": "Universität Stuttgart Hauseingänge Pfaffenwaldring 55 (Eingang Unibibliothek)",
+      "author": "University of Stuttgart",
+      "licence": "not open, link only",
+      "page": "https://www.uni-stuttgart.de/universitaet/unser-campus/img/vaihingen-hauseingaenge/Pfaffenwaldring55_04_Eingang-Unibibliothek.jpg",
+      "use": "Reference and single-photo measurement only. No pixels used, not stored in the repository.",
+      "seen": "Recessed entrance bay, two blue cylindrical revolving doors, circular mat, book-return totem 55"
+    },
+    {
+      "title": "Panoramax 360° walk (collection cf748a4e-29b8-40bf-bfef-eb9b242a7128, 37 frames)",
+      "author": "ZX Streetview, 2025-10-31",
+      "licence": "CC BY-SA 4.0",
+      "page": "https://api.panoramax.xyz/?focus=pic&pic=8ba084fb-38ba-4e93-bc8f-bb62ca474b96",
+      "use": "COLMAP sparse reconstruction trial and visual reference of north lawn, disc lamps, NE concrete deck, east alley, footbridge. No pixels or positions stored.",
+      "seen": "North lawn, disc-shaped lamps, NE open concrete deck, east alley, neighbouring Qxpc"
+    },
+    {
+      "title": "Mapillary sequences IfKnmbJdqp5S8ly7szWVU2 (2025-10-31), vgx8gb13fch9gxrax2cd25 (2012-09-04), kVzpcqm0X3j8GIlPtRWAK6 (2024-12-26)",
+      "author": "ZXStreetview, mfa, Mapillary contributors",
+      "licence": "CC BY-SA 4.0",
+      "page": "https://www.mapillary.com/app/?pKey=1224477296396488",
+      "use": "Inspected for COLMAP trial only (kVzpcqm0X3j8GIlPtRWAK6 had bad GPS in a residential street). No pixels or Mapillary-derived positions stored.",
+      "seen": "S-Bahn plaza, disc-shaped lamp near lawn"
+    }
+  ],
+  "data": [
+    {
+      "title": "LoD2 buildings DEBW_5221000Qyf4, DEBW_5221000QfQm, DEBW_5221000Qxpc, TrueDOP20 orthophoto and DGM1 terrain (tile c_2030_21596)",
+      "author": "Datenquelle: LGL, www.lgl-bw.de",
+      "page": "https://opengeodata.lgl-bw.de",
+      "licence": "dl-de/by-2-0",
+      "use": "Footprint, heights, position, roof plan, courtyard, lawn outline. Used from existing game assets."
+    },
+    {
+      "title": "OpenStreetMap relation 1524005 (Bibliothek, Pfaffenwaldring 55)",
+      "author": "© OpenStreetMap contributors",
+      "page": "https://www.openstreetmap.org/relation/1524005",
+      "licence": "ODbL",
+      "use": "Cross-check of building footprint and inner courtyard (Way 23691952, Way 106952065)."
+    }
+  ],
+  "tools": [
+    {
+      "name": "COLMAP",
+      "version": "4.2.1",
+      "license": "BSD-3-Clause",
+      "url": "https://github.com/colmap/colmap/releases/download/4.2.1/colmap-x64-windows-cuda.zip",
+      "sha256": "e9c5cbd84c2ea986d2e970a2473fc2d2e6b34a2cdcf5d3df2765c319a63af881"
+    },
+    {
+      "name": "Sculta",
+      "version": "0.6.0",
+      "license": "MIT",
+      "url": "https://github.com/wrong-nebula/sculta/releases/tag/v0.6.0",
+      "sha256": "0467e5962d864999de5ab58f8b05f6f985e385308d80cd35a3e6652e7548efba"
+    }
+  ]
+}

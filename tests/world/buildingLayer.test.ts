@@ -4,14 +4,15 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import raw from '../../assets/world/buildings/buildings.json';
 import { parseBuildingsData, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
-import { createBuildingLayer, NEAR_DROP_MARGIN_M, SWITCH_HYSTERESIS } from '../../src/buildings3d/layer.ts';
+import { createBuildingLayer, unpack, NEAR_DROP_MARGIN_M, SWITCH_HYSTERESIS } from '../../src/buildings3d/layer.ts';
 import { createSharedMaterials } from '../../src/buildings3d/materials.ts';
 
 const DIR = path.resolve('assets/world/buildings');
 const BASE = 'http://game.test/buildings/';
 const data = parseBuildingsData(raw);
-const entry = data.buildings.find((b) => b.id === 'informatik')!;
-const chunk = { id: entry.chunk, originX: -250, originZ: -250, size: 250, stride: 1 as const };
+const informatik = data.buildings.find((b) => b.id === 'informatik')!;
+const entry = informatik;
+const informatikChunk = { id: entry.chunk, originX: -250, originZ: -250, size: 250, stride: 1 as const };
 
 /** Camera position `d` metres east of the building's box. */
 function eastOf(b: BuildingEntry, d: number): [number, number] {
@@ -19,17 +20,90 @@ function eastOf(b: BuildingEntry, d: number): [number, number] {
   return toWorldXZ(b, Math.max(...outline.map((p) => p[0])) + d, -40);
 }
 
-function setup(options: { missing?: (url: string) => boolean } = {}) {
+function nonIndexedGlb(positions: number[], mixed = false): Uint8Array {
+  const floats = new Float32Array(positions);
+  const bin = new Uint8Array(floats.buffer);
+  const binPadded = bin.length + (4 - (bin.length % 4)) % 4;
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < positions.length; i += 3) {
+    for (let k = 0; k < 3; k++) {
+      min[k] = Math.min(min[k], positions[i + k]);
+      max[k] = Math.max(max[k], positions[i + k]);
+    }
+  }
+  const gltf = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: mixed ? [0, 1] : [0] }],
+    nodes: [{ mesh: 0 }, ...(mixed ? [{ mesh: 0, scale: [0, 0, 0] }] : [])],
+    materials: [{ name: 'render' }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
+    buffers: [{ byteLength: bin.length }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: bin.length }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: positions.length / 3, type: 'VEC3', min, max }],
+  };
+  const json = new TextEncoder().encode(JSON.stringify(gltf));
+  const jsonPadded = json.length + (4 - (json.length % 4)) % 4;
+  const total = 12 + 8 + jsonPadded + 8 + binPadded;
+  const out = new Uint8Array(total);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, 0x46546c67, true);
+  view.setUint32(4, 2, true);
+  view.setUint32(8, total, true);
+  view.setUint32(12, jsonPadded, true);
+  view.setUint32(16, 0x4e4f534a, true);
+  out.fill(0x20, 20, 20 + jsonPadded);
+  out.set(json, 20);
+  const binHeader = 20 + jsonPadded;
+  view.setUint32(binHeader, binPadded, true);
+  view.setUint32(binHeader + 4, 0x004e4942, true);
+  out.set(bin, binHeader + 8);
+  return out;
+}
+
+function setup(options: {
+  building?: BuildingEntry;
+  profile?: 'desktop' | 'mobile';
+  missing?: (url: string) => boolean;
+  empty?: (url: string) => boolean;
+  collapsed?: (url: string) => boolean;
+  override?: (url: string) => Uint8Array | null;
+} = {}) {
+  const entry = options.building ?? informatik;
+  const chunk = { ...informatikChunk, id: entry.chunk };
   const requests: string[] = [];
   const images: string[] = [];
   const shown: [string, boolean][] = [];
   const signals: AbortSignal[] = [];
   let time = 0;
   const state = { missing: options.missing ?? (() => false) };
+  const profile = options.profile ?? 'desktop';
   const fetchImpl = async (url: string, init?: RequestInit) => {
     requests.push(url.slice(BASE.length));
     if (init?.signal) signals.push(init.signal);
     if (state.missing(url)) return new Response(null, { status: 404 });
+    // Valid glTF 2.0 without a drawable mesh (e.g. exporter regression).
+    if (options.empty?.(url)) {
+      return new Response(JSON.stringify({ asset: { version: '2.0' }, scene: 0, scenes: [{}] }));
+    }
+    if (options.collapsed?.(url)) {
+      const buf = new Uint8Array(await unpack(new Response(new Uint8Array(fs.readFileSync(path.join(DIR, url.slice(BASE.length)))))));
+      const view = new DataView(buf.buffer);
+      const oldLength = view.getUint32(12,true);
+      const gltf = JSON.parse(new TextDecoder().decode(buf.subarray(20,20+oldLength)));
+      for (const n of gltf.nodes) { delete n.matrix; n.scale = [0,0,0]; }
+      const json = new TextEncoder().encode(JSON.stringify(gltf));
+      const paddedLength = json.length + (4-json.length%4)%4;
+      const tail = buf.subarray(20+oldLength);
+      const changed = new Uint8Array(20+paddedLength+tail.length);
+      changed.set(buf.subarray(0,20));
+      changed.fill(32,20,20+paddedLength); changed.set(json,20); changed.set(tail,20+paddedLength);
+      const header = new DataView(changed.buffer);
+      header.setUint32(8,changed.length,true); header.setUint32(12,paddedLength,true);
+      return new Response(changed);
+    }
+    const overridden = options.override?.(url);
+    if (overridden) return new Response(overridden);
     return new Response(new Uint8Array(fs.readFileSync(path.join(DIR, url.slice(BASE.length)))));
   };
   const loadImage = async (url: string) => {
@@ -37,9 +111,10 @@ function setup(options: { missing?: (url: string) => boolean } = {}) {
     return { width: 512, height: 512 } as unknown as TexImageSource;
   };
   const dataUrl = `${BASE}buildings.json`;
-  const materials = createSharedMaterials({ data, dataUrl, profile: 'desktop', maxAnisotropy: 1, loadImage });
+  const materials = createSharedMaterials({ data, dataUrl, profile, maxAnisotropy: 1, loadImage });
   const layer = createBuildingLayer({
-    data, dataUrl, materials, profile: 'desktop', maxAnisotropy: 1, chunkSize: 250, fetchImpl, loadImage,
+    data: { ...data, buildings: data.buildings.map((b) => (b.id === entry.id ? entry : b)) },
+    dataUrl, materials, profile, maxAnisotropy: 1, chunkSize: 250, fetchImpl, loadImage,
     onShown: (id, on) => shown.push([id, on]),
     now: () => time,
     nextFrame: (callback) => void setTimeout(callback, 0),
@@ -81,6 +156,17 @@ describe('building layer', () => {
     expect(t.visible()).toEqual(['informatik:near']);
     expect(t.shown).toHaveLength(1);
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('keeps LoD2 when a parsed GLB contains both drawable and fully collapsed meshes', async () => {
+    const t = setup({ override: () => nonIndexedGlb([0,0,0, 1,0,0, 0,1,0], true) });
+    try {
+      t.view(400);
+      await t.idle();
+      expect(t.shown).toEqual([]);
+      expect(t.layer.shownLevels()).toEqual({ informatik: null });
+      expect(warn).toHaveBeenCalled();
+    } finally { t.layer.dispose(); t.materials.dispose(); }
   });
 
   it('switches with hysteresis, so standing at the limit does not flicker', async () => {
@@ -135,6 +221,56 @@ describe('building layer', () => {
     expect(t.visible()).toEqual(['informatik:near']);
   });
 
+  it('keeps LoD2 when a successful far response contains no drawable model', async () => {
+    const t = setup({ empty: (url) => url.endsWith(entry.distantGlb) });
+    t.view(400);
+    await t.idle();
+    expect(t.visible()).toEqual([]);
+    expect(t.shown).toEqual([]);
+    expect(t.layer.shownLevels().informatik).toBeNull();
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('keeps LoD2 when a far export has only collapsed triangles', async () => {
+    const t = setup({ collapsed: (url) => url.endsWith(entry.distantGlb) });
+    t.view(400); await t.idle();
+    expect(t.visible()).toEqual([]);
+    expect(t.shown).toEqual([]);
+    expect(t.layer.shownLevels().informatik).toBeNull();
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('accepts a valid non-indexed mesh and rejects a zero-area non-indexed mesh', async () => {
+    const valid = setup({
+      override: (url) => (url.endsWith(entry.distantGlb) ? nonIndexedGlb([0, 0, 0, 1, 0, 0, 0, 1, 0]) : null),
+    });
+    valid.view(400);
+    await valid.idle();
+    expect(valid.visible()).toEqual(['informatik:far']);
+    expect(valid.shown).toEqual([['informatik', true]]);
+    expect(valid.layer.shownLevels().informatik).toBe('far');
+    expect(warn).not.toHaveBeenCalled();
+
+    const degenerate = setup({
+      override: (url) => (url.endsWith(entry.distantGlb) ? nonIndexedGlb([0, 0, 0, 1, 0, 0, 2, 0, 0]) : null),
+    });
+    degenerate.view(400);
+    await degenerate.idle();
+    expect(degenerate.visible()).toEqual([]);
+    expect(degenerate.shown).toEqual([]);
+    expect(degenerate.layer.shownLevels().informatik).toBeNull();
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('keeps the drawable far model when the near response contains no geometry', async () => {
+    const t = setup({ empty: (url) => url.endsWith(entry.detailedGlb) });
+    t.view(20);
+    await t.idle();
+    expect(t.visible()).toEqual(['informatik:far']);
+    expect(t.shown).toEqual([['informatik', true]]);
+    expect(warn).toHaveBeenCalled();
+  });
+
   it('stays on the far model when only the near file is missing', async () => {
     const t = setup({ missing: (url) => url.endsWith(entry.detailedGlb) });
     t.view(20);
@@ -158,7 +294,7 @@ describe('building layer', () => {
     expect(disposed).toHaveLength(meshes);
     expect(t.shown).toEqual([['informatik', true], ['informatik', false]]);
     expect(t.layer.shownLevels()).toEqual({});
-    t.layer.mount(chunk);
+    t.layer.mount(informatikChunk);
     await t.idle();
     expect(t.shown.at(-1)).toEqual(['informatik', true]);
     // The shared pictures are downloaded once for the whole session.
@@ -203,6 +339,17 @@ describe('building layer', () => {
     await expect(t.layer.ensureLoaded(...eastOf(entry, 20))).resolves.toBeUndefined();
   });
 
+  it('stops retrying a failed fallback after three attempts per mount', async () => {
+    const t = setup({ missing: () => true });
+    for (let attempt = 0; attempt < 4; attempt++) {
+      t.view(400);
+      await t.idle();
+      t.advance(30_001);
+    }
+    expect(t.requests).toEqual(Array(3).fill(entry.distantGlb));
+    expect(t.layer.shownLevels()).toEqual({ informatik: null });
+  });
+
   it('gives the camera the simple far model, and nothing while the chunk is hidden', async () => {
     const t = setup();
     t.view(20);
@@ -224,5 +371,121 @@ describe('building layer', () => {
       else expect(shared.has(o.material as THREE.MeshStandardMaterial)).toBe(true);
     });
     expect(t.layer.gpuTextureBytes).toBeGreaterThan(1e6);
+  });
+
+  describe.each(data.buildings.filter((b) => b !== informatik))('$id', (building) => {
+  it.each([
+    ['are missing', { missing: () => true }],
+    ['are empty', { empty: () => true }],
+    ['are collapsed', { collapsed: () => true }],
+  ] as const)('keeps the LoD2 body when both models %s', async (_name, broken) => {
+    const t = setup({ building, ...broken });
+    t.view(20);
+    await t.idle();
+    t.view(20);
+    await t.idle();
+    expect(t.shown).toEqual([]);
+    expect(t.layer.shownLevels()).toEqual({ [building.id]: null });
+  });
+
+  it('shows far and near and gives LoD2 back when its chunk goes', async () => {
+    const t = setup({ building });
+    t.view(building.switchDistanceM + 80);
+    await t.idle();
+    expect(t.requests).toEqual([building.distantGlb]);
+    expect(t.visible()).toEqual([`${building.id}:far`]);
+    t.view(20);
+    if (building.farCollisionSafe === false) expect(t.layer.shownLevels()).toEqual({[building.id]:null});
+    await t.idle();
+    expect(t.visible()).toEqual([`${building.id}:near`]);
+    t.layer.unmount(building.chunk);
+    expect(t.shown).toEqual(building.farCollisionSafe === false
+      ? [[building.id,true],[building.id,false],[building.id,true],[building.id,false]]
+      : [[building.id,true],[building.id,false]]);
+  });
+  });
+
+  describe.each(['desktop', 'mobile'] as const)('Mensa actual asset, %s', (profile) => {
+    const m = data.buildings.find(b => b.id === 'mensa')!;
+    it('does not request model at boot, loads on travel, restores fallback if near fails and recovers', async () => {
+      const t = setup({ building: m, profile, missing: (url) => url.endsWith(m.detailedGlb) });
+      try {
+        await t.layer.ensureLoaded(-145.0853, -66.0045);
+        expect(t.requests).toEqual([]);
+        expect(t.shown).toEqual([]);
+        const farPos = eastOf(m, m.switchDistanceM+80);
+        t.layer.updateView(...farPos);
+        await t.idle();
+        expect(t.visible()).toEqual(['mensa:far']);
+        t.view(5);
+        await t.idle();
+        expect(t.layer.shownLevels()).toEqual({mensa:null});
+        expect(t.shown.at(-1)).toEqual(['mensa',false]);
+        t.state.missing = () => false;
+        t.advance(30_001);
+        t.view(5);
+        await t.idle();
+        expect(t.visible()).toEqual(['mensa:near']);
+        expect(t.shown.at(-1)).toEqual(['mensa',true]);
+        t.layer.unmount(m.chunk);
+        expect(t.shown.at(-1)).toEqual(['mensa',false]);
+        expect(t.layer.shownLevels()).toEqual({});
+      } finally { t.layer.dispose(); }
+    });
+    it('fast-travels to the actual Mensa from a stationary boot', async () => {
+      const t=setup({ building:m, profile });
+      try {
+        await t.layer.ensureLoaded(-145.0853,-66.0045);
+        expect(t.requests).toEqual([]);
+        await t.layer.ensureLoaded(-447,-245);
+        expect(t.requests).toEqual([m.distantGlb,m.detailedGlb]);
+        t.layer.updateView(-447,-245);
+        await t.idle();
+        expect(t.visible()).toEqual(['mensa:near']);
+      } finally { t.layer.dispose(); }
+    });
+    it('cancels actual Mensa download when leaving the chunk', async () => {
+      const t = setup({ building:m, profile });
+      try {
+        await t.layer.ensureLoaded(-145.0853,-66.0045);
+        t.layer.updateView(...eastOf(m,5));
+        t.layer.unmount(m.chunk);
+        expect(t.signals.length).toBeGreaterThan(0);
+        expect(t.signals.every(s=>s.aborted)).toBe(true);
+        await t.idle();
+        expect(t.shown).toEqual([]);
+        expect(t.layer.shownLevels()).toEqual({});
+      } finally { t.layer.dispose(); }
+    });
+  });
+  describe('a building kept out of the first download', () => {
+    const held = { ...informatik, fetchAfterStart: true };
+    const far = informatik.switchDistanceM + 80;
+
+    it('is not fetched or waited for at the start, and comes once the car has driven off', async () => {
+      const t = setup({ building: held });
+      await t.layer.ensureLoaded(...eastOf(held, far));
+      t.view(far - 15);
+      await t.idle();
+      expect(t.requests).toEqual([]);
+      expect(t.layer.shownLevels()).toEqual({ informatik: null });
+      t.view(far - 25);
+      await t.idle();
+      expect(t.visible()).toEqual(['informatik:far']);
+      // Back at the start it stays.
+      t.view(far);
+      await t.idle();
+      expect(t.visible()).toEqual(['informatik:far']);
+    });
+
+    it('is fetched for fast travel from the start, and at a start right beside it', async () => {
+      const travel = setup({ building: held });
+      await travel.layer.ensureLoaded(...eastOf(held, far));
+      await travel.layer.ensureLoaded(...eastOf(held, 20));
+      expect(travel.requests).toEqual([held.distantGlb, held.detailedGlb]);
+      const beside = setup({ building: held });
+      await beside.layer.ensureLoaded(...eastOf(held, 20));
+      expect(beside.requests).toEqual([held.distantGlb, held.detailedGlb]);
+    });
   });
 });

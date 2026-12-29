@@ -13,7 +13,7 @@ describe('Track C — Props Layer', () => {
     JSON.parse(fs.readFileSync(path.resolve('src/data/campus-map.json'), 'utf8')) as CampusMapData,
   );
 
-  it('exposes finite Allmandring gate segment collider and transit prop colliders', () => {
+  it('exposes the Allmandring gate and leaves stops and S-Bahn exits to the station layer', () => {
     const heights = createRampHeightSampler({ slopeX: 0.02, slopeZ: -0.01, baseY: 1.0 });
     const bundle = createPropsLayer(worldMap, heights);
 
@@ -22,15 +22,10 @@ describe('Track C — Props Layer', () => {
     );
     expect(gateColliders.length).toBe(1);
 
-    const busColliders = bundle.colliders.filter(
-      (c) => c.kind === 'prop' && c.shape === 'circle' && c.sourceId.startsWith('bus:'),
-    );
-    expect(busColliders.length).toBe(worldMap.busStops.length);
-
-    const sbahnColliders = bundle.colliders.filter(
-      (c) => c.kind === 'prop' && c.shape === 'circle' && c.sourceId.startsWith('sbahn:'),
-    );
-    expect(sbahnColliders.length).toBe(worldMap.subwayEntrances.length);
+    expect(bundle.colliders).toHaveLength(1);
+    const [stopX, stopZ] = worldMap.busStops[0].position;
+    const stopChunk = { id: 'c_stop', originX: Math.floor(stopX / 250) * 250, originZ: Math.floor(stopZ / 250) * 250, size: 250, stride: 1 as const };
+    expect(bundle.layer.mount(stopChunk)).toBeNull();
 
     // Mount chunk containing Allmandring gate (-600..-500 -> c_2029_21596: x -750..-500, z -250..0)
     const gate = worldMap.branchClosures.find((b) => b.kind === 'gate')!;

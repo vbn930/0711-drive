@@ -1,0 +1,69 @@
+name: Review checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - '*-review'
+      - 'review/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-checks-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [build, unit, regeneration, campus-data]
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.24.0'
+      - name: Run independent check job
+        env:
+          CHECK_JOB: ${{ matrix.job }}
+        run: node scripts/ci/run.mjs "$CHECK_JOB"
+      - name: Save short-lived evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: review-${{ matrix.job }}
+          path: output/ci/logs/
+          retention-days: 7
+          if-no-files-found: warn
+
+  browser:
+    name: Browser functional (software WebGL)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.24.0'
+      - name: Run software-renderer functional tests
+        run: node scripts/ci/run.mjs browser
+      - name: Save short-lived browser evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: review-browser
+          path: |
+            output/ci/logs/
+            test-results/
+          retention-days: 7
+          if-no-files-found: warn
