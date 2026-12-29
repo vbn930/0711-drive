@@ -1,0 +1,92 @@
+// Fixed job actions: no branch/PR text is interpolated into a shell command.
+import fs from 'node:fs';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+const job=process.argv[2],known=['build','unit','regeneration','campus-data','browser'];
+if(!known.includes(job))throw Error('Unknown CI job');
+const folder=path.resolve('output/ci/logs',job);
+fs.mkdirSync(folder,{recursive:true});
+const results=[],commands=[];
+const add=(name,status,detail='')=>results.push({name,status,detail});
+const use=(name,exec,args=[])=>{
+ const start=performance.now(),p=spawnSync(exec,args,{encoding:'utf8',maxBuffer:64*1024*1024,env:{...process.env,NO_COLOR:'1',FORCE_COLOR:'0'}});
+ const output=(p.stdout??'')+(p.stderr??'')+(p.error?'\n'+p.error:'');
+ fs.writeFileSync(path.join(folder,name+'.log'),output);
+ const result={code:p.status??1,stdout:p.stdout??'',text:output,seconds:((performance.now()-start)/1000).toFixed(2)};commands.push({name,exit:result.code,seconds:+result.seconds});return result;
+};
+function step(name,ex,args=[]){const r=use(name,ex,args);add(name,r.code===0?'pass':'fail',`exit ${r.code}, ${r.seconds}s`);return r.code===0;}
+const node=(name,args)=>step(name,process.execPath,args);
+const missing=(name,reason)=>add(name,'not_checked',reason);
+const readJson=(p)=>JSON.parse(fs.readFileSync(p,'utf8'));
+function unit(){
+ const file=path.join(folder,'vitest.json'),r=use('vitest',process.execPath,['node_modules/vitest/vitest.mjs','run','--reporter=json','--outputFile='+file]);
+ try{
+  const j=readJson(file);let n=0,f=0;
+  for(const s of j.testResults)for(const t of s.assertionResults){n++;const status=t.status==='passed'?'pass':t.status==='failed'?'fail':'not_checked';if(status==='fail')f++;add(t.fullName,status,status==='fail'?(t.failureMessages??[]).join('\n'):t.status);}
+  if(!n||r.code!==0&&!f)add('Vitest runner','fail',`exit ${r.code}, no corresponding failed assertion`);
+ }catch(e){add('Vitest runner','fail',String(e));}
+}
+function nodeTests(name,files){
+ const r=use(name,process.execPath,['--test','--test-reporter=tap',...files]);let n=0,f=0;
+ for(const [,s,t] of r.stdout.matchAll(/^(not ok|ok) \d+ - (.+)$/gm)){n++;const status=s==='not ok'?'fail':/# (SKIP|TODO)/.test(t)?'not_checked':'pass';if(status==='fail')f++;add(t,status,name);}
+ if(!n||r.code!==0&&!f)add(name,'fail',`exit ${r.code}, no corresponding assertion`);
+}
+function regen(){
+ node('building-shared-materials',['experiments/v04-buildings/scripts/build-materials.mjs','--check']);
+ node('building-delivery',['scripts/buildings/build-buildings.mjs','--check']);
+ node('station-source-glbs',['experiments/v04-station/scripts/build-station.mjs','--check']);
+ node('station-delivery',['scripts/station/build-station.mjs','--check']);
+ nodeTests('station-delivery-geometry',['scripts/station/test-delivery-geometry.mjs']);
+ node('station-opening-physics',['experiments/v04-station/scripts/test-opening.mjs']);
+ if(process.env.SCULTA||fs.existsSync('.tools/sculta-0.6.0/sculta.exe'))node('sculta-source-models',['experiments/v04-buildings/scripts/build-models.mjs','--check']);
+ else missing('sculta-source-models','Sculta0.6.0 not installed; committed delivery still checked');
+ missing('sign-source-regeneration','private research and independently pinned OSM unavailable; committed sign assets still tested');
+ if(fs.existsSync('tools/building-kit/test')){
+  const files=fs.readdirSync('tools/building-kit/test').filter(f=>f.endsWith('.test.mjs')).map(f=>'tools/building-kit/test/'+f);
+  nodeTests('building-kit',files);
+ }else missing('building-kit tests','tool not present on branch');
+ // Known JS-based model rebuilds, if the branch carries them.
+ for(const id of ['v04-iz','v04-mensa','v04-iwz1']){
+  const script=`experiments/${id}/scripts/build.mjs`;
+  if(fs.existsSync(script))node(id+'-rebuild',[script,'--check']);
+ }
+}
+const grep='E1 cold start|E8 without WebGL2|E8 focus loss|E8 pause quality|M1 the touch UI|M5 the mobile profile|M7 R3 pause|touch multiline district banner|shows the models, switches near and far|keeps the LoD2 buildings and the game|starts without the buildings file|starts without the campus signs|settling ignores a short idle gap|settling waits for resident chunk IDs|shows the station near and far|starts without the station file';
+function browser(){
+ missing('Frame time / FPS / performance budgets','software renderer is not representative; explicitly not checked');
+ if(!process.env.CI_CHROMIUM_PATH&&!node('playwright-install',['node_modules/playwright/cli.js','install','--with-deps','chromium'])){missing('browser functions','browser install failed');return;}
+ if(!step('build','npm',['run','build'])){missing('browser functions','build failed');return;}
+ const cli=['node_modules/playwright/cli.js','test','--config','playwright.ci.config.ts','--project','chromium-swiftshader','--workers=1'];
+ const list=use('browser-list',process.execPath,[...cli,'--list','--reporter=json']);
+ const run=use('browser-functional',process.execPath,[...cli,'--grep',grep,'--reporter=json']);
+ const flatten=(suites)=>suites.flatMap(s=>[...(s.specs??[]).flatMap(p=>p.tests.map(t=>({name:p.title,expected:t.expectedStatus,status:t.status,results:t.results}))),...flatten(s.suites??[])]);
+ try{
+  const full=flatten(JSON.parse(list.stdout).suites),selected=flatten(JSON.parse(run.stdout).suites);
+  if(!selected.length)throw Error('No selected browser tests');
+  const chosen=new Set(selected.map(t=>t.name));let failures=0;
+  for(const t of full)if(!chosen.has(t.name))missing(t.name,'outside software functional allowlist');
+  for(const t of selected){const status=t.status==='expected'&&t.expected==='passed'?'pass':t.status==='skipped'?'not_checked':'fail';if(status==='fail')failures++;add(t.name,status,JSON.stringify(t.results.map(r=>({status:r.status,error:r.error?.message,duration:r.duration}))));}
+  if(run.code!==0&&!failures)add('browser process','fail',`exit ${run.code}`);
+  if(list.code!==0)add('browser inventory','fail',`exit ${list.code}`);
+ }catch(e){add('browser report','fail',String(e));}
+}
+try{
+ if(job==='campus-data'){
+  const venv=path.resolve('output/ci-venv');
+  if(step('python-venv','python3',['-m','venv',venv])&&step('python-deps',path.join(venv,'bin','python'),['-m','pip','install','-r','scripts/world/requirements.txt']))step('campus-validator',path.join(venv,'bin','python'),['-I','-X','utf8','scripts/world/validate-campus.py']);
+  else missing('campus-validator','dependency setup failed');
+ }else if((!process.env.GITHUB_ACTIONS&&process.env.CI_REUSE_DEPS==='1')||step('npm-ci','npm',['ci'])){
+  if(job==='build'){
+   if(step('typecheck-and-build','npm',['run','build']))node('world-license-check',['scripts/check-world-licenses.mjs']);else missing('world-license-check','build failed');
+   node('manifest',['scripts/check-manifest.mjs']);
+  }
+  if(job==='unit')unit();
+  if(job==='regeneration')regen();
+  if(job==='browser')browser();
+ }else missing(job+' checks','npm ci failed');
+}catch(e){add(job,'fail',String(e.stack??e));}
+const counts=Object.fromEntries(['pass','fail','not_checked'].map(k=>[k,results.filter(x=>x.status===k).length]));
+const report={job,counts,results,commands};fs.writeFileSync(path.join(folder,'summary.json'),JSON.stringify(report,null,2));
+const lines=[`### ${job}: ${counts.pass} pass, ${counts.fail} fail, ${counts.not_checked} not checked`,...results.filter(x=>x.status==='fail').map(x=>'- FAIL: '+x.name),...results.filter(x=>x.status==='not_checked').slice(0,8).map(x=>'- NOT CHECKED: '+x.name),...(counts.not_checked>8?[`- +${counts.not_checked-8} not checked; see artifact`]:[])];
+console.log(lines.join('\n'));if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n');
+process.exitCode=counts.fail?1:0;

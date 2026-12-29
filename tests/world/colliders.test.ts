@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+// @ts-expect-error Node-only input discovery helper is plain ESM
+import { rawOsmAvailable } from '../helpers/rawOsm.mjs';
 import type { SegmentCollider } from '../../src/contracts/world.ts';
 import {
   parseCollidersFile,
@@ -491,17 +493,21 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
     expect(worstAreaRel).toBeLessThanOrEqual(0.01);
   });
 
-  it('builds roads.json deterministically within 260 KiB with ODbL provenance and paved + gravel roads', () => {
+  it.skipIf(!rawOsmAvailable())('builds roads.json deterministically within 260 KiB with ODbL provenance and paved + gravel roads', () => {
     const run1 = buildRoads({ write: false });
     const run2 = buildRoads({ write: false });
     expect(run1.json).toBe(run2.json);
 
     const onDisk = fs.readFileSync(ROADS_PATH, 'utf8') as string;
     expect(onDisk).toBe(run1.json);
+  });
+
+  it('committed roads.json stays within 260 KiB with ODbL provenance and paved + gravel roads', () => {
+    const onDisk = fs.readFileSync(ROADS_PATH, 'utf8');
     expect(utf8Bytes(onDisk)).toBeLessThanOrEqual(MAX_ROADS_BYTES);
 
     const osmSource = JSON.parse(fs.readFileSync(OSM_SOURCE_PATH, 'utf8')) as { rawXmlSha256: string };
-    const data = run1.output;
+    const data = JSON.parse(onDisk);
     expect(data.schema).toBe(ROADS_SCHEMA);
     expect(data.license).toBe('ODbL 1.0');
     expect(data.attribution).toContain('OpenStreetMap');

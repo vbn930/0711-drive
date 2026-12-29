@@ -11,6 +11,8 @@ import { createSharedMaterials } from '../../src/buildings3d/materials.ts';
 import { parseStationData } from '../../src/station3d/data.ts';
 import { createStationLayer } from '../../src/station3d/layer.ts';
 
+const realSetTimeout = globalThis.setTimeout;
+const realDelay = (ms: number) => new Promise<void>(resolve => { realSetTimeout(resolve, ms); });
 const DIR = path.resolve('assets/world/station');
 const BASE = 'http://game.test/station/';
 const data = parseStationData(raw);
@@ -39,7 +41,7 @@ async function collapsedGlb(file: string): Promise<ArrayBuffer> {
 /** Camera `d` metres north of the plaza. */
 const north = (d: number): [number, number] => [-251.85, plaza.box[1] - d];
 
-function setup(respond: (file: string) => Promise<void | ArrayBuffer> | void | number | ArrayBuffer = () => {}, requestTimeoutMs?: number) {
+function setup(respond: (file: string) => Promise<void | ArrayBuffer> | void | number | ArrayBuffer = () => {}, requestTimeoutMs?: number, nextFrame: (callback: () => void) => void = (callback) => void setTimeout(callback, 0)) {
   const requests: string[] = [];
   const openings: number[] = [];
   const signals: AbortSignal[] = [];
@@ -69,7 +71,7 @@ function setup(respond: (file: string) => Promise<void | ArrayBuffer> | void | n
       expect(list).toEqual(expected);
     },
     now: () => time, requestTimeoutMs,
-    nextFrame: (callback) => void setTimeout(callback, 0),
+    nextFrame,
   });
   const idle = () => vi.waitFor(() => expect(layer.pending).toBe(0), { timeout: 5000 });
   return { layer, materials, requests, openings, signals, state, idle, advance: (ms: number) => (time += ms) };
@@ -157,21 +159,38 @@ describe('station layer', () => {
   });
 
   it('gives up a download that never ends, keeps the ground closed and tries again', async () => {
-    const t = setup(() => new Promise<void>(() => {}), 30);
-    t.layer.mount(WEST);
-    t.layer.updateView(...north(5));
-    expect(t.layer.pending).toBeGreaterThan(0);
-    await t.idle();
-    expect(t.signals.every((s) => s.aborted)).toBe(true);
-    expect(t.openings).toEqual([]);
-    expect(warn).toHaveBeenCalled();
-    t.state.respond = () => {};
-    t.advance(1_001);
-    t.layer.updateView(...north(5));
-    await vi.waitFor(() => {
+    // Keep the 30 ms deadline exact, independent of CPU scheduling/GLB decoding.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const t = setup(() => new Promise<void>(() => {}), 30, queueMicrotask);
+    try {
+      t.layer.mount(WEST); t.layer.updateView(...north(5));
+      expect(t.layer.pending).toBeGreaterThan(0);
+      const first = t.signals.slice();
+      await vi.advanceTimersByTimeAsync(29);
+      expect(first.every(s => !s.aborted)).toBe(true);
+      expect(warn).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(first.every(s => s.aborted)).toBe(true);
+      expect(warn).toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(30);
+      expect(t.layer.pending).toBe(0);
+      expect(t.openings).toEqual([]);
+      expect(t.layer.shownLevels()).toEqual({ plaza: null, stops: null });
+      expect(t.signals.every(s => s.aborted)).toBe(true);
+      const n = t.requests.length;
+      t.state.respond = () => {};
+      t.advance(999); t.layer.updateView(...north(5));
+      expect(t.requests).toHaveLength(n);
+      t.advance(2); t.layer.updateView(...north(5));
+      expect(t.requests.length).toBeGreaterThan(n);
+      // Decode real GLB without advancing the fake download clock.
+      const started = Date.now();
+      while (t.layer.pending > 0 && Date.now() - started < 3500) await realDelay(5);
+      expect(t.layer.pending).toBe(0);
       t.layer.updateView(...north(5));
       expect(t.layer.shownLevels().plaza).not.toBeNull();
-    }, { timeout: 5000 });
+      expect(t.openings.at(-1)).toBeGreaterThan(0);
+    } finally { t.layer.dispose(); vi.useRealTimers(); }
   });
 
   it('does not wait for a hanging download after its chunk is gone', async () => {
