@@ -6,6 +6,11 @@ import { OUT_DIR, follow, hook, open, settle, state, stats, teleport, test } fro
 
 const SPOT_IDS = ['spawn', 'nwz', 'underpass', 'allmandring_west', 'fraunhofer', 'pfaffenwald'] as const;
 
+/** Places a hand-made building adds in buildings.json; it must really be drawn near there. */
+const BUILDING_SPOTS = (JSON.parse(fs.readFileSync(path.resolve('assets/world/buildings/buildings.json'), 'utf8')) as {
+  buildings: { id: string; budgetSpots?: { name: string; x: number; z: number; heading: number }[] }[];
+}).buildings.flatMap((b) => (b.budgetSpots ?? []).map((spot) => ({ ...spot, building: b.id })));
+
 const LIMITS = {
   desktop: { drawCalls: 200, triangles: 500_000, textureMiB: 150, playableMiB: 6.0, tourMiB: 15.0, playableS: 3.0 },
   mobile: { drawCalls: 120, triangles: 250_000, textureMiB: 96, playableMiB: 5.0, tourMiB: 14.0, playableS: 5.0 },
@@ -40,6 +45,14 @@ async function measure(page: Page, profile: 'desktop' | 'mobile') {
     expect(s.profile).toBe(profile);
     expect(s.drawCalls).toBeGreaterThan(0);
     expect(s.triangles).toBeGreaterThan(0);
+    expect(s.worldTextureBytes / MiB).toBeLessThanOrEqual(limit.textureMiB);
+    spots[name] = { drawCalls: s.drawCalls, triangles: s.triangles, textureMiB: +(s.worldTextureBytes / MiB).toFixed(1) };
+  }
+
+  for (const { name, x, z, heading, building } of BUILDING_SPOTS) {
+    await teleport(page, x, z, heading);
+    const s = await settle(page);
+    expect((await hook(page, (g) => g.getBuildingLevels()))[building], name).toBe('near');
     expect(s.worldTextureBytes / MiB).toBeLessThanOrEqual(limit.textureMiB);
     spots[name] = { drawCalls: s.drawCalls, triangles: s.triangles, textureMiB: +(s.worldTextureBytes / MiB).toFixed(1) };
   }

@@ -1,6 +1,6 @@
-/** Informatik and NWZ II: models and made ground in the real game, and LoD2 when a file is missing. */
+/** Informatik, NWZ II and the Mensa: models and made ground in the real game, and LoD2 when a file is missing. */
 import { expect, type Page } from '@playwright/test';
-import { hook, open, settle, shot, stats, teleport, test } from './helpers.ts';
+import { follow, hook, open, settle, shot, state, stats, teleport, test } from './helpers.ts';
 
 const levels = (page: Page): Promise<Record<string, 'near' | 'far' | null>> => hook(page, (g) => g.getBuildingLevels());
 /** East of Informatik, looking along Universitätsstraße; the camera is `d` metres from the building. */
@@ -115,4 +115,64 @@ test('settling waits for resident chunk IDs to stop changing even with no pendin
   const result = await settle(page);
   expect(result.chunkIds).toEqual(['final']);
   expect(result.sample).toBeGreaterThanOrEqual(11);
+});
+
+/** North of the Mensa on Pfaffenwaldring, looking south at the bridge over the road; `d` metres from the building. */
+const northOfMensa = (page: Page, d: number) => teleport(page, -447.6, -318 - d, 0);
+
+test('the Mensa switches between far and near and gives LoD2 back when its chunk goes', async ({ page }) => {
+  await open(page);
+  // Nothing of the Mensa is part of the first download.
+  const requested = () => page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('/mensa')));
+  expect(await requested()).toEqual([]);
+  await northOfMensa(page, 190);
+  await settle(page);
+  expect((await levels(page)).mensa).toBe('far');
+  await shot(page, 'mensa-far');
+  await northOfMensa(page, 30);
+  await settle(page);
+  expect((await levels(page)).mensa).toBe('near');
+  await shot(page, 'mensa-near');
+  await teleport(page, 100, 700, 0);
+  await settle(page);
+  expect(await levels(page)).not.toHaveProperty('mensa');
+});
+
+test('a car drives through under the Mensa in both directions without contact', async ({ page }) => {
+  await open(page);
+  const ends: [number, number][] = [[-454.45, -230.37], [-448.02, -321.14]];
+  for (const [from, to, name] of [[ends[0], ends[1], 'north'], [ends[1], ends[0], 'south']] as const) {
+    await teleport(page, from[0], from[1], Math.atan2(to[0] - from[0], to[1] - from[1]));
+    await settle(page);
+    expect((await levels(page)).mensa).toBe('near');
+    const contacts: string[] = [];
+    let half = false;
+    const start = await state(page);
+    await follow(page, [from, to], {
+      speed: 8,
+      done: (s) => Math.hypot(s.x - from[0], s.z - from[1]) > 82,
+      onState: async (s) => {
+        if (s.colliding) contacts.push(s.lastBarrierId);
+        if (!half && Math.abs(s.z - start.z) > 40) (half = true), await shot(page, `mensa-under-to-${name}`);
+      },
+    });
+    expect(contacts, name).toEqual([]);
+  }
+});
+
+test('keeps the LoD2 Mensa, with its walls, when only its model files are missing', async ({ page, problems }) => {
+  await page.route('**/derived/buildings/models/mensa*', (route) => route.fulfill({ status: 404 }));
+  await open(page);
+  await northOfMensa(page, 30);
+  await page.waitForTimeout(1500);
+  expect((await levels(page)).mensa).toBeNull();
+  await shot(page, 'mensa-lod2');
+  // 8 m beside the road LoD2 is a solid wall, where the model has an open walk behind columns.
+  await teleport(page, -439.6, -312, 0);
+  await page.keyboard.down('KeyW');
+  await expect.poll(async () => (await state(page)).lastBarrierId, { timeout: 10_000 }).toBe('building:DEBW_5221000Qycz');
+  await page.keyboard.up('KeyW');
+  expect(problems.length).toBeGreaterThan(0);
+  expect(problems.every((p) => p.includes('404'))).toBe(true);
+  problems.length = 0;
 });
