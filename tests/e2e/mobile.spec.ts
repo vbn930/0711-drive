@@ -424,3 +424,40 @@ test('M7 R3 pause/credits visibility and R9 zero overlaps across landscape sizes
   await expectLayout(page, small, {}, ['.district-banner', '.edge-notice', '#hud-interact-prompt']);
   await shot(page, 'mobile-m7-hud-568x320');
 });
+
+// Both notices may be animating simultaneously. Measure the highest edge-notice
+// position against a steady multiline district banner; detached copies avoid
+// the game's hide timer changing the state during the geometry assertion.
+test('touch multiline district banner clears edge notice throughout its enter transition', async ({ page }) => {
+  await open(page);
+  await page.setViewportSize({ width: 667, height: 375 });
+  const result = await page.evaluate(() => {
+    const s = document.documentElement.style;
+    s.setProperty('--safe-inset-left', '47px'); s.setProperty('--safe-inset-right', '47px');
+    s.setProperty('--safe-inset-top', '0px'); s.setProperty('--safe-inset-bottom', '21px');
+    const original = document.querySelector('.district-banner')!;
+    const banner = original.cloneNode(true) as HTMLElement;
+    const notice = document.querySelector('.edge-notice')!.cloneNode(true) as HTMLElement;
+    banner.classList.add('is-visible'); notice.classList.add('is-visible');
+    banner.style.transition = 'none'; notice.style.transition = 'none';
+    notice.style.transform = 'translateX(-50%) translateY(-8px)';
+    banner.querySelector('.district-banner-title')!.textContent = 'Allmandring IV & Sportzentrum';
+    banner.querySelector('.district-banner-subtitle')!.textContent = 'Allmandring 28–30';
+    notice.textContent = 'Campus boundary';
+    const prompt = document.getElementById('hud-interact-prompt')!.cloneNode(true) as HTMLElement;
+    prompt.removeAttribute('id'); prompt.classList.remove('hidden'); prompt.textContent = '[CAR] 노을 쿠페 탑승';
+    const promptParent = document.getElementById('hud-interact-prompt')!.parentElement!;
+    original.parentElement!.append(banner, notice); promptParent.append(prompt);
+    try {
+      const a = banner.getBoundingClientRect(), b = notice.getBoundingClientRect();
+      notice.style.transform = 'translateX(-50%)';
+      const c = notice.getBoundingClientRect(), d = prompt.getBoundingClientRect();
+      banner.classList.remove('is-visible');
+      const minBannerTop = banner.getBoundingClientRect().top;
+      return { bottom: a.bottom, top: b.top, noticeBottom: c.bottom, promptTop: d.top, minBannerTop };
+    } finally { banner.remove(); notice.remove(); prompt.remove(); }
+  });
+  expect(result.bottom).toBeLessThanOrEqual(result.top + 0.5);
+  expect(result.noticeBottom).toBeLessThanOrEqual(result.promptTop + 0.5);
+  expect(result.minBannerTop).toBeGreaterThanOrEqual(-0.5);
+});
