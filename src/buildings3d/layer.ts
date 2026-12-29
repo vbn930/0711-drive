@@ -99,6 +99,14 @@ function boxOf(points: readonly (readonly [number, number])[]) {
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
 }
 
+/** Unpacks gzip, unless a server that knows the file already did. */
+async function unpack(res: Response): Promise<ArrayBuffer> {
+  const packed = await res.arrayBuffer();
+  const [a, b] = new Uint8Array(packed, 0, 2);
+  if (a !== 0x1f || b !== 0x8b) return packed;
+  return new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
 function distanceToBox(box: Slot['box'], x: number, z: number): number {
   return Math.hypot(Math.max(box.minX - x, 0, x - box.maxX), Math.max(box.minZ - z, 0, z - box.maxZ));
 }
@@ -173,7 +181,7 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
     const url = resolveRelativeUrl(dataUrl, level === 'near' ? entry.detailedGlb : entry.distantGlb);
     const res = await fetchImpl(url, { signal });
     if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
-    const gltf = await loader.parseAsync(await res.arrayBuffer(), '');
+    const gltf = await loader.parseAsync(await unpack(res), '');
     const model = new THREE.Group();
     model.name = `${entry.id}:${level}`;
     model.add(gltf.scene);

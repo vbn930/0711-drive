@@ -1,6 +1,7 @@
 // Prepares assets/world/buildings/ for the game from the hand-written part of buildings.json.
 // Usage: node scripts/buildings/build-buildings.mjs [--check]
-//   - copies the models named by each building from its `source` folder and the shared textures those models use
+//   - packs the models named by each building from its `source` folder with gzip (a quarter of the size) and copies
+//     the shared textures those models use
 //   - draws one ground mask per chunk from the `ground` zones (red asphalt, green paving, blue grass; their sum is how
 //     much of the made ground shows, so it fades to nothing at the edge of the area)
 //   - writes the generated `materials` and `files` sections of buildings.json
@@ -120,10 +121,12 @@ function drawMask(ground) {
 const materialNames = new Set(data.ground.length ? GROUND : []);
 for (const building of data.buildings) {
   for (const file of [building.detailedGlb, building.distantGlb]) {
-    const glb = fs.readFileSync(path.join(root, building.source, path.basename(file)));
+    const glb = fs.readFileSync(path.join(root, building.source, path.basename(file, '.gz')));
     const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8'));
     for (const material of json.materials) materialNames.add(material.extras.sharedMaterial);
-    output.set(file, glb);
+    const packed = zlib.gzipSync(glb, { level: 9 });
+    packed[9] = 255; // the byte naming the operating system, so every computer writes the same file
+    output.set(file, packed);
   }
 }
 data.materials = {};

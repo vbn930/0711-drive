@@ -24,8 +24,8 @@
    "trim": [],
    "worldPosition": [-196.17,0,-95.41],
    "rotationYRad": -0.06806784082777885,
-   "detailedGlb": "models/informatik.glb",
-   "distantGlb": "models/informatik-far.glb",
+   "detailedGlb": "models/informatik.glb.gz",
+   "distantGlb": "models/informatik-far.glb.gz",
    "switchDistanceM": 140,
    "switchDistanceMobileM": 80,
    "roofMinY": 14,
@@ -56,8 +56,8 @@
    ],
    "worldPosition": [-403.33,0,-102.67],
    "rotationYRad": -0.06751369772088191,
-   "detailedGlb": "models/nwz2.glb",
-   "distantGlb": "models/nwz2-far.glb",
+   "detailedGlb": "models/nwz2.glb.gz",
+   "distantGlb": "models/nwz2-far.glb.gz",
    "switchDistanceM": 200,
    "switchDistanceMobileM": 100,
    "roofMinY": 9,
@@ -356,27 +356,27 @@
    "license": "Own work, drawn from formulas"
   },
   {
-   "file": "models/informatik-far.glb",
-   "bytes": 21244,
-   "sha256": "a9f39184f3c85007e2cef059d1f187de077dac6aaf0b3763376d6ad23b1e918b",
+   "file": "models/informatik-far.glb.gz",
+   "bytes": 4923,
+   "sha256": "51e42b10b9c33042be6cf2b827436f8e408795dd572c710ec1e625ada3fae486",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
-   "file": "models/informatik.glb",
-   "bytes": 1685552,
-   "sha256": "4f189a1f8e669cc961464e4f586c5b823374ee648d9b2584a0af168ef7b53273",
+   "file": "models/informatik.glb.gz",
+   "bytes": 378882,
+   "sha256": "cd108fb3ef8771c67b8e2286121097d2a9370916991f0fb28d6529180d460d6e",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
-   "file": "models/nwz2-far.glb",
-   "bytes": 79636,
-   "sha256": "1e4125dc589a00610d1647dd412dd08c48e415b2588b50b50ec10452dd3e02b0",
+   "file": "models/nwz2-far.glb.gz",
+   "bytes": 20854,
+   "sha256": "bf9b77857d388b4699a27f5708757630d2c5d6ae898348ef645f51d094e413fa",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
-   "file": "models/nwz2.glb",
-   "bytes": 1655476,
-   "sha256": "861586442219073cf734b78217adac9d7e29edd3bd736803258d40d3254031be",
+   "file": "models/nwz2.glb.gz",
+   "bytes": 371007,
+   "sha256": "7f288b0d46c3228e870038c4794bf13444998bf2063f9fc0310ae0e7fd8b6c57",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   }
  ]

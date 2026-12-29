@@ -7,4 +7,5 @@ assets/world/** text eol=lf
 *.png binary
 *.webp binary
 *.glb binary
+*.gz binary
 *.i16 binary

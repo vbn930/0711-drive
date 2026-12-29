@@ -111,7 +111,7 @@ describe('building layer', () => {
   });
 
   it('keeps LoD2 when both files are missing and retries with growing pauses', async () => {
-    const t = setup({ missing: (url) => url.endsWith('.glb') });
+    const t = setup({ missing: (url) => url.endsWith('.glb.gz') });
     t.view(50);
     await t.idle();
     expect(t.shown).toEqual([]);

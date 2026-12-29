@@ -20,6 +20,7 @@ const MIME_TYPES = {
   '.i16': 'application/octet-stream',
   '.bin': 'application/octet-stream',
   '.glb': 'model/gltf-binary',
+  '.gz': 'application/gzip',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.png': 'image/png',
