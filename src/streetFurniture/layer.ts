@@ -17,13 +17,27 @@ export { setStreetFurnitureNightGlow, getStreetFurnitureNightGlow };
 
 export const STREET_FURNITURE_SCHEMA = 'campus-street-furniture/0.1';
 
-/** Profile view distances and near/far LOD switch distances (metres). */
-export const STREET_FURNITURE_RANGE: Record<QualityProfile, { viewM: number; nearM: number }> = {
-  desktop: { viewM: 220, nearM: 80 },
-  mobile: { viewM: 120, nearM: 55 },
+/** Profile view distances and near/far LOD switch distances (metres).
+ * Lamps and signs keep the full range; compact ground props (racks, benches,
+ * bins, bollards, blocks) switch to far LOD sooner and cull closer on mobile. */
+export const STREET_FURNITURE_RANGE: Record<QualityProfile, {
+  viewM: number;
+  nearM: number;
+  smallViewM: number;
+  smallNearM: number;
+}> = {
+  desktop: { viewM: 220, nearM: 80, smallViewM: 220, smallNearM: 80 },
+  mobile: { viewM: 120, nearM: 55, smallViewM: 80, smallNearM: 28 },
 };
 
 const LOD_HYSTERESIS = 1.15;
+/** Placement LOD is a pure function of the camera's 4 m grid cell. */
+const LOD_CELL_M = 4;
+
+/** Compact ground props whose near detail is only needed close to the camera. */
+const COMPACT_PROP_KINDS: ReadonlySet<StreetFurnitureKind> = new Set<StreetFurnitureKind>([
+  'sphereBollard', 'postBollard', 'cycleRack', 'bench', 'bin', 'concreteBlock',
+]);
 
 /**
  * Lightweight physical CircleCollider radii (metres) for solid street furniture.
@@ -88,6 +102,8 @@ export function parseStreetFurnitureAsset(data: unknown): StreetFurnitureAsset {
   return asset as StreetFurnitureAsset;
 }
 
+type RowState = 'hidden' | StreetFurnitureLod;
+
 interface MountedZone {
   readonly group: THREE.Group;
   readonly rows: readonly StreetFurnitureAssetRow[];
@@ -97,6 +113,7 @@ interface MountedZone {
   readonly maxZ: number;
   sector: StreetFurnitureSector | null;
   lod: StreetFurnitureLod | null;
+  rowStates: RowState[];
 }
 
 function distanceToBox2D(x: number, z: number, minX: number, maxX: number, minZ: number, maxZ: number): number {
@@ -143,7 +160,9 @@ export function createStreetFurnitureLayerFromAsset(
 
   const syncZone = (entry: MountedZone): void => {
     if (!hasView) return;
-    const dist = distanceToBox2D(lastX, lastZ, entry.minX, entry.maxX, entry.minZ, entry.maxZ);
+    const cellX = Math.round(lastX / LOD_CELL_M) * LOD_CELL_M;
+    const cellZ = Math.round(lastZ / LOD_CELL_M) * LOD_CELL_M;
+    const dist = distanceToBox2D(cellX, cellZ, entry.minX, entry.maxX, entry.minZ, entry.maxZ);
     const maxView = range.viewM * lastScale;
     if (dist > maxView) {
       entry.group.visible = false;
@@ -152,19 +171,46 @@ export function createStreetFurnitureLayerFromAsset(
     const nearLimit = range.nearM * lastScale;
     const wantLod: StreetFurnitureLod =
       dist <= (entry.lod === 'near' ? nearLimit * LOD_HYSTERESIS : nearLimit) ? 'near' : 'far';
+    const smallView = range.smallViewM * lastScale;
+    const smallNear = range.smallNearM * lastScale;
 
-    if (!entry.sector || entry.lod !== wantLod) {
+    let changed = false;
+    const nextStates: RowState[] = new Array(entry.rows.length);
+    for (let i = 0; i < entry.rows.length; i++) {
+      const r = entry.rows[i];
+      const compact = COMPACT_PROP_KINDS.has(r.kind);
+      const viewLimit = compact ? smallView : maxView;
+      const nearRadius = compact ? smallNear : nearLimit;
+      const d = Math.hypot(r.x - cellX, r.z - cellZ);
+      const state: RowState = d > viewLimit ? 'hidden' : d <= nearRadius ? 'near' : 'far';
+      nextStates[i] = state;
+      if (state !== entry.rowStates[i]) changed = true;
+    }
+    entry.lod = wantLod;
+
+    if (changed || !entry.sector) {
       entry.sector?.dispose();
-      const placements: StreetFurniturePlacement[] = entry.rows.map((r) => ({
-        kind: r.kind,
-        lod: wantLod,
-        x: r.x,
-        y: heights.heightAt(r.x, r.z) ?? r.y,
-        z: r.z,
-        heading: r.heading,
-      }));
+      const placements: StreetFurniturePlacement[] = [];
+      for (let i = 0; i < entry.rows.length; i++) {
+        const its = nextStates[i];
+        if (its === 'hidden') continue;
+        const r = entry.rows[i];
+        placements.push({
+          kind: r.kind,
+          lod: its,
+          x: r.x,
+          y: heights.heightAt(r.x, r.z) ?? r.y,
+          z: r.z,
+          heading: r.heading,
+        });
+      }
+      entry.rowStates = nextStates;
+      if (placements.length === 0) {
+        entry.sector = null;
+        entry.group.visible = false;
+        return;
+      }
       entry.sector = createStreetFurnitureSector(placements);
-      entry.lod = wantLod;
       entry.group.add(entry.sector.root);
     }
     entry.group.visible = true;
@@ -209,7 +255,10 @@ export function createStreetFurnitureLayerFromAsset(
       }));
       const initialSector = createStreetFurnitureSector(initialPlacements);
       group.add(initialSector.root);
-      const entry: MountedZone = { group, rows, minX, maxX, minZ, maxZ, sector: initialSector, lod: 'far' };
+      const entry: MountedZone = {
+        group, rows, minX, maxX, minZ, maxZ, sector: initialSector, lod: 'far',
+        rowStates: rows.map(() => 'far'),
+      };
       mounted.set(chunk.id, entry);
       if (hasView) syncZone(entry);
       return group;
@@ -232,12 +281,24 @@ export function createStreetFurnitureLayerFromAsset(
     },
   };
 
+  let lastCellX = NaN;
+  let lastCellZ = NaN;
+  let hasEval = false;
   const update = (x: number, z: number, viewDistanceScale = 1): void => {
+    const nextScale = Math.max(0.25, viewDistanceScale);
+    const scaleChanged = nextScale !== lastScale;
     lastX = x;
     lastZ = z;
-    lastScale = Math.max(0.25, viewDistanceScale);
+    lastScale = nextScale;
     hasView = true;
-    for (const entry of mounted.values()) syncZone(entry);
+    const cellX = Math.round(x / LOD_CELL_M);
+    const cellZ = Math.round(z / LOD_CELL_M);
+    if (!hasEval || scaleChanged || cellX !== lastCellX || cellZ !== lastCellZ) {
+      lastCellX = cellX;
+      lastCellZ = cellZ;
+      hasEval = true;
+      for (const entry of mounted.values()) syncZone(entry);
+    }
   };
 
   const stats = (): StreetFurnitureRuntimeStats => {

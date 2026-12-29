@@ -20,8 +20,8 @@ Standalone procedural metre-scale meshes (`src/streetFurniture/`), runtime chunk
 
 | Kind | Near triangles | Far triangles |
 |---|---:|---:|
-| Road lamp | 72 | 16 |
-| Pedestrian lamp | 80 | 16 |
+| Road lamp | 64 | 16 |
+| Pedestrian lamp | 72 | 16 |
 | Sphere bollard | 78 | 18 |
 | Post bollard | 56 | 12 |
 | U-cycle rack | 60 | 14 |
@@ -48,14 +48,14 @@ Near budgets: 60–100 triangles for objects, 160 for signs (far budgets 1/4 of 
 
 ## Recommended view-distance & LOD policy
 
-On mobile (baseline 97 draw calls / 217,578 triangles before the S-Bahn station, target ceiling 120 draw calls / 250,000 triangles):
-- **Mobile**: view distance **120 m** (mount only zones within 120 m of the camera -> at most **4 zones = +4 draw calls** near the plaza; near LOD within 55 m, far LOD 55–120 m -> ~2,300–7,900 triangles).
-- **Desktop**: view distance **220 m** (near LOD within 80 m, far LOD 80–220 m -> 4–6 draw calls near the plaza).
+Zones are culled at the profile view distance and merged to one draw call each; within a visible zone, each placement picks its own near/far LOD from its distance to the camera, so one 250 m chunk does not force every prop to near detail:
+- **Mobile**: lamps and signs stay visible to **120 m** with near LOD within **55 m**; compact ground props (racks, benches, bins, bollards, blocks) have **80 m** view and **28 m** near LOD. Near the S-Bahn plaza this draws 4 zones with ~4,000 triangles (was 15,212 with zone-wide near LOD).
+- **Desktop**: view distance **220 m**, near LOD within **80 m** for all kinds (4–6 draws near the plaza).
 
 ## Runtime integration (wired in `src/streetFurniture/layer.ts` & `src/main.ts`)
 
 1. **Asset fetch (`src/main.ts` -> `DriveApp.boot()`)**: fetches `${assetBase}derived/street-furniture.json` via `createStreetFurnitureLayer(assetBase, runtime.heights, profile)` inside `Promise.all([...])` with `adoptBootResource` and graceful fallback.
-2. **Chunk layer (`src/streetFurniture/layer.ts`)**: mounted via `runtime.addLayer(streetFurniture.layer)`; `streetFurniture.update(x, z, viewDistanceScale)` runs in `snapView()` and `tick()`, culling zones beyond `120 m` (mobile) / `220 m` (desktop) and switching near/far LOD at `55 m` / `80 m` with 1.15× hysteresis.
+2. **Chunk layer (`src/streetFurniture/layer.ts`)**: mounted via `runtime.addLayer(streetFurniture.layer)`; `streetFurniture.update(x, z, viewDistanceScale)` runs in `tick()`, culling zones beyond `120 m` (mobile) / `220 m` (desktop) and choosing per-placement near/far LOD at `55 m` / `80 m` (compact ground props `28 m` / `80 m` mobile/desktop, mobile view `80 m`), chosen deterministically per 4 m camera grid cell.
 3. **Shader warmup (`src/main.ts` -> `warmupSceneShaders(...)`)**: registers `streetFurniture.warmupMaterials` (`getSharedStreetFurnitureMaterial()`).
 4. **Night lighting (`src/main.ts` -> `setTimeOfDay()`)**: calls `setStreetFurnitureNightGlow(light.windows > 0 ? 1 : 0)`.
 5. **Lightweight colliders (`src/main.ts` -> `collision.add(streetFurniture.colliders)`)**: registers 251 physical `CircleCollider`s for vertical poles and bollards (`roadLamp`: 0.12 m, `pedestrianLamp`: 0.10 m, `postBollard`: 0.10 m, `sphereBollard`: 0.22 m). Benches, bins, cycle racks, and signs remain pass-through.
