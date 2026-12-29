@@ -22,7 +22,8 @@ Page: http://127.0.0.1:4191/experiments/v04-buildings/viewer/index.html
 
 `--check` rebuilds and compares byte for byte. Unpack Sculta 0.6.0 into `.tools/sculta-0.6.0/` (ignored by Git) or point
 the `SCULTA` variable at the program; the archive checksum is in `sources.json`. The buttons on the page can also be set
-in the address: `mode=row|campus`, `time=day|sunset|night`, `lod=near|far`, `ground=aerial|made`, `roof=aerial|made`, `trees=on|off`.
+in the address: `mode=row|campus|station`, `time=day|sunset|night`, `lod=near|far`, `ground=aerial|made`, `roof=aerial|made`, `trees=on|off`,
+`houses=now|lighter`. The S-Bahn station is described in `../v04-station/README.md`.
 
 ## Budgets
 
@@ -55,6 +56,7 @@ Colours are sRGB averages of the finished texture.
 | wood | vertical boards 12.5 cm | #946b44 | 2 | 0.78 | 0 | 0 |
 | render | plastered walls | #e2ded4 | 4 | 0.92 | 0 | 0 |
 | glass | all window panes; the faint stripes are inside louvres | #808d89 | 2 | 0.07 | 0.62 | 1 |
+| glass_roof | see-through roof glass, half transparent, seen from both sides; the glass picture again | #808d89 | 2 | 0.12 | 0 | 0.8 |
 | window_frame | frames, painted metal, roof covers; coloured by tint | #e0e2e2 | 2 | 0.5 | 0.1 | 0.5 |
 | roof_green | planted flat roof | #67654e | 4 | 0.98 | 0 | 0 |
 | roof_gravel | gravel and bitumen flat roof | #8e867e | 4 | 0.97 | 0 | 0 |

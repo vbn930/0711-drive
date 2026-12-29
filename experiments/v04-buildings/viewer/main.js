@@ -1,5 +1,6 @@
 // Informatik, NWZ II and ordinary LoD2 houses in one scene, with the game's own world, light and tone mapping.
 //   Row      the buildings side by side on a flat street, for judging whether they belong together
+//   Station  the S-Bahn station Universität and its bus stops in the same real place, with an opening cut into the ground
 //   Campus   the real place: the game's terrain, roads, trees and houses, with LoD2 replaced by the two models
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -10,6 +11,9 @@ import { createRoadLayer, createVegetation, loadCampusRoads } from '../../../src
 import { QUALITY } from '../../../src/contracts/app.ts';
 import { createSharedMaterials } from './shared-materials.js';
 import { aerialRoof, madeGroundMaterial } from './ground.js';
+import { createHouseTreatment } from './houses.js';
+import { createStation } from '../../v04-station/viewer/station.js';
+import { STATION_VIEWS } from '../../v04-station/viewer/views.js';
 
 const params = new URLSearchParams(location.search), test = params.has('test');
 const RAD = Math.PI / 180, V = (...a) => new THREE.Vector3(...a);
@@ -47,6 +51,7 @@ function makeScene() {
   return scene;
 }
 const scenes = { row: makeScene(), campus: makeScene() };
+scenes.station = scenes.campus;
 
 const shared = await createSharedMaterials(renderer, { anisotropy });
 const loader = new GLTFLoader(), models = {};
@@ -81,6 +86,8 @@ for (const [name, p] of Object.entries(PLACE)) {
 }
 const centre = V(-160, 5, -133);
 await world.ensureLoaded(centre.x, centre.z);
+const station = await createStation({ loader, shared, world });
+scenes.campus.add(station.root);
 
 const json = async url => (await fetch(url)).json();
 const manifest = await json('/world/campus/manifest.json'), tile = manifest.chunks.find(c => c.id === HOME);
@@ -122,6 +129,11 @@ const street = (name, x0, x1, z0, z1, y) => {
 };
 scenes.row.add(row.informatik, row.nwz2, houses, street('grass', -500, 500, -400, 400, -0.06), street('paving', -200, 210, -70, 9, -0.02), street('asphalt', -400, 400, 14, 21, 0));
 
+const treatment = createHouseTreatment();
+treatment.patch(facades.materials);
+/** The world has its own copies of the facade materials; its wall meshes are named <tile>_walls_<facade>. */
+function patchHouses() { world.root.traverse(o => { const k = /_walls_(.+)$/.exec(o.name); if (k && o.isMesh) treatment.patch([[k[1], o.material]]); }); }
+
 // ---------- views ----------
 // Campus views of Informatik are given in its own frame: metres east and north of the south-west corner, height above ground.
 const at = (e, n, h) => { const p = V(e, 0, -n).applyAxisAngle(V(0, 1, 0), PLACE.informatik.rotation).add(V(...PLACE.informatik.position)); p.y = (world.heights.heightAt(p.x, p.z) ?? 4) + h; return p; };
@@ -138,8 +150,9 @@ const VIEWS = {
     above: ['Above', [-45, 145, 62], [34, 45, 5], 50], 'above-near': ['Roof', [-8, 98, 34], [32, 48, 14], 55], 'ground-low': ['Ground, driving height', [-14, 104, 1.6], [30, 84, 1], 62], 'ground-east': ['Parking', [92, 88, 7], [74, 40, 2], 62],
     nwz: ['NWZ II', null, null, 58],
   },
+  station: STATION_VIEWS,
 };
-const state = { mode: 'row', time: 'day', view: 'row-30', lod: 'near', ground: 'aerial', roof: 'made', trees: 'on' };
+const state = { mode: 'row', time: 'day', view: 'row-30', lod: 'near', ground: 'aerial', roof: 'made', trees: 'on', houses: 'now', openings: 'on', colliders: 'off' };
 const bar = document.getElementById('bar');
 
 function apply(change = {}) {
@@ -149,7 +162,7 @@ function apply(change = {}) {
   scene.background.set(t.background); scene.fog.color.set(t.fog);
   hemi.color.set(t.hemi[0]); hemi.groundColor.set(t.hemi[1]); hemi.intensity = t.hemi[2];
   sun.color.set(t.sun[0]); sun.intensity = t.sun[1];
-  const focus = state.mode === 'row' ? V(10, 0, -10) : state.view === 'nwz' ? V(-395, 0, -130) : centre;
+  const focus = state.mode === 'row' ? V(10, 0, -10) : state.mode === 'station' ? V(VIEWS.station[state.view][2][0], 0, VIEWS.station[state.view][2][2]) : state.view === 'nwz' ? V(-395, 0, -130) : centre;
   sun.target.position.copy(focus); sun.position.copy(focus).add(V(...t.sun[2]).multiplyScalar(2.6)); sun.target.updateMatrixWorld();
   if (apply.time !== state.time) {
     shared.setTime(t); apply.time = state.time;
@@ -157,11 +170,13 @@ function apply(change = {}) {
     // The game's facade materials glow a little to stand in for bounced light; that has to fade with the daylight.
     for (const m of [...world.sharedMaterials(), ...facades.materials.values()]) { m.userData.day ??= m.emissiveIntensity; m.emissiveIntensity = m.userData.day * t.facades; }
   }
+  treatment.set(state.houses === 'lighter', t.windows); station.set(state);
   for (const b of [...Object.values(row), ...Object.values(campus)]) { b.userData.near.visible = state.lod === 'near'; b.userData.far.visible = state.lod === 'far'; }
   campus.informatik.traverse(o => { if (o.isMesh) o.material = state.roof === 'aerial' ? o.userData.aerialMaterial : o.userData.madeMaterial; });
   if (change.view || state.mode !== old || !apply.done) {
     const [, eye, look, fov] = VIEWS[state.mode][state.view];
     if (state.mode === 'row') { camera.position.set(...eye); controls.target.set(...look); }
+    else if (state.mode === 'station') { const [x, z, h] = eye; camera.position.set(x, world.heights.heightAt(x, z) + h, z); controls.target.set(...look); }
     else if (eye) { camera.position.copy(at(...eye)); const g = at(look[0], look[1], 0); g.y = look[2] + 4.9; controls.target.copy(g); }
     else { camera.position.set(-478, 0, -92); camera.position.y = world.heights.heightAt(-478, -92) + 2.2; controls.target.set(-396, 22, -122); }
     camera.fov = fov; world.update(controls.target.x, controls.target.z); controls.update(); apply.done = true;
@@ -169,8 +184,10 @@ function apply(change = {}) {
   build(); resize();
 }
 function build() {
-  const groups = [['Scene', 'mode', { row: 'Side by side', campus: 'On campus' }], ['Time', 'time', { day: 'Day', sunset: 'Sunset', night: 'Night' }], ['View', 'view', Object.fromEntries(Object.entries(VIEWS[state.mode]).map(([k, v]) => [k, v[0]]))], ['Models', 'lod', { near: 'Near', far: 'Far' }]];
-  if (state.mode === 'campus') groups.push(['Ground', 'ground', { aerial: 'A: aerial image', made: 'B: made materials' }], ['Roof', 'roof', { aerial: 'A: aerial image', made: 'B: made materials' }], ['Trees', 'trees', { on: 'On', off: 'Off' }]);
+  const groups = [['Scene', 'mode', { row: 'Side by side', campus: 'On campus', station: 'S-Bahn station' }], ['Time', 'time', { day: 'Day', sunset: 'Sunset', night: 'Night' }], ['View', 'view', Object.fromEntries(Object.entries(VIEWS[state.mode]).map(([k, v]) => [k, v[0]]))], ['Models', 'lod', { near: 'Near', far: 'Far' }]];
+  groups.push(['Houses', 'houses', { now: 'As in the game', lighter: 'Lighter, lit windows' }]);
+  if (state.mode === 'station') groups.push(['Opening', 'openings', { on: 'Cut', off: 'Game today' }], ['Collision lines', 'colliders', { off: 'Off', on: 'On' }]);
+  if (state.mode !== 'row') groups.push(['Ground', 'ground', { aerial: 'A: aerial image', made: 'B: made materials' }], ['Roof', 'roof', { aerial: 'A: aerial image', made: 'B: made materials' }], ['Trees', 'trees', { on: 'On', off: 'Off' }]);
   bar.replaceChildren(...groups.map(([title, key, options]) => {
     const g = document.createElement('div'), s = document.createElement('span'); g.className = 'group'; s.textContent = title; g.append(s);
     for (const [value, label] of Object.entries(options)) { const b = document.createElement('button'); b.textContent = label; b.setAttribute('aria-pressed', String(state[key] === value)); b.onclick = () => apply({ [key]: value }); g.append(b); }
@@ -180,7 +197,7 @@ function build() {
 function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
 function render() {
-  if (state.mode === 'campus') { world.update(controls.target.x, controls.target.z); ground(); world.root.traverse(o => { if (o.isInstancedMesh) o.visible = state.trees === 'on'; }); }
+  if (state.mode !== 'row') { world.update(controls.target.x, controls.target.z); station.update(); patchHouses(); ground(); world.root.traverse(o => { if (o.isInstancedMesh) o.visible = state.trees === 'on'; }); }
   renderer.info.reset(); renderer.render(scenes[state.mode], camera);
 }
 apply(Object.fromEntries([...params].filter(([k]) => k in state)));
@@ -188,4 +205,4 @@ if (params.has('bare')) document.body.classList.add('bare');
 document.getElementById('status').remove();
 if (!test) renderer.setAnimationLoop(() => { controls.update(); render(); });
 else render();
-window.__v04 = { THREE, renderer, camera, controls, scenes, models, shared, world, campus, row, state, apply, render, at, VIEWS, ready: true };
+window.__v04 = { vegetation, treatment, THREE, renderer, camera, controls, scenes, models, shared, world, station, campus, row, state, apply, render, at, VIEWS, ready: true };

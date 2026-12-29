@@ -154,12 +154,12 @@
  },
  "scene": {
   "north-30 near, with shadow pass": {
-   "drawCalls": 86,
-   "triangles": 312063
+   "drawCalls": 148,
+   "triangles": 350766
   },
   "north-30 far, with shadow pass": {
-   "drawCalls": 70,
-   "triangles": 198087
+   "drawCalls": 123,
+   "triangles": 210868
   }
  },
  "consoleProblems": []
