@@ -332,7 +332,11 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
       if (near.value || near.controller || near.attempts) dropModel(slot, 'near');
     }
     const wantNear = d <= (slot.shown === 'near' ? limit * SWITCH_HYSTERESIS : limit);
-    show(slot, wantNear && near.value ? 'near' : far.value ? 'far' : null);
+    // Some far models omit car-height columns or replace detailed walls. If
+    // near is unavailable in the interaction range, keep the coherent LoD2
+    // body/colliders instead of drawing far with invisible near barriers.
+    const farUsable = far.value && !(wantNear && slot.entry.farCollisionSafe === false);
+    show(slot, wantNear && near.value ? 'near' : farUsable ? 'far' : null);
   }
 
   function refreshGround(slot: GroundSlot, view: Point): void {

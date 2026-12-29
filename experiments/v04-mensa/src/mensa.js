@@ -101,7 +101,10 @@ function kitchen(mesh, ctx) {
 
 function tower(mesh, ctx) {
   const { v, P, F } = ctx, { pier, chimney: ch } = v;
-  box(mesh, F, P.painted, pier.u, pier.v, [GROUND, pier.top]);
+  // The adjoining link base supplies the east face below the soffit.
+  box(mesh, F, P.painted, pier.u, pier.v, [GROUND, pier.top], 59);
+  const pierEast = sideFrame(F, 'E', pier.u[1], pier.v[1]), pierLength = pier.v[1]-pier.v[0];
+  face(mesh, pierEast, P.painted, [[0,0,v.spanSoffit],[pierLength,0,v.spanSoffit],[pierLength,0,pier.top],[0,0,pier.top]]);
   solid(ctx, 'pier', pier.u, pier.v, GROUND, pier.top);
   ctx.colliders.push(chimney(mesh, F, { u: ch.u, d: ch.v, size: ch.size, y0: GROUND, y1: ch.top, paint: P.painted, mouthPaint: P.dark }));
 }
@@ -162,12 +165,12 @@ function southSide(mesh, ctx) {
   for (const [side, x, y, len] of [['W', u0, v0 + 0.03, v1 - v0 - 0.03], ['S', u0 + inner, v1, u1 - u0 - 2 * inner], ['E', u1, v1, v1 - v0 - 0.03]]) {
     box(mesh, sideFrame(F, side, x, y), P.painted, [0, len], [-inner, 0], [t.beamBottom, t.parapetTop]);
   }
-  const post = { size: 0.4, y0: GROUND, y1: t.beamBottom, paint: P.painted };
+  const post = { size: 0.4, y0: GROUND, y1: t.beamBottom, paint: P.painted, renderFootOffset: -.004 };
   ctx.colliders.push(...columnRow(mesh, F, { ...post, at: [u0 + 0.21, ...along(u0 + 5.4, 5.2, 5), u1 - 0.21], d: v1 - 0.21 }));
   ctx.colliders.push(...columnRow(mesh, sideFrame(F, 'W', u0, v0), { ...post, at: [0.3, 5.0], d: -0.21 }));
   ctx.colliders.push(...columnRow(mesh, sideFrame(F, 'E', u1, v1), { ...post, at: [5.0, 9.5], d: -0.21 }));
   box(mesh, F, P.painted, [u0 + 0.08, u0 + 0.33], [v0 + 0.05, v1 - 0.33], [GROUND, t.wallTop]);
-  box(mesh, F, P.painted, [u0 + 0.08, -4], [v1 - 0.33, v1 - 0.08], [GROUND, t.wallTop]);
+  box(mesh, F, P.painted, [u0 + 0.08, -4], [v1 - 0.33, v1 - 0.08], [GROUND-.008, t.wallTop]);
   solid(ctx, 'terrace-wall-west', [u0 + 0.08, u0 + 0.33], [v0, v1], GROUND, t.wallTop);
   solid(ctx, 'terrace-wall-south', [u0 + 0.08, -4], [v1 - 0.33, v1 - 0.08], GROUND, t.wallTop);
   solid(ctx, 'terrace-deck', t.u, t.v, t.beamBottom, t.parapetTop);
@@ -222,7 +225,7 @@ function cafeteria(mesh, ctx) {
   for (const y of [k.deck + 0.02, 6.3]) box(mesh, north, P.alu, [3.1, 5.3], [-0.23, -0.05], [y, y + 0.12]);
   for (const x of [4.05, 4.35]) box(mesh, north, P.rail, [x - 0.02, x + 0.02], [-0.05, 0.03], [k.deck + 0.8, k.deck + 1.5]);
   roofFace(mesh, F, P.roofLight, [u0, u1 - 0.1], [v0 + 0.1, v1 - 0.1], k.eave - 0.05);
-  sawtoothRoof(mesh, sideFrame(F, 'E', u1 - 0.02, v1), {
+  sawtoothRoof(mesh, sideFrame(F, 'E', u1 - 0.025, v1), {
     pitch: (v1 - v0) / 10, teeth: s.teethSouthToNorth, depth: u1 - u0 - 0.1, y: k.eave - 0.06, rise: s.rise + 0.06, up: s.up, flat: s.flat, down: s.down, panes: 4, gable: P.painted, sheet: P.sheet, frame: P.rail, glass: P.glass,
   });
   solid(ctx, 'cafeteria', k.u, k.v, k.deck, k.eave + s.rise);
@@ -262,7 +265,7 @@ function terraceLinks(mesh, ctx) {
   const end = edge(se, ne);
   ctx.colliders.push(...columnRow(mesh, end.f, { at: Array.from({ length: s.bollards }, (_, i) => 0.5 + (i * (end.l - 1)) / (s.bollards - 1)), d: -0.3, size: 0.16, y0: deck - 0.3, y1: deck + 0.95, paint: P.steel }));
   // Deck to the pavilion, with the concrete parapet that the photo shows on its south side.
-  plate(mesh, F, P.painted, link, under, deck - 0.002);
+  plate(mesh, F, P.painted, link, under + 0.004, deck - 0.002);
   prism('terrace-link', link, under, deck);
   const south = sideFrame(F, 'S', t.u[1] + 0.03, link[2][1]), length = link[2][0] - t.u[1] - 0.06;
   box(mesh, south, P.raw, [0, length], [-0.2, 0.01], [under - 0.1, deck + s.parapet]);
@@ -354,9 +357,9 @@ function roadSpan(mesh, ctx) {
 
 /** Letters and fork disc on the third and fourth pane of the north face: own simple strokes, sizes from the photo. */
 function northSign(mesh, f, P) {
-  let layer = 0; // Every stroke lies 1 mm in front of the last one, so overlaps never share a plane.
+  let layer = 0; // Every stroke lies 2.5 mm in front of the last one, so overlaps never share a plane.
   const stroke = (p, [x0, y0], [x1, y1], w, lift = 0) => {
-    const l = Math.hypot(x1 - x0, y1 - y0), a = (-(y1 - y0) / l) * (w / 2), b = ((x1 - x0) / l) * (w / 2), d = -0.09 + lift + 0.001 * layer++;
+    const l = Math.hypot(x1 - x0, y1 - y0), a = (-(y1 - y0) / l) * (w / 2), b = ((x1 - x0) / l) * (w / 2), d = -0.09 + lift + 0.0025 * layer++;
     face(mesh, f, p, [[x0 - a, d, y0 - b], [x1 - a, d, y1 - b], [x1 + a, d, y1 + b], [x0 + a, d, y0 + b]]);
   };
   // Points are 0..1 of the letter's box; w is the stroke width in metres.
@@ -370,7 +373,7 @@ function northSign(mesh, f, P) {
   letter(8.62, 5.2, 0.75, 1.13, 0.1, [[[0, 0], [0, 1]], [[0, 1], [1, 0]], [[1, 0], [1, 1]]]);
   letter(10.05, 5.45, 0.72, 1.2, 0.16, [[[1, 0.82], [0.8, 0.97], [0.5, 1], [0.2, 0.95], [0.02, 0.78], [0.15, 0.6], [0.5, 0.5], [0.85, 0.4], [0.98, 0.22], [0.8, 0.05], [0.5, 0], [0.2, 0.03], [0, 0.18]]]);
   letter(10.72, 4.95, 0.85, 1.08, 0.15, [[[0, 0], [0.5, 1], [1, 0]], [[0.2, 0.32], [0.8, 0.32]]]);
-  const [cx, cy, R, stop] = [12.55, 5.68, 1.08, 12.64], n = 14, half = Math.acos((stop - cx) / R), d = -0.09 + 0.001 * layer++;
+  const [cx, cy, R, stop] = [12.55, 5.68, 1.08, 12.64], n = 14, half = Math.acos((stop - cx) / R), d = -0.09 + 0.0025 * layer++;
   const rim = (k) => { const a = half + ((2 * Math.PI - 2 * half) * k) / n; return [cx + R * Math.cos(a), d, cy + R * Math.sin(a)]; };
   for (let k = 0; k < n; k++) face(mesh, f, P.blue, [[cx, d, cy], rim(k), rim(k + 1)]);
   for (const x of [12.1, 12.24, 12.38]) stroke(P.alu, [x, 5.9], [x, 6.4], 0.06, 0.02);
@@ -403,7 +406,9 @@ function farModel(mesh, ctx) {
   for (const [x0, x1, first, n] of [[-11.6, -5.8, -37, 5], [1.2, 7, -36.35, 4], [14, 19.8, -36.6, 2], [-11.5, 13.4, -17.3, 1]]) {
     for (let i = 0; i < n; i++) prismAlongU(mesh, F, sheet, [[first + i * 3.225 + 0.3, k.top], [first + i * 3.225 + 1.4, 16.65], [first + i * 3.225 + 2.9, k.top]], x0, x1);
   }
-  box(mesh, F, white, pier.u, pier.v, [GROUND, pier.top], noBottom);
+  box(mesh, F, white, pier.u, pier.v, [GROUND, pier.top], noBottom & ~4);
+  const pierEast = sideFrame(F, 'E', pier.u[1], pier.v[1]), pierLength = pier.v[1]-pier.v[0];
+  face(mesh, pierEast, white, [[0,0,v.spanSoffit],[pierLength,0,v.spanSoffit],[pierLength,0,pier.top],[0,0,pier.top]]);
   box(mesh, F, white, [c.u - c.size[0] / 2, c.u + c.size[0] / 2], [c.v - c.size[1] / 2, c.v + c.size[1] / 2], [GROUND, c.top], noBottom);
   // Dining halls: three glazed storeys, roof and merged roof-light blocks.
   const [hu, hv] = [h.u, h.v];
@@ -440,7 +445,7 @@ function farModel(mesh, ctx) {
   const { terraceBridge: tb, terraceBank: bank, terraceLink: link } = v;
   box(mesh, F, white, [tb.u[0], tb.u[1] + 0.02], tb.v, [L2 - 0.4, L2], 63);
   plate(mesh, F, grey, bank, GROUND, L2 - 0.004);
-  plate(mesh, F, white, link, L2 - 0.4, L2 - 0.002);
+  plate(mesh, F, white, link, L2 - 0.396, L2 - 0.002);
   box(mesh, F, wall, [q.u[0], 51], [q.v[0], q.v[1]], [GROUND, L2 - 0.4], 15);
   windows('E', q.u[1], q.v[1], q.v[1] - q.v[0], 12, 2, L2, q.glassHead);
   windows('N', q.u[1], q.v[0], q.u[1] - q.u[0], 5, 2, L2, q.glassHead);

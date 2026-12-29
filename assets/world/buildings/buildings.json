@@ -91,6 +91,7 @@
    "switchDistanceM": 150,
    "switchDistanceMobileM": 60,
    "fetchAfterStart": true,
+   "farCollisionSafe": false,
    "roofMinY": 7,
    "colliders": {
     "outlines": [
@@ -460,14 +461,14 @@
   },
   {
    "file": "models/mensa-far.glb.gz",
-   "bytes": 23856,
-   "sha256": "a37ce9f11a4b2255f0303d7ca0240dff19a9f4bb726698a53924cae150a8665e",
+   "bytes": 23890,
+   "sha256": "ea2b782354630d2bec31aa04fc8ad44944e517f381ba69123368b7e1abe0d0b1",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/mensa.glb.gz",
-   "bytes": 353611,
-   "sha256": "3a0beda6276c501fd7568288f9cc77a2878d10c9b58d8b1ff7a7f540d552db20",
+   "bytes": 353839,
+   "sha256": "be5cf8bd66fc8bb594b72c0105b9250e5f482a16c80bf4f20db9dd2f0d0de075",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {

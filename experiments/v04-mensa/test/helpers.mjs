@@ -62,7 +62,7 @@ function overlapArea(a, b) {
 }
 
 /** Pairs of overlapping triangles in the same plane that face the same way and look different: these would flicker. */
-export function flicker(tris, minArea = 0.0005, planeGap = 0.0015) {
+export function flicker(tris, minArea = 0.0005, planeGap = 0.0015, includeSameColor = false) {
   const found = [], planes = new Map();
   for (const t of tris) {
     if (t.area < 1e-6) continue;
@@ -77,7 +77,7 @@ export function flicker(tris, minArea = 0.0005, planeGap = 0.0015) {
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length && list[j].h - list[i].h < planeGap; j++) {
         const a = list[i], b = list[j];
-        if (a.material === b.material && a.color === b.color) continue;
+        if (!includeSameColor && a.material === b.material && a.color === b.color) continue;
         if ([0, 1].some((k) => a.b[k][1] <= b.b[k][0] || b.b[k][1] <= a.b[k][0])) continue;
         const area = overlapArea(a.p, b.p);
         if (area > minArea) found.push({ area: +area.toFixed(4), at: a.v[0].map((q) => +q.toFixed(2)), n: n.map((q) => +q.toFixed(2)), materials: [a.material, b.material] });
