@@ -27,7 +27,7 @@
    "detailedGlb": "models/informatik.glb",
    "distantGlb": "models/informatik-far.glb",
    "switchDistanceM": 140,
-   "switchDistanceMobileM": 60,
+   "switchDistanceMobileM": 80,
    "roofMinY": 14,
    "colliders": {
     "outlines": [
@@ -59,7 +59,7 @@
    "detailedGlb": "models/nwz2.glb",
    "distantGlb": "models/nwz2-far.glb",
    "switchDistanceM": 200,
-   "switchDistanceMobileM": 60,
+   "switchDistanceMobileM": 100,
    "roofMinY": 9,
    "colliders": {
     "outlines": [
