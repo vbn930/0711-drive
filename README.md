@@ -83,6 +83,8 @@ npm.cmd run dev -- --host 127.0.0.1 --port 4173 --strictPort
 
 게임 실행과 빌드는 저장소에 포함된 가공 데이터를 사용합니다. 식생 재현 테스트와 식생 재생성에는 `data/osm/SOURCE.json`에 기록된 SHA-256과 일치하는 원본이 필요합니다. `data/osm/campus-raw.osm.xml`에 두거나 `OSM_RAW_XML` 환경 변수로 파일 경로를 지정하세요. 원본 XML은 Git에 포함되지 않습니다.
 
+표지판은 별도 OSM XML 스냅숏(기준 SHA-256: `assets/world/signs/signs.json`의 `sources.osmXmlSha256`)과 비공개 표지판 조사 JSON이 필요합니다. 두 원본이 있을 때 `node scripts/build-signs.mjs --signs <campus-signs.json> --osm <signs.osm> --check`로 바이트 단위 재현 여부를 검증할 수 있습니다. 원본 OSM 스냅숏을 의도적으로 바꾸는 경우에만 `--update-osm`을 사용하세요. 일반 실행은 기존 해시와 다른 XML을 거부하며, `--check`는 파일을 변경하지 않습니다.
+
 데이터를 다시 만들려면 도로 지도는 `npm.cmd run map:build`, 건물 충돌선은 `node scripts/build-colliders.mjs`, 식생은 `node scripts/build-vegetation.mjs`를 실행합니다. Chrome만 설치된 경우 브라우저 검사는 `npm.cmd run test:e2e -- --project=chrome`으로 실행합니다. 결과와 스크린샷은 `output/playwright/`에 저장됩니다.
 
 ### 손으로 만든 건물과 바닥 추가

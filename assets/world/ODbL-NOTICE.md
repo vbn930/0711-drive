@@ -5,9 +5,9 @@
 - https://www.openstreetmap.org/copyright
 - https://opendatacommons.org/licenses/odbl/1-0/
 
-The source is the 2026-12-28 OpenStreetMap extract covering Campus Stuttgart-Vaihingen, Allmandring I–IV, Fraunhofer/Nobelstraße, HLRS, DLR/MPA, ISWA Bandtäle, and Pfaffenwald (`bbox=9.0870,48.7363,9.1136,48.7561`). Its acquisition URL, UTC timestamp, byte count, and SHA-256 checksum are recorded in `data/osm/SOURCE.json` in the source tree.
+The source for the campus geodata (excluding the separately pinned sign positions below) is the 2026-12-28 OpenStreetMap extract covering Campus Stuttgart-Vaihingen, Allmandring I–IV, Fraunhofer/Nobelstraße, HLRS, DLR/MPA, ISWA Bandtäle, and Pfaffenwald (`bbox=9.0870,48.7363,9.1136,48.7561`). Its acquisition URL, UTC timestamp, byte count, and SHA-256 checksum are recorded in `data/osm/SOURCE.json` in the source tree.
 
-Sign positions in `signs/signs.json` are estimated from OpenStreetMap streets, house numbers, entrances and stops (ODbL 1.0) and LGL LoD2 building outlines (dl-de/by-2-0).
+Sign positions in `signs/signs.json` are estimated from OpenStreetMap streets, house numbers, entrances and stops (ODbL 1.0) and LGL LoD2 building outlines (dl-de/by-2-0). The sign generator used a separate OSM XML snapshot: its exact SHA-256 is recorded in `signs/signs.json` (`sources.osmXmlSha256`), not `data/osm/SOURCE.json`. The separate raw XML and private sign research file are not in the repository; the sign snapshot acquisition URL and date are unverified.
 
 The following OpenStreetMap-derived files are distributed alongside this notice:
 
