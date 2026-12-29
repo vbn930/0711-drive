@@ -52,6 +52,7 @@ export interface ChunkLayer {
   unmount(chunkId: string): void;
   /** Adjusts what shines by itself to the time of day. */
   setLight?(light: LightPreset): void;
+  setWeatherWetness?(wet: number, snow: number): void;
   dispose(): void;
 }
 

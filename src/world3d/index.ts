@@ -69,6 +69,9 @@ export interface PreparableWorldRuntime extends WorldRuntime {
    * the layers are added; the caller sets lights, sky and fog.
    */
   setLight(light: LightPreset): void;
+  setWeatherWetness(wet: number, snow: number): void;
+  prepareEnvironmentSkies(skies: readonly LightPreset['sky'][]): void;
+  weatherCoverMask(): number;
   /** Call once per frame with the camera position; mark actual spawn/teleport. */
   updateView(x: number, z: number, arrived?: boolean): void;
   /** Made ground around the hand-made buildings, or null when there is none. */
@@ -275,6 +278,22 @@ export async function createWorldRuntimeWithExtras(
       streamer.setGpuPreparer(preparer);
       buildingLayer?.setPreparer(preparer);
       stationLayer?.setPreparer(preparer);
+    },
+
+    setWeatherWetness(wet: number, snow: number): void {
+      buildingMaterials?.setWeatherWetness(wet, snow);
+      streamer.setWeatherWetness(wet, snow);
+    },
+
+    prepareEnvironmentSkies(skies: readonly LightPreset['sky'][]): void {
+      buildingMaterials?.prepareEnvironmentSkies(skies);
+    },
+
+    weatherCoverMask(): number {
+      const plaza = stationLayer?.shownLevel('plaza');
+      return (buildingLayer?.shownLevel('mensa') ? 1 : 0) |
+        (plaza === 'near' ? 2 : plaza === 'far' ? 4 : 0) |
+        (buildingLayer?.shownLevel('iz') ? 8 : 0);
     },
 
     setLight(light: LightPreset): void {

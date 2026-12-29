@@ -634,6 +634,10 @@ export function createRoadLayer(
     polygonOffsetUnits: -2,
   });
 
+  const roadWeatherMaterials = [asphaltMat, shoulderMat, gravelMat].map(material => ({
+    material, color: material.color.clone(), roughness: material.roughness,
+  }));
+  const snowColor = new THREE.Color(0.82, 0.87, 0.91);
   const mounted = new Map<string, MountedChunk>();
 
   function buildChunkMeshes(chunk: ChunkContext): { meshes: THREE.Mesh[]; geometries: THREE.BufferGeometry[] } {
@@ -859,6 +863,13 @@ export function createRoadLayer(
       if (!entry) return;
       clearChunkGeometries(entry);
       mounted.delete(chunkId);
+    },
+
+    setWeatherWetness(wet, snow): void {
+      for (const { material, color, roughness } of roadWeatherMaterials) {
+        material.color.copy(color).multiplyScalar(1 - 0.34 * wet).lerp(snowColor, snow * 0.28);
+        material.roughness = THREE.MathUtils.lerp(roughness, 0.42, wet);
+      }
     },
 
     setLight({ roadPaint }): void {
