@@ -128,7 +128,7 @@ describe('world placement overrides in isolated tree',()=>{
   it('routes known changed paths before full suite, unknown path falls back, traversal fails',()=>{
     const p=affectedTests(project,['assets/world/buildings/buildings.json']);
     expect(p.all).toBe(false);expect(p.files).toContain('tests/world/buildingsData.test.ts');
-    for(const test of ['tests/integration/building-collider-alignment.test.ts','tests/integration/buildings.test.ts','tests/world/buildingAcceptancePoses.test.ts','tests/physics/surfaceColliders.test.ts'])expect(p.files).toContain(test);
+    for(const test of ['tests/integration/building-collider-alignment.test.ts','tests/integration/buildings.test.ts','tests/integration/eti.test.ts','tests/integration/mensa.test.ts','tests/world/buildingAcceptancePoses.test.ts','tests/physics/surfaceColliders.test.ts'])expect(p.files).toContain(test);
     expect(affectedTests(project,['src/unknown/file.ts']).all).toBe(true);
     expect(affectedTests(project,['assets\\world\\buildings\\buildings.json']).all).toBe(false);
     expect(()=>affectedTests(project,['C:\\outside\\file.ts'])).toThrow();
