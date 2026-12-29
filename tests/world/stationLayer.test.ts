@@ -191,6 +191,11 @@ describe('station layer', () => {
     t.layer.updateView(...north(5));
     expect(t.layer.shownLevels()).toEqual({ plaza: 'near', stops: 'near' });
     expect(t.openings).toEqual([plaza.openings.length + stops.openings.length]);
+    // Nothing more is downloaded until the car drives off.
+    expect(t.requests.sort()).toEqual([plaza.near, stops.near].sort());
+    t.layer.updateView(...north(100));
+    await t.idle();
+    expect(t.requests).toContain(plaza.far);
   });
 
   it('does not hold up fast travel when the models fail or never come', async () => {

@@ -12,6 +12,9 @@ import type { StationData, StationPart } from './data.ts';
 /** `ensureLoaded` waits this long for the models of a destination; without them the ground stays closed. */
 const ENSURE_TIMEOUT_MS = 5_000;
 
+/** The chase camera stays within this distance of a car that has not moved. */
+const ARRIVAL_RADIUS_M = 20;
+
 export type StationLevel = 'near' | 'far';
 
 interface Model {
@@ -93,6 +96,8 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
   let profile = options.profile;
   let scale = 1;
   let camera: Point | null = null;
+  /** Where the last start or fast travel ended, until the camera leaves it. */
+  let arrival: Point | null = null;
   let preparer: GpuPreparer | null = null;
   let pending = 0;
 
@@ -217,16 +222,16 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
   function refresh(): void {
     if (!camera || mounted.size === 0) return;
     const view = camera;
-    // While the game starts or travels only what the arrival shows is fetched, nothing in advance.
-    const arriving = pins.size > 0;
-    const margin = arriving ? 0 : NEAR_FETCH_MARGIN_M;
+    // At the start and after fast travel nothing is fetched in advance until the car has driven off.
+    if (arrival && Math.hypot(view.x - arrival.x, view.z - arrival.z) > ARRIVAL_RADIUS_M) arrival = null;
+    const margin = arrival || pins.size > 0 ? 0 : NEAR_FETCH_MARGIN_M;
     show(parts.map((part) => choose(part, distanceTo(part.data.box, view))));
     for (const part of parts) {
       const reach = Math.min(...[view, ...pins].map((p) => distanceTo(part.data.box, p)));
       const hide = hideDistance(part);
       const limit = Math.min(switchDistance(part), hide);
-      const nearOnly = arriving && reach <= limit && part.models.near!.attempts === 0;
-      if (reach <= hide + margin && !nearOnly) start(part, 'far');
+      const needsFar = reach > limit - margin || part.models.near!.attempts > 0;
+      if (reach <= hide + margin && needsFar) start(part, 'far');
       // The small far model first: it is what most of the approach shows.
       if (reach <= limit + margin && !part.models.far?.controller) start(part, 'near');
       else if (reach > limit + NEAR_DROP_MARGIN_M && part.shown !== 'near') drop(part, 'near');
@@ -264,6 +269,7 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
     ensureLoaded(x, z) {
       const pin = { x, z };
       pins.add(pin);
+      arrival = pin;
       camera ??= pin;
       refresh();
       return new Promise<void>((resolve) => {
