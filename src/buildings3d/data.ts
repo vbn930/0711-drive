@@ -1,0 +1,197 @@
+/**
+ * `campus-buildings/0.1`: hand-made buildings and made ground, one entry each.
+ * Everything a new building needs is in this file; see scripts/buildings/build-buildings.mjs.
+ */
+import type { QualityProfile } from '../contracts/app.ts';
+import type { BuildingFootprint, StaticCollider } from '../contracts/world.ts';
+import type { BuildingReplacementRef, FetchLike, Vec2, Vec3 } from '../world3d/index.ts';
+
+export const SUPPORTED_BUILDINGS_SCHEMA = 'campus-buildings/0.1';
+
+export interface BuildingEntry extends BuildingReplacementRef {
+  label: string;
+  /** The building loads and unloads together with this chunk. */
+  chunk: string;
+  switchDistanceMobileM: number;
+  /** Upward faces above this height show the aerial image from far away. */
+  roofMinY: number;
+  /** Model frame: metres, x east, z south, before `rotationYRad`. */
+  colliders: { outlines: Vec2[][]; circles: Vec3[] };
+}
+
+export interface SharedMaterialEntry {
+  file: string;
+  size: number;
+  metresPerTile: number;
+  meanColour: string;
+  roughness: number;
+  metalness: number;
+  envMapIntensity: number;
+}
+
+export type GroundMaterial = 'asphalt' | 'paving' | 'grass';
+
+export interface GroundEntry {
+  chunk: string;
+  mask: string;
+  area: Vec2[];
+  base: GroundMaterial;
+  /** Later zones cover earlier ones. `lot`: car park whose aisles have no kerbs of their own. */
+  zones: { material: GroundMaterial; polygon: Vec2[]; lot?: boolean }[];
+}
+
+export interface BuildingsData {
+  schema: string;
+  attribution: string;
+  sky: { zenith: string; horizon: string; trees: string; ground: string };
+  groundFadeM: Record<QualityProfile, Vec2>;
+  materials: Record<string, SharedMaterialEntry>;
+  buildings: BuildingEntry[];
+  ground: GroundEntry[];
+}
+
+const finite = (v: unknown, length: number): boolean =>
+  Array.isArray(v) && v.length === length && v.every(Number.isFinite);
+const ring = (v: unknown): boolean => Array.isArray(v) && v.length >= 3 && v.every((p) => finite(p, 2));
+const text = (v: unknown): boolean => typeof v === 'string' && v.length > 0;
+const positive = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v) && v > 0;
+
+export function parseBuildingsData(raw: unknown): BuildingsData {
+  const data = raw as BuildingsData | null;
+  const need = (ok: boolean, what: string) => {
+    if (!ok) throw new Error(`Invalid buildings file: ${what}`);
+  };
+  need(!!data && typeof data === 'object', 'expected JSON object');
+  const d = data!;
+  need(d.schema === SUPPORTED_BUILDINGS_SCHEMA, `schema "${d.schema}", expected "${SUPPORTED_BUILDINGS_SCHEMA}"`);
+  need(!!d.materials && !!d.sky && Array.isArray(d.buildings) && Array.isArray(d.ground), 'missing section');
+  need(finite(d.groundFadeM?.desktop, 2) && finite(d.groundFadeM?.mobile, 2), 'groundFadeM');
+  const ids = new Set<string>();
+  for (const b of d.buildings) {
+    const at = `building "${b?.id}"`;
+    need(text(b?.id) && !ids.has(b.id), `${at}: missing or repeated id`);
+    ids.add(b.id);
+    need(text(b.chunk) && text(b.detailedGlb) && text(b.distantGlb), `${at}: chunk or model file`);
+    need(finite(b.worldPosition, 3) && Number.isFinite(b.rotationYRad), `${at}: position`);
+    need(Array.isArray(b.hideLod2Ids) && b.hideLod2Ids.every(text), `${at}: hideLod2Ids`);
+    need(positive(b.switchDistanceM) && positive(b.switchDistanceMobileM), `${at}: switch distances`);
+    need(Number.isFinite(b.roofMinY), `${at}: roofMinY`);
+    need((b.trim ?? []).every((t) => text(t.lod2Id) && finite(t.boxMin, 3) && finite(t.boxMax, 3)), `${at}: trim`);
+    need(
+      !!b.colliders?.outlines?.length &&
+        b.colliders.outlines.every(ring) &&
+        Array.isArray(b.colliders.circles) &&
+        b.colliders.circles.every((c) => finite(c, 3) && c[2] > 0),
+      `${at}: colliders`,
+    );
+  }
+  for (const g of d.ground) {
+    const known = (m: string) => m in d.materials;
+    need(text(g?.chunk) && text(g.mask) && ring(g.area) && known(g.base), `ground "${g?.chunk}"`);
+    need(Array.isArray(g.zones) && g.zones.every((z) => known(z.material) && ring(z.polygon)), `ground "${g.chunk}": zones`);
+  }
+  return d;
+}
+
+export async function loadBuildingsData(url: string, fetchImpl: FetchLike): Promise<BuildingsData> {
+  const res = await fetchImpl(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
+  return parseBuildingsData(await res.json());
+}
+
+/** Model-frame x/z to world x/z. */
+export function toWorldXZ(b: BuildingReplacementRef, x: number, z: number): Vec2 {
+  const c = Math.cos(b.rotationYRad);
+  const s = Math.sin(b.rotationYRad);
+  return [b.worldPosition[0] + x * c + z * s, b.worldPosition[2] - x * s + z * c];
+}
+
+/** World x/z to model-frame x/z. */
+export function toModelXZ(b: BuildingReplacementRef, x: number, z: number): Vec2 {
+  const c = Math.cos(b.rotationYRad);
+  const s = Math.sin(b.rotationYRad);
+  const dx = x - b.worldPosition[0];
+  const dz = z - b.worldPosition[2];
+  return [dx * c - dz * s, dx * s + dz * c];
+}
+
+/** Collider groups of one building: `lod2` applies until the model is shown, `model` from then on. */
+export const lod2Group = (id: string): string => `lod2:${id}`;
+export const modelGroup = (id: string): string => `model:${id}`;
+
+export interface BuildingColliders {
+  colliders: StaticCollider[];
+  footprints: BuildingFootprint[];
+}
+
+/**
+ * The LoD2 colliders with those of replaced buildings put in a group, plus the
+ * colliders of the models. What blocks the car always matches what is drawn.
+ */
+export function mergeBuildingColliders(
+  lod2: { colliders: readonly StaticCollider[]; footprints: readonly BuildingFootprint[] },
+  buildings: readonly BuildingEntry[],
+): BuildingColliders {
+  const owner = new Map<string, string>();
+  for (const b of buildings) for (const id of b.hideLod2Ids) owner.set(id, lod2Group(b.id));
+  const colliders: StaticCollider[] = lod2.colliders.map((c) => {
+    const group = c.kind === 'building' ? owner.get(c.sourceId) : undefined;
+    return group ? { ...c, group } : c;
+  });
+  const footprints: BuildingFootprint[] = lod2.footprints.map((f) => {
+    const group = owner.get(f.id);
+    return group ? { ...f, group } : f;
+  });
+  for (const b of buildings) {
+    const base = { kind: 'building' as const, sourceId: b.id, group: modelGroup(b.id) };
+    for (const outline of b.colliders.outlines) {
+      const world = outline.map(([x, z]) => toWorldXZ(b, x, z));
+      world.forEach(([ax, az], i) => {
+        const [bx, bz] = world[(i + 1) % world.length];
+        colliders.push({ ...base, shape: 'segment', ax, az, bx, bz });
+      });
+      footprints.push({ id: b.id, group: base.group, rings: [world.flat()] });
+    }
+    for (const [x, z, radius] of b.colliders.circles) {
+      const [wx, wz] = toWorldXZ(b, x, z);
+      colliders.push({ ...base, shape: 'circle', x: wx, z: wz, radius });
+    }
+  }
+  return { colliders, footprints };
+}
+
+function insidePolygon(polygon: readonly Vec2[], x: number, z: number): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, zi] = polygon[i];
+    const [xj, zj] = polygon[j];
+    if (zi > z !== zj > z && x < xi + ((xj - xi) * (z - zi)) / (zj - zi)) inside = !inside;
+  }
+  return inside;
+}
+
+/** Answers questions about the made ground for physics and the road layer. */
+export interface GroundPlan {
+  /** Inside an area with made ground. */
+  covers(x: number, z: number): boolean;
+  /** Inside a car park whose aisles merge with the ground around them. */
+  isLot(x: number, z: number): boolean;
+}
+
+export function createGroundPlan(ground: readonly GroundEntry[]): GroundPlan {
+  const areas = ground.map((g) => {
+    const xs = g.area.map((p) => p[0]);
+    const zs = g.area.map((p) => p[1]);
+    return {
+      minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs),
+      polygon: g.area,
+      lots: g.zones.filter((zone) => zone.lot).map((zone) => zone.polygon),
+    };
+  });
+  const areaAt = (x: number, z: number) =>
+    areas.find((a) => x >= a.minX && x <= a.maxX && z >= a.minZ && z <= a.maxZ && insidePolygon(a.polygon, x, z));
+  return {
+    covers: (x, z) => areaAt(x, z) !== undefined,
+    isLot: (x, z) => areaAt(x, z)?.lots.some((lot) => insidePolygon(lot, x, z)) ?? false,
+  };
+}
