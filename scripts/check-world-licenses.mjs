@@ -19,6 +19,7 @@ const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 const lgl = 'LGL dl-de/by-2-0';
 const osm = '© OpenStreetMap contributors ODbL 1.0';
 const both = lgl + ' + ' + osm;
+const font = 'DejaVu Sans Condensed subset, Bitstream Vera licence (signs/LICENSE-DejaVu.txt)';
 const inventory = new Map([
   ['campus/manifest.json', lgl],
   ['campus/route.json', both],
@@ -28,6 +29,10 @@ const inventory = new Map([
   ['derived/colliders.json', both],
   ['derived/ODbL-NOTICE.md', 'Attribution notice for ' + both + ' + CC0 1.0'],
   ['textures/textures.json', 'CC0 1.0 texture credits and provenance'],
+  ['derived/signs/signs.json', both + ' (campus sign text and positions)'],
+  ['derived/signs/SignSans-Regular.ttf', font],
+  ['derived/signs/SignSans-Bold.ttf', font],
+  ['derived/signs/LICENSE-DejaVu.txt', 'Licence of the sign font'],
 ]);
 
 function register(folder, entry, license) {
@@ -65,6 +70,11 @@ for (const texture of textures) {
 }
 assert.equal(json('derived/roads.json').license, 'ODbL 1.0');
 assert.equal(json('derived/vegetation.json').license, 'ODbL 1.0');
+const signs = json('derived/signs/signs.json');
+assert.equal(signs.license, 'ODbL 1.0');
+assert.match(signs.attribution, /© OpenStreetMap contributors.*dl-de\/by-2-0/);
+assert.match(read('derived/signs/LICENSE-DejaVu.txt').toString(), /Bitstream Vera Fonts Copyright/);
+assert.ok(creditsHtml.includes('./world/derived/signs/LICENSE-DejaVu.txt'), 'Missing sign font credit');
 assert.match(read('derived/ODbL-NOTICE.md').toString(), /© OpenStreetMap contributors/);
 
 // Hand-made buildings, their drawn materials and the ground zones around them.

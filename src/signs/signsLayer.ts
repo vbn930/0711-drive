@@ -1,0 +1,261 @@
+/**
+ * Campus signs as one chunk layer: every face lives in one atlas built at boot,
+ * and the signs of a chunk are one merged mesh sharing one material. Nothing is
+ * compiled or uploaded when a sign first comes into view apart from that mesh.
+ * Signs have no colliders, like the other sign posts in the game.
+ */
+import * as THREE from 'three';
+import type { ChunkContext, ChunkLayer, QualityProfile } from '../contracts/app.ts';
+import type { HeightSampler } from '../contracts/world.ts';
+import { canvasMeasure, drawFace, FONT_FAMILY, packFaces, type Packing, type Region } from './atlas.ts';
+import { layoutSign, type SignLayout } from './layout.ts';
+import { SIGNS_SCHEMA, type SignRecord, type SignsAsset } from './types.ts';
+
+/** Atlas size and texel density: sharp at a few metres, a plain panel far off through mipmaps. */
+export const ATLAS: Record<QualityProfile, { width: number; height: number; pixelsPerMetre: number; rangeM: number }> = {
+  desktop: { width: 4096, height: 2048, pixelsPerMetre: 340, rangeM: 170 },
+  mobile: { width: 2048, height: 2048, pixelsPerMetre: 240, rangeM: 110 },
+};
+
+const THICKNESS = 0.04;
+
+export function parseSignsAsset(data: unknown): SignsAsset {
+  const asset = data as Partial<SignsAsset> | null;
+  if (asset?.schema !== SIGNS_SCHEMA || !Array.isArray(asset.signs)) throw new Error('Campus sign data has an unsupported schema');
+  return asset as SignsAsset;
+}
+
+export interface SignGeometry {
+  position: number[];
+  normal: number[];
+  uv: number[];
+  color: number[];
+}
+
+type Vec3 = [number, number, number];
+
+function quad(out: SignGeometry, corners: [Vec3, Vec3, Vec3, Vec3], normal: Vec3, uv: [number, number, number, number], color: THREE.Color): void {
+  const [tl, bl, br, tr] = corners;
+  const [u0, v0, u1, v1] = uv;
+  const uvs: [number, number][] = [[u0, v1], [u0, v0], [u1, v0], [u1, v1]];
+  for (const i of [0, 1, 2, 0, 2, 3]) {
+    const p = [tl, bl, br, tr][i];
+    out.position.push(p[0], p[1], p[2]);
+    out.normal.push(normal[0], normal[1], normal[2]);
+    out.uv.push(uvs[i][0], uvs[i][1]);
+    out.color.push(color.r, color.g, color.b);
+  }
+}
+
+const regionUv = (packing: Packing, r: Region): [number, number, number, number] => [
+  r.x / packing.width,
+  1 - (r.y + r.h) / packing.height,
+  (r.x + r.w) / packing.width,
+  1 - r.y / packing.height,
+];
+
+/** A thin box whose front (and optionally back) shows a face. */
+function slab(
+  out: SignGeometry,
+  centre: Vec3,
+  yaw: number,
+  width: number,
+  height: number,
+  depth: number,
+  front: [number, number, number, number] | null,
+  back: [number, number, number, number] | null,
+  plain: [number, number, number, number],
+  colour: THREE.Color,
+  roll = 0,
+): void {
+  const n: Vec3 = [Math.sin(yaw), 0, Math.cos(yaw)];
+  const flat: Vec3 = [Math.cos(yaw), 0, -Math.sin(yaw)];
+  const right: Vec3 = [flat[0] * Math.cos(roll), Math.sin(roll), flat[2] * Math.cos(roll)];
+  const up: Vec3 = [-flat[0] * Math.sin(roll), Math.cos(roll), -flat[2] * Math.sin(roll)];
+  const at = (x: number, y: number, z: number): Vec3 => [
+    centre[0] + right[0] * x + up[0] * y + n[0] * z,
+    centre[1] + right[1] * x + up[1] * y + n[1] * z,
+    centre[2] + right[2] * x + up[2] * y + n[2] * z,
+  ];
+  const neg = (v: Vec3): Vec3 => [-v[0], -v[1], -v[2]];
+  const w = width / 2;
+  const h = height / 2;
+  const d = depth / 2;
+  const white = new THREE.Color(1, 1, 1);
+  quad(out, [at(-w, h, d), at(-w, -h, d), at(w, -h, d), at(w, h, d)], n, front ?? plain, front ? white : colour);
+  quad(out, [at(w, h, -d), at(w, -h, -d), at(-w, -h, -d), at(-w, h, -d)], neg(n), back ?? plain, back ? white : colour);
+  quad(out, [at(w, h, d), at(w, -h, d), at(w, -h, -d), at(w, h, -d)], right, plain, colour);
+  quad(out, [at(-w, h, -d), at(-w, -h, -d), at(-w, -h, d), at(-w, h, d)], neg(right), plain, colour);
+  quad(out, [at(-w, h, -d), at(-w, h, d), at(w, h, d), at(w, h, -d)], up, plain, colour);
+  quad(out, [at(-w, -h, d), at(-w, -h, -d), at(w, -h, -d), at(w, -h, d)], neg(up), plain, colour);
+}
+
+/** World-space triangles of one sign standing on the ground. */
+export function buildSignGeometry(
+  sign: SignRecord,
+  layout: SignLayout,
+  faceUv: (panel: number) => [number, number, number, number],
+  plain: [number, number, number, number],
+  heightAt: (x: number, z: number) => number | null,
+): SignGeometry {
+  const out: SignGeometry = { position: [], normal: [], uv: [], color: [] };
+  const ground = heightAt(sign.x, sign.z) ?? 0;
+  const right = (yaw: number): [number, number] => [Math.cos(yaw), -Math.sin(yaw)];
+  const normal = (yaw: number): [number, number] => [Math.sin(yaw), Math.cos(yaw)];
+  const backColor = new THREE.Color(layout.backColor);
+  layout.panels.forEach((panel, i) => {
+    const yaw = sign.yaw + panel.yaw;
+    const [rx, rz] = right(sign.yaw);
+    const uv = faceUv(i);
+    slab(out, [sign.x + rx * panel.offset, ground + panel.bottom + panel.face.h / 2, sign.z + rz * panel.offset], yaw,
+      panel.face.w, panel.face.h, sign.mount === 'posts' ? THICKNESS : 0.03, uv, panel.twoSided ? uv : null, plain, backColor);
+  });
+  const postColor = new THREE.Color(layout.postColor);
+  const [rx, rz] = right(sign.yaw);
+  const [nx, nz] = normal(sign.yaw);
+  for (const post of layout.posts) {
+    const x = sign.x + rx * post.offset + nx * post.depth;
+    const z = sign.z + rz * post.offset + nz * post.depth;
+    if (post.lean !== undefined) {
+      // A brace: a slanted bar between the legs, below the panel.
+      const rise = post.top * Math.abs(Math.cos(post.lean));
+      slab(out, [x, ground + rise / 2, z], sign.yaw, post.radius * 2, post.top, post.radius * 2, null, null, plain, postColor, post.lean);
+    } else {
+      // Sunk a little so a slope never leaves a gap under a leg.
+      const foot = Math.min(ground, heightAt(x, z) ?? ground) - 0.2;
+      const top = ground + post.top;
+      slab(out, [x, (foot + top) / 2, z], sign.yaw, post.radius * 2, top - foot, post.radius * 2, null, null, plain, postColor);
+    }
+  }
+  return out;
+}
+
+export interface SignsLayer extends ChunkLayer {
+  readonly warmupMaterials: readonly { material: THREE.Material }[];
+  /** Bytes of the atlas on the GPU, mipmaps included. */
+  readonly textureBytes: number;
+  /** Hides the signs of chunks further than the range, scaled by the quality level. */
+  update(x: number, z: number, viewDistanceScale: number): void;
+}
+
+interface Entry {
+  sign: SignRecord;
+  geometry: SignGeometry;
+}
+
+export function createSignsLayerFromParts(
+  entries: readonly Entry[],
+  material: THREE.MeshStandardMaterial,
+  textureBytes: number,
+  rangeM: number,
+): SignsLayer {
+  const mounted = new Map<string, { mesh: THREE.Mesh; box: THREE.Box3 }>();
+
+  const unmount = (chunkId: string) => {
+    const entry = mounted.get(chunkId);
+    if (!entry) return;
+    entry.mesh.geometry.dispose();
+    entry.mesh.removeFromParent();
+    mounted.delete(chunkId);
+  };
+
+  return {
+    id: 'signs',
+    warmupMaterials: [{ material }],
+    textureBytes,
+    mount(chunk: ChunkContext): THREE.Object3D | null {
+      const here = entries.filter(({ sign }) =>
+        sign.x >= chunk.originX && sign.x < chunk.originX + chunk.size && sign.z >= chunk.originZ && sign.z < chunk.originZ + chunk.size);
+      if (!here.length) return null;
+      unmount(chunk.id);
+      const geometry = new THREE.BufferGeometry();
+      for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]] as const) {
+        const data = new Float32Array(here.reduce((sum, e) => sum + e.geometry[name].length, 0));
+        let offset = 0;
+        for (const e of here) {
+          data.set(e.geometry[name], offset);
+          offset += e.geometry[name].length;
+        }
+        geometry.setAttribute(name, new THREE.BufferAttribute(data, size));
+      }
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = `signs:${chunk.id}`;
+      mounted.set(chunk.id, { mesh, box: geometry.boundingBox!.clone() });
+      return mesh;
+    },
+    setStride() {},
+    unmount,
+    update(x, z, viewDistanceScale) {
+      const range = rangeM * viewDistanceScale;
+      for (const { mesh, box } of mounted.values()) {
+        const dx = Math.max(box.min.x - x, 0, x - box.max.x);
+        const dz = Math.max(box.min.z - z, 0, z - box.max.z);
+        mesh.visible = dx * dx + dz * dz < range * range;
+      }
+    },
+    dispose() {
+      for (const id of [...mounted.keys()]) unmount(id);
+      material.map?.dispose();
+      material.dispose();
+    },
+  };
+}
+
+async function loadFonts(base: string): Promise<void> {
+  const faces = await Promise.all(([['Regular', 'normal'], ['Bold', 'bold']] as const).map(async ([file, weight]) => {
+    const response = await fetch(`${base}SignSans-${file}.ttf`);
+    if (!response.ok) throw new Error(`Sign font failed to load (${response.status})`);
+    return new FontFace(FONT_FAMILY, await response.arrayBuffer(), { weight }).load();
+  }));
+  for (const font of faces) document.fonts.add(font);
+}
+
+/** Loads the data and fonts, typesets every sign into the atlas and returns the layer. */
+export async function createSignsLayer(
+  assetBase: string,
+  heights: HeightSampler,
+  profile: QualityProfile,
+  maxAnisotropy: number,
+): Promise<SignsLayer> {
+  const base = `${assetBase}derived/signs/`;
+  const [response] = await Promise.all([fetch(`${base}signs.json`), loadFonts(base)]);
+  if (!response.ok) throw new Error(`Campus sign data failed to load (${response.status})`);
+  const { signs } = parseSignsAsset(await response.json());
+
+  const spec = ATLAS[profile];
+  const canvas = document.createElement('canvas');
+  canvas.width = spec.width;
+  canvas.height = spec.height;
+  const ctx = canvas.getContext('2d')!;
+  const measure = canvasMeasure(ctx);
+  const layouts = signs.map((sign) => layoutSign(sign, measure));
+  const faces = layouts.flatMap((layout) => layout.panels.map((p) => p.face));
+  const packing = packFaces(faces, spec.width, spec.height, spec.pixelsPerMetre);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, packing.white.w + 2 * packing.white.x, packing.white.h + 2 * packing.white.y);
+  faces.forEach((face, i) => drawFace(ctx, face, packing.regions[i]));
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = Math.min(8, maxAnisotropy);
+  // Sign sheeting reflects: a little self-light keeps the lettering legible on shaded faces.
+  const material = new THREE.MeshStandardMaterial({
+    map: texture, vertexColors: true, roughness: 0.75, metalness: 0,
+    emissive: new THREE.Color().setScalar(0.16), emissiveMap: texture,
+  });
+
+  const uv = regionUv(packing, packing.white);
+  // Sample the middle of the white patch only.
+  const plain: [number, number, number, number] = [(uv[0] + uv[2]) / 2, (uv[1] + uv[3]) / 2, (uv[0] + uv[2]) / 2, (uv[1] + uv[3]) / 2];
+  const heightAt = (x: number, z: number) => heights.heightAt(x, z);
+  let first = 0;
+  const entries = signs.map((sign, i) => {
+    const offset = first;
+    first += layouts[i].panels.length;
+    return { sign, geometry: buildSignGeometry(sign, layouts[i], (panel) => regionUv(packing, packing.regions[offset + panel]), plain, heightAt) };
+  });
+  const bytes = Math.round((spec.width * spec.height * 4 * 4) / 3);
+  return createSignsLayerFromParts(entries, material, bytes, spec.rangeM);
+}

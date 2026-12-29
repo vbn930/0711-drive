@@ -1,0 +1,206 @@
+import { existsSync, readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+// @ts-expect-error plain script module
+import { cleanText, productionPanels } from '../../scripts/signs/text.mjs';
+// @ts-expect-error plain script module
+import { FAST_TRAVEL_SEEDS, gameToWorld as scriptGameToWorld } from '../../scripts/signs/obstacles.mjs';
+// @ts-expect-error plain script module
+import { closestOnSegment, ringDistance, ringPoints, WORLD_BOUNDS } from '../../scripts/signs/solve.mjs';
+import { FAST_TRAVEL_POINTS } from '../../src/explore/fastTravel.ts';
+import { gameToWorld } from '../../src/geo/coords.ts';
+import { CAP_HEIGHT, layoutSign, splitHouseNumber, SUFFIX_SCALE, type Measure, type TextItem } from '../../src/signs/layout.ts';
+import { packFaces } from '../../src/signs/atlas.ts';
+import { ATLAS, buildSignGeometry, createSignsLayerFromParts, parseSignsAsset } from '../../src/signs/signsLayer.ts';
+import type { SignRecord } from '../../src/signs/types.ts';
+import { parseTtf } from './ttf.ts';
+
+const text = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+const bytes = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url));
+const raw = text('assets/world/signs/signs.json');
+const { signs } = parseSignsAsset(JSON.parse(raw));
+const fonts = [parseTtf(bytes('assets/world/signs/SignSans-Regular.ttf') as never), parseTtf(bytes('assets/world/signs/SignSans-Bold.ttf') as never)];
+const measure: Measure = (value, bold) => fonts[bold ? 1 : 0].width(value);
+const roads = JSON.parse(text('assets/world/roads.json')) as { roads: { name: string; halfWidth: number; points: [number, number][] }[] };
+const footprints = (JSON.parse(text('assets/world/colliders.json')) as { footprints: [number, number[][]][] }).footprints.map(([, rings]) => ringPoints(rings[0]));
+const lines = (sign: SignRecord) => sign.panels.flatMap((p) => p.lines);
+/** Points across the width of a sign, where its posts and panel ends are. */
+const across = (sign: SignRecord): [number, number][] => {
+  const half = sign.type === 'street_name_plate' ? 0 : Math.min(sign.width, 2.6) / 2;
+  return [-half, 0, half].map((o) => [sign.x + Math.cos(sign.yaw) * o, sign.z - Math.sin(sign.yaw) * o]);
+};
+
+describe('sign wording', () => {
+  it('keeps only lines read from the sign; others stay as blank places', () => {
+    const { panels, readLines } = productionPanels([
+      { text: 'Universität Stuttgart', style: 'header_regular', status: 'read' },
+      { text: 'Guessed institute', style: 'body', status: 'matched' },
+      { text: '[two lines unreadable]', style: 'body', status: 'unread' },
+      { text: '[Right blade] → Zentrum/S-Bahn [S-Bahn icon]', style: 'body', status: 'read' },
+    ]);
+    expect(readLines).toBe(2);
+    expect(panels.map((p: { part: string | null }) => p.part)).toEqual([null, 'right']);
+    expect(panels[0].lines).toEqual([{ style: 'header_regular', text: 'Universität Stuttgart' }, { style: 'body' }, { style: 'body' }]);
+    expect(panels[1].lines).toEqual([{ style: 'body', text: '→ Zentrum/S-Bahn' }]);
+    expect(cleanText('[Right board: campus map icon + →] Eingang ETI 2')).toBe('Eingang ETI 2 →');
+  });
+
+  // Reviewers can opt into this check with their own research file.
+  const suppliedPath = process.env.CAMPUS_SIGNS_JSON;
+  const privatePath = suppliedPath && existsSync(suppliedPath) ? suppliedPath : undefined;
+
+  it.skipIf(!privatePath)('matches the read lines of the research file exactly', () => {
+    const source = JSON.parse(readFileSync(privatePath!, 'utf8')) as { signs: { id: string; lines: { text: string; status: string }[] }[] };
+    const byId = new Map(source.signs.map((s) => [s.id, s]));
+    for (const sign of signs) {
+      const read = byId.get(sign.id)!.lines.filter((l) => l.status === 'read').map((l) => cleanText(l.text)).filter(Boolean);
+      expect(lines(sign).flatMap((l) => (l.text ? [l.text] : [])), sign.id).toEqual(read);
+    }
+  });
+
+  it('ships no research fields, detector positions, photo links or layout notes', () => {
+    expect(raw).not.toMatch(/mapillary|panoramax|wikimedia|https?:\/\/(?!www\.)|source_photo|evidence|second_reading|candidate|position_source|facing_deg|"status"|"lon"|"lat"/i);
+    for (const sign of signs) {
+      expect(sign.facing).toBe('estimated');
+      for (const line of lines(sign)) expect(Object.keys(line).every((k) => k === 'style' || k === 'text')).toBe(true);
+      for (const line of lines(sign)) expect(line.text ?? '').not.toMatch(/[[\]]/);
+      expect(lines(sign).some((l) => l.text), sign.id).toBe(true);
+    }
+  });
+
+  it('takes nothing but wording, size and colour from the research records', () => {
+    const script = text('scripts/build-signs.mjs');
+    const used = [...script.matchAll(/\bsource\.([a-z_]+)/gi)].map((m) => m[1]);
+    expect(new Set(used)).toEqual(new Set(['lines', 'size_estimate_m', 'colors', 'colours']));
+    expect(script).toMatch(/const \{ id, type \} = source;/);
+  });
+});
+
+describe('sign placement', () => {
+  it('has unique signs inside the world', () => {
+    expect(new Set(signs.map((s) => s.id)).size).toBe(signs.length);
+    for (const s of signs) {
+      expect(s.x, s.id).toBeGreaterThan(WORLD_BOUNDS.minX);
+      expect(s.x, s.id).toBeLessThan(WORLD_BOUNDS.maxX);
+      expect(s.z, s.id).toBeGreaterThan(WORLD_BOUNDS.minZ);
+      expect(s.z, s.id).toBeLessThan(WORLD_BOUNDS.maxZ);
+    }
+  });
+
+  it('keeps posts off every road and gravel track', () => {
+    for (const sign of signs) {
+      if (sign.mount === 'overpass') {
+        expect(sign.elevation, sign.id).toBeGreaterThanOrEqual(4);
+        continue;
+      }
+      for (const p of across(sign)) {
+        for (const road of roads.roads) {
+          for (let i = 1; i < road.points.length; i++) {
+            expect(closestOnSegment(p, road.points[i - 1], road.points[i]).d, `${sign.id} on ${road.name}`).toBeGreaterThan(road.halfWidth);
+          }
+        }
+      }
+    }
+  }, 30_000);
+
+  it('keeps every sign out of the buildings', () => {
+    for (const sign of signs) {
+      if (sign.mount === 'overpass') continue;
+      for (const p of across(sign)) {
+        for (const ring of footprints) expect(ringDistance(p, ring), sign.id).toBeGreaterThan(sign.mount === 'facade' ? 0 : 0.2);
+      }
+    }
+  }, 30_000);
+
+  it('leaves the fast-travel arrivals free', () => {
+    expect(FAST_TRAVEL_SEEDS).toEqual(FAST_TRAVEL_POINTS.map((p) => [p.seed.x, p.seed.z]));
+    expect(scriptGameToWorld([12, -34])).toEqual(gameToWorld(12, -34));
+    for (const s of signs) for (const p of FAST_TRAVEL_POINTS) {
+      if (s.mount !== 'overpass') expect(Math.hypot(s.x - p.seed.x, s.z - p.seed.z), `${s.id} ${p.id}`).toBeGreaterThan(8);
+    }
+  });
+});
+
+describe('sign layout', () => {
+  const layouts = signs.map((sign) => ({ sign, layout: layoutSign(sign, measure) }));
+
+  it('has a glyph for every character in both weights', () => {
+    for (const s of signs) for (const line of lines(s)) for (const ch of line.text ?? '') {
+      for (const font of fonts) expect(font.has(ch), `${s.id} ${ch}`).toBe(true);
+    }
+  });
+
+  it('keeps all lettering on its panel and large enough to read', () => {
+    for (const { sign, layout } of layouts) {
+      const items = layout.panels.flatMap((p) => p.face.items.map((item) => ({ item, face: p.face })));
+      const shown = items.filter((i) => i.item.kind === 'text').map((i) => (i.item as TextItem).text).join(' ');
+      for (const line of lines(sign)) for (const word of (line.text ?? '').match(/[\p{L}]{2,}/gu) ?? []) expect(shown, `${sign.id} lost ${word}`).toContain(word);
+      for (const { item, face } of items) {
+        if (item.kind !== 'text') continue;
+        const label = `${sign.id} "${item.text}"`;
+        const left = item.align === 'center' ? item.x - item.width / 2 : item.x;
+        const box = item.rotated
+          ? { x0: item.x - item.size * CAP_HEIGHT, x1: item.x, y0: item.y - item.width, y1: item.y }
+          : { x0: left, x1: left + item.width, y0: item.y - item.size * CAP_HEIGHT, y1: item.y };
+        expect(box.x0, label).toBeGreaterThanOrEqual(-1e-3);
+        expect(box.y0, label).toBeGreaterThanOrEqual(-1e-3);
+        expect(box.x1, label).toBeLessThanOrEqual(face.w + 1e-3);
+        expect(box.y1, label).toBeLessThanOrEqual(face.h + 1e-3);
+        expect(item.size, label).toBeGreaterThan(0.018);
+      }
+    }
+  });
+
+  it('sets house-number letters at 40 % of the digit height', () => {
+    expect(splitHouseNumber('30B')).toEqual({ main: '30', suffix: 'B', tail: '' });
+    expect(splitHouseNumber('6 A,B')).toEqual({ main: '6', suffix: 'A,B', tail: '' });
+    expect(splitHouseNumber('62-')).toEqual({ main: '62', suffix: '', tail: '-' });
+    const panel = layouts.find((l) => l.sign.id === 'NP-19')!.layout.panels[0].face.items.filter((i): i is TextItem => i.kind === 'text');
+    const digits = panel.find((i) => i.text === '30')!;
+    expect(panel.find((i) => i.text === 'B')!.size / digits.size).toBeCloseTo(SUFFIX_SCALE, 5);
+  });
+
+  it('fits one atlas per profile without overlaps', () => {
+    const faces = layouts.flatMap((l) => l.layout.panels.map((p) => p.face));
+    for (const [profile, spec] of Object.entries(ATLAS)) {
+      const packing = packFaces(faces, spec.width, spec.height, spec.pixelsPerMetre);
+      expect(packing.pixelsPerMetre, profile).toBeGreaterThan(spec.pixelsPerMetre * 0.6);
+      const boxes = [...packing.regions, packing.white];
+      for (let i = 0; i < boxes.length; i++) {
+        const a = boxes[i];
+        expect(a.x + a.w).toBeLessThanOrEqual(spec.width);
+        expect(a.y + a.h).toBeLessThanOrEqual(spec.height);
+        for (let j = i + 1; j < boxes.length; j++) {
+          const b = boxes[j];
+          expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('draws one mesh per chunk, unmirrored, and hides it beyond the range', () => {
+    const material = new THREE.MeshStandardMaterial();
+    const entries = layouts.map(({ sign, layout }) => ({ sign, geometry: buildSignGeometry(sign, layout, () => [0, 0, 1, 1], [0, 0, 0, 0], () => 0) }));
+    // First triangle of the front face: top left, bottom left, bottom right as the reader sees it.
+    for (const { sign, geometry } of entries) {
+      const at = (i: number) => new THREE.Vector3().fromArray(geometry.position, i * 3);
+      const normal = new THREE.Vector3(Math.sin(sign.yaw), 0, Math.cos(sign.yaw));
+      const right = new THREE.Vector3().crossVectors(normal.clone().negate(), new THREE.Vector3(0, 1, 0));
+      expect(at(2).sub(at(1)).dot(right), sign.id).toBeGreaterThan(0);
+      expect(at(0).y, sign.id).toBeGreaterThan(at(1).y);
+      expect(new THREE.Triangle(at(0), at(1), at(2)).getNormal(new THREE.Vector3()).dot(normal), sign.id).toBeGreaterThan(0.99);
+    }
+    const layer = createSignsLayerFromParts(entries, material, 1, 100);
+    const sign = signs[0];
+    const chunk = { id: 'c', originX: Math.floor(sign.x / 250) * 250, originZ: Math.floor(sign.z / 250) * 250, size: 250, stride: 1 as const };
+    const mesh = layer.mount(chunk) as THREE.Mesh;
+    expect(mesh).toBeInstanceOf(THREE.Mesh);
+    expect(mesh.geometry.getAttribute('position').count).toBeGreaterThan(0);
+    layer.update(sign.x, sign.z, 1);
+    expect(mesh.visible).toBe(true);
+    layer.update(sign.x + 5_000, sign.z, 1);
+    expect(mesh.visible).toBe(false);
+    layer.unmount('c');
+    layer.dispose();
+  });
+});

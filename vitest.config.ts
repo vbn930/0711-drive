@@ -11,6 +11,7 @@ export default defineConfig({
       'tests/physics/**/*.test.ts',
       'tests/scenery/**/*.test.ts',
       'tests/ux/**/*.test.ts',
+      'tests/signs/**/*.test.ts',
       'tests/integration/**/*.test.ts',
     ],
     environment: 'node',
