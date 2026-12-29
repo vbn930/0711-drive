@@ -22,7 +22,7 @@ const FAR_AWAY: [number, number] = [2000, 2000];
 /** Camera `d` metres north of the plaza. */
 const north = (d: number): [number, number] => [-251.85, plaza.box[1] - d];
 
-function setup(respond: (file: string) => Promise<void> | void | number = () => {}) {
+function setup(respond: (file: string) => Promise<void> | void | number | ArrayBuffer = () => {}, requestTimeoutMs?: number) {
   const requests: string[] = [];
   const openings: number[] = [];
   const signals: AbortSignal[] = [];
@@ -40,6 +40,7 @@ function setup(respond: (file: string) => Promise<void> | void | number = () => 
       if (init?.signal) signals.push(init.signal);
       const status = await state.respond(file);
       init?.signal?.throwIfAborted();
+      if (status instanceof ArrayBuffer) return new Response(status);
       if (typeof status === 'number') return new Response(null, { status });
       return new Response(new Uint8Array(fs.readFileSync(path.join(DIR, file))));
     },
@@ -50,7 +51,7 @@ function setup(respond: (file: string) => Promise<void> | void | number = () => 
       const expected = data.parts.filter((p) => shown.includes(p.id)).flatMap((p) => p.openings);
       expect(list).toEqual(expected);
     },
-    now: () => time,
+    now: () => time, requestTimeoutMs,
     nextFrame: (callback) => void setTimeout(callback, 0),
   });
   const idle = () => vi.waitFor(() => expect(layer.pending).toBe(0), { timeout: 5000 });
@@ -117,6 +118,46 @@ describe('station layer', () => {
     await t.idle();
     expect(t.layer.shownLevels()).toEqual({ plaza: 'near', stops: 'near' });
     expect(t.layer.occluders()).toHaveLength(2);
+  });
+
+  it('gives up a download that never ends, keeps the ground closed and tries again', async () => {
+    const t = setup(() => new Promise<void>(() => {}), 30);
+    t.layer.mount(WEST);
+    t.layer.updateView(...north(5));
+    expect(t.layer.pending).toBeGreaterThan(0);
+    await t.idle();
+    expect(t.signals.every((s) => s.aborted)).toBe(true);
+    expect(t.openings).toEqual([]);
+    expect(warn).toHaveBeenCalled();
+    t.state.respond = () => {};
+    t.advance(1_001);
+    t.layer.updateView(...north(5));
+    await vi.waitFor(() => {
+      t.layer.updateView(...north(5));
+      expect(t.layer.shownLevels().plaza).not.toBeNull();
+    }, { timeout: 5000 });
+  });
+
+  it('does not wait for a hanging download after its chunk is gone', async () => {
+    const t = setup(() => new Promise<void>(() => {}));
+    t.layer.mount(WEST);
+    t.layer.updateView(...north(5));
+    t.layer.unmount(WEST.id);
+    await t.idle();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('keeps the ground closed for an empty model file', async () => {
+    const json = '{"asset":{"version":"2.0"},"scene":0,"scenes":[{}]}'.padEnd(52);
+    const glb = new DataView(new ArrayBuffer(20 + json.length));
+    [0x46546c67, 2, glb.byteLength, json.length, 0x4e4f534a].forEach((v, i) => glb.setUint32(i * 4, v, true));
+    [...json].forEach((c, i) => glb.setUint8(20 + i, c.charCodeAt(0)));
+    const t = setup(() => glb.buffer as ArrayBuffer);
+    t.layer.mount(WEST);
+    t.layer.updateView(...north(5));
+    await t.idle();
+    expect(t.openings).toEqual([]);
+    expect(String(warn.mock.calls[0]?.[1])).toContain('No drawable mesh');
   });
 
   it('shows one plaza model when the other is missing', async () => {

@@ -6,7 +6,7 @@ import { GROUND_MATERIALS, type SharedMaterialSet } from '../buildings3d/materia
 import { resolveRelativeUrl, type FetchLike } from '../world3d/loader.ts';
 import type { GpuPreparer } from '../world3d/materials.ts';
 import type { GroundOpening } from '../world3d/openings.ts';
-import { onNextFrame, RETRY_BASE_MS, RETRY_MAX_MS } from '../world3d/streamer.ts';
+import { onNextFrame, REQUEST_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS } from '../world3d/streamer.ts';
 import type { StationData, StationPart } from './data.ts';
 
 /** `ensureLoaded` waits this long for the models of a destination; without them the ground stays closed. */
@@ -50,6 +50,7 @@ export interface StationLayerOptions {
   setOpenings(openings: readonly GroundOpening[]): void;
   now?: () => number;
   nextFrame?: (callback: () => void) => void;
+  requestTimeoutMs?: number;
 }
 
 export interface StationLayer extends ChunkLayer {
@@ -86,6 +87,7 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
   const { data, dataUrl, materials, fetchImpl, setOpenings } = options;
   const now = options.now ?? (() => performance.now());
   const nextFrame = options.nextFrame ?? onNextFrame;
+  const requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
   const frame = () => new Promise<void>((resolve) => nextFrame(resolve));
   const loader = new GLTFLoader();
   const root = new THREE.Group();
@@ -119,11 +121,15 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
     });
   }
 
-  async function load(part: Part, level: StationLevel, signal: AbortSignal): Promise<THREE.Group> {
+  async function load(part: Part, level: StationLevel, signal: AbortSignal, progress: () => void): Promise<THREE.Group> {
     const url = resolveRelativeUrl(dataUrl, part.models[level]!.file);
     const res = await fetchImpl(url, { signal });
     if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
-    const gltf = await loader.parseAsync(await unpack(res), '');
+    progress();
+    const buffer = await unpack(res);
+    signal.throwIfAborted();
+    progress();
+    const gltf = await loader.parseAsync(buffer, '');
     const model = new THREE.Group();
     model.name = `${part.data.id}:${level}`;
     model.position.set(...part.data.position);
@@ -139,11 +145,19 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
         // Cars throw their shadow on the pavement as they do on the road beside it.
         o.receiveShadow = (GROUND_MATERIALS as readonly string[]).includes(parsed.name);
       });
+      // An empty file must not open the ground.
+      if (!meshes.some((m) => (m.geometry.getAttribute('position')?.count ?? 0) >= 3 && (m.geometry.index?.count ?? Infinity) >= 3)) {
+        throw new Error(`No drawable mesh in ${url}`);
+      }
+      signal.throwIfAborted();
+      progress();
       await materials.ensure(new Set(meshes.map((m) => (m.material as THREE.Material).name)));
+      progress();
       for (const mesh of meshes) {
         await frame();
         signal.throwIfAborted();
         preparer?.uploadObjects([mesh]);
+        progress();
       }
       signal.throwIfAborted();
       model.visible = false;
@@ -161,7 +175,35 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
     const controller = new AbortController();
     model.controller = controller;
     pending++;
-    load(part, level, controller.signal)
+    let timer: ReturnType<typeof setTimeout>;
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      if (model.controller === controller) model.controller = null;
+      pending--;
+      refresh();
+      for (const check of [...waiters]) check();
+    };
+    const fail = (err: unknown) => {
+      model.retryAt = now() + Math.min(RETRY_BASE_MS * 2 ** model.attempts, RETRY_MAX_MS);
+      model.attempts++;
+      console.warn(`Could not load the station (${part.data.id}, ${level}); the ground stays closed without it`, err);
+    };
+    // The deadline is for one stalled step, not for the whole load.
+    const progress = () => {
+      if (controller.signal.aborted) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        fail(new Error(`Timed out after ${requestTimeoutMs} ms`));
+        controller.abort();
+      }, requestTimeoutMs);
+    };
+    progress();
+    // A download or decoder may ignore the signal. The microtask lets a drop finish first.
+    controller.signal.addEventListener('abort', () => queueMicrotask(finish), { once: true });
+    load(part, level, controller.signal, progress)
       .then((value) => {
         if (controller.signal.aborted) {
           disposeModel(value);
@@ -171,17 +213,9 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
         model.attempts = 0;
       })
       .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        model.retryAt = now() + Math.min(RETRY_BASE_MS * 2 ** model.attempts, RETRY_MAX_MS);
-        model.attempts++;
-        console.warn(`Could not load the station (${part.data.id}, ${level}); the ground stays closed without it`, err);
+        if (!controller.signal.aborted) fail(err);
       })
-      .finally(() => {
-        if (model.controller === controller) model.controller = null;
-        pending--;
-        refresh();
-        for (const check of [...waiters]) check();
-      });
+      .finally(finish);
   }
 
   function drop(part: Part, level: StationLevel): void {
