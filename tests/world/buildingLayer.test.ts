@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import raw from '../../assets/world/buildings/buildings.json';
 import { parseBuildingsData, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
-import { createBuildingLayer, NEAR_DROP_MARGIN_M, SWITCH_HYSTERESIS } from '../../src/buildings3d/layer.ts';
+import { createBuildingLayer, unpack, NEAR_DROP_MARGIN_M, SWITCH_HYSTERESIS } from '../../src/buildings3d/layer.ts';
 import { createSharedMaterials } from '../../src/buildings3d/materials.ts';
 
 const DIR = path.resolve('assets/world/buildings');
@@ -19,7 +19,53 @@ function eastOf(b: BuildingEntry, d: number): [number, number] {
   return toWorldXZ(b, Math.max(...outline.map((p) => p[0])) + d, -40);
 }
 
-function setup(options: { missing?: (url: string) => boolean; empty?: (url: string) => boolean } = {}) {
+function nonIndexedGlb(positions: number[]): Uint8Array {
+  const floats = new Float32Array(positions);
+  const bin = new Uint8Array(floats.buffer);
+  const binPadded = bin.length + (4 - (bin.length % 4)) % 4;
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < positions.length; i += 3) {
+    for (let k = 0; k < 3; k++) {
+      min[k] = Math.min(min[k], positions[i + k]);
+      max[k] = Math.max(max[k], positions[i + k]);
+    }
+  }
+  const gltf = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    materials: [{ name: 'render' }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
+    buffers: [{ byteLength: bin.length }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: bin.length }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: positions.length / 3, type: 'VEC3', min, max }],
+  };
+  const json = new TextEncoder().encode(JSON.stringify(gltf));
+  const jsonPadded = json.length + (4 - (json.length % 4)) % 4;
+  const total = 12 + 8 + jsonPadded + 8 + binPadded;
+  const out = new Uint8Array(total);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, 0x46546c67, true);
+  view.setUint32(4, 2, true);
+  view.setUint32(8, total, true);
+  view.setUint32(12, jsonPadded, true);
+  view.setUint32(16, 0x4e4f534a, true);
+  out.fill(0x20, 20, 20 + jsonPadded);
+  out.set(json, 20);
+  const binHeader = 20 + jsonPadded;
+  view.setUint32(binHeader, binPadded, true);
+  view.setUint32(binHeader + 4, 0x004e4942, true);
+  out.set(bin, binHeader + 8);
+  return out;
+}
+
+function setup(options: {
+  missing?: (url: string) => boolean;
+  empty?: (url: string) => boolean;
+  collapsed?: (url: string) => boolean;
+  override?: (url: string) => Uint8Array | null;
+} = {}) {
   const requests: string[] = [];
   const images: string[] = [];
   const shown: [string, boolean][] = [];
@@ -34,6 +80,24 @@ function setup(options: { missing?: (url: string) => boolean; empty?: (url: stri
     if (options.empty?.(url)) {
       return new Response(JSON.stringify({ asset: { version: '2.0' }, scene: 0, scenes: [{}] }));
     }
+    if (options.collapsed?.(url)) {
+      const buf = new Uint8Array(await unpack(new Response(new Uint8Array(fs.readFileSync(path.join(DIR, url.slice(BASE.length)))))));
+      const view = new DataView(buf.buffer);
+      const oldLength = view.getUint32(12,true);
+      const gltf = JSON.parse(new TextDecoder().decode(buf.subarray(20,20+oldLength)));
+      for (const n of gltf.nodes) { delete n.matrix; n.scale = [0,0,0]; }
+      const json = new TextEncoder().encode(JSON.stringify(gltf));
+      const paddedLength = json.length + (4-json.length%4)%4;
+      const tail = buf.subarray(20+oldLength);
+      const changed = new Uint8Array(20+paddedLength+tail.length);
+      changed.set(buf.subarray(0,20));
+      changed.fill(32,20,20+paddedLength); changed.set(json,20); changed.set(tail,20+paddedLength);
+      const header = new DataView(changed.buffer);
+      header.setUint32(8,changed.length,true); header.setUint32(12,paddedLength,true);
+      return new Response(changed);
+    }
+    const overridden = options.override?.(url);
+    if (overridden) return new Response(overridden);
     return new Response(new Uint8Array(fs.readFileSync(path.join(DIR, url.slice(BASE.length)))));
   };
   const loadImage = async (url: string) => {
@@ -146,6 +210,37 @@ describe('building layer', () => {
     expect(t.visible()).toEqual([]);
     expect(t.shown).toEqual([]);
     expect(t.layer.shownLevels().informatik).toBeNull();
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('keeps LoD2 when a far export has only collapsed triangles', async () => {
+    const t = setup({ collapsed: (url) => url.endsWith(entry.distantGlb) });
+    t.view(400); await t.idle();
+    expect(t.visible()).toEqual([]);
+    expect(t.shown).toEqual([]);
+    expect(t.layer.shownLevels().informatik).toBeNull();
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('accepts a valid non-indexed mesh and rejects a zero-area non-indexed mesh', async () => {
+    const valid = setup({
+      override: (url) => (url.endsWith(entry.distantGlb) ? nonIndexedGlb([0, 0, 0, 1, 0, 0, 0, 1, 0]) : null),
+    });
+    valid.view(400);
+    await valid.idle();
+    expect(valid.visible()).toEqual(['informatik:far']);
+    expect(valid.shown).toEqual([['informatik', true]]);
+    expect(valid.layer.shownLevels().informatik).toBe('far');
+    expect(warn).not.toHaveBeenCalled();
+
+    const degenerate = setup({
+      override: (url) => (url.endsWith(entry.distantGlb) ? nonIndexedGlb([0, 0, 0, 1, 0, 0, 2, 0, 0]) : null),
+    });
+    degenerate.view(400);
+    await degenerate.idle();
+    expect(degenerate.visible()).toEqual([]);
+    expect(degenerate.shown).toEqual([]);
+    expect(degenerate.layer.shownLevels().informatik).toBeNull();
     expect(warn).toHaveBeenCalled();
   });
 

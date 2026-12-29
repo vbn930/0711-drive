@@ -118,6 +118,28 @@ function distanceToBox(box: Slot['box'], x: number, z: number): number {
   return Math.hypot(Math.max(box.minX - x, 0, x - box.maxX), Math.max(box.minZ - z, 0, z - box.maxZ));
 }
 
+/** A corrupt export must not hide a usable LoD2 body. Count alone is not enough. */
+function hasDrawableTriangle(mesh: THREE.Mesh): boolean {
+  const geometry = mesh.geometry;
+  const position = geometry.getAttribute('position');
+  if (!position || position.count < 3) return false;
+  const index = geometry.getIndex();
+  const total = index?.count ?? position.count;
+  const start = geometry.drawRange.start;
+  const end = Math.min(total, start + geometry.drawRange.count);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = start; i + 2 < end; i += 3) {
+    const ia = index ? index.getX(i) : i, ib = index ? index.getX(i + 1) : i + 1, ic = index ? index.getX(i + 2) : i + 2;
+    if (ia < 0 || ib < 0 || ic < 0 || ia >= position.count || ib >= position.count || ic >= position.count) continue;
+    a.fromBufferAttribute(position, ia).applyMatrix4(mesh.matrixWorld);
+    b.fromBufferAttribute(position, ib).applyMatrix4(mesh.matrixWorld);
+    c.fromBufferAttribute(position, ic).applyMatrix4(mesh.matrixWorld);
+    const areaSquared = b.sub(a).cross(c.sub(a)).lengthSq();
+    if (Number.isFinite(areaSquared) && areaSquared > 0) return true;
+  }
+  return false;
+}
+
 export function createBuildingLayer(options: BuildingLayerOptions): BuildingLayer {
   const { data, dataUrl, materials, maxAnisotropy, chunkSize, fetchImpl, onShown } = options;
   const now = options.now ?? (() => performance.now());
@@ -243,11 +265,8 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
       });
       // A successful HTTP/GLTF parse is not sufficient: an empty export must
       // not hide the visible far model or the original LoD2 body.
-      if (!meshes.some((mesh) =>
-        (mesh.geometry.getAttribute('position')?.count ?? 0) >= 3 &&
-        (mesh.geometry.index?.count ?? Infinity) >= 3 &&
-        mesh.geometry.drawRange.count >= 3
-      )) {
+      model.updateMatrixWorld(true);
+      if (!meshes.some(hasDrawableTriangle)) {
         throw new Error(`No drawable mesh in ${url}`);
       }
       signal.throwIfAborted();

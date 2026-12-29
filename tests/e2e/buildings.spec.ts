@@ -101,3 +101,18 @@ test('settling ignores a short idle gap before a queued chunk starts', async ({ 
   });
   expect((await settle(page)).chunkIds).toEqual(['initial', 'queued']);
 });
+
+test('settling waits for resident chunk IDs to stop changing even with no pending requests', async ({ page }) => {
+  await page.evaluate(() => {
+    let sample = 0;
+    (window as any).__VAIHINGEN_TEST__ = {
+      getRenderStats() {
+        sample++;
+        return { chunksFailed: 0, pending: 0, chunkIds: sample <= 6 ? ['chunk-'+sample] : ['final'], sample };
+      },
+    };
+  });
+  const result = await settle(page);
+  expect(result.chunkIds).toEqual(['final']);
+  expect(result.sample).toBeGreaterThanOrEqual(11);
+});
