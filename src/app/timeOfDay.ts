@@ -8,8 +8,10 @@ export interface LightPreset {
   windows: number;
   /** Strength of sky reflections on glass and metal. */
   reflections: number;
-  /** Share of the brightness that LoD2 facades, road paint and campus signs have of their own. */
-  ownLight: { facades: number; markings: number; signs: number };
+  /** Share of the brightness that LoD2 facades and campus signs have of their own. */
+  ownLight: { facades: number; signs: number };
+  /** Colour of the lane lines, which the lights do not reach. */
+  roadPaint: number;
   /** Sky drawn for the reflections; null = the one in buildings.json. */
   sky: { zenith: string; horizon: string; trees: string; ground: string } | null;
 }
@@ -24,7 +26,8 @@ export const LIGHT: Record<TimeOfDay, LightPreset> = {
     sun: { color: 0xfff4dc, intensity: 1.65 },
     windows: 0,
     reflections: 1,
-    ownLight: { facades: 1, markings: 1, signs: 1 },
+    ownLight: { facades: 1, signs: 1 },
+    roadPaint: 0xf1f5f9,
     sky: null,
   },
   night: {
@@ -34,7 +37,8 @@ export const LIGHT: Record<TimeOfDay, LightPreset> = {
     sun: { color: 0x9fb6e8, intensity: 0.4 },
     windows: 0.75,
     reflections: 0.45,
-    ownLight: { facades: 0.12, markings: 0.22, signs: 0.4 },
+    ownLight: { facades: 0.12, signs: 0.4 },
+    roadPaint: 0x40527c,
     sky: { zenith: '#0a1222', horizon: '#26344f', trees: '#070a0c', ground: '#15171b' },
   },
 };

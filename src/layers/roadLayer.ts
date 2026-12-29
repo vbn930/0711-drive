@@ -31,7 +31,6 @@ const CURB_SHOULDER_WIDTH_M = 0.65;
 const CURB_OUTER_LIFT_M = 0.045;
 const CURB_INNER_LIFT_M = ROAD_SURFACE_LIFT - 0.004; // 0.056 m
 const MARKING_LIFT_M = ROAD_SURFACE_LIFT + 0.014; // 0.074 m
-const MARKING_COLOR = 0xf1f5f9;
 const MARKING_HALF_WIDTH_M = 0.11;
 const MIN_DASH_HALF_WIDTH_M = 2.6;
 const DASH_LEN_M = 3.2;
@@ -620,7 +619,7 @@ export function createRoadLayer(
   });
 
   const markingMat = new THREE.MeshBasicMaterial({
-    color: MARKING_COLOR,
+    color: 0xf1f5f9,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -4,
@@ -862,9 +861,8 @@ export function createRoadLayer(
       mounted.delete(chunkId);
     },
 
-    setLight({ ownLight }): void {
-      // The paint ignores the lights, so at night it would glow.
-      markingMat.color.set(MARKING_COLOR).multiplyScalar(ownLight.markings);
+    setLight({ roadPaint }): void {
+      markingMat.color.set(roadPaint);
     },
 
     dispose(): void {
