@@ -5,7 +5,7 @@ import { createChunkOrthoTexture, type GpuPreparer } from '../world3d/materials.
 import { resolveRelativeUrl, type FetchLike } from '../world3d/loader.ts';
 import { onNextFrame, REQUEST_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS, type BuiltChunk } from '../world3d/streamer.ts';
 
-import { toModelXZ, type BuildingEntry, type BuildingsData, type GroundEntry } from './data.ts';
+import { buildingInteractionPoints, toModelXZ, type BuildingEntry, type BuildingsData, type GroundEntry } from './data.ts';
 import { GROUND_MATERIALS, type AerialRoof, type LoadImage, type SharedMaterialSet } from './materials.ts';
 
 /** Back to the far model only this much beyond the switch distance, so it cannot flicker. */
@@ -393,7 +393,7 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
         slots.set(entry.id, {
           entry,
           group,
-          box: boxOf(entry.colliders.outlines.flat()),
+          box: boxOf(buildingInteractionPoints(entry)),
           roof: roofs.get(chunk.id) ?? null,
           roofFade: { value: new THREE.Vector2() },
           models: { near: newResource(), far: newResource() },

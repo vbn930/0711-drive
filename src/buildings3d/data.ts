@@ -16,7 +16,7 @@ export interface BuildingEntry extends BuildingReplacementRef {
   /** Upward faces above this height show the aerial image from far away. */
   roofMinY: number;
   /** Model frame: metres, x east, z south, before `rotationYRad`. */
-  colliders: { outlines: Vec2[][]; circles: Vec3[] };
+  colliders: { outlines: Vec2[][]; circles: Vec3[]; surfaces?: [Vec3, Vec3, Vec3][]; volumes?: { outline: Vec2[]; minY: number; maxY: number }[] };
   /** Not part of the first download: LoD2 stands until the car has left the start, unless that is close by. */
   fetchAfterStart?: boolean;
   /** Name in the game credits; scripts/check-world-licenses.mjs looks for it there. */
@@ -61,6 +61,12 @@ export interface BuildingsData {
 const finite = (v: unknown, length: number): boolean =>
   Array.isArray(v) && v.length === length && v.every(Number.isFinite);
 const ring = (v: unknown): boolean => Array.isArray(v) && v.length >= 3 && v.every((p) => finite(p, 2));
+const validSurface = (v: unknown): boolean => {
+  if(!Array.isArray(v)||v.length!==3||!v.every(p=>finite(p,3)))return false;
+  const [a,b,c]=v as [Vec3,Vec3,Vec3];
+  const u=b.map((x,i)=>x-a[i]),w=c.map((x,i)=>x-a[i]);
+  return Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])>1e-8;
+};
 const text = (v: unknown): boolean => typeof v === 'string' && v.length > 0;
 const positive = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
@@ -92,7 +98,9 @@ export function parseBuildingsData(raw: unknown): BuildingsData {
       !!b.colliders?.outlines?.length &&
         b.colliders.outlines.every(ring) &&
         Array.isArray(b.colliders.circles) &&
-        b.colliders.circles.every((c) => finite(c, 3) && c[2] > 0),
+        b.colliders.circles.every((c) => finite(c, 3) && c[2] > 0) &&
+        (b.colliders.surfaces === undefined || (Array.isArray(b.colliders.surfaces) && b.colliders.surfaces.length <= 4000 && b.colliders.surfaces.every(validSurface))) &&
+        (b.colliders.volumes === undefined || (Array.isArray(b.colliders.volumes) && b.colliders.volumes.every(v => !!v && ring(v.outline) && Number.isFinite(v.minY) && Number.isFinite(v.maxY) && v.minY < v.maxY))),
       `${at}: colliders`,
     );
   }
@@ -124,6 +132,17 @@ export function toModelXZ(b: BuildingReplacementRef, x: number, z: number): Vec2
   const dx = x - b.worldPosition[0];
   const dz = z - b.worldPosition[2];
   return [dx * c - dz * s, dx * s + dz * c];
+}
+
+/** LOD selection must encompass height-aware bridges/stairs as well as the
+ * base outline. Legacy entries keep precisely their established bounds. */
+export function buildingInteractionPoints(b: BuildingEntry): Vec2[] {
+  const points=b.colliders.outlines.flat();
+  if (b.colliders.surfaces) {
+    for(const tri of b.colliders.surfaces)for(const [x,,z] of tri)points.push([x,z]);
+    for(const volume of b.colliders.volumes??[])points.push(...volume.outline);
+  }
+  return points;
 }
 
 /** Collider groups of one building: `lod2` applies until the model is shown, `model` from then on. */
@@ -162,6 +181,17 @@ export function mergeBuildingColliders(
         colliders.push({ ...base, shape: 'segment', ax, az, bx, bz });
       });
       footprints.push({ id: b.id, group: base.group, rings: [world.flat()] });
+    }
+    for (const v of b.colliders.volumes ?? []) {
+      const world = v.outline.map(([x,z]) => toWorldXZ(b,x,z));
+      footprints.push({ id:b.id, group:base.group, rings:[world.flat()], minY:v.minY+b.worldPosition[1], maxY:v.maxY+b.worldPosition[1] });
+    }
+    for (const surface of b.colliders.surfaces ?? []) {
+      const vertices = surface.map(([x, y, z]) => {
+        const [wx, wz] = toWorldXZ(b, x, z);
+        return [wx, y + b.worldPosition[1], wz] as Vec3;
+      }) as [Vec3, Vec3, Vec3];
+      colliders.push({ ...base, shape: 'surface', vertices });
     }
     for (const [x, z, radius] of b.colliders.circles) {
       const [wx, wz] = toWorldXZ(b, x, z);

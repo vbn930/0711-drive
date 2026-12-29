@@ -496,5 +496,443 @@
         }
       }
     }
+  },
+  "nwz1": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 28000,
+        "maxTriangles": 30000,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          -0.68,
+          -0.38
+        ],
+        "topY": [
+          55.77,
+          58
+        ],
+        "planBounds": {
+          "x": [
+            -1.48,
+            82
+          ],
+          "z": [
+            -129.15,
+            6.8
+          ],
+          "toleranceM": 0.1
+        }
+      },
+      "far": {
+        "minValidTriangles": 1400,
+        "maxTriangles": 1500,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          -0.68,
+          -0.38
+        ],
+        "topY": [
+          55.77,
+          56.07
+        ],
+        "planBounds": {
+          "x": [
+            -1.48,
+            82
+          ],
+          "z": [
+            -129.15,
+            6.8
+          ],
+          "toleranceM": 0.1
+        }
+      },
+      "colliderBounds": {
+        "x": [
+          0.28,
+          82
+        ],
+        "z": [
+          -127.84,
+          6.8
+        ],
+        "toleranceM": 0.1
+      },
+      "wallProbes": [
+        {
+          "from": [
+            -8,
+            3,
+            -30
+          ],
+          "to": [
+            4,
+            3,
+            -30
+          ],
+          "expectedBoundary": [
+            0.046,
+            -30
+          ],
+          "maxErrorM": 0.4
+        },
+        {
+          "from": [
+            90,
+            6,
+            -15
+          ],
+          "to": [
+            78,
+            6,
+            -15
+          ],
+          "expectedBoundary": [
+            81.975,
+            -15
+          ],
+          "maxErrorM": 0.15
+        }
+      ],
+      "routes": [
+        {
+          "name": "east plaza open strip between low wings and library, from LoD2 and DGM1",
+          "start": [
+            40,
+            -60
+          ],
+          "end": [
+            40,
+            -72
+          ],
+          "halfWidthM": 1.5,
+          "groundY": [
+            4.9,
+            5.3
+          ],
+          "minClearanceM": 2.5
+        }
+      ],
+      "basis": "LGL LoD2 QfQm surveyed local envelope x[-1.893,81.978], z[-127.866,6.888], base -0.53, roof 55.92. Metadata and Sculta design plan explicitly simplify the lower wings; planned envelope adds balcony ends L+1.25=129.15 and shafts x=-1.48 (not a GLB measurement); east podium x=82, south podium y=-6.8. Ground collider plan from 8 _podium solids and _joinDeck: x .28..82, z -127.84..6.8. The LoD2 west projection x approximately -1.89/z -82..-79.6 and east projection x 23.36..25.56/z -64.13..-61.68 are omitted in the authored plan; this difference is reported separately, not asserted as exact LoD2 reconstruction. Roof height from LoD2 and estimated documented masts. Wall probes against independently transformed LoD2 ground faces; open east plaza strip from LoD2 and actual DGM1. Triangle limits follow established tower budget."
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": -321.3765866033814,
+          "z": -35.736014645436114,
+          "heading": 3.0990737501637713
+        },
+        "far": {
+          "x": -330.82132536282097,
+          "z": 103.94503958084734,
+          "heading": 3.0831696152099117
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": -321.3765866033814,
+          "z": -35.736014645436114,
+          "heading": 3.0990737501637713
+        },
+        "far": {
+          "x": -325.0870196874469,
+          "z": 19.138685229175238,
+          "heading": 3.0888926876567533
+        }
+      }
+    }
+  },
+  "library": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 14000,
+        "maxTriangles": 30000,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          4.35,
+          4.51
+        ],
+        "topY": [
+          25.32,
+          25.42
+        ],
+        "planBounds": {
+          "x": [
+            -0.04,
+            52.8
+          ],
+          "z": [
+            -67.56,
+            0
+          ],
+          "toleranceM": 0.1
+        }
+      },
+      "far": {
+        "minValidTriangles": 1000,
+        "maxTriangles": 1500,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          4.35,
+          4.51
+        ],
+        "topY": [
+          25.32,
+          25.42
+        ],
+        "planBounds": {
+          "x": [
+            -0.04,
+            52.8
+          ],
+          "z": [
+            -66.15,
+            0
+          ],
+          "toleranceM": 0.1
+        }
+      },
+      "colliderBounds": {
+        "x": [
+          0.2,
+          44.21
+        ],
+        "z": [
+          -67.25,
+          0
+        ],
+        "toleranceM": 0.1
+      },
+      "wallProbes": [
+        {
+          "from": [
+            50,
+            6.2,
+            -30
+          ],
+          "to": [
+            35,
+            6.2,
+            -30
+          ],
+          "expectedBoundary": [
+            44.21,
+            -30
+          ],
+          "maxErrorM": 0.25
+        },
+        {
+          "from": [
+            22,
+            6.2,
+            8
+          ],
+          "to": [
+            22,
+            6.2,
+            -4
+          ],
+          "expectedBoundary": [
+            22,
+            0
+          ],
+          "maxErrorM": 0.1
+        }
+      ],
+      "routes": [
+        {
+          "name": "east alley, geometric clearance only",
+          "start": [
+            48,
+            -35
+          ],
+          "end": [
+            48,
+            -12
+          ],
+          "halfWidthM": 1.5,
+          "groundY": [
+            4.95,
+            5.2
+          ],
+          "minClearanceM": 3
+        }
+      ],
+      "basis": "LGL Qyf4 LoD2 local x[-0.040,44.209], z[-47.163,0.056], y[4.51,25.37]; survey/model source FOOT4.40, bridge x52.8, near lamp centre n67.2 radius .36, far lawn curb n66.15, roof25.37. Near ground collider extent differs intentionally from elevated bridge/roof/lamps' heads; bounds include physical lamp posts radius .05, curb x.2, raised lawn at PLAZA+0.36. East wall LoD2 x44.21; near lower wall x44.03 (0.18m recess), south V55 wall z0. East alley derived from actual gap between Qyf4 and Qxpc, DGM. Not a confirmed drivable OSM road. Far-unsafe divergence is tested separately; do not assert all detailed collision equals far."
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": -266.11,
+          "z": -209.06,
+          "heading": -0.068
+        },
+        "far": {
+          "x": -104.12,
+          "z": -262.16,
+          "heading": -1.113
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": -266.11,
+          "z": -209.06,
+          "heading": -0.068
+        },
+        "far": {
+          "x": -180.98,
+          "z": -237.34,
+          "heading": -1.002
+        }
+      }
+    }
+  },
+  "iz": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 3000,
+        "maxTriangles": 20000,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          0.6,
+          0.8
+        ],
+        "topY": [
+          14.19,
+          14.4
+        ],
+        "planBounds": {
+          "x": [
+            -31.5,
+            13.1
+          ],
+          "z": [
+            -54.17,
+            57.25
+          ],
+          "toleranceM": 0.15
+        }
+      },
+      "far": {
+        "minValidTriangles": 400,
+        "maxTriangles": 1000,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          0.6,
+          0.8
+        ],
+        "topY": [
+          14.19,
+          14.4
+        ],
+        "planBounds": {
+          "x": [
+            -31.5,
+            13.1
+          ],
+          "z": [
+            -54.17,
+            57.25
+          ],
+          "toleranceM": 0.15
+        }
+      },
+      "colliderBounds": {
+        "x": [
+          -12.148,
+          10.66
+        ],
+        "z": [
+          10.336,
+          56.23
+        ],
+        "toleranceM": 0.1
+      },
+      "levels": [
+        {
+          "name": "surveyed lower roof DOM1",
+          "at": [
+            1.1181,
+            7.95235
+          ],
+          "y": 11.21,
+          "toleranceM": 0.1
+        },
+        {
+          "name": "surveyed upper roof DOM1",
+          "at": [
+            -3.29445,
+            21.28724
+          ],
+          "y": 14.29,
+          "toleranceM": 0.1
+        }
+      ],
+      "wallProbes": [
+        {
+          "from": [
+            10.498,
+            4.653,
+            23.234
+          ],
+          "to": [
+            0.7537,
+            4.653,
+            25.484
+          ],
+          "expectedBoundary": [
+            3.4819,
+            24.8539
+          ],
+          "maxErrorM": 0.15
+        }
+      ],
+      "routes": [
+        {
+          "name": "actual spur beneath pedestrian bridge",
+          "start": [
+            7.7,
+            -34.97
+          ],
+          "end": [
+            -39.65,
+            -32.93
+          ],
+          "halfWidthM": 1.5,
+          "groundY": [
+            -0.5,
+            0.4
+          ],
+          "minClearanceM": 2.5
+        }
+      ],
+      "basis": "LGL Qh4s LoD2 body x[-20.89,13.10], z[-.01,57.25]; overall plan includes the measured-by-photo/DOP20 stair and bridge source plan with abutment extents, DGM1 stair bottom .6–.8. DOM1 confirmed flat roof levels 11.21 and 14.29. The static lower-storey outline is derived from surveyed base u[10.1,56.9], d[2.2,14.8] and skewed south end in experiments/v04-iz/data/iz.json; height-aware surfaces and interior volumes separately audited, not assumed to be the same as the base plan. East wall source datum u25,d2.2. Spur from committed route.json and DGM1: width3m tested; near min bridge clearance 4.018m (not a 4.5m vehicle certification)."
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": -477.04,
+          "z": -80.58,
+          "heading": -0.151
+        },
+        "far": {
+          "x": -455.03,
+          "z": -221.47,
+          "heading": -0.1536209261317832
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": -477.04,
+          "z": -80.58,
+          "heading": -0.151
+        },
+        "far": {
+          "x": -596.33,
+          "z": -74.49,
+          "heading": 1.0724691165500444
+        }
+      }
+    }
   }
 }

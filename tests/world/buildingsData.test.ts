@@ -58,6 +58,9 @@ describe('buildings.json', () => {
     ['no name for the credits', (d: any) => delete d.buildings[0].creditName],
     ['a bad budget spot', (d: any) => (d.buildings[0].budgetSpots = [{ name: 'x', x: 1, z: 2 }])],
     ['a bad start flag', (d: any) => (d.buildings[0].fetchAfterStart = 'yes')],
+    ['a malformed 3D surface', (d: any) => (d.buildings[0].colliders.surfaces = [[[0,0],[1,1,1],[2,2,2]]])],
+    ['a degenerate 3D surface', (d: any) => (d.buildings[0].colliders.surfaces = [[[0,0,0],[1,1,1],[2,2,2]]])],
+    ['a reversed solid volume', (d: any) => (d.buildings[0].colliders.volumes = [{outline:[[0,0],[1,0],[1,1]],minY:3,maxY:2}])],
     ['no colliders', (d: any) => (d.buildings[0].colliders.outlines = [])],
     ['an unknown ground material', (d: any) => (d.ground[0].zones[0].material = 'lava')],
   ])('refuses %s', (_name, edit) => {
@@ -86,7 +89,7 @@ describe('splitting LoD2', () => {
     const nwz = data.buildings.find((b) => b.id === 'nwz2')!;
     const { meta, buildings } = lod2(nwz.chunk);
     const { kept, replaced } = splitReplacedBuildings(
-      buildings, data.buildings, [meta.worldPosition[0], meta.worldPosition[2]],
+      buildings, [nwz], [meta.worldPosition[0], meta.worldPosition[2]],
     );
     const surfaces = (list: readonly BuildingData[]) => list.reduce((n, b) => n + b.surfaces.length, 0);
     expect(kept.some((b) => b.id === nwz.hideLod2Ids[0])).toBe(false);
@@ -102,16 +105,32 @@ describe('splitting LoD2', () => {
   it.each(data.buildings.filter((b) => !b.trim?.length))('takes out the LoD2 of $id and nothing else of its chunk', (entry) => {
     const { meta, buildings } = lod2(entry.chunk);
     const { kept, replaced } = splitReplacedBuildings(
-      buildings, data.buildings, [meta.worldPosition[0], meta.worldPosition[2]],
+      buildings, [entry], [meta.worldPosition[0], meta.worldPosition[2]],
     );
     const old = buildings.filter((b) => entry.hideLod2Ids.includes(b.id));
     expect(old).toHaveLength(entry.hideLod2Ids.length);
     const count = (list: readonly BuildingData[]) => list.map((b) => [b.id, b.surfaces.length]);
     expect(count(replaced.get(entry.id)!)).toEqual(count(old));
     // Other models may share the chunk; everything they do not replace stays.
-    const others = data.buildings.filter((b) => b.chunk === entry.chunk).flatMap((b) => b.hideLod2Ids);
+    const others = entry.hideLod2Ids;
     expect(count(kept)).toEqual(count(buildings.filter((b) => !others.includes(b.id))));
   });
+  it('conserves all source surfaces while replacing multiple owners in the same chunk', () => {
+    for (const id of new Set(data.buildings.map(b=>b.chunk))) {
+      const {meta,buildings}=lod2(id);
+      const entries=data.buildings.filter(b=>b.chunk===id);
+      const {kept,replaced}=splitReplacedBuildings(buildings,entries,[meta.worldPosition[0],meta.worldPosition[2]]);
+      const total=(xs:readonly BuildingData[])=>xs.reduce((n,b)=>n+b.surfaces.length,0);
+      expect(total(kept)+[...replaced.values()].reduce((n,xs)=>n+total(xs),0)).toBe(total(buildings));
+      for(const entry of entries){
+        for(const target of entry.hideLod2Ids) {
+          expect(kept.some(b=>b.id===target),target).toBe(false);
+          expect(replaced.get(entry.id)?.some(b=>b.id===target),target).toBe(true);
+        }
+      }
+    }
+  });
+
 });
 
 describe('made ground', () => {

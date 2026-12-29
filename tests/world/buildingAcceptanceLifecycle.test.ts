@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import raw from '../../assets/world/buildings/buildings.json';
 import expectations from './building-acceptance-expectations.json';
-import { lod2Group, modelGroup, parseBuildingsData, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
+import { buildingInteractionPoints, lod2Group, modelGroup, parseBuildingsData, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
 import { NEAR_DROP_MARGIN_M, NEAR_FETCH_MARGIN_M, SWITCH_HYSTERESIS } from '../../src/buildings3d/layer.ts';
 import { createCollisionWorld } from '../../src/physics/index.ts';
 import { createWorldRuntimeWithExtras, type FetchLike, type PilotManifest } from '../../src/world3d/index.ts';
@@ -16,7 +16,7 @@ const assetMounts = { campus: 'assets/world/campus', derived: 'assets/world', te
 const modelUrl = (file: string) => new URL(`derived/buildings/${file}`, BASE).href;
 const delay = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 function viewAt(b: BuildingEntry, d: number): [number, number] {
-  const points = b.colliders.outlines.flat();
+  const points = buildingInteractionPoints(b);
   const x = Math.max(...points.map(p => p[0]));
   const zs = points.map(p => p[1]);
   return toWorldXZ(b, x + d, (Math.min(...zs) + Math.max(...zs)) / 2);
@@ -189,7 +189,13 @@ describe('manifest-wide building acceptance lifecycle', () => {
         try {
           await t.initial(0);
           expect(t.requests).toContain(t.nearUrl);
-          t.state(mode === 'invalid-near' ? 'far' : null);
+          if (mode === 'invalid-near' && (entry as BuildingEntry & {farCollisionSafe?: boolean}).farCollisionSafe === false) {
+            // Unsafe far geometry must not be used in the interaction range.
+            // Requires the separately reviewed farCollisionSafe runtime patch.
+            t.state(null);
+            t.view(entry.switchDistanceM * SWITCH_HYSTERESIS + 5);
+            t.state('far');
+          } else t.state(mode === 'invalid-near' ? 'far' : null);
           expect(console.warn).toHaveBeenCalled();
         } finally { await t.close(); }
       }, 90000);
