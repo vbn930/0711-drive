@@ -1353,5 +1353,155 @@
         }
       }
     }
+  },
+  "hdm": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 19000,
+        "maxTriangles": 30000,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          3.49,
+          3.69
+        ],
+        "topY": [
+          27.01,
+          27.21
+        ],
+        "planBounds": {
+          "x": [
+            -52.8,
+            55.37
+          ],
+          "z": [
+            -91.48,
+            85.1
+          ],
+          "toleranceM": 0.15
+        }
+      },
+      "far": {
+        "minValidTriangles": 1300,
+        "maxTriangles": 1500,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          3.49,
+          3.69
+        ],
+        "topY": [
+          27.01,
+          27.21
+        ],
+        "planBounds": {
+          "x": [
+            -52.8,
+            55.37
+          ],
+          "z": [
+            -91.48,
+            85.1
+          ],
+          "toleranceM": 0.15
+        }
+      },
+      "colliderBounds": {
+        "x": [
+          -52.785918,
+          55.349027
+        ],
+        "z": [
+          -87.315912,
+          81.67644
+        ],
+        "toleranceM": 0.1
+      },
+      "wallProbes": [
+        {
+          "from": [
+            -60,
+            9.694,
+            -42
+          ],
+          "to": [
+            -50,
+            9.694,
+            -42
+          ],
+          "expectedBoundary": [
+            -52.676293,
+            -42
+          ],
+          "maxErrorM": 0.2
+        },
+        {
+          "from": [
+            -20,
+            9.833,
+            -62
+          ],
+          "to": [
+            -20,
+            9.833,
+            -51
+          ],
+          "expectedBoundary": [
+            -20,
+            -52.870165
+          ],
+          "maxErrorM": 0.15
+        }
+      ],
+      "routes": [
+        {
+          "name": "mapped north HdM passage, not a speculative through-road",
+          "start": [
+            22.3787605,
+            -90.0146715
+          ],
+          "end": [
+            23.6452287,
+            -80.1776974
+          ],
+          "halfWidthM": 1.5,
+          "groundY": [
+            7.9,
+            9.05
+          ],
+          "minClearanceM": 4.5,
+          "roof": {
+            "fromM": 1,
+            "toM": 7.5,
+            "maxClearanceM": 6.1
+          }
+        }
+      ],
+      "basis": "Independent transformed LGL roof cells Qc2p+QulG x[-52.801687,55.365401],z[-91.479466,84.147111],y[3.59,27.11]; documented candidate red pole z85.1. Collision bounds from 23 source grounded cells plus photographed entrance and aligned support columns in model source. West/north wall probes from source main roof region0; actual OSM road segment from roads.json, actual committed DGM1 height range7.959–8.968m; model estimated soffit13.85m, 779 measured near/far rays minimum clearance4.882m. Source fallback corridor from route.json has assumed4m clearance, not 4.5m certification."
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": -551.64,
+          "z": 170.7,
+          "heading": 0.3
+        },
+        "far": {
+          "x": -567.54,
+          "z": 450.27,
+          "heading": 3.089
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": -551.64,
+          "z": 170.7,
+          "heading": 0.3
+        },
+        "far": {
+          "x": -463.58,
+          "z": 246.81,
+          "heading": -1.478
+        }
+      }
+    }
   }
 }
