@@ -203,13 +203,12 @@ export function createSignsLayerFromParts(
   };
 }
 
-async function loadFonts(base: string): Promise<void> {
-  const faces = await Promise.all(([['Regular', 'normal'], ['Bold', 'bold']] as const).map(async ([file, weight]) => {
+async function loadFonts(base: string): Promise<FontFace[]> {
+  return Promise.all(([['Regular', 'normal'], ['Bold', 'bold']] as const).map(async ([file, weight]) => {
     const response = await fetch(`${base}SignSans-${file}.ttf`);
     if (!response.ok) throw new Error(`Sign font failed to load (${response.status})`);
     return new FontFace(FONT_FAMILY, await response.arrayBuffer(), { weight }).load();
   }));
-  for (const font of faces) document.fonts.add(font);
 }
 
 /** Loads the data and fonts, typesets every sign into the atlas and returns the layer. */
@@ -220,7 +219,7 @@ export async function createSignsLayer(
   maxAnisotropy: number,
 ): Promise<SignsLayer> {
   const base = `${assetBase}derived/signs/`;
-  const [response] = await Promise.all([fetch(`${base}signs.json`), loadFonts(base)]);
+  const [response, fonts] = await Promise.all([fetch(`${base}signs.json`), loadFonts(base)]);
   if (!response.ok) throw new Error(`Campus sign data failed to load (${response.status})`);
   const { signs } = parseSignsAsset(await response.json());
 
@@ -228,23 +227,28 @@ export async function createSignsLayer(
   const canvas = document.createElement('canvas');
   canvas.width = spec.width;
   canvas.height = spec.height;
-  const ctx = canvas.getContext('2d')!;
-  const measure = canvasMeasure(ctx);
-  const layouts = signs.map((sign) => layoutSign(sign, measure));
-  const faces = layouts.flatMap((layout) => layout.panels.map((p) => p.face));
-  const packing = packFaces(faces, spec.width, spec.height, spec.pixelsPerMetre);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillRect(0, 0, packing.white.w + 2 * packing.white.x, packing.white.h + 2 * packing.white.y);
-  faces.forEach((face, i) => drawFace(ctx, face, packing.regions[i]));
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = Math.min(8, maxAnisotropy);
-  // Sign sheeting reflects: a little self-light keeps the lettering legible on shaded faces.
-  const material = new THREE.MeshStandardMaterial({
-    map: texture, vertexColors: true, roughness: 0.75, metalness: 0,
-    emissive: new THREE.Color().setScalar(0.16), emissiveMap: texture,
-  });
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Campus sign atlas has no 2D context');
+  const added: FontFace[] = [];
+  let layouts: SignLayout[];
+  let packing: Packing;
+  try {
+    for (const font of fonts) {
+      document.fonts.add(font);
+      added.push(font);
+    }
+    const measure = canvasMeasure(ctx);
+    layouts = signs.map((sign) => layoutSign(sign, measure));
+    const faces = layouts.flatMap((layout) => layout.panels.map((p) => p.face));
+    packing = packFaces(faces, spec.width, spec.height, spec.pixelsPerMetre);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, packing.white.w + 2 * packing.white.x, packing.white.h + 2 * packing.white.y);
+    faces.forEach((face, i) => drawFace(ctx, face, packing.regions[i]));
+  } finally {
+    // All text is baked into the canvas. Do not retain duplicate FontFaces on
+    // restart, on partial loading failure, or after the layer has been disposed.
+    for (const font of added) document.fonts.delete(font);
+  }
 
   const uv = regionUv(packing, packing.white);
   // Sample the middle of the white patch only.
@@ -255,6 +259,16 @@ export async function createSignsLayer(
     const offset = first;
     first += layouts[i].panels.length;
     return { sign, geometry: buildSignGeometry(sign, layouts[i], (panel) => regionUv(packing, packing.regions[offset + panel]), plain, heightAt) };
+  });
+  // Allocate the material/texture only after all fallible layout and sampling
+  // work, so a failed layer cannot leave unattached render resources.
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = Math.min(8, maxAnisotropy);
+  // Sign sheeting reflects: a little self-light keeps the lettering legible on shaded faces.
+  const material = new THREE.MeshStandardMaterial({
+    map: texture, vertexColors: true, roughness: 0.75, metalness: 0,
+    emissive: new THREE.Color().setScalar(0.16), emissiveMap: texture,
   });
   const bytes = Math.round((spec.width * spec.height * 4 * 4) / 3);
   return createSignsLayerFromParts(entries, material, bytes, spec.rangeM);

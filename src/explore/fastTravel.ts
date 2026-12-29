@@ -180,7 +180,13 @@ export const createFastTravelMenu: CreateFastTravelMenu = (host, points, deps, o
       status.textContent = `Travelling to ${point.label}…`;
       await deps.ensureLoaded(pose.x, pose.z);
       if (mine !== generation) return false;
-      deps.place(pose);
+      // Loading a replacement building can change which collision groups are active.
+      // Recheck the original destination against the now-current geometry.
+      // Both searches are within 25 m of the same seed. The streamer's
+      // minimum 80 m preparation radius covers every possible new pose.
+      const arrival = deps.find(point.seed, deps.activeHalfLength(), FAST_TRAVEL_MAX_RADIUS_M);
+      if (!arrival) return fail();
+      deps.place(arrival);
       close();
       return true;
     } catch {

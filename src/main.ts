@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import campusMapRaw from './data/campus-map.json';
 import type { CampusMapData } from './types/map.ts';
 import { detectProfile } from './app/profile.ts';
+import { adoptBootResource } from './app/bootOwnership.ts';
 import { createQualityController, type QualityLevelSpec, type QualityMode } from './app/quality.ts';
 import { collectRenderStats, type RenderStats } from './app/renderStats.ts';
 import { warmupSceneShaders } from './app/shaderWarmup.ts';
-import { QUALITY, mergeControls, type FastTravelId } from './contracts/app.ts';
+import { QUALITY, mergeControls, type ChunkLayer, type FastTravelId } from './contracts/app.ts';
 import { toWorldMap } from './geo/coords.ts';
 import { createWorldRuntime, createGpuPreparer, type PreparableWorldRuntime } from './world3d/index.ts';
 import { createPropsLayer, createRoadLayer, createVegetation, loadCampusRoads } from './layers/index.ts';
@@ -86,6 +87,7 @@ class DriveApp {
 
   async start(): Promise<void> {
     this.dispose();
+    const generation = this.generation;
     document.getElementById('error-overlay')?.classList.add('hidden');
     this.setLoading(true);
     // The default buffer of 250 entries would undercount transfer after a long tour.
@@ -93,6 +95,7 @@ class DriveApp {
     try {
       await this.boot();
     } catch (err) {
+      if (generation !== this.generation) return;
       console.error(err);
       this.fail('0711 Drive could not start', err instanceof Error ? err.message : String(err));
     }
@@ -163,23 +166,36 @@ class DriveApp {
       return;
     }
     this.disposers.push(() => runtime.dispose());
+    const stagedLayers = new Set<ChunkLayer>();
+    this.disposers.push(() => {
+      for (const layer of stagedLayers) layer.dispose();
+      stagedLayers.clear();
+    });
 
     const [vegetation, campusRoads, signs] = await Promise.all([
-      createVegetation(assetBase, runtime.heights, profile),
+      adoptBootResource(
+        createVegetation(assetBase, runtime.heights, profile),
+        stale, (bundle) => stagedLayers.add(bundle.layer), (bundle) => bundle.layer.dispose(),
+      ),
       loadCampusRoads(assetBase),
-      createSignsLayer(assetBase, runtime.heights, profile, renderer.capabilities.getMaxAnisotropy()),
+      adoptBootResource(
+        createSignsLayer(assetBase, runtime.heights, profile, renderer.capabilities.getMaxAnisotropy()),
+        stale, (layer) => stagedLayers.add(layer), (layer) => layer.dispose(),
+      ).catch((err: unknown) => {
+        console.warn('Could not load campus signs; driving remains available', err);
+        return null;
+      }),
     ]);
-    if (stale()) {
-      vegetation.layer.dispose();
-      signs.dispose();
-      return;
-    }
+    if (stale()) return;
     const props = createPropsLayer(worldMap, runtime.heights, campusRoads.edgeBarriers);
-    // The runtime owns the layers from here and disposes them with itself.
     runtime.addLayer(createRoadLayer(campusRoads, runtime.heights, runtime.groundPlan ?? undefined));
     runtime.addLayer(vegetation.layer);
+    stagedLayers.delete(vegetation.layer);
     runtime.addLayer(props.layer);
-    runtime.addLayer(signs);
+    if (signs) {
+      runtime.addLayer(signs);
+      stagedLayers.delete(signs);
+    }
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xbcd8ee);
@@ -456,14 +472,14 @@ class DriveApp {
         ...runtime.sharedMaterials().map((material) => ({ material })),
         ...runtime.buildingMaterials(),
         ...props.warmupMaterials,
-        ...signs.warmupMaterials,
+        ...(signs?.warmupMaterials ?? []),
       ],
     });
     if (stale()) return;
 
     const renderStats = (): RenderStats => {
       const stats = collectRenderStats(renderer, runtime, profile);
-      return { ...stats, worldTextureBytes: stats.worldTextureBytes + signs.textureBytes };
+      return { ...stats, worldTextureBytes: stats.worldTextureBytes + (signs?.textureBytes ?? 0) };
     };
     let firstFrame: (() => void) | undefined;
     const ready = new Promise<void>((resolve) => { firstFrame = resolve; });
@@ -522,7 +538,7 @@ class DriveApp {
 
       carRig.updateFromState(renderState);
       runtime.update(renderState.x, renderState.z);
-      signs.update(renderState.x, renderState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
+      signs?.update(renderState.x, renderState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
 
       // Keep the sun shadow frustum centred on the player vehicle.
       sunLight.position.set(renderState.x + 55, renderState.y + 92, renderState.z + 38);
