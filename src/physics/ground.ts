@@ -57,8 +57,15 @@ export function followGround(
   state.y = Math.max(target.y - MAX_HEIGHT_LAG, Math.min(target.y + MAX_HEIGHT_LAG, y));
 }
 
-/** The sampler handed to the game: marks road/parking/gravel cells and lifts the drive surface there. */
-export function withRoadSurface(base: HeightSampler, roads: RoadInfo): HeightSampler {
+/**
+ * The sampler handed to the game: marks road/parking/gravel cells and lifts the drive surface there.
+ * `madeGround` tells where the visible ground is the terrain itself, so parking has no lift.
+ */
+export function withRoadSurface(
+  base: HeightSampler,
+  roads: RoadInfo,
+  madeGround?: (x: number, z: number) => boolean,
+): HeightSampler {
   return {
     heightAt: (x, z) => base.heightAt(x, z),
     contains: (x, z, radius) => base.contains(x, z, radius),
@@ -73,7 +80,7 @@ export function withRoadSurface(base: HeightSampler, roads: RoadInfo): HeightSam
       const lift =
         kind === 'road'
           ? ROAD_SURFACE_LIFT
-          : kind === 'gravel' || kind === 'parking'
+          : kind === 'gravel' || (kind === 'parking' && !madeGround?.(x, z))
             ? GRAVEL_SURFACE_LIFT
             : 0;
       return {

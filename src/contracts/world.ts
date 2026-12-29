@@ -38,6 +38,8 @@ interface ColliderBase {
   /** LoD2 id, OSM node id, or prop id. */
   sourceId: string;
   kind: ColliderKind;
+  /** Colliders of a group can be switched off together (`setGroupEnabled`). */
+  group?: string;
 }
 
 /** One wall segment. Solid from both sides. */
@@ -61,6 +63,7 @@ export type StaticCollider = SegmentCollider | CircleCollider;
 /** Ground footprint, used only to reject poses that start inside a building. */
 export interface BuildingFootprint {
   id: string;
+  group?: string;
   /** First ring outer, rest holes; flat [x0, z0, x1, z1, ...]. */
   rings: number[][];
   /**
@@ -97,6 +100,8 @@ export interface CollisionWorld {
   readonly heights: HeightSampler;
   add(colliders: readonly StaticCollider[]): void;
   addFootprints(footprints: readonly BuildingFootprint[]): void;
+  /** Every group starts enabled. */
+  setGroupEnabled(group: string, enabled: boolean): void;
   /**
    * Push a circle moving from (fromX, fromZ) to (toX, toZ) out of colliders,
    * cliffs and the perimeter. null = no contact.

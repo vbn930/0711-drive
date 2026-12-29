@@ -216,6 +216,9 @@ export function createNoOpCollisionWorld(
     addFootprints(_footprints: readonly BuildingFootprint[]): void {
       // no-op
     },
+    setGroupEnabled(_group: string, _enabled: boolean): void {
+      // no-op
+    },
     resolveCircle(
       _fromX: number,
       _fromZ: number,

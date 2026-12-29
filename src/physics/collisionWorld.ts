@@ -152,6 +152,8 @@ function inCorridor(footprint: BuildingFootprint, x: number, z: number): boolean
 export function createCollisionWorld(heights: HeightSampler): CollisionWorld {
   const colliders = new Grid<StaticCollider>();
   const footprints = new Grid<BuildingFootprint>();
+  const disabled = new Set<string>();
+  const isOff = (item: { group?: string }) => item.group !== undefined && disabled.has(item.group);
 
   function deepestPush(fromX: number, fromZ: number, x: number, z: number, radius: number): Push | null {
     let best: Push | null = null;
@@ -162,6 +164,7 @@ export function createCollisionWorld(heights: HeightSampler): CollisionWorld {
       Math.max(fromX, x) + radius,
       Math.max(fromZ, z) + radius,
       (c) => {
+        if (isOff(c)) return;
         const push = pushOut(c, fromX, fromZ, x, z, radius);
         if (!push) return;
         const depth = Math.hypot(push.x - x, push.z - z);
@@ -272,6 +275,11 @@ export function createCollisionWorld(heights: HeightSampler): CollisionWorld {
       }
     },
 
+    setGroupEnabled(group, enabled): void {
+      if (enabled) disabled.delete(group);
+      else disabled.add(group);
+    },
+
     resolveCircle(fromX, fromZ, toX, toZ, radius): Contact | null {
       let x = toX;
       let z = toZ;
@@ -305,7 +313,7 @@ export function createCollisionWorld(heights: HeightSampler): CollisionWorld {
       if (deepestPush(x, z, x, z, radius)) return false;
       let inside = false;
       footprints.visit(x, z, x, z, (f) => {
-        if (!inside && inRings(f.rings, x, z) && !inCorridor(f, x, z)) inside = true;
+        if (!inside && !isOff(f) && inRings(f.rings, x, z) && !inCorridor(f, x, z)) inside = true;
       });
       return !inside;
     },
