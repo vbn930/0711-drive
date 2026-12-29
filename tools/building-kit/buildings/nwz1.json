@@ -1,0 +1,66 @@
+{
+  "id": "nwz1",
+  "name": "NWZ I",
+  "kind": "sculta",
+  "lod2": [
+    "DEBW_5221000QfQm"
+  ],
+  "near": "experiments/nwz1-sculta/glb/nwz1.glb",
+  "far": "experiments/nwz1-sculta/glb/nwz1-far.glb",
+  "position": [-332, 0, -56.5],
+  "rotationDeg": -3.8682499,
+  "build": [
+    "node",
+    "experiments/nwz1-sculta/build-models.mjs"
+  ],
+  "needsSculta": true,
+  "tests": [
+    [
+      "node",
+      "experiments/nwz1-sculta/verify.mjs"
+    ]
+  ],
+  "limits": {
+    "near": {
+      "drawCalls": 6
+    }
+  },
+  "closed": [
+    "near",
+    "far"
+  ],
+  "ground": {
+    "points": [
+      [0.28, -0.12],
+      [23.22, -0.12],
+      [23.434, -127.84],
+      [0.28, -127.84]
+    ],
+    "bottom": -0.53
+  },
+  "with": [
+    "library",
+    "nwz2",
+    "informatik"
+  ],
+  "views": {
+    "north-30": { "eye": [11.7, 8, -157.9], "look": [11.7, 25, -127.9], "fov": 93, "neighbours": false, "fog": [440, 680], "sun": [-36.538, 51.923, -30.769] },
+    "north-100": { "eye": [11.7, 10, -227.9], "look": [11.7, 25, -127.9], "fov": 52, "neighbours": false, "fog": [440, 680], "sun": [-36.538, 51.923, -30.769] },
+    "east-30": { "eye": [53.4, 8, -64], "look": [23.4, 25, -64], "fov": 93, "neighbours": false, "fog": [440, 680], "sun": [-36.538, 51.923, -30.769] },
+    "east-100": { "eye": [123.4, 10, -64], "look": [23.4, 25, -64], "fov": 52, "neighbours": false, "fog": [440, 680], "sun": [-36.538, 51.923, -30.769] },
+    "south-30": { "eye": [11.7, 8, 30], "look": [11.7, 25, 0], "fov": 93, "neighbours": false, "fog": [440, 680], "sun": [-36.538, 51.923, 32.692] },
+    "south-100": { "eye": [11.7, 10, 100], "look": [11.7, 25, 0], "fov": 52, "neighbours": false, "fog": [440, 680], "sun": [-36.538, 51.923, 32.692] },
+    "west-30": { "eye": [-30, 8, -64], "look": [0, 25, -64], "fov": 93, "neighbours": false, "fog": [440, 680], "sun": [-36.538, 51.923, -30.769] },
+    "west-100": { "eye": [-100, 10, -64], "look": [0, 25, -64], "fov": 52, "neighbours": false, "fog": [440, 680], "sun": [-36.538, 51.923, -30.769] },
+    "above": { "eye": [-106, 157, -176], "look": [23, 13, -68], "fov": 51, "fog": [440, 680], "sun": [-36.538, 51.923, -30.769] },
+    "campus-north": { "eye": [-90, 41, -187], "look": [15, 26, -75], "fov": 48, "fog": [440, 680], "sun": [-36.538, 51.923, -30.769], "times": [ "day", "night" ] },
+    "campus-context": { "eye": [-103, 80, -226], "look": [-12, 21, -73], "fov": 54, "fog": [440, 680] },
+    "library-join": { "eye": [54, 6.85, -150], "look": [9, 26, -123], "fov": 75, "fog": [440, 680], "size": [720, 1280] },
+    "photo-2015-north": { "eye": [-70.034, 56.476, -333.806], "look": [23, 29.3, -49], "fov": 12.24, "fog": [440, 680], "sun": [-36.538, 51.923, -30.769], "size": [1320, 1120], "roll": -0.0179 },
+    "photo-2008-southwest": { "eye": [-116, 27, 276], "look": [6, 33, -43], "fov": 8.95, "fog": [440, 680], "sun": [-36.538, 51.923, 32.692], "size": [1320, 870] },
+    "photo-p0-library": { "eye": [54, 6.85, -150], "look": [6, 25, -133], "fov": 65, "fog": [440, 680], "size": [720, 1280] }
+  },
+  "accepted": {
+    "LoD2 top height": "estimated masts on the roof plant; without them the model ends at 55.92 m like LoD2"
+  }
+}
