@@ -7,7 +7,7 @@ import {loadState} from './overrides.mjs';
 // shared runtime, package/config or combined generated binary changes) runs all.
 const related = [
   {pattern:/^(assets\/world\/buildings\/|src\/buildings3d\/|experiments\/v04-buildings\/|experiments\/nwz-sculta\/|scripts\/buildings\/)/,
-    tests:['tests/world/buildingLayer.test.ts','tests/world/buildingLoader.test.ts','tests/world/buildingsData.test.ts','tests/world/buildings.test.ts','tests/world/colliders.test.ts','tests/integration/drive.test.ts','tests/world/buildingAcceptanceGeometry.test.ts','tests/world/buildingAcceptanceLifecycle.test.ts']},
+    tests:['tests/world/buildingLayer.test.ts','tests/world/buildingLoader.test.ts','tests/world/buildingsData.test.ts','tests/world/buildings.test.ts','tests/world/colliders.test.ts','tests/integration/drive.test.ts','tests/world/buildingAcceptanceGeometry.test.ts','tests/world/buildingAcceptanceLifecycle.test.ts','tests/integration/building-collider-alignment.test.ts','tests/integration/buildings.test.ts','tests/world/buildingAcceptancePoses.test.ts','tests/physics/surfaceColliders.test.ts']},
   {pattern:/^(assets\/world\/signs\/|src\/signs\/|scripts\/signs\/|scripts\/build-signs\.mjs$)/,
     tests:['tests/signs/signs.test.ts','tests/signs/generator.test.ts']},
   {pattern:/^(scripts\/world-placement\/|data\/world-placement-overrides\.json$|tests\/world\/worldPlacement\.test\.ts$)/,

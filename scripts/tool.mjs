@@ -145,7 +145,14 @@ async function changed(base){
 }
 async function regeneration(){
   const scripts=['experiments/v04-buildings/scripts/build-materials.mjs','scripts/buildings/build-buildings.mjs','experiments/v04-station/scripts/build-station.mjs','scripts/station/build-station.mjs','experiments/v04-iz/scripts/build.mjs','experiments/v04-iz/scripts/build-colliders.mjs','experiments/v04-mensa/scripts/build.mjs','experiments/v04-iwz1/scripts/build.mjs','experiments/v04-iwz1/scripts/colliders.mjs','experiments/v04-iwz2/scripts/build.mjs','experiments/v04-generator/scripts/make-all.mjs'];
-  for(const script of scripts)if(fs.existsSync(path.join(root,script)))commandResult(await run('rebuild '+script,[script,'--check']));
+  // Include all subsequently integrated standalone v0.4 model experiments.
+  // Their build.mjs interface follows the deterministic --check convention.
+  const experiments=fs.readdirSync(path.join(root,'experiments'),{withFileTypes:true})
+    .filter(d=>d.isDirectory()&&/^v04-[a-zA-Z0-9-]+$/.test(d.name)).map(d=>'experiments/'+d.name+'/scripts').sort();
+  const modelBuilds=experiments.map(dir=>dir+'/build.mjs').filter(file=>fs.existsSync(path.join(root,file)));
+  for(const script of new Set([...scripts,...modelBuilds]))if(fs.existsSync(path.join(root,script)))commandResult(await run('rebuild '+script,[script,'--check']));
+  for(const script of experiments.map(dir=>dir+'/model.test.mjs').filter(file=>fs.existsSync(path.join(root,file))))
+    commandResult(await run('model test '+script,['--test',script]));
   for(const script of ['experiments/v04-buildings/scripts/build-models.mjs','experiments/v04-library/scripts/build-models.mjs','experiments/nwz-sculta/scripts/build-models.mjs','experiments/nwz1-sculta/build-models.mjs'])if(fs.existsSync(path.join(root,script))){
     if(process.env.SCULTA||fs.existsSync(path.join(root,'.tools/sculta-0.6.0/sculta.exe')))commandResult(await run('rebuild '+script,[script,'--check']));
     else add('rebuild '+script,'not_checked','Sculta not installed (set SCULTA)');
