@@ -105,4 +105,4 @@ COLLIDERS.push(
   ...PLACED.flatMap((o, i) => SHAPES[o.model] ? chain(`${o.model}-${i}`, onModel(o, SHAPES[o.model])) : ['stop-post', 'display'].includes(o.model) ? [post(`${o.model}-${i}`, ...o.at, 0.12)] : []),
 );
 /** Pavement under the stops on Universitätsstraße: [first corner, second corner] along and across the kerb, with its frame. */
-export const PAVEMENTS = [{ at: south, from: [-3, 0.12], to: [20, 7.35] }, { at: west, from: [-6, -1.6], to: [12, 6.1] }];
+export const PAVEMENTS = [{ at: south, from: [-3, 0.12], to: [20, 7.35] }, { at: west, from: [-6, -1.6], to: [12, 6.1] }]; // the side at the road follows the kerb

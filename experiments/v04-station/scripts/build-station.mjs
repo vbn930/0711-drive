@@ -160,8 +160,8 @@ const KIOSK = [[-1.85, 8.7], [2.94, 8.7], [5.72, 13.5], [3.2, 14.5], [0.55, 14.8
 
 function plazaGround(m, c, far = false) {
   const deckY = G + 0.02, deck = far ? c.deckFar : c.deck, wall = far ? c.concreteFar : c.concrete;
-  const top = (a0, a1, b0) => strips(a0, a1, b0, R + 0.05, deckY, (p, q, b, bp, bq) => m.polygon(deck, [P(p, b, deckY), P(q, b, deckY), P(q, bq, deckY), P(p, bp, deckY)]));
-  top(-R, WELL.west[0], 0); top(...WELL.west, WELL.top); top(WELL.west[1], WELL.east[0], WELL.wall); top(...WELL.east, WELL.top); top(WELL.east[1], 12.24, WELL.top);
+  const top = (a0, a1, b0) => strips(a0, a1, b0, R + (far ? 0.25 : 0.05), deckY, (p, q, b, bp, bq) => m.polygon(deck, [P(p, b, deckY), P(q, b, deckY), P(q, bq, deckY), P(p, bp, deckY)]));
+  top(-R, WELL.west[0], 0); top(...WELL.west, WELL.top); top(WELL.west[1], WELL.east[0], WELL.wall); top(...WELL.east, WELL.top); top(WELL.east[1], far ? 12.5 : 12.24, WELL.top);
   const face = (paint, p, q, y0, y1) => m.quad(paint, P(...p, y0), P(...q, y0), P(...q, y1), P(...p, y1)); // seen from the right-hand side of p -> q
   face(wall, [-R, 0], [WELL.west[0], 0], F, deckY); face(wall, [WELL.west[0], 0], [WELL.west[0], WELL.top], F, deckY); face(wall, [WELL.west[0], WELL.top], [WELL.west[1], WELL.top], F, deckY);
   face(wall, [WELL.east[0], WELL.top], [12.45, WELL.top], F, deckY);
@@ -171,8 +171,11 @@ function plazaGround(m, c, far = false) {
   for (let a = WELL.east[1]; a < 13.7; a += far ? 1.8 : 0.9) { const e = Math.min(13.75, a + (far ? 1.8 : 0.9)); m.quad(far ? c.concreteFar : c.concrete, P(a, -0.1, F + 1.7), P(e, -0.1, F + 1.7), P(e, beside(e), F + 1.7), P(a, beside(a), F + 1.7)); }
   // the corner between that strip and the start of the round low wall
   m.sheet(far ? c.concreteFar : c.concrete, P(WELL.east[1] - 0.05, -0.05, F + 1.69), Y3(polar(low0 + 0.3, 10.25), F + 1.0), Y3(polar(low0 + 0.3, 13.8), F + 1.7), P(13.9, -0.05, F + 1.7));
-  if (far) { m.quad(wall, P(WELL.east[1], 0, F), P(WELL.east[1], WELL.top, F), P(WELL.east[1], WELL.top, G + 0.02), P(WELL.east[1], 0, F + 0.02)); m.sweep(c.floorFar, [[14, F], [9.9, F]], 210, 232, 3); m.sweep(wall, [[9.98, F + 1.0], [9.98, F]], low0, low1, 10); m.sweep(c.plantFar, [[13.9, F + 1.7], [9.98, F + 1.0]], low0, low1, 10); m.sweep(wall, [[R + 0.05, G + 0.1], [13.75, G + 0.1], [13.75, F + 1.6]], rim0, rim1, 14); return; }
+  // far: closed under the western stairs and at the deck's edge beside both stair heads
+  if (far) { m.sheet(wall, P(WELL.east[1], -0.1, F), P(WELL.east[1], WELL.top, F), P(WELL.east[1], WELL.top, G + 0.02), P(WELL.east[1], -0.1, F + 1.72)); for (const [x, q] of [[WELL.west[1], [[0, F - 0.1], [WELL.top, F - 0.1], [WELL.top, G]]], ...[WELL.west[1], WELL.east[0]].map(x => [x, [[WELL.wall, G - 0.9], [WELL.top, G - 0.05], [WELL.wall, G + 0.02]]])]) for (const t of [q, [...q].reverse()]) m.tri(wall, ...t.map(([b, y]) => P(x, b, y))); m.sweep(c.floorFar, [[14, F], [9.9, F]], 210, 232, 3); m.sweep(wall, [[9.98, F + 1.0], [9.98, F]], low0, low1, 10); m.sweep(c.plantFar, [[13.9, F + 1.7], [9.98, F + 1.0]], low0, low1, 10); m.sweep(wall, [[R + 0.25, G + 0.1], [13.75, G + 0.1], [13.75, F + 1.6]], rim0, rim1, 14); return; }
   m.quad(c.light, P(WELL.east[1], 0, F), P(WELL.east[1], 0, F + 1.75), P(WELL.east[1], 5, F + 1.75), P(WELL.east[1], WELL.top, G)); m.sheet(c.light, P(WELL.east[1], 0, F - 0.3), P(WELL.east[1], WELL.top, F - 0.3), P(WELL.east[1], WELL.top, G), P(WELL.east[1], 0, F + 0.05)); m.sheet(c.light, P(WELL.east[1], 0, F), P(13.8, 0, F), P(13.8, 0, F + 1.7), P(WELL.east[1], 0, F + 1.75));
+  // a floor below everything, so that no sky shows through a joint
+  for (const [a0, a1, b0, b1] of [[-14, WELL.west[1], -10.4, 11], [5.4, 14, -10.4, 11], [WELL.west[1], 5.4, -10.4, 0.4]]) m.quad(c.concrete, P(a0, b0, F - 0.65), P(a1, b0, F - 0.65), P(a1, b1, F - 0.65), P(a0, b1, F - 0.65));
   // openings in the low wall: the south-west passage and the foot of the south-east stair
   for (const [p, q] of [[low0, 99], [136, 207], [222, low1]]) { const n = Math.ceil((q - p) / 6); m.sweep(c.light, [[10.55, F + 0.9], [10.55, F + 1.0], [10.25, F + 1.0], [10.25, F]], p, q, n); m.sweep(c.plant, [[13.75, F + 1.75], [12.6, F + 1.65], [11.4, F + 1.15], [10.55, F + 0.9]], p, q, n); const end = az => [[10.25, F], [13.75, F], [13.75, F + 1.75], [12.6, F + 1.65], [11.4, F + 1.15], [10.55, F + 1], [10.25, F + 1]].map(([r, y]) => Y3(polar(az, r), y)); for (const e of [p, q]) { m.polygon(c.light, end(e)); m.polygon(c.light, end(e).reverse()); } }
   m.sweep(c.floor, [[14, F - 0.01], [10.2, F - 0.01]], 205, 232, 4); m.sweep(c.floor, [[14, F - 0.01], [12.2, F - 0.01]], 98, 110, 2);
@@ -192,7 +195,7 @@ function plazaGround(m, c, far = false) {
   m.quad(c.side, P(-5.38, 0.35, F - 0.2), P(-5.38, WELL.wall, F - 0.2), P(-5.38, WELL.wall, G + 0.2), P(-5.38, 1.6, F + 0.2));
   escalator(m, c, at, -5.2, -3.62, [-0.5, F], [8.5, F - 3], 1.5, 0.4); stairs(m, c, ab(0.93, 0.3), AXIS_B, 4.4, F, [9, 9], -0.17, 0.3, 0.8);
   // the lower level is only seen as a dark opening
-  face(K, [WELL.west[1], 0.3], [WELL.west[1], back], low, F); face(K, [WELL.west[1], back], [5.4, back], low, G - 2.6); face(K, [5.4, back], [5.4, WELL.wall], low, G - 2.6); m.sheet(c.brown, P(5.35, 0.3, low), P(5.35, WELL.wall + 0.1, low), P(5.35, WELL.wall + 0.1, WALL_LOW + 0.1), P(5.35, 0.3, F)); m.quad(K, P(WELL.west[1], WELL.wall, WALL_LOW), P(WELL.west[1], back, WALL_LOW), P(5.4, back, WALL_LOW), P(5.4, WELL.wall, WALL_LOW));
+  face(K, [WELL.west[1], 0.3], [WELL.west[1], back], low, F); face(K, [5.4, 0.36], [WELL.west[1], 0.36], low, F - 0.02); m.sheet(K, P(-3.6, 0.35, low), P(-3.6, WELL.wall, low), P(-3.6, WELL.wall, F - 3), P(-3.6, 0.35, F)); face(K, [WELL.west[1], back], [5.4, back], low, G - 2.6); face(K, [5.4, back], [5.4, WELL.wall], low, G - 2.6); m.sheet(c.brown, P(5.35, 0.3, low), P(5.35, WELL.wall + 0.1, low), P(5.35, WELL.wall + 0.1, WALL_LOW + 0.1), P(5.35, 0.3, F)); m.quad(K, P(WELL.west[1], WELL.wall, WALL_LOW), P(WELL.west[1], back, WALL_LOW), P(5.4, back, WALL_LOW), P(5.4, WELL.wall, WALL_LOW));
   m.quad(K, P(WELL.west[1], 0.4, low), P(5.4, 0.4, low), P(5.4, back, low), P(WELL.west[1], back, low));
   // parapet between the down stairs and the eastern stairs: red panels towards the pit, concrete towards the stairs, broad coping [P]
   const A0 = 5.33, A1 = 5.57, line = [[0.1, F + 1.05], [7.9, G + 1.05], [12.4, G + 0.98]], base = b => b < 8 ? low : F;
@@ -285,9 +288,9 @@ function buildPlazaFar() { // everything solid in one painted material, the glas
   plazaRoof(m, c, true); TOWERS.forEach((t, i) => lift(m, c, t, i, true)); plazaGround(m, c, true); plazaKiosk(m, c, true);
   const step = w('#8f8a82'); for (const [a0, a1] of [WELL.west, WELL.east]) m.quad(step, P(a0, 0, F), P(a1, 0, F), P(a1, WELL.top, G), P(a0, WELL.top, G));
   m.quad(w('#141414'), P(WELL.west[1], 6.5, F - 1), P(WELL.east[0], 6.5, F - 1), P(WELL.east[0], 6.5, WALL_LOW + 0.05), P(WELL.west[1], 6.5, WALL_LOW + 0.05)); for (const [paint, flip] of [[w('#6d4535'), 1], [w('#8c877e'), 0]]) { const q = [P(5.45, 0, F), P(5.45, 8.7, F), P(5.45, 8.7, G + 1.1), P(5.45, 0, F + 1)]; m.quad(paint, ...(flip ? q.reverse() : q)); }
-  m.quad(w('#141414'), P(-10.4, -0.2, F - 0.1), P(10.4, -0.2, F - 0.1), P(10.4, 10.7, F - 0.1), P(-10.4, 10.7, F - 0.1)); { const [a, b, d, e] = SERVICE.map(q => Y3(q, G + 0.03)); m.quad(w('#4a4744'), a, e, d, b); }
+  m.quad(w('#141414'), P(-13.9, -10.3, F - 0.1), P(13.9, -10.3, F - 0.1), P(13.9, 11, F - 0.1), P(-13.9, 11, F - 0.1)); { const [a, b, d, e] = SERVICE.map(q => Y3(q, G + 0.03)); m.quad(w('#4a4744'), a, e, d, b); }
   for (const [i, pts] of [[0, [[-7.4, 9.6, G + 3.1], [-7.45, -0.7, G - 0.5], [-3.4, -1, G - 0.42]]], [1, [[7.35, 7.7, G + 3], [6.65, -1.95, G - 0.6], [2.4, -1.8, G - 0.3]]]]) { const pipe = w('#8d847b'), line = [[TOWERS[i].x, G + 3.1, TOWERS[i].z], ...pts.map(p => P(...p))]; for (let k = 1; k < line.length; k++) m.bar(pipe, line[k - 1], line[k], 0.4, 0.4); }
-  const hedge = w('#35452a'); m.sweep(hedge, [[15, G], [14.9, G + 1.2], [13.6, G + 1.2], [13.5, G]], 221, 272, 6); m.sweep(w('#9da1a3'), [[14.1, G + 1.0], [14.1, G + 1.15]], 24, 221, 24, [0, 0], true);
+  const hedge = w('#35452a'); m.sweep(hedge, [[15, G], [14.9, G + 1.2], [13.6, G + 1.2], [13.5, G]], 221, 272, 6); m.sweep(w('#9da1a3'), [[14.1, G + 1.0], [14.1, G + 1.15]], 24, 221, 20, [0, 0], true);
   m.box(w('#8c877e'), [-14.4, G - 0.1, 13.75], [-13.4, G + 4, 14.45], 'b'); m.box(w('#8c877e'), [-17.8, G + 2.3, 14.7], [-12.4, G + 2.75, 19]);
   const p = polar(92.8, 14.75); m.pipe(w('#b5b8ba'), [Y3(p, G), Y3(p, G + 9.4)], 0.32, 6);
   m.quad(w('#807b74'), ...[TRENCH[0], TRENCH[3], TRENCH[2], TRENCH[1]].map((q, i) => Y3(q, i < 2 ? F : G)));
@@ -303,13 +306,15 @@ function buildExit({ escalator: moving, width, length: len }) {
   for (const s of [-1, 1]) { const [a, b] = [s * w, s * (w - t)], z0 = Math.min(a, b), z1 = Math.max(a, b); m.box(wall, [-0.05, -0.3, z0], [len, top, z1], 'b'); m.quad(wall, ...(s < 0 ? [[0, low, z1], [deep, low, z1], [deep, -0.3, z1], [0, -0.3, z1]] : [[deep, low, z0], [0, low, z0], [0, -0.3, z0], [deep, -0.3, z0]])); }
   m.box(wall, [len - t, head, -w + t], [len, top, w - t], '1');
   const zi = w - t; m.quad(c.night, [len, head, zi], [len, head, -zi], [deep, head, -zi], [deep, head, zi]); m.quad(c.night, [deep, low, -zi], [deep, low, zi], [deep, head, zi], [deep, head, -zi]);
-  const z0 = moving ? -zi + 1.75 : -zi, mid = (z0 + zi) / 2; const e = stairs(m, c, [0.4, mid], [1, 0], (zi - z0) / 2, 0.02, rows, -rise, 0.33, 1.3);
+  const z0 = moving ? -zi + 1.6 : -zi, mid = (z0 + zi) / 2; const e = stairs(m, c, [0.4, mid], [1, 0], (zi - z0) / 2, 0.02, rows, -rise, 0.33, 1.3);
   m.quad(c.step, [e.u + 0.4, e.h, zi], [deep, e.h, zi], [deep, e.h, -zi], [e.u + 0.4, e.h, -zi]);
   // paving in front of the top step: level in the middle, its edges run down into the ground on all open sides
   { const y = 0.02, d = -0.16, x0 = -1.15, x1 = -1.95, z1 = zi + 0.8, q = (...f) => m.quad(c.floor, ...f); q([x0, y, zi], [0.42, y, zi], [0.42, y, -zi], [x0, y, -zi]); q([x1, d, z1], [x0, y, zi], [x0, y, -zi], [x1, d, -z1]); q([x1, d, z1], [-0.05, d, z1], [-0.05, y, zi], [x0, y, zi]); q([x0, y, -zi], [-0.05, y, -zi], [-0.05, d, -z1], [x1, d, -z1]); }
   m.quad(c.dark, [-1.05, 0.026, zi - 0.1], [-0.35, 0.026, zi - 0.1], [-0.35, 0.026, -zi + 0.1], [-1.05, 0.026, -zi + 0.1]); m.box(c.yellow, [0.3, 0, z0], [0.41, 0.033, zi], 'b');
   if (moving) {
     const at = (u, v, y) => [u, y, v]; escalator(m, c, at, -zi + 0.05, -zi + 1.65, [-0.2, 0.03], [9.4, e.h], 0.95, 0.6);
+    // closed underneath: a slope below the moving steps, then the floor up to the foot of the stairs
+    m.quad(c.dark, [-0.3, -0.12, -zi], [-0.3, -0.12, z0 + 0.1], [8.6, e.h - 0.25, z0 + 0.1], [8.6, e.h - 0.25, -zi]); m.quad(c.step, [8.4, e.h - 0.01, z0 + 0.1], [e.u + 0.5, e.h - 0.01, z0 + 0.1], [e.u + 0.5, e.h - 0.01, -zi], [8.4, e.h - 0.01, -zi]);
     m.box(c.steel, [-0.55, 0, -zi + 1.72], [-0.38, 1.75, -zi + 1.9], 'b'); m.box(m.paint('window_frame', '#b8322a'), [-0.57, 1.5, -zi + 1.71], [-0.36, 1.68, -zi + 1.91], 'b');
   }
   const hand = s => { const z = s * (zi - 0.09), y = 0.92; m.pipe(c.rail, [[0.35, y, z], [0.9, y, z], [0.9 + rows[0] * 0.33, y - rows[0] * rise, z], [2.1 + rows[0] * 0.33, y - rows[0] * rise, z], [8.9, y - 25 * rise, z]], 0.025, 6); };
@@ -375,12 +380,17 @@ function buildBarrier() { // ribbed brown noise barrier with pink posts [O: line
   }
   return m;
 }
-function buildPavement() { // paving under the two stops, laid on the terrain, edges sunk into it [D/P 2023: paved; A: outline]
-  const m = new Mesh(library), c = paints(m);
+function buildPavement() { // paving under the two stops, laid on the terrain up to the kerb [D/P 2023: paved; A: outline]
+  const m = new Mesh(library), c = paints(m), roads = JSON.parse(fs.readFileSync(new URL('../../assets/world/roads.json', here))).roads.filter(r => r.surface !== 'gravel');
+  const beyond = (x, z) => Math.min(...roads.flatMap(r => r.points.slice(1).map((q, i) => { const p = r.points[i], dx = q[0] - p[0], dz = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - p[0] - dx * t, z - p[1] - dz * t) - r.halfWidth; }))); // metres outside the asphalt
+  const steps = (a, b) => { const n = Math.ceil((b - a - 0.24) / 0.85); return [a, ...Array.from({ length: n + 1 }, (_, i) => a + 0.12 + (b - a - 0.24) * i / n), b]; }; // narrow outer strips, so that the edge is straight where it meets the ground
   for (const { at, from, to } of PAVEMENTS) {
-    const nx = Math.ceil((to[0] - from[0]) / 1.2), nz = Math.ceil((to[1] - from[1]) / 1.2);
-    const v = (i, j) => { const p = at(from[0] + (to[0] - from[0]) * i / nx, from[1] + (to[1] - from[1]) * j / nz), edge = !i || !j || i === nx || j === nz; return [p[0] - BARRIER_ORIGIN[0], heightAt(...p) + (edge ? -0.04 : 0.045), p[1] - BARRIER_ORIGIN[1]]; };
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const q = [v(i, j), v(i + 1, j), v(i + 1, j + 1), v(i, j + 1)], up = (q[1][0] - q[0][0]) * (q[3][2] - q[0][2]) - (q[1][2] - q[0][2]) * (q[3][0] - q[0][0]) < 0; m.quad(c.floor, ...(up ? q : q.reverse())); }
+    const S = steps(from[0], to[0]), columns = S.map((s, i) => {
+      let front = from[1] + 2; while (front < to[1] + 3 && beyond(...at(s, front)) > 0.3) front += 0.02; // ends below the kerb stone, which is 0.65 m wide
+      const T = steps(from[1], to[1]).map(v => from[1] + (v - from[1]) * (front - from[1]) / (to[1] - from[1]));
+      return T.map((off, j) => { const p = at(s, off), side = !i || !j || i === S.length - 1; return [p[0] - BARRIER_ORIGIN[0], heightAt(...p) + (side ? -0.05 : beyond(...p) < 0.75 ? 0.03 : 0.045), p[1] - BARRIER_ORIGIN[1]]; });
+    });
+    for (let i = 1; i < columns.length; i++) for (let j = 1; j < columns[0].length; j++) { const q = [columns[i - 1][j - 1], columns[i][j - 1], columns[i][j], columns[i - 1][j]], up = (q[1][0] - q[0][0]) * (q[3][2] - q[0][2]) - (q[1][2] - q[0][2]) * (q[3][0] - q[0][0]) < 0; m.quad(c.floor, ...(up ? q : q.reverse())); }
   }
   return m;
 }
