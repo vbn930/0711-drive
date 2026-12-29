@@ -130,7 +130,7 @@ function roadLamp(b: MeshBuilder, near: boolean): void {
     // Horizontal 6-sided tube, extending from the post's tip to the light head.
     bentTube(b, [[0, 6.955], [1.5, 6.955]], [.038, .038], 6, pole);
     cuboid(b, 1.5, 0, .45, .20, 6.91, 7, head);
-    cuboid(b, 1.5, 0, .37, .15, 6.902, 6.912, lens, 1);
+    cuboid(b, 1.5, 0, .37, .15, 6.892, 6.912, lens, 1);
   } else {
     // Two swept triangular sections retain the recognizable L shape at a very low cost.
     // The wider terminal ring gives a visible light-head silhouette in the distance.
