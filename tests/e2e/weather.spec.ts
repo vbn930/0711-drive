@@ -131,40 +131,32 @@ test('weather/time: offline startup uses default weather, no forecast request',a
 
 
 async function checkPassagePixels(page:Page){
-  const frames:string[]=[];
-  const cdp=await page.context().newCDPSession(page);
-  try{
-    // Same lossless rendered framebuffer but avoids Playwright's repeated
-    // font/layout screenshot setup for this temporal diagnostic.
-    for(let i=0;i<5;i++){
-      const {data}=await cdp.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
-      frames.push('data:image/png;base64,'+data);
-      await page.waitForTimeout(140);
-    }
-  }finally{await cdp.detach();}
-  return page.evaluate(async images=>{
-    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true})!;
+  // Five distinct, actual rendered frames at the original 140ms interval.
+  // Read the same three regions losslessly from the default GL framebuffer;
+  // the regions exclude the HUD and identical Y reversal across all samples
+  // preserves the original per-pixel comparisons.
+  return page.evaluate(async()=>{
+    const game=(window as any).__VAIHINGEN_TEST__;
     const regions=[[335,72,610,75],[1035,170,215,380],[20,220,275,330]];
-    let last:ImageData[]|null=null,maxChanged=0;
-    for(const src of images){
-      const image=new Image();image.src=src;await image.decode();
-      if(image.width!==1280||image.height!==720)throw Error('Unexpected ETI verification viewport');
-      canvas.width=image.width;canvas.height=image.height;ctx.drawImage(image,0,0);
-      const current=regions.map(([x,y,w,h])=>ctx.getImageData(x,y,w,h));
+    let last:Uint8Array[]|null=null,maxChanged=0;
+    for(let i=0;i<5;i++){
+      const current:Uint8Array[]=await game.captureWeatherRegionsForTest(regions);
+      if(current.length!==regions.length||current.some((p,r)=>p.length!==regions[r][2]*regions[r][3]*4))throw Error('Incomplete lossless weather framebuffer capture');
       if(last){
         let changed=0;
-        for(let r=0;r<current.length;r++)for(let k=0;k<current[r].data.length;k+=4){
-          if(Math.max(Math.abs(current[r].data[k]-last[r].data[k]),Math.abs(current[r].data[k+1]-last[r].data[k+1]),Math.abs(current[r].data[k+2]-last[r].data[k+2]))>40)changed++;
+        for(let r=0;r<current.length;r++)for(let k=0;k<current[r].length;k+=4){
+          if(Math.max(Math.abs(current[r][k]-last[r][k]),Math.abs(current[r][k+1]-last[r][k+1]),Math.abs(current[r][k+2]-last[r][k+2]))>40)changed++;
         }
         maxChanged=Math.max(maxChanged,changed);
       }
       last=current;
+      await new Promise(resolve=>setTimeout(resolve,140));
     }
     return maxChanged;
-  },frames);
+  });
 }
-test('weather/time: new ETI near passage enables exact sheltered roof during rain and snow',async({page})=>{
-  test.setTimeout(180_000); // ten lossless captures under SwiftShader; not a frame-time budget
+for(const kind of ['rain','snow'] as const)test(`weather/time: new ETI near passage enables exact sheltered roof during ${kind}`,async({page})=>{
+  test.setTimeout(180_000); // five lossless framebuffer samples; unchanged timeout per independent precipitation case
   const links=await countLinks(page);
   await open(page);
   await hook(page,g=>g.setQualityMode('high'));
@@ -184,20 +176,17 @@ test('weather/time: new ETI near passage enables exact sheltered roof during rai
   expect(localZ).toBeGreaterThan(28.796891174);
   expect(localZ).toBeLessThan(44.514494075);
   expect(camera.y).toBeLessThan(9.48);
-  const pixelChanges:Record<string,number>={};
-  for(const kind of ['rain','snow'] as const){
-    const s=await setWeather(page,kind);
-    const e=await hook(page,g=>g.getEnvironment());
-    expect(e.weatherCoverMask & 16).toBe(16);
-    expect(s.drawCalls).toBeGreaterThan(0);
-    await renderedShot(page,'weather-eti-passage-'+kind);
-    pixelChanges[kind]=await checkPassagePixels(page);
-  }
+  // The snow case preserves the original rain→snow transition, but each
+  // temporal check has an independent bounded test and fresh actual scene.
+  if(kind==='snow')await setWeather(page,'rain');
+  const s=await setWeather(page,kind);
+  const e=await hook(page,g=>g.getEnvironment());
+  expect(e.weatherCoverMask & 16).toBe(16);
+  expect(s.drawCalls).toBeGreaterThan(0);
+  await renderedShot(page,'weather-eti-passage-'+kind);
+  const pixelChanges=await checkPassagePixels(page);
   expect(await links()).toBe(initial);
-  fs.writeFileSync(path.join(OUT_DIR,'weather-eti-passage.json'),JSON.stringify({camera,localX,localZ,initialLinks:initial,finalLinks:await links(),mask:(await hook(page,g=>g.getEnvironment())).weatherCoverMask,pixelChanges},null,2));
-  // A streak creates a bright moving cluster; tolerate four isolated pixels
-  // of numerical raster noise, but no visible particle trails in static
-  // interior surfaces. Outside/open exit deliberately excluded.
-  expect(pixelChanges.rain,'bright moving pixels inside passage during rain').toBeLessThanOrEqual(4);
-  expect(pixelChanges.snow,'bright moving pixels inside passage during snow').toBeLessThanOrEqual(4);
+  fs.writeFileSync(path.join(OUT_DIR,'weather-eti-passage-'+kind+'.json'),JSON.stringify({kind,camera,localX,localZ,initialLinks:initial,finalLinks:await links(),mask:e.weatherCoverMask,pixelChanges},null,2));
+  // Same five frames, exact same regions, threshold and allowance.
+  expect(pixelChanges,'bright moving pixels inside passage during '+kind).toBeLessThanOrEqual(4);
 });

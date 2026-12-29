@@ -624,6 +624,7 @@ class DriveApp {
     };
     let firstFrame: (() => void) | undefined;
     let weatherTestFrame: (() => void) | undefined;
+    let weatherPixelFrame: (() => void) | undefined;
     const ready = new Promise<void>((resolve) => { firstFrame = resolve; });
     this.installTestHook({
       ready,
@@ -664,6 +665,26 @@ class DriveApp {
       advanceWeatherForTest: () => new Promise<void>((resolve, reject) => {
         if (weatherTestFrame) { reject(new Error('Weather test frame already pending')); return; }
         weatherTestFrame = resolve;
+      }),
+      // Localhost diagnostics only. Sample the actual completed default
+      // framebuffer before the browser discards it, avoiding PNG encoding and
+      // decoding on the software-rendered CI host. Coordinates are CSS pixels
+      // of the deliberately fixed 1280×720 desktop verification framebuffer.
+      captureWeatherRegionsForTest: (regions: readonly [number, number, number, number][]) => new Promise<Uint8Array[]>((resolve,reject) => {
+        if (weatherPixelFrame) { reject(new Error('Weather pixel frame already pending')); return; }
+        weatherPixelFrame = () => {
+          try {
+            const gl = renderer.getContext();
+            if (gl.drawingBufferWidth !== 1280 || gl.drawingBufferHeight !== 720 || renderer.getRenderTarget() !== null) throw Error(`Unexpected ETI verification framebuffer ${gl.drawingBufferWidth}×${gl.drawingBufferHeight}`);
+            resolve(regions.map(([x,y,w,h]) => {
+              if (![x,y,w,h].every(Number.isInteger) || x<0 || y<0 || w<=0 || h<=0 || x+w>1280 || y+h>720) throw Error('Invalid weather verification region');
+              const pixels = new Uint8Array(w*h*4);
+              gl.readPixels(x,720-y-h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+              if (gl.getError() !== gl.NO_ERROR) throw Error('Weather framebuffer read failed');
+              return pixels;
+            }));
+          } catch (error) { reject(error); }
+        };
       }),
       getBuildingLevels: () => runtime.buildingLevels(),
       getStationLevels: () => runtime.stationLevels(),
@@ -733,6 +754,7 @@ class DriveApp {
       renderer.info.reset();
       renderer.render(scene, cam.camera);
       if (weatherTestFrame) { const finished = weatherTestFrame; weatherTestFrame = undefined; finished(); }
+      if (weatherPixelFrame) { const capture = weatherPixelFrame; weatherPixelFrame = undefined; capture(); }
       if (!sim.paused && !orientationGuard.isBlocked) orientationGuard.markStarted();
       if (firstFrame) {
         qualityCtrl.setSuspended('loading', false, now);
