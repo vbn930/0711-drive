@@ -382,6 +382,7 @@ class DriveApp {
       carRig.updateFromState(sim.currState);
       cam.update(sim.currState, 0.016, true, runtime.heights, runtime.occluders());
       runtime.updateView(cam.camera.position.x, cam.camera.position.z, arrived);
+      streetFurniture?.update(sim.currState.x, sim.currState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
       sim.cameraSnapRequested = false;
       updateHUD(sim.currState);
     };

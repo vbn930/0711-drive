@@ -139,6 +139,66 @@ export function makeStreetFurnitureGeometry(
   return getSourceEntry(kind, lod).geometry.clone();
 }
 
+/** One placement's vertices already translated/rotated into world space, reusable across zone rebuilds. */
+export interface PreparedStreetFurnitureGeometry {
+  readonly positions: Float32Array;
+  readonly normals: Float32Array;
+  readonly colors: Float32Array;
+  readonly emissiveMasks: Float32Array;
+  readonly vertexCount: number;
+  readonly minX: number;
+  readonly minY: number;
+  readonly minZ: number;
+  readonly maxX: number;
+  readonly maxY: number;
+  readonly maxZ: number;
+}
+
+export function prepareStreetFurnitureGeometry(
+  placement: StreetFurniturePlacement,
+): PreparedStreetFurnitureGeometry {
+  validatePlacement(placement, 0);
+  const source = getSourceEntry(placement.kind, placement.lod);
+  const { x, y, z, heading } = placement;
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  const vertexCount = source.vertexCount;
+  const positions = new Float32Array(vertexCount * 3);
+  const normals = new Float32Array(vertexCount * 3);
+  const srcPos = source.positions;
+  const srcNorm = source.normals;
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let i = 0; i < vertexCount; i++) {
+    const i3 = i * 3;
+    const lx = srcPos[i3], ly = srcPos[i3 + 1], lz = srcPos[i3 + 2];
+    const px = x + lx * cos + lz * sin;
+    const py = y + ly;
+    const pz = z - lx * sin + lz * cos;
+    positions[i3] = px;
+    positions[i3 + 1] = py;
+    positions[i3 + 2] = pz;
+    if (px < minX) minX = px;
+    if (px > maxX) maxX = px;
+    if (py < minY) minY = py;
+    if (py > maxY) maxY = py;
+    if (pz < minZ) minZ = pz;
+    if (pz > maxZ) maxZ = pz;
+    const nx = srcNorm[i3], ny = srcNorm[i3 + 1], nz = srcNorm[i3 + 2];
+    normals[i3] = nx * cos + nz * sin;
+    normals[i3 + 1] = ny;
+    normals[i3 + 2] = -nx * sin + nz * cos;
+  }
+  return {
+    positions, normals, colors: source.colors, emissiveMasks: source.emissiveMasks, vertexCount,
+    minX, minY, minZ, maxX, maxY, maxZ,
+  };
+}
+
+export type PreparedStreetFurnitureLookup = (
+  placement: StreetFurniturePlacement,
+) => PreparedStreetFurnitureGeometry;
+
 const finiteFloat32 = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(Math.fround(value));
 
@@ -159,6 +219,7 @@ function validatePlacement(value: StreetFurniturePlacement, index: number): void
  */
 export function createStreetFurnitureSector(
   placements: readonly StreetFurniturePlacement[],
+  preparedLookup?: PreparedStreetFurnitureLookup,
 ): StreetFurnitureSector {
   if (!Array.isArray(placements)) throw new TypeError('Expected a street furniture placement array');
   for (let i = 0; i < placements.length; i++) validatePlacement(placements[i], i);
@@ -206,33 +267,57 @@ export function createStreetFurnitureSector(
   const emissiveMasks = new Float32Array(totalVertices);
 
   let vertexCursor = 0;
-  for (const { source, rows } of orderedGroups) {
-    const srcPos = source.positions;
-    const srcNorm = source.normals;
-    const srcCol = source.colors;
-    const srcEm = source.emissiveMasks;
-    const vCount = source.vertexCount;
-    for (let r = 0; r < rows.length; r++) {
-      const { x, y, z, heading } = rows[r];
-      const cos = Math.cos(heading);
-      const sin = Math.sin(heading);
-      const base3 = vertexCursor * 3;
-      for (let i = 0; i < vCount; i++) {
-        const i3 = i * 3;
-        const o3 = base3 + i3;
-        const lx = srcPos[i3], ly = srcPos[i3 + 1], lz = srcPos[i3 + 2];
-        positions[o3] = x + lx * cos + lz * sin;
-        positions[o3 + 1] = y + ly;
-        positions[o3 + 2] = z - lx * sin + lz * cos;
-
-        const nx = srcNorm[i3], ny = srcNorm[i3 + 1], nz = srcNorm[i3 + 2];
-        normals[o3] = nx * cos + nz * sin;
-        normals[o3 + 1] = ny;
-        normals[o3 + 2] = -nx * sin + nz * cos;
+  let bounds: [number, number, number, number, number, number] | null = null;
+  if (preparedLookup) {
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (const { rows } of orderedGroups) {
+      for (let r = 0; r < rows.length; r++) {
+        const prepared = preparedLookup(rows[r]);
+        const base3 = vertexCursor * 3;
+        positions.set(prepared.positions, base3);
+        normals.set(prepared.normals, base3);
+        colors.set(prepared.colors, base3);
+        emissiveMasks.set(prepared.emissiveMasks, vertexCursor);
+        if (prepared.minX < minX) minX = prepared.minX;
+        if (prepared.minY < minY) minY = prepared.minY;
+        if (prepared.minZ < minZ) minZ = prepared.minZ;
+        if (prepared.maxX > maxX) maxX = prepared.maxX;
+        if (prepared.maxY > maxY) maxY = prepared.maxY;
+        if (prepared.maxZ > maxZ) maxZ = prepared.maxZ;
+        vertexCursor += prepared.vertexCount;
       }
-      colors.set(srcCol, base3);
-      emissiveMasks.set(srcEm, vertexCursor);
-      vertexCursor += vCount;
+    }
+    bounds = [minX, minY, minZ, maxX, maxY, maxZ];
+  } else {
+    for (const { source, rows } of orderedGroups) {
+      const srcPos = source.positions;
+      const srcNorm = source.normals;
+      const srcCol = source.colors;
+      const srcEm = source.emissiveMasks;
+      const vCount = source.vertexCount;
+      for (let r = 0; r < rows.length; r++) {
+        const { x, y, z, heading } = rows[r];
+        const cos = Math.cos(heading);
+        const sin = Math.sin(heading);
+        const base3 = vertexCursor * 3;
+        for (let i = 0; i < vCount; i++) {
+          const i3 = i * 3;
+          const o3 = base3 + i3;
+          const lx = srcPos[i3], ly = srcPos[i3 + 1], lz = srcPos[i3 + 2];
+          positions[o3] = x + lx * cos + lz * sin;
+          positions[o3 + 1] = y + ly;
+          positions[o3 + 2] = z - lx * sin + lz * cos;
+
+          const nx = srcNorm[i3], ny = srcNorm[i3 + 1], nz = srcNorm[i3 + 2];
+          normals[o3] = nx * cos + nz * sin;
+          normals[o3 + 1] = ny;
+          normals[o3 + 2] = -nx * sin + nz * cos;
+        }
+        colors.set(srcCol, base3);
+        emissiveMasks.set(srcEm, vertexCursor);
+        vertexCursor += vCount;
+      }
     }
   }
 
@@ -241,8 +326,20 @@ export function createStreetFurnitureSector(
   mergedGeometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   mergedGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   mergedGeometry.setAttribute('emissiveMask', new THREE.BufferAttribute(emissiveMasks, 1));
-  mergedGeometry.computeBoundingBox();
-  mergedGeometry.computeBoundingSphere();
+  if (bounds) {
+    const [minX, minY, minZ, maxX, maxY, maxZ] = bounds;
+    mergedGeometry.boundingBox = new THREE.Box3(
+      new THREE.Vector3(minX, minY, minZ),
+      new THREE.Vector3(maxX, maxY, maxZ),
+    );
+    mergedGeometry.boundingSphere = new THREE.Sphere(
+      new THREE.Vector3((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2),
+      Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) / 2,
+    );
+  } else {
+    mergedGeometry.computeBoundingBox();
+    mergedGeometry.computeBoundingSphere();
+  }
 
   const mesh = new THREE.Mesh(mergedGeometry, getSharedStreetFurnitureMaterial());
   mesh.name = 'street-furniture:merged';
