@@ -9,7 +9,8 @@ import { readGlb } from './glb.mjs';
 import { backsSeen, bounds, closedness, flicker, triangles, wrongNormals, zeroArea } from './geometry.mjs';
 import { bestShift, heightMap, lod2Surfaces, terrainAt } from './lod2.mjs';
 import { waitForQuiet } from './quiet.mjs';
-import { turn } from './views.js';
+import { turn, compass } from './views.js';
+import { SHARED_MATERIALS, hexToLinearRgb } from '../parts/shared-palette.js';
 
 const fixed = (p, n = 2) => p.map((v) => v.toFixed(n)).join(', ');
 
@@ -95,6 +96,122 @@ export function worldChecks(config, near, far) {
   return { checks: out, box, model };
 }
 
+// ---------- model-only presentation checks (night glow, near/far colour) ----------
+/** Vertex alpha below 1 on these materials is a night lamp in src/buildings3d/materials.ts. */
+const GLOWING = ['window_frame', 'metal_panel', 'glass_roof'];
+const WINDOW_MATERIALS = new Set(['glass', 'far_windows', 'glass_roof']);
+/** Thresholds derived from the nine approved game buildings. The largest approved glow share is
+ * 7.2% (IWZ II; arena2036 8.2% is not registered in the game), largest shell chromaticity
+ * difference 0.013 (IWZ II), largest shell brightness difference 0.434 (Informatik) and largest
+ * near/far window-share difference 0.530 (Informatik far wall texture). The limits below are the
+ * observed approved maxima with a small margin and still reject ZVE at 29bdc7d (69.7% glowing shell,
+ * shell chromaticity difference 0.030). */
+export const MAX_GLOW_SHARE = 0.25;
+export const MAX_CHROMA_DISTANCE = 0.02;
+export const MAX_BRIGHTNESS_DISTANCE = 0.5;
+export const MAX_WINDOW_SHARE_DIFF = 0.55;
+
+let cachedMeans = null;
+function materialMeans() {
+  if (!cachedMeans) {
+    try {
+      cachedMeans = JSON.parse(fs.readFileSync(path.join(REPO, 'experiments/v04-buildings/materials/library.json'), 'utf8')).materials;
+    } catch {
+      cachedMeans = SHARED_MATERIALS;
+    }
+  }
+  return cachedMeans;
+}
+const toSrgb = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055);
+const hexOf = (rgb) => '#' + rgb.map((v) => Math.max(0, Math.min(255, Math.round(toSrgb(v)))).toString(16).padStart(2, '0')).join('');
+function glowOf(model) {
+  let total = 0, glow = 0;
+  for (const t of triangles(model).list) {
+    total += t.area;
+    if (!GLOWING.includes(t.material)) continue;
+    const part = model.parts[t.part], nv = part.position.length / 3, ch = part.color ? part.color.length / nv : 0;
+    if (ch !== 4) continue;
+    const minAlpha = Math.min(...t.id.map((k) => part.color[k * 4 + 3]));
+    if (minAlpha < 1 - 1e-6) glow += t.area;
+  }
+  return { total, glow, share: total > 0 ? glow / total : 0 };
+}
+function sideStats(model, axesDeg) {
+  const sides = {};
+  for (const side of ['north', 'east', 'south', 'west']) sides[side] = { facade: 0, window: 0, shell: 0, rgb: [0, 0, 0] };
+  const comp = compass(axesDeg), means = materialMeans();
+  for (const t of triangles(model).list) {
+    if (Math.abs(t.n[1]) > 0.7) continue;
+    let best = null, score = 0;
+    for (const side of ['north', 'east', 'south', 'west']) {
+      const [axis, sign] = comp[side];
+      const s = sign * (axis === 0 ? t.n[0] : t.n[2]);
+      if (s > score) { score = s; best = side; }
+    }
+    if (!best || score <= 0) continue;
+    const s = sides[best], part = model.parts[t.part];
+    s.facade += t.area;
+    if (WINDOW_MATERIALS.has(t.material)) { s.window += t.area; continue; }
+    const nv = part.position.length / 3, ch = part.color ? part.color.length / nv : 0;
+    const spec = means[t.material] ?? SHARED_MATERIALS[t.material];
+    const mean = hexToLinearRgb(spec?.meanColour ?? '#808080');
+    const tint = [0, 1, 2].map((k) => {
+      if (!ch) return 1;
+      const vals = t.id.map((id) => part.color[id * ch + k]);
+      return (vals[0] + vals[1] + vals[2]) / 3;
+    });
+    s.shell += t.area;
+    for (let k = 0; k < 3; k++) s.rgb[k] += t.area * tint[k] * mean[k];
+  }
+  for (const s of Object.values(sides)) {
+    s.color = s.rgb.map((v) => (s.shell > 0 ? v / s.shell : 0));
+    const sum = s.color[0] + s.color[1] + s.color[2];
+    s.chroma = s.color.map((v) => (sum > 0 ? v / sum : 0));
+    s.share = s.facade > 0 ? s.window / s.facade : 0;
+  }
+  return sides;
+}
+
+/** Checks 4 and 5: night glow and near/far colour + window share, with material mean colours. */
+export function presentationChecks(config, near, far) {
+  const out = [];
+  const glow = { near: glowOf(near), far: glowOf(far) };
+  const declared = Boolean(config.glow) || (Array.isArray(config.lamps) && config.lamps.length > 0);
+  const overLimit = Math.max(glow.near.share, glow.far.share) > MAX_GLOW_SHARE;
+  const hasGlow = glow.near.glow > 1e-4 || glow.far.glow > 1e-4;
+  const glowOk = !hasGlow || (declared && !overLimit);
+  const fmtGlow = (g) => `${g.glow.toFixed(2)} m² (${(100 * g.share).toFixed(1)}% of ${g.total.toFixed(0)} m²)`;
+  out.push({
+    name: 'night glow',
+    result: glowOk ? 'pass' : 'fail',
+    detail: `near ${fmtGlow(glow.near)}, far ${fmtGlow(glow.far)}; ${hasGlow ? (declared ? 'declared in config' : 'not declared in config (needs glow or lamps)') : 'no glowing area'}; limit ${(100 * MAX_GLOW_SHARE).toFixed(0)}% of area${hasGlow && !declared ? ' (undeclared lamps)' : overLimit ? ' (implausibly large)' : ''}`,
+  });
+  const axes = config.axesDeg ?? config.rotationDeg ?? 0;
+  const sn = sideStats(near, axes), sf = sideStats(far, axes);
+  let maxChroma = 0, maxBright = 0, maxWindow = 0, compared = 0, worst = null;
+  const parts = [];
+  for (const [key, label] of [['north', 'N'], ['east', 'E'], ['south', 'S'], ['west', 'W']]) {
+    const a = sn[key], b = sf[key];
+    if (a.shell <= 0 || b.shell <= 0) { parts.push(`${label} n/a`); continue; }
+    compared++;
+    const chroma = Math.hypot(...a.chroma.map((v, k) => v - b.chroma[k]));
+    const bright = Math.hypot(...a.color.map((v, k) => v - b.color[k]));
+    const win = Math.abs(a.share - b.share);
+    maxChroma = Math.max(maxChroma, chroma);
+    maxBright = Math.max(maxBright, bright);
+    maxWindow = Math.max(maxWindow, win);
+    if (!worst || chroma > worst.chroma) worst = { label, chroma };
+    parts.push(`${label} ${hexOf(a.color)}/${hexOf(b.color)} win ${(100 * a.share).toFixed(1)}%/${(100 * b.share).toFixed(1)}%`);
+  }
+  const ok = compared > 0 && maxChroma <= MAX_CHROMA_DISTANCE && maxBright <= MAX_BRIGHTNESS_DISTANCE && maxWindow <= MAX_WINDOW_SHARE_DIFF;
+  out.push({
+    name: 'near/far colour',
+    result: ok ? 'pass' : 'fail',
+    detail: `${parts.join('; ')}; shell colour Δ ${maxChroma.toFixed(3)}${worst ? ` (${worst.label})` : ''} limit ${MAX_CHROMA_DISTANCE.toFixed(3)}, brightness Δ ${maxBright.toFixed(3)} limit ${MAX_BRIGHTNESS_DISTANCE.toFixed(3)}, window share Δ ${(100 * maxWindow).toFixed(1)}% limit ${(100 * MAX_WINDOW_SHARE_DIFF).toFixed(0)}%${compared === 0 ? ' (no comparable sides)' : ''}`,
+  });
+  return out;
+}
+
 /** The slow part of the checks, in its own thread so that pictures can be taken meanwhile. */
 export function geometryChecks(id) {
   return new Promise((resolve, reject) => {
@@ -113,6 +230,7 @@ if (!isMainThread && workerData?.id) {
   }
   if (models.near && models.far) {
     try { checks.push(...worldChecks(config, models.near, models.far).checks); } catch (error) { checks.push({ name: 'LoD2 position', result: 'fail', detail: error.message }); }
+    try { checks.push(...presentationChecks(config, models.near, models.far)); } catch (error) { checks.push({ name: 'night glow', result: 'fail', detail: error.message }); }
   }
   parentPort.postMessage(checks);
 }
