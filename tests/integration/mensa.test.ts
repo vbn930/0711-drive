@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import routeJson from '../../assets/world/campus/route.json';
 import modelData from '../../experiments/v04-mensa/data/mensa.json';
+import { lod2Group, modelGroup } from '../../src/buildings3d/data.ts';
 import { groundUnder, isPoseClear } from '../../src/physics/index.ts';
 import { THROTTLE, NEUTRAL, buildings, createGame, heights } from './realWorld.ts';
 
@@ -154,6 +155,12 @@ describe('the colliders of the Mensa', () => {
 
   it('stop the car exactly where the near model has something at car height', () => {
     const { world } = createGame();
+    // Isolate this model; other hand-made buildings in neighbouring chunks are not part of this check.
+    for (const entry of buildings.buildings) {
+      if (entry.id === mensa.id) continue;
+      world.setGroupEnabled(modelGroup(entry.id), false);
+      world.setGroupEnabled(lod2Group(entry.id), true);
+    }
     const before = createGame(undefined, false).world;
     const distance = modelDistance();
     let blocked = 0;

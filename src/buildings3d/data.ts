@@ -15,8 +15,19 @@ export interface BuildingEntry extends BuildingReplacementRef {
   switchDistanceMobileM: number;
   /** Upward faces above this height show the aerial image from far away. */
   roofMinY: number;
-  /** Model frame: metres, x east, z south, before `rotationYRad`. */
-  colliders: { outlines: Vec2[][]; circles: Vec3[]; surfaces?: [Vec3, Vec3, Vec3][]; volumes?: { outline: Vec2[]; minY: number; maxY: number }[] };
+  /** Model frame: metres, x east, z south, before `rotationYRad`. `holes` are open
+   * courtyards cut out of the footprint of the outline containing them; their
+   * edges are colliders too, so the yard stays open but walls block the car.
+   * `corridor` keeps an existing campus building passage clear through the model.
+   * `surfaces` and `volumes` add height-aware colliders. */
+  colliders: {
+    outlines: Vec2[][];
+    holes?: Vec2[][];
+    corridor?: { centerline: Vec2[]; halfWidthM: number };
+    circles: Vec3[];
+    surfaces?: [Vec3, Vec3, Vec3][];
+    volumes?: { outline: Vec2[]; minY: number; maxY: number }[];
+  };
   /** Optional replacement: kept out of the initial blocking download, LoD2 stays coherent until the model is ready. */
   fetchAfterStart?: boolean;
   /** False when far visual simplification omits car-height collider geometry. Near missing/loading then retains LoD2 in the interaction range. */
@@ -120,6 +131,13 @@ export function parseBuildingsData(raw: unknown): BuildingsData {
     need(
       Array.isArray(b.colliders?.outlines) && b.colliders.outlines.length > 0 &&
         b.colliders.outlines.every(collisionRing) &&
+        (b.colliders.holes === undefined ||
+          (Array.isArray(b.colliders.holes) && b.colliders.holes.every(collisionRing))) &&
+        (b.colliders.corridor === undefined ||
+          (Array.isArray(b.colliders.corridor.centerline) &&
+            b.colliders.corridor.centerline.length >= 2 &&
+            b.colliders.corridor.centerline.every((p) => finite(p, 2)) &&
+            positive(b.colliders.corridor.halfWidthM))) &&
         Array.isArray(b.colliders.circles) &&
         b.colliders.circles.every((c) => finite(c, 3) && c[2] > 0) &&
         (b.colliders.surfaces === undefined || (Array.isArray(b.colliders.surfaces) && b.colliders.surfaces.length <= 4000 && b.colliders.surfaces.every(validSurface))) &&
@@ -197,13 +215,69 @@ export function mergeBuildingColliders(
   });
   for (const b of buildings) {
     const base = { kind: 'building' as const, sourceId: b.id, group: modelGroup(b.id) };
+    const holes = (b.colliders.holes ?? []).map((hole) => ({
+      model: hole,
+      world: hole.map(([x, z]) => toWorldXZ(b, x, z)),
+    }));
+    const corridor = b.colliders.corridor
+      ? {
+          centerline: b.colliders.corridor.centerline.map(([x, z]) => toWorldXZ(b, x, z)),
+          halfWidthM: b.colliders.corridor.halfWidthM,
+        }
+      : null;
+    /** Cuts passage portions out of wall colliders; the footprint corridor keeps isClear open. */
+    const addSegment = (ax: number, az: number, bx: number, bz: number) => {
+      if (!corridor) {
+        colliders.push({ ...base, shape: 'segment', ax, az, bx, bz });
+        return;
+      }
+      const length = Math.hypot(bx - ax, bz - az);
+      if (length < 1e-9) return;
+      const steps = Math.max(1, Math.ceil(length / 0.05));
+      const line = corridor.centerline;
+      const outside = (t: number) => {
+        const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+        for (let i = 1; i < line.length; i++) {
+          const [p0, p1] = [line[i - 1], line[i]];
+          const dx = p1[0] - p0[0], dz = p1[1] - p0[1];
+          const u = Math.max(0, Math.min(1, ((x - p0[0]) * dx + (z - p0[1]) * dz) / (dx * dx + dz * dz || 1)));
+          if (Math.hypot(x - p0[0] - dx * u, z - p0[1] - dz * u) <= corridor.halfWidthM) return false;
+        }
+        return true;
+      };
+      let start: number | null = null;
+      const emit = (t0: number, t1: number) => {
+        const x0 = ax + (bx - ax) * t0, z0 = az + (bz - az) * t0;
+        const x1 = ax + (bx - ax) * t1, z1 = az + (bz - az) * t1;
+        if (Math.hypot(x1 - x0, z1 - z0) > 0.01) colliders.push({ ...base, shape: 'segment', ax: x0, az: z0, bx: x1, bz: z1 });
+      };
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps, open = outside(t);
+        if (open && start === null) start = t;
+        if (!open && start !== null) { emit(start, (i - 1) / steps); start = null; }
+      }
+      if (start !== null) emit(start, 1);
+    };
     for (const outline of b.colliders.outlines) {
       const world = outline.map(([x, z]) => toWorldXZ(b, x, z));
       world.forEach(([ax, az], i) => {
         const [bx, bz] = world[(i + 1) % world.length];
-        colliders.push({ ...base, shape: 'segment', ax, az, bx, bz });
+        addSegment(ax, az, bx, bz);
       });
-      footprints.push({ id: b.id, group: base.group, rings: [world.flat()] });
+      const inside = holes.filter((h) => insidePolygon(outline, h.model[0][0], h.model[0][1]));
+      footprints.push({
+        id: b.id,
+        group: base.group,
+        rings: [world.flat(), ...inside.map((h) => h.world.flat())],
+        ...(corridor ? { corridor } : {}),
+      });
+    }
+    for (const hole of holes) {
+      const world = hole.world;
+      world.forEach(([ax, az], i) => {
+        const [bx, bz] = world[(i + 1) % world.length];
+        addSegment(ax, az, bx, bz);
+      });
     }
     for (const v of b.colliders.volumes ?? []) {
       const world = v.outline.map(([x,z]) => toWorldXZ(b,x,z));

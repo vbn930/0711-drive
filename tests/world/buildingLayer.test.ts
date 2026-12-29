@@ -63,14 +63,16 @@ function nonIndexedGlb(positions: number[], mixed = false): Uint8Array {
 
 function setup(options: {
   building?: BuildingEntry;
+  buildings?: BuildingEntry[];
   profile?: 'desktop' | 'mobile';
   missing?: (url: string) => boolean;
   empty?: (url: string) => boolean;
   collapsed?: (url: string) => boolean;
   override?: (url: string) => Uint8Array | null;
 } = {}) {
-  const entry = options.building ?? informatik;
-  const chunk = { ...informatikChunk, id: entry.chunk };
+  const entries = options.buildings ?? [options.building ?? informatik];
+  const entry = options.building ?? entries[0];
+  const chunk = { ...informatikChunk, id: entries[0].chunk };
   const requests: string[] = [];
   const images: string[] = [];
   const shown: [string, boolean][] = [];
@@ -113,8 +115,8 @@ function setup(options: {
   const dataUrl = `${BASE}buildings.json`;
   const materials = createSharedMaterials({ data, dataUrl, profile, maxAnisotropy: 1, loadImage });
   const layer = createBuildingLayer({
-    // Isolate per-building behaviors; manifest-wide lifecycle tests exercise shared chunks.
-    data: { ...data, buildings: [entry] },
+    // Per-building tests isolate one entry; the shared-chunk test passes both explicitly.
+    data: { ...data, buildings: entries },
     dataUrl, materials, profile, maxAnisotropy: 1, chunkSize: 250, fetchImpl, loadImage,
     onShown: (id, on) => shown.push([id, on]),
     now: () => time,
@@ -404,6 +406,32 @@ describe('building layer', () => {
       ? [[building.id,true],[building.id,false],[building.id,true],[building.id,false]]
       : [[building.id,true],[building.id,false]]);
   });
+  });
+
+  it('loads Mensa and ETI together from shared chunk c_2030_21597', async () => {
+    const m = data.buildings.find((b) => b.id === 'mensa')!;
+    const e = data.buildings.find((b) => b.id === 'eti')!;
+    const t = setup({ buildings: [m, e], profile: 'desktop' });
+    try {
+      expect(t.root.children.map((c) => c.name).sort()).toEqual(['eti', 'mensa']);
+      t.layer.updateView(100000, 100000);
+      await t.idle();
+      expect(t.layer.shownLevels()).toEqual({ mensa: 'far', eti: 'far' });
+      expect(t.requests).toEqual(expect.arrayContaining([m.distantGlb, e.distantGlb]));
+      t.view(5); // east of the Mensa box, also inside ETI's switch range
+      await t.idle();
+      expect(t.layer.shownLevels()).toEqual({ mensa: 'near', eti: 'near' });
+      expect(t.requests).toEqual(expect.arrayContaining([m.detailedGlb, e.detailedGlb]));
+      const group = (id: string) => t.root.children.find((c) => c.name === id)!;
+      expect(group('mensa').children.filter((c) => c.visible).map((c) => c.name)).toEqual(['mensa:near']);
+      expect(group('eti').children.filter((c) => c.visible).map((c) => c.name)).toEqual(['eti:near']);
+      t.layer.unmount(m.chunk);
+      expect(t.layer.shownLevels()).toEqual({});
+      expect(t.shown).toEqual(expect.arrayContaining([['mensa', false], ['eti', false]]));
+      expect(t.root.getObjectByName('mensa:near')).toBeUndefined();
+      expect(t.root.getObjectByName('eti:near')).toBeUndefined();
+      expect(warn).not.toHaveBeenCalled();
+    } finally { t.layer.dispose(); t.materials.dispose(); }
   });
 
   describe.each(['desktop', 'mobile'] as const)('Mensa actual asset, %s', (profile) => {
