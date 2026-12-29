@@ -1,5 +1,6 @@
 /** The e2e `test` with a `displayGuard` fixture: a test that asks for it fails as
- * an invalid measurement unless the display was on, and the PC awake, throughout. */
+ * an invalid measurement unless the display was on, the PC awake and this computer
+ * quiet throughout. */
 import { startDisplayGuard } from '../../scripts/display-guard.mjs';
 import { test as base } from './helpers.ts';
 

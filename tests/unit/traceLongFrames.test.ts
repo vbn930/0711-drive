@@ -1,6 +1,5 @@
 // @ts-expect-error The project provides only a small subset of Node ambient types.
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-// @ts-expect-error The project provides only a small subset of Node ambient types.
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 // @ts-expect-error The project provides only a small subset of Node ambient types.

@@ -245,6 +245,7 @@ async function runOne(options,root,pair,mode,url) {
   const guard=await startDisplayGuard();
   let browser,context,page,traceSession,stopHostSampling,traceActive=false,captureActive=false;
   try {
+    if(guard.problem)throw new Error(`${guard.problem}; not measured`);
     if(!guard.displayOn)throw new Error('Display is off or its state is unknown; not measured. Wake it with: node scripts/display-guard.mjs --wake -- <command>');
     browser=await chromium.launch({...(options.executable?{executablePath:options.executable}:{channel:options.browser}),headless:!options.headed});
     settings.browserVersion=browser.version();
@@ -285,14 +286,14 @@ async function runOne(options,root,pair,mode,url) {
     if(context)await context.close().catch(error=>record.problems.push(`context close: ${error}`));
     if(browser)await browser.close().catch(error=>record.problems.push(`browser close: ${error}`));
     record.display=await guard.stop();
-    if(!record.display.valid)record.problems.push(`INVALID display evidence: ${record.display.reasons.join('; ')}`);
+    if(!record.display.valid)record.problems.push(`INVALID measurement evidence: ${record.display.reasons.join('; ')}`);
     record.summary=summarise(record.frames);
     if(!record.summary.count&&!record.error)record.error='No RAF intervals were captured';
     if(record.visibilityChanges?.some(change=>change.state!=='visible'))record.problems.push('Document visibility changed during frame capture');
     if(record.routeSamples.some(sample=>sample.paused))record.problems.push('Game was paused during part of the driving interval');
     await writeJson(path.join(dir,'frames.json'),record);
   }
-  console.log(`${runName}: ${record.summary.count} frames, distance ${record.drive?.metres??'unknown'} m, ${record.error?'ERROR':!record.display.valid?'INVALID (display)':record.problems.length?'issues recorded':'captured'}`);
+  console.log(`${runName}: ${record.summary.count} frames, distance ${record.drive?.metres??'unknown'} m, ${record.error?'ERROR':!record.display.valid?'INVALID':record.problems.length?'issues recorded':'captured'}`);
   return {runName,mode,pair,summary:record.summary,gameFrameStats:record.gameFrameStats??null,smoke:record.smoke,drive:record.drive??null,trace:record.trace??null,display:record.display,error:record.error,problems:record.problems,settings};
 }
 function comparisons(runs) {

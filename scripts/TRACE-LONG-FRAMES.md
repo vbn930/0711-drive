@@ -103,3 +103,15 @@ node scripts/display-guard.mjs --wake -- node scripts/trace-long-frames.mjs --ou
 
 In Node code: `const guard = await startDisplayGuard()`, check
 `guard.displayOn`, measure, then require `(await guard.stop()).valid`.
+
+## Quiet lock
+
+A measuring guard (`startDisplayGuard()`, the `displayGuard` fixture, the trace
+tool, or `display-guard.mjs -- command`) takes `%TEMP%/0711-quiet.lock`
+(`holder=`, `until=`, at most 20 minutes) and refuses to start while someone
+else's lock holds. Guards inside a guarded command join that lock. Every 3
+seconds it lists processes: Playwright, Vitest, Blender and automated browsers
+that do not belong to the run make it invalid. An ordinary open browser is logged
+and invalidates only above a quarter of one CPU core. A process that lives less
+than 3 seconds can be missed, and other GPU programs are not seen. The lock is
+removed at the end, also when the run fails or its parent is killed.
