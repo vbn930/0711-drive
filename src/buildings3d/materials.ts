@@ -329,6 +329,7 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
         .replace(
           '#include <map_fragment>',
           `#include <map_fragment>
+          float weatherPavement = 0.0;
           if (uGroundReady > 0.0) {
             vec3 zone = texture2D(uGroundMask, vGround / ${chunkSize.toFixed(1)}).rgb;
             float cover = zone.r + zone.g + zone.b;
@@ -345,6 +346,7 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
               float lawn = smoothstep(0.3, 0.7, zone.b + (grass.g - uGroundLuma.b) * 1.6 * zone.b * (1.0 - zone.b) * 4.0);
               float hard = smoothstep(0.35, 0.65, zone.r / max(zone.r + zone.g, 0.001));
               vec3 paved = mix(textureGrad(uPaving, tile, tileDx, tileDy).rgb, textureGrad(uAsphalt, tile, tileDx, tileDy).rgb, hard);
+              weatherPavement = made * (1.0 - lawn);
               paved *= 1.0 - 0.34 * uWeatherWet;
               vec3 surface = mix(paved, grass, lawn);
               surface = mix(surface, vec3(0.82, 0.87, 0.91), uWeatherSnow * mix(0.32, 0.58, lawn));
@@ -353,7 +355,9 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
               diffuseColor.rgb = mix(diffuseColor.rgb, surface * mix(1.0, match, 0.5), made);
             }
           }`,
-        );
+        )
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          roughnessFactor = mix(roughnessFactor, 0.42, uWeatherWet * weatherPavement);`);
     };
     terrain.customProgramCacheKey = () => `made-ground-${chunkSize}-${tile}`;
     return { ready };
