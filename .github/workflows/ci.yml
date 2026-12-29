@@ -6,8 +6,6 @@ on:
     branches:
       - '*-review'
       - 'review/**'
-      - 'agent/**'
-      - 'dot/**'
   workflow_dispatch:
 
 permissions:
