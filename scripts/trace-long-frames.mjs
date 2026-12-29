@@ -11,6 +11,7 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { chromium } from '@playwright/test';
+import { startDisplayGuard } from './display-guard.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const ANALYZER = fileURLToPath(new URL('./trace-long-frames-analysis.mjs', import.meta.url));
@@ -240,9 +241,11 @@ async function runOne(options,root,pair,mode,url) {
   const runName=`run-${String(pair).padStart(2,'0')}-${mode}`;
   const dir=path.join(root,runName); await fs.mkdir(dir);
   const settings={requestedBrowser:options.browser,executableOverride:options.executable??null,headed:options.headed,viewport:VIEWPORT,deviceScaleFactor:1,qualityMode:options.quality,url,route:'budget drive60s keyboard loop',speedMps:10,lookaheadM:8,pollMs:40,durationTargetMs:options.duration*1000,traceCategories:mode==='traced'?CATEGORIES:[],gpuFlags:[],browserVersion:null};
-  const record={schema:'0711-long-frame-run/1',mode,pair,runName,settings,smoke:options.duration<60||Boolean(options.executable),durationMs:0,frames:[],sync:null,network:[],routeSamples:[],summary:null,problems:[],error:null};
+  const record={schema:'0711-long-frame-run/1',mode,pair,runName,settings,smoke:options.duration<60||Boolean(options.executable),durationMs:0,frames:[],sync:null,network:[],routeSamples:[],summary:null,display:null,problems:[],error:null};
+  const guard=await startDisplayGuard();
   let browser,context,page,traceSession,stopHostSampling,traceActive=false,captureActive=false;
   try {
+    if(!guard.displayOn)throw new Error('Display is off or its state is unknown; not measured. Wake it with: node scripts/display-guard.mjs --wake -- <command>');
     browser=await chromium.launch({...(options.executable?{executablePath:options.executable}:{channel:options.browser}),headless:!options.headed});
     settings.browserVersion=browser.version();
     context=await browser.newContext({viewport:VIEWPORT,deviceScaleFactor:1});
@@ -281,14 +284,16 @@ async function runOne(options,root,pair,mode,url) {
     if(traceActive)try{record.trace=await finishTrace(traceSession,path.join(dir,'trace.json.gz'));}catch(error){record.error=record.error??String(error);record.problems.push(`trace stop: ${error}`);}
     if(context)await context.close().catch(error=>record.problems.push(`context close: ${error}`));
     if(browser)await browser.close().catch(error=>record.problems.push(`browser close: ${error}`));
+    record.display=await guard.stop();
+    if(!record.display.valid)record.problems.push(`INVALID display evidence: ${record.display.reasons.join('; ')}`);
     record.summary=summarise(record.frames);
     if(!record.summary.count&&!record.error)record.error='No RAF intervals were captured';
     if(record.visibilityChanges?.some(change=>change.state!=='visible'))record.problems.push('Document visibility changed during frame capture');
     if(record.routeSamples.some(sample=>sample.paused))record.problems.push('Game was paused during part of the driving interval');
     await writeJson(path.join(dir,'frames.json'),record);
   }
-  console.log(`${runName}: ${record.summary.count} frames, distance ${record.drive?.metres??'unknown'} m, ${record.error?'ERROR':record.problems.length?'issues recorded':'captured'}`);
-  return {runName,mode,pair,summary:record.summary,gameFrameStats:record.gameFrameStats??null,smoke:record.smoke,drive:record.drive??null,trace:record.trace??null,error:record.error,problems:record.problems,settings};
+  console.log(`${runName}: ${record.summary.count} frames, distance ${record.drive?.metres??'unknown'} m, ${record.error?'ERROR':!record.display.valid?'INVALID (display)':record.problems.length?'issues recorded':'captured'}`);
+  return {runName,mode,pair,summary:record.summary,gameFrameStats:record.gameFrameStats??null,smoke:record.smoke,drive:record.drive??null,trace:record.trace??null,display:record.display,error:record.error,problems:record.problems,settings};
 }
 function comparisons(runs) {
   return [...new Set(runs.map(r=>r.pair))].map(pair=>{

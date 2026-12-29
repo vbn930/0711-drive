@@ -81,3 +81,25 @@ recorded task spans. An interval outside those spans only tells us that the
 trace shows no renderer-main task there. Host samples in `frames.json` and
 `analysis.json` record system-wide CPU utilization and free memory at about
 one-second intervals during the drive. The initial CPU sample is a baseline.
+
+## Display guard
+
+Windows stalls the graphics path while the display is off, so frame times
+measured then are not valid. `scripts/display-guard.mjs` holds a
+`SetThreadExecutionState` request for the length of a run and records the
+display state every second plus standby events. It changes no power setting,
+and the request ends with the process. The trace tool uses one guard per run and
+stores the result as `display` in `frames.json` and `runs.json`. A run with the
+display off, a standby event or missing evidence is reported as `INVALID` and
+makes the command fail. The frame-time tests in `tests/e2e/budgets.spec.ts` use
+the `displayGuard` fixture and fail with `INVALID MEASUREMENT` in the same cases.
+
+```powershell
+# Is the display on now?
+node scripts/display-guard.mjs
+# Guard any other measurement. --wake first wakes the display with a one-pixel mouse move.
+node scripts/display-guard.mjs --wake -- node scripts/trace-long-frames.mjs --out output/long-frames-awake
+```
+
+In Node code: `const guard = await startDisplayGuard()`, check
+`guard.displayOn`, measure, then require `(await guard.stop()).valid`.
