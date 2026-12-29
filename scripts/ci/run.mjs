@@ -9,7 +9,7 @@ fs.mkdirSync(folder,{recursive:true});
 const results=[],commands=[];
 const add=(name,status,detail='')=>results.push({name,status,detail});
 const use=(name,exec,args=[])=>{
- const start=performance.now(),p=spawnSync(exec,args,{encoding:'utf8',maxBuffer:64*1024*1024,env:{...process.env,NO_COLOR:'1',FORCE_COLOR:'0'}});
+ const start=performance.now(),p=spawnSync(exec,args,{encoding:'utf8',shell:exec==='npm'&&process.platform==='win32',maxBuffer:64*1024*1024,env:{...process.env,NO_COLOR:'1',FORCE_COLOR:'0'}});
  const output=(p.stdout??'')+(p.stderr??'')+(p.error?'\n'+p.error:'');
  fs.writeFileSync(path.join(folder,name+'.log'),output);
  const result={code:p.status??1,stdout:p.stdout??'',text:output,seconds:((performance.now()-start)/1000).toFixed(2)};commands.push({name,exit:result.code,seconds:+result.seconds});return result;
