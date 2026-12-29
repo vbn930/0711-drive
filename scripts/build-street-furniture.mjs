@@ -1,0 +1,729 @@
+#!/usr/bin/env node
+/**
+ * Deterministically builds `assets/world/street-furniture.json`
+ * (schema `campus-street-furniture/0.1`) from the pinned OpenStreetMap XML
+ * extract, DGM1 terrain heights, road centerlines, and LoD2 building footprints.
+ *
+ * Positions come exclusively from OpenStreetMap nodes (never Mapillary).
+ *
+ * Usage:
+ *   node scripts/build-street-furniture.mjs [--osm <file>] [--out <file>] [--check] [--report]
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { latLonToWorld } from './build-roads.mjs';
+import { closestOnSegment, insideRing, ringDistance, ringPoints } from './signs/solve.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SOURCE_JSON_PATH = path.join(ROOT, 'data', 'osm', 'SOURCE.json');
+const DEFAULT_OUTPUT = path.join(ROOT, 'assets', 'world', 'street-furniture.json');
+
+export const STREET_FURNITURE_ASSET_SCHEMA = 'campus-street-furniture/0.1';
+
+/** Near / far triangle counts per kind (mirrors src/streetFurniture/objects.ts & trafficSigns.ts). */
+export const KIND_TRIANGLES = {
+  roadLamp: { near: 72, far: 16 },
+  pedestrianLamp: { near: 80, far: 16 },
+  sphereBollard: { near: 78, far: 18 },
+  postBollard: { near: 56, far: 12 },
+  cycleRack: { near: 60, far: 14 },
+  bench: { near: 100, far: 24 },
+  bin: { near: 56, far: 14 },
+  concreteBlock: { near: 60, far: 12 },
+  '205': { near: 26, far: 15 },
+  '206': { near: 102, far: 20 },
+  '240': { near: 130, far: 20 },
+  '260': { near: 151, far: 36 },
+  '239': { near: 92, far: 20 },
+  '250': { near: 104, far: 36 },
+  '274.1': { near: 122, far: 34 },
+  '301': { near: 30, far: 19 },
+  '314': { near: 32, far: 20 },
+};
+
+/**
+ * Station model areas where the dedicated S-Bahn Universität & bus-stop models
+ * bring their own lamps, benches, bins, bollards and signage.
+ */
+const STATION_BOXES = [
+  { name: 'S-Bahn north plaza', minX: -288, maxX: -222, minZ: -255, maxZ: -195 },
+  { name: 'S-Bahn south entrances & bus stops', minX: -212, maxX: -155, minZ: -72, maxZ: -26 },
+];
+const STATION_CIRCLES = [
+  { name: 'Bus stop Universität (Schleife) Pos. 2', x: -110.9, z: -177.2, r: 14 },
+  { name: 'Bus stop Universität (Schleife) Pos. 3', x: -101.4, z: -158.6, r: 14 },
+  { name: 'Bus stop Universität (Schleife) Pos. 1', x: -93.6, z: -349.3, r: 14 },
+  { name: 'S-Bahn west entrance', x: -356.0, z: 133.1, r: 14 },
+];
+
+const DEFAULT_ESTIMATED_CYCLE_RACKS = 3;
+const MAX_RACKS_PER_NODE = 12;
+const RACK_SPACING_M = 1.0;
+
+const round2 = (v) => {
+  const r = Math.round(v * 100) / 100;
+  return Object.is(r, -0) ? 0 : r;
+};
+const round3 = (v) => {
+  const r = Math.round(v * 1000) / 1000;
+  return Object.is(r, -0) ? 0 : r;
+};
+
+function resolveOsmPath(sourceJson, explicitPath) {
+  if (explicitPath) return path.resolve(explicitPath);
+  const candidates = [
+    path.join(ROOT, sourceJson.rawXmlPath || 'data/osm/campus-raw.osm.xml'),
+    path.join(
+      process.env.VD_GEODATA_CACHE || path.join(os.homedir(), '.cache', 'vaihingen-drive-geodata'),
+      'osm',
+      'campus-v03-raw.osm.xml',
+    ),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  throw new Error(
+    `Pinned OSM XML not found. Checked: ${candidates.join(', ')}. Pass --osm <file> or place the pinned extract at ${candidates[0]}.`,
+  );
+}
+
+/** Bilinear DGM1 terrain height sampler matching runtime HeightSampler. */
+function createTerrainSampler(manifest) {
+  const packed = fs.readFileSync(path.join(ROOT, 'assets/world/campus', manifest.heightsPack.file));
+  const size = manifest.chunkSize;
+  const chunks = manifest.chunks;
+
+  const findChunk = (x, z) =>
+    chunks.find(
+      (c) =>
+        x >= c.worldPosition[0] &&
+        x < c.worldPosition[0] + size &&
+        z >= c.worldPosition[2] &&
+        z < c.worldPosition[2] + size,
+    ) ?? null;
+
+  const heightAt = (x, z) => {
+    const chunk = findChunk(x, z);
+    if (!chunk) return null;
+    const t = chunk.terrain;
+    const fx = (x - chunk.worldPosition[0]) / t.spacing;
+    const fz = (z - chunk.worldPosition[2]) / t.spacing;
+    const i0 = Math.max(0, Math.min(t.width - 1, Math.floor(fx)));
+    const j0 = Math.max(0, Math.min(t.height - 1, Math.floor(fz)));
+    const i1 = Math.min(t.width - 1, i0 + 1);
+    const j1 = Math.min(t.height - 1, j0 + 1);
+    const tx = Math.max(0, Math.min(1, fx - i0));
+    const tz = Math.max(0, Math.min(1, fz - j0));
+    const sample = (i, j) => packed.readInt16LE(t.byteOffset + 2 * (j * t.width + i)) * t.scale + t.offset;
+    const h00 = sample(i0, j0);
+    const h10 = sample(i1, j0);
+    const h01 = sample(i0, j1);
+    const h11 = sample(i1, j1);
+    const h0 = h00 + (h10 - h00) * tx;
+    const h1 = h01 + (h11 - h01) * tx;
+    return h0 + (h1 - h0) * tz;
+  };
+
+  return { findChunk, heightAt };
+}
+
+function inStationArea(x, z) {
+  for (const b of STATION_BOXES) {
+    if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) return b.name;
+  }
+  for (const c of STATION_CIRCLES) {
+    if (Math.hypot(x - c.x, z - c.z) <= c.r) return c.name;
+  }
+  return null;
+}
+
+function parseOsmFurniture(xml) {
+  const nodes = new Map();
+  const ways = [];
+  const parseTags = (body = '') =>
+    Object.fromEntries([...body.matchAll(/<tag k="([^"]*)" v="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+
+  for (const m of xml.matchAll(/<node ([^>]*?)(\/>|>([\s\S]*?)<\/node>)/g)) {
+    const id = /\bid="(\d+)"/.exec(m[1])[1];
+    const lat = +/\blat="([^"]+)"/.exec(m[1])[1];
+    const lon = +/\blon="([^"]+)"/.exec(m[1])[1];
+    const [x, z] = latLonToWorld(lat, lon);
+    const tags = m[3] ? parseTags(m[3]) : {};
+    nodes.set(id, { id, x, z, tags });
+  }
+
+  // Record ways so we can resolve `direction=forward|backward` on highway nodes and nearest paths.
+  const nodeWayTangents = new Map();
+  for (const m of xml.matchAll(/<way ([^>]*?)>([\s\S]*?)<\/way>/g)) {
+    const tags = parseTags(m[2]);
+    if (!tags.highway) continue;
+    const refs = [...m[2].matchAll(/<nd ref="(\d+)"/g)].map((r) => r[1]);
+    const pts = refs.map((id) => nodes.get(id)).filter(Boolean);
+    if (pts.length < 2) continue;
+    ways.push({ id: /\bid="(\d+)"/.exec(m[1])[1], pts, tags });
+    for (let i = 0; i < pts.length; i++) {
+      const prev = pts[Math.max(0, i - 1)];
+      const next = pts[Math.min(pts.length - 1, i + 1)];
+      const dx = next.x - prev.x;
+      const dz = next.z - prev.z;
+      const len = Math.hypot(dx, dz);
+      if (len > 1e-4 && !nodeWayTangents.has(pts[i].id)) {
+        nodeWayTangents.set(pts[i].id, [dx / len, dz / len]);
+      }
+    }
+  }
+  return { nodes, ways, nodeWayTangents };
+}
+
+/**
+ * Maps an OSM traffic_sign / highway tag to one of our 9 implemented SignKinds,
+ * or null if no model exists for that code.
+ */
+function matchSignKind(tags) {
+  if (tags.highway === 'give_way') return '205';
+  if (tags.highway === 'stop') return '206';
+  const raw = tags.traffic_sign;
+  if (!raw) return null;
+  const tokens = raw.split(/[;,]/).map((s) => s.trim());
+  for (const tok of tokens) {
+    const m = /^DE:(\d+(?:\.\d+)?)/.exec(tok);
+    if (!m) continue;
+    const code = m[1];
+    if (code === '205' || code === '206' || code === '240' || code === '260' ||
+        code === '239' || code === '250' || code === '274.1' || code === '301' || code === '314') {
+      return code;
+    }
+  }
+  return null;
+}
+
+/**
+ * Converts OSM compass bearing (degrees clockwise from North = -Z) into Three.js
+ * Y-rotation radians where heading=0 faces +Z and +PI/2 faces +X.
+ */
+function compassDegToYaw(deg) {
+  const rad = (deg * Math.PI) / 180;
+  const dx = Math.sin(rad);
+  const dz = -Math.cos(rad);
+  return Math.atan2(dx, dz);
+}
+
+function parseOsmDirection(tags, nodeId, nodeWayTangents, kind) {
+  const dir = tags.direction?.trim();
+  if (!dir) return null;
+  const cardinal = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
+  let deg = cardinal[dir.toUpperCase()];
+  if (deg === undefined && /^-?\d+(?:\.\d+)?$/.test(dir)) {
+    deg = Number(dir);
+  }
+  if (deg !== undefined && Number.isFinite(deg)) {
+    let yaw = compassDegToYaw(deg);
+    if (kind === 'roadLamp' || kind === 'bin') yaw -= Math.PI / 2;
+    return { heading: normalizeAngle(yaw), estimated: false };
+  }
+  if (dir === 'forward' || dir === 'backward') {
+    const t = nodeWayTangents.get(nodeId);
+    if (t) {
+      // Traffic signs tagged direction=forward are read by vehicles travelling forward, so the plate faces -tangent.
+      const sign = dir === 'forward' ? -1 : 1;
+      return { heading: normalizeAngle(Math.atan2(t[0] * sign, t[1] * sign)), estimated: false };
+    }
+  }
+  return null;
+}
+
+function normalizeAngle(rad) {
+  let a = rad % (Math.PI * 2);
+  if (a > Math.PI) a -= Math.PI * 2;
+  if (a <= -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function buildSpatialWorld(manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset) {
+  const { findChunk, heightAt } = createTerrainSampler(manifest);
+  const roadSegs = [];
+  for (const road of roadsAsset.roads) {
+    const isPaved = road.surface !== 'gravel';
+    for (let i = 1; i < road.points.length; i++) {
+      const a = road.points[i - 1];
+      const b = road.points[i];
+      roadSegs.push({
+        a,
+        b,
+        halfWidth: road.halfWidth,
+        isPaved,
+        minX: Math.min(a[0], b[0]) - road.halfWidth - 20,
+        maxX: Math.max(a[0], b[0]) + road.halfWidth + 20,
+        minZ: Math.min(a[1], b[1]) - road.halfWidth - 20,
+        maxZ: Math.max(a[1], b[1]) + road.halfWidth + 20,
+      });
+    }
+  }
+
+  const footprints = collidersAsset.footprints.map(([, rings]) => {
+    const ring = ringPoints(rings[0]);
+    const xs = ring.map((p) => p[0]);
+    const zs = ring.map((p) => p[1]);
+    return { ring, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+  });
+
+  // Also include hand-made building outlines (Informatik, NWZ II, Mensa, IWZ I/II) so nothing clips into them.
+  for (const b of buildingsAsset?.buildings ?? []) {
+    const [bx, , bz] = b.worldPosition;
+    const c = Math.cos(b.rotationYRad);
+    const s = Math.sin(b.rotationYRad);
+    for (const outline of b.colliders?.outlines ?? []) {
+      const ring = outline.map(([lx, lz]) => [bx + lx * c + lz * s, bz - lx * s + lz * c]);
+      const xs = ring.map((p) => p[0]);
+      const zs = ring.map((p) => p[1]);
+      footprints.push({ ring, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) });
+    }
+  }
+
+  // Exact station footprints, openings, and colliders from assets/world/station/station.json.
+  const stationRings = [
+    ...(stationAsset?.footprints ?? []).map((f) => ({ id: f.id, ring: ringPoints(f.ring) })),
+    ...(stationAsset?.parts ?? []).flatMap((p) =>
+      (p.openings ?? []).map((o, i) => ({ id: `${p.id}:opening:${i}`, ring: ringPoints(o) })),
+    ),
+  ];
+  const stationSegs = (stationAsset?.colliders ?? [])
+    .filter((c) => c.length === 5)
+    .map((c) => ({ id: c[0], a: [c[1], c[2]], b: [c[3], c[4]] }));
+  const stationCircles = (stationAsset?.colliders ?? [])
+    .filter((c) => c.length === 4)
+    .map((c) => ({ id: c[0], x: c[1], z: c[2], r: c[3] }));
+
+  function inStationModel(x, z, clearance = 1.5) {
+    const zoneHit = inStationArea(x, z);
+    if (zoneHit) return zoneHit;
+    const p = [x, z];
+    for (const f of stationRings) {
+      if (insideRing(p, f.ring) || ringDistance(p, f.ring) < clearance) return f.id;
+    }
+    for (const s of stationSegs) {
+      if (closestOnSegment(p, s.a, s.b).d < clearance) return s.id;
+    }
+    for (const c of stationCircles) {
+      if (Math.hypot(x - c.x, z - c.z) < c.r + clearance) return c.id;
+    }
+    return null;
+  }
+
+  function nearestRoad(x, z, maxDist = Infinity) {
+    let best = null;
+    for (const seg of roadSegs) {
+      if (best && (x < seg.minX - best.d || x > seg.maxX + best.d || z < seg.minZ - best.d || z > seg.maxZ + best.d)) continue;
+      const hit = closestOnSegment([x, z], seg.a, seg.b);
+      if (hit.d < maxDist && (!best || hit.d < best.d)) {
+        best = { ...hit, halfWidth: seg.halfWidth, isPaved: seg.isPaved };
+      }
+    }
+    return best;
+  }
+
+  function onRoadLane(x, z, clearance) {
+    for (const seg of roadSegs) {
+      if (x < seg.minX || x > seg.maxX || z < seg.minZ || z > seg.maxZ) continue;
+      const hit = closestOnSegment([x, z], seg.a, seg.b);
+      if (hit.d < seg.halfWidth + clearance) {
+        return { ...hit, halfWidth: seg.halfWidth, isPaved: seg.isPaved };
+      }
+    }
+    return null;
+  }
+
+  function inBuilding(x, z, clearance) {
+    for (const f of footprints) {
+      if (x < f.minX - clearance || x > f.maxX + clearance || z < f.minZ - clearance || z > f.maxZ + clearance) continue;
+      if (insideRing([x, z], f.ring) || ringDistance([x, z], f.ring) < clearance) return true;
+    }
+    return false;
+  }
+
+  return { findChunk, heightAt, nearestRoad, onRoadLane, inBuilding, inStationModel };
+}
+
+function estimateHeadingFromRoad(kind, x, z, roadHit) {
+  if (!roadHit) return 0;
+  // Vector from furniture position toward nearest road centerline
+  const vx = roadHit.q[0] - x;
+  const vz = roadHit.q[1] - z;
+  const vl = Math.hypot(vx, vz);
+  const toRoad = vl > 1e-4 ? [vx / vl, vz / vl] : [-roadHit.t[1], roadHit.t[0]];
+  const tangent = roadHit.t;
+
+  switch (kind) {
+    case 'roadLamp':
+    case 'bin':
+      // Local +X points toward the road centerline.
+      return normalizeAngle(Math.atan2(toRoad[0], toRoad[1]) - Math.PI / 2);
+    case 'bench':
+      // Bench seat faces +Z toward the road/path.
+      return normalizeAngle(Math.atan2(toRoad[0], toRoad[1]));
+    case 'cycleRack':
+      // U-rack lies along X (row along X or perpendicular); orient along road tangent.
+      return normalizeAngle(Math.atan2(tangent[0], tangent[1]) - Math.PI / 2);
+    case 'pedestrianLamp':
+    case 'postBollard':
+    case 'sphereBollard':
+      return 0;
+    default: {
+      // Traffic signs: stand on the right side of travel and face oncoming traffic.
+      // Right-hand side of tangent t=(tx,tz) in (x east, z south) is (-tz, tx).
+      const rightOfT = [-tangent[1], tangent[0]];
+      const sideDot = (-toRoad[0]) * rightOfT[0] + (-toRoad[1]) * rightOfT[1];
+      const travel = sideDot >= 0 ? tangent : [-tangent[0], -tangent[1]];
+      // Plate +Z faces opposite to travel direction.
+      return normalizeAngle(Math.atan2(-travel[0], -travel[1]));
+    }
+  }
+}
+
+export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsset, collidersAsset, stationAsset = null, buildingsAsset = null }) {
+  const osmXmlSha256 = crypto.createHash('sha256').update(xml).digest('hex').toUpperCase();
+  if (sourceJson.rawXmlSha256 && osmXmlSha256 !== sourceJson.rawXmlSha256.toUpperCase()) {
+    throw new Error(`OSM XML SHA-256 mismatch: expected ${sourceJson.rawXmlSha256}, got ${osmXmlSha256}`);
+  }
+
+  const osm = parseOsmFurniture(xml.toString('utf8'));
+  const world = buildSpatialWorld(manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset);
+
+  const zones = {};
+  const omitted = [];
+  const moved = [];
+  const byKind = {};
+
+  // Sort nodes deterministically by numeric OSM id
+  const sortedNodes = [...osm.nodes.values()].sort((a, b) => Number(a.id) - Number(b.id));
+
+  for (const node of sortedNodes) {
+    const t = node.tags;
+    const isLamp = t.highway === 'street_lamp';
+    const isBench = t.amenity === 'bench';
+    const isBin = t.amenity === 'waste_basket';
+    const isBollard = t.barrier === 'bollard';
+    const isCycle = t.amenity === 'bicycle_parking';
+    const isSign = Boolean(t.traffic_sign || t.highway === 'give_way' || t.highway === 'stop');
+
+    if (!isLamp && !isBench && !isBin && !isBollard && !isCycle && !isSign) continue;
+
+    // Must fall inside the 56-chunk campus world
+    const chunk0 = world.findChunk(node.x, node.z);
+    if (!chunk0) continue;
+
+    // Identify target kind(s)
+    let rawCategory = '';
+    let kind = null;
+    let clearance = 0.45;
+    let kindEstimated = false;
+
+    if (isLamp) {
+      rawCategory = 'street_lamp';
+      if (t.lamp_mount === 'wire') {
+        omitted.push({ osmNodeId: node.id, rawKind: rawCategory, reason: 'wire-hung lamp (no pole)' });
+        continue;
+      }
+      const nearRoad = world.nearestRoad(node.x, node.z, 25);
+      const isRoadside = Boolean(nearRoad && nearRoad.isPaved && nearRoad.d <= nearRoad.halfWidth + 5.0);
+      kind = isRoadside ? 'roadLamp' : 'pedestrianLamp';
+      kindEstimated = true;
+      clearance = 0.45;
+    } else if (isBench) {
+      rawCategory = 'bench';
+      kind = 'bench';
+      clearance = 0.7;
+    } else if (isBin) {
+      rawCategory = 'waste_basket';
+      kind = 'bin';
+      clearance = 0.45;
+    } else if (isBollard) {
+      rawCategory = 'bollard';
+      kind = (t.bollard === 'sphere' || t.material === 'stone') ? 'sphereBollard' : 'postBollard';
+      clearance = 0.4;
+    } else if (isCycle) {
+      rawCategory = 'bicycle_parking';
+      kind = 'cycleRack';
+      clearance = 0.65;
+    } else if (isSign) {
+      rawCategory = t.traffic_sign ? `traffic_sign:${t.traffic_sign}` : `highway:${t.highway}`;
+      kind = matchSignKind(t);
+      if (!kind) {
+        omitted.push({ osmNodeId: node.id, rawKind: rawCategory, reason: 'unsupported traffic_sign code' });
+        continue;
+      }
+      clearance = 0.45;
+    }
+
+    // Station exclusion check (station areas + exact station.json footprints/colliders)
+    const stationHit = world.inStationModel(node.x, node.z);
+    if (stationHit) {
+      omitted.push({ osmNodeId: node.id, rawKind: rawCategory, reason: `station area (${stationHit})` });
+      continue;
+    }
+
+    // Building footprint check
+    if (world.inBuilding(node.x, node.z, clearance)) {
+      omitted.push({ osmNodeId: node.id, rawKind: rawCategory, reason: 'inside building footprint' });
+      continue;
+    }
+
+    // Heading (OSM direction tag or estimated from nearest road)
+    const roadForHeading = world.nearestRoad(node.x, node.z, 80);
+    const parsedDir = parseOsmDirection(t, node.id, osm.nodeWayTangents, kind);
+    const heading = parsedDir ? parsedDir.heading : estimateHeadingFromRoad(kind, node.x, node.z, roadForHeading);
+    const headingEstimated = !parsedDir;
+
+    // Road lane clearance check (nudge onto verge if possible, omit bollards on drivable lanes)
+    let px = node.x;
+    let pz = node.z;
+    let movedM = 0;
+    let moveReason = null;
+
+    const laneHit = world.onRoadLane(px, pz, clearance);
+    if (laneHit) {
+      if (isBollard) {
+        omitted.push({ osmNodeId: node.id, rawKind: rawCategory, reason: 'on drivable road lane' });
+        continue;
+      }
+      // Try nudging perpendicular to the road onto the nearer (or right-hand) verge.
+      const n1 = [-laneHit.t[1], laneHit.t[0]];
+      const n2 = [laneHit.t[1], -laneHit.t[0]];
+      const fromCenter = [px - laneHit.q[0], pz - laneHit.q[1]];
+      const dot1 = fromCenter[0] * n1[0] + fromCenter[1] * n1[1];
+      const candidates = dot1 >= 0 ? [n1, n2] : [n2, n1];
+      const targetOffset = laneHit.halfWidth + clearance + 0.35;
+      let placed = false;
+      for (const n of candidates) {
+        const cx = laneHit.q[0] + n[0] * targetOffset;
+        const cz = laneHit.q[1] + n[1] * targetOffset;
+        if (!world.findChunk(cx, cz)) continue;
+        if (world.inStationModel(cx, cz)) continue;
+        if (world.inBuilding(cx, cz, clearance)) continue;
+        if (world.onRoadLane(cx, cz, clearance)) continue;
+        movedM = Math.hypot(cx - px, cz - pz);
+        px = cx;
+        pz = cz;
+        moveReason = 'nudged off road lane';
+        placed = true;
+        break;
+      }
+      if (!placed) {
+        omitted.push({ osmNodeId: node.id, rawKind: rawCategory, reason: 'on road lane (no clear verge)' });
+        continue;
+      }
+      moved.push({ osmNodeId: node.id, kind, movedM: round2(movedM), reason: moveReason });
+    }
+
+    const pushItem = (itemKind, x, z, itemHeading, extra = {}) => {
+      const chunk = world.findChunk(x, z);
+      if (!chunk) return false;
+      const y = world.heightAt(x, z);
+      if (y === null || !Number.isFinite(y)) return false;
+      if (!zones[chunk.id]) zones[chunk.id] = [];
+      const row = {
+        kind: itemKind,
+        x: round2(x),
+        y: round2(y),
+        z: round2(z),
+        heading: round3(itemHeading),
+        headingEstimated,
+        osmNodeId: node.id,
+        ...extra,
+      };
+      zones[chunk.id].push(row);
+      byKind[itemKind] = (byKind[itemKind] || 0) + 1;
+      return true;
+    };
+
+    if (isCycle) {
+      const rawCap = t.capacity ? Number.parseInt(t.capacity, 10) : NaN;
+      const hasCapacity = Number.isFinite(rawCap) && rawCap > 0;
+      const rawRacks = hasCapacity ? Math.max(1, Math.ceil(rawCap / 2)) : DEFAULT_ESTIMATED_CYCLE_RACKS;
+      const rackCount = Math.min(MAX_RACKS_PER_NODE, rawRacks);
+      const capacityEstimated = !hasCapacity || rawRacks > MAX_RACKS_PER_NODE;
+
+      // Expand into a row of U-racks spaced 1.0 m apart along the perpendicular of the U-rack's local X axis (local +Z).
+      const dirX = Math.sin(heading);
+      const dirZ = Math.cos(heading);
+      let placedRacks = 0;
+      for (let r = 0; r < rackCount; r++) {
+        const offset = (r - (rackCount - 1) / 2) * RACK_SPACING_M;
+        const rx = px + dirX * offset;
+        const rz = pz + dirZ * offset;
+        if (world.inStationModel(rx, rz) || world.inBuilding(rx, rz, 0.5) || world.onRoadLane(rx, rz, 0.5)) continue;
+        const extra = {
+          ...(capacityEstimated ? { capacityEstimated: true } : {}),
+          ...(movedM > 0 ? { movedM: round2(movedM), moveReason } : {}),
+        };
+        if (pushItem('cycleRack', rx, rz, heading, extra)) placedRacks++;
+      }
+      if (placedRacks === 0) {
+        omitted.push({ osmNodeId: node.id, rawKind: rawCategory, reason: 'cycle racks blocked by lane/building/station' });
+      }
+    } else {
+      const extra = {
+        ...(kindEstimated ? { kindEstimated: true } : {}),
+        ...(movedM > 0 ? { movedM: round2(movedM), moveReason } : {}),
+      };
+      pushItem(kind, px, pz, heading, extra);
+    }
+  }
+
+  // Sort zone keys and sort placements inside each zone for byte-for-byte determinism
+  const sortedZones = {};
+  let totalPlacements = 0;
+  for (const chunkId of Object.keys(zones).sort()) {
+    const list = zones[chunkId];
+    list.sort((a, b) => Number(a.osmNodeId) - Number(b.osmNodeId) || a.x - b.x || a.z - b.z);
+    sortedZones[chunkId] = list;
+    totalPlacements += list.length;
+  }
+
+  const sortedByKind = Object.fromEntries(Object.entries(byKind).sort(([a], [b]) => a.localeCompare(b)));
+
+  return {
+    asset: {
+      schema: STREET_FURNITURE_ASSET_SCHEMA,
+      license: sourceJson.license || 'ODbL 1.0',
+      attribution: `${sourceJson.attribution || '© OpenStreetMap contributors'}; terrain & building outlines: LGL, www.lgl-bw.de, dl-de/by-2-0`,
+      attributionUrl: sourceJson.attributionUrl || 'https://www.openstreetmap.org/copyright',
+      sources: {
+        osmAcquisitionUrl: sourceJson.acquisitionUrl,
+        osmFetchedAtUtc: sourceJson.fetchedAtUtc,
+        osmXmlSha256,
+        terrain: 'assets/world/campus/heights.bin (DGM1)',
+        buildings: 'assets/world/colliders.json (LGL LoD2 footprints)',
+        roads: 'assets/world/roads.json',
+      },
+      stats: {
+        totalPlacements,
+        occupiedZones: Object.keys(sortedZones).length,
+        byKind: sortedByKind,
+        movedCount: moved.length,
+        omittedCount: omitted.length,
+      },
+      zones: sortedZones,
+    },
+    moved,
+    omitted,
+  };
+}
+
+export function serializeAsset(asset) {
+  return `${JSON.stringify(asset, null, 1)}\n`;
+}
+
+function printReport(asset, moved, omitted, manifest) {
+  console.log(`Total placements: ${asset.stats.totalPlacements} across ${asset.stats.occupiedZones} zones`);
+  console.log('By kind:', asset.stats.byKind);
+  console.log(`Moved: ${moved.length}, Omitted: ${omitted.length}`);
+
+  const omitReasons = {};
+  for (const o of omitted) omitReasons[o.reason] = (omitReasons[o.reason] || 0) + 1;
+  console.log('Omitted by reason:', omitReasons);
+
+  const zoneStats = [];
+  for (const [chunkId, rows] of Object.entries(asset.zones)) {
+    let nearTris = 0;
+    let farTris = 0;
+    for (const r of rows) {
+      nearTris += KIND_TRIANGLES[r.kind].near;
+      farTris += KIND_TRIANGLES[r.kind].far;
+    }
+    const chunkMeta = manifest.chunks.find((c) => c.id === chunkId);
+    zoneStats.push({
+      chunkId,
+      count: rows.length,
+      nearTris,
+      farTris,
+      drawCalls: 1,
+      cx: chunkMeta.worldPosition[0] + 125,
+      cz: chunkMeta.worldPosition[2] + 125,
+    });
+  }
+  zoneStats.sort((a, b) => b.nearTris - a.nearTris);
+  console.log('\nTop 12 zones by near triangles:');
+  for (const z of zoneStats.slice(0, 12)) {
+    console.log(`  ${z.chunkId}: count=${z.count}, nearTris=${z.nearTris}, farTris=${z.farTris}, drawCalls=${z.drawCalls}`);
+  }
+
+  // Worst view near S-Bahn plaza (-255, -220): evaluate view radii (desktop/mobile)
+  const plaza = [-255, -220];
+  console.log('\nWorst view near S-Bahn plaza (-255, -220) across candidate view radii:');
+  for (const radius of [80, 120, 160, 220, 300, 350]) {
+    let count = 0, nearTris = 0, farTris = 0, mixedTris = 0;
+    const hitZones = new Set();
+    for (const [chunkId, rows] of Object.entries(asset.zones)) {
+      for (const r of rows) {
+        const d = Math.hypot(r.x - plaza[0], r.z - plaza[1]);
+        if (d <= radius) {
+          count++;
+          hitZones.add(chunkId);
+          nearTris += KIND_TRIANGLES[r.kind].near;
+          farTris += KIND_TRIANGLES[r.kind].far;
+          mixedTris += d <= 60 ? KIND_TRIANGLES[r.kind].near : KIND_TRIANGLES[r.kind].far;
+        }
+      }
+    }
+    console.log(
+      `  radius=${radius}m: zones=${hitZones.size} (+${hitZones.size} drawCalls), items=${count}, allNear=${nearTris} tris, mixed(60m near)=${mixedTris} tris, allFar=${farTris} tris`,
+    );
+  }
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const check = args.includes('--check');
+  const report = args.includes('--report');
+  const getArg = (name) => {
+    const i = args.indexOf(`--${name}`);
+    return i >= 0 && args[i + 1] ? args[i + 1] : null;
+  };
+
+  const sourceJson = JSON.parse(fs.readFileSync(SOURCE_JSON_PATH, 'utf8'));
+  const osmPath = resolveOsmPath(sourceJson, getArg('osm'));
+  const outPath = getArg('out') ? path.resolve(getArg('out')) : DEFAULT_OUTPUT;
+
+  const xml = fs.readFileSync(osmPath);
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/world/campus/manifest.json'), 'utf8'));
+  const roadsAsset = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/world/roads.json'), 'utf8'));
+  const collidersAsset = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/world/colliders.json'), 'utf8'));
+  const stationPath = path.join(ROOT, 'assets/world/station/station.json');
+  const stationAsset = fs.existsSync(stationPath) ? JSON.parse(fs.readFileSync(stationPath, 'utf8')) : null;
+  const buildingsPath = path.join(ROOT, 'assets/world/buildings/buildings.json');
+  const buildingsAsset = fs.existsSync(buildingsPath) ? JSON.parse(fs.readFileSync(buildingsPath, 'utf8')) : null;
+
+  const first = buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset });
+  const bytes1 = serializeAsset(first.asset);
+
+  if (check) {
+    const second = buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset });
+    const bytes2 = serializeAsset(second.asset);
+    if (bytes1 !== bytes2) {
+      throw new Error('Determinism check failed: two consecutive runs produced different bytes');
+    }
+    if (!fs.existsSync(outPath)) {
+      throw new Error(`--check failed: ${outPath} does not exist`);
+    }
+    const existing = fs.readFileSync(outPath, 'utf8');
+    if (existing !== bytes1) {
+      throw new Error(`--check failed: ${outPath} differs from freshly generated bytes`);
+    }
+    console.log(`--check passed: ${outPath} (${Buffer.byteLength(bytes1)} bytes, deterministic across 2 runs)`);
+    if (report) printReport(first.asset, first.moved, first.omitted, manifest);
+    return;
+  }
+
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, bytes1, 'utf8');
+  console.log(`Wrote ${outPath} (${Buffer.byteLength(bytes1)} bytes)`);
+  printReport(first.asset, first.moved, first.omitted, manifest);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}
