@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {generate,lod2Id,origin,bottom,foundation,groundAt,main,wing,rows,wingRows,entrance} from './model.mjs';
+import {loadConfig} from '../../../tools/building-kit/lib/config.mjs';
+import {parseGlb} from '../../../tools/building-kit/lib/glb.mjs';
+import {meshChecks,worldChecks} from '../../../tools/building-kit/lib/verify.mjs';
+import {triangles} from '../../../tools/building-kit/lib/geometry.mjs';
+import {SHARED_MATERIALS} from '../../../tools/building-kit/parts/shared-palette.js';
+const config=loadConfig('zve');
+const models=Object.fromEntries(['near','far'].map(l=>[l,parseGlb(Buffer.from(generate(l)))]));
+const tris=Object.fromEntries(['near','far'].map(l=>[l,triangles(models[l]).list]));
+const sub=(a,b)=>a.map((v,i)=>v-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+function rays(list,start,dir,max=Infinity){
+ const hits=[];
+ for(const t of list){
+  const [a,b,c]=t.v,e1=sub(b,a),e2=sub(c,a),h=cross(dir,e2),det=dot(e1,h);
+  if(Math.abs(det)<1e-9)continue;
+  const s=sub(start,a),u=dot(s,h)/det;if(u<0||u>1)continue;
+  const q=cross(s,e1),v=dot(dir,q)/det;if(v<0||u+v>1)continue;
+  const d=dot(e2,q)/det;if(d>1e-5&&d<=max)hits.push({d,t});
+ }
+ return hits.sort((a,b)=>a.d-b.d);
+}
+function wall(l,a,b,t,y){
+ const L=Math.hypot(b[0]-a[0],b[2]-a[2]),nx=-(b[2]-a[2])/L,nz=(b[0]-a[0])/L,x=a[0]+(b[0]-a[0])*t,z=a[2]+(b[2]-a[2])*t;
+ return rays(tris[l],[x+nx*1.6,y,z+nz*1.6],[-nx,0,-nz],2)[0];
+}
+test('byte-identical deterministic GLB, budget, 0 images and 0 textures',()=>{
+ for(const l of ['near','far']){
+  const one=Buffer.from(generate(l));
+  assert.deepEqual(one,Buffer.from(generate(l)));assert.deepEqual(one,fs.readFileSync(config.files[l]));
+  assert.equal(models[l].images,0);assert.equal(models[l].textures,0);
+  assert.ok(models[l].parts.every(p=>Object.hasOwn(SHARED_MATERIALS,p.material)));
+  assert.ok(models[l].triangles<=config.limits[l].triangles);assert.ok(models[l].drawCalls<=config.limits[l].drawCalls);assert.ok(models[l].bytes<=config.limits[l].bytes);
+ }
+});
+test('strict kit mesh and LoD2 checks pass without waivers',()=>{
+ for(const l of ['near','far'])assert.deepEqual(meshChecks(models[l],config.limits[l],{...config,materials:Object.keys(SHARED_MATERIALS)},l).filter(x=>x.result!=='pass'),[],l);
+ assert.deepEqual(worldChecks(config,models.near,models.far).checks.filter(x=>x.result!=='pass'),[]);
+ assert.deepEqual(config.accepted,{});assert.deepEqual(config.lod2,[lod2Id]);assert.deepEqual(config.position,origin);
+});
+test('all sampled outer foundation is buried in actual terrain',()=>{
+ let min=Infinity,n=0;
+ for(let i=0;i<foundation.length;i++){
+  const a=foundation[i],b=foundation[(i+1)%foundation.length],steps=Math.ceil(Math.hypot(...sub(b,a))/.5);
+  for(let j=0;j<=steps;j++){let p=a.map((v,k)=>v+(b[k]-v)*j/steps),depth=groundAt(...p)-bottom;assert.ok(depth>.12,p.join(','));min=Math.min(min,depth);n++;}
+ }
+ console.log(n+' ground samples, minimum '+min.toFixed(3)+'m');
+});
+test('actual exports have central flat roof and folded peripheral envelope, same high crest',()=>{
+ const cx=main.reduce((a,b)=>a+b[0],0)/main.length,cz=main.reduce((a,b)=>a+b[2],0)/main.length;
+ for(const l of ['near','far']){
+  for(const [x,z] of [[cx,cz],[cx+1,cz],[cx,cz+1],[cx-1,cz-1]]){
+   const h=rays(tris[l],[x,30,z],[0,-1,0])[0];
+   assert.ok(h);assert.ok(Math.abs(30-h.d-20.1)<.01,l+' flat roof');
+  }
+  assert.ok(Math.max(...tris[l].flatMap(t=>t.v.map(p=>p[1])))>=21.98);
+  assert.ok(tris[l].filter(t=>t.n[1]>.6&&t.n[1]<.99).length>5,'folded cap');
+ }
+});
+test('actual glass picks preserve four curved main bands and wing windows in both LODs',()=>{
+ assert.equal(rows.length,4);assert.equal(wingRows.length,2);
+ for(const l of ['near','far']){
+  const glass=l==='near'?'glass':'far_windows';
+  for(let r=0;r<4;r++){
+   const [lo,hi]=rows[r];let hits=0;
+   for(let i=0;i<main.length-1;i++){
+    const a=main[i],b=main[i+1],y=(lo+hi)/2;
+    for(const t of [.18,.37,.52,.71,.87])if(wall(l,a,b,t,y)?.t.material===glass)hits++;
+   }
+   assert.ok(hits>=12,l+' row '+r+' only '+hits);
+  }
+  let lower=0,upper=0;
+  for(let i=0;i<wing.length-1;i++){
+   for(const t of [.22,.5,.75]){
+    if(wall(l,wing[i],wing[i+1],t,3.8)?.t.material===glass)lower++;
+    if(wall(l,wing[i],wing[i+1],t,6.6)?.t.material===glass)upper++;
+   }
+  }
+  assert.ok(lower>3&&upper>3,l+' low wing '+lower+'/'+upper);
+ }
+ const angled=tris.near.filter(t=>t.material==='glass'&&Math.abs(t.n[1])<.001);
+ assert.ok(angled.length>150);
+ const p=models.near.parts.find(p=>p.material==='window_frame');
+ const colors=new Set();for(let i=0;i<p.color.length;i+=p.color.length/(p.position.length/3))colors.add(p.color.slice(i,i+3).join(','));
+ assert.ok(colors.size>=5,'mixed façade palette');
+ assert.ok(entrance&&entrance.L>5);
+});
+test('actual intermediate and low wing roof planes are level in near and far',()=>{
+ for(const l of ['near','far']){
+  for(const [h,minArea] of [[17.1,50],[9.1,100]]){
+   const area=tris[l].filter(t=>t.n[1]>.999&&t.v.every(p=>Math.abs(p[1]-h)<.01)).reduce((sum,t)=>sum+Math.hypot(...cross(sub(t.v[1],t.v[0]),sub(t.v[2],t.v[0])))/2,0);
+   assert.ok(area>minArea,l+' roof at '+h+' area '+area);
+  }
+ }
+});
+test('near approach ramp reaches the actual curved glazing and descends continuously to grade',()=>{
+ const {f,u,landing}=entrance;
+ const at=d=>[f.ox+f.tx*u+f.nx*d,f.oz+f.tz*u+f.nz*d];
+ const read=d=>{const [x,z]=at(d),hit=rays(tris.near,[x,landing+1,z],[0,-1,0])[0];assert.ok(hit,'approach missing at '+d);assert.equal(hit.t.material,'concrete_precast');return landing+1-hit.d;};
+ // From the outer door face to the landing, then a continuous descending
+ // path along the ramp centreline. This is geometry, not accessibility certification.
+ const [x,z]=at(1.35),door=rays(tris.near,[x+f.tx*.24,landing+1.35,z+f.tz*.24],[-f.nx,0,-f.nz],.55)[0];
+ assert.ok(door&&door.t.material==='glass'&&door.d<.4,'curved door front missing');
+ assert.ok(Math.abs(read(1.20)-landing)<.01);
+ let last=landing;
+ for(let d=1.52;d<4.49;d+=.18){let y=read(d);assert.ok(y<=last+.002&&last-y<.12);last=y;}
+ const [ex,ez]=at(4.49);assert.ok(Math.abs(read(4.49)-groundAt(ex,ez))<.06);
+});
