@@ -67,6 +67,20 @@ assert.equal(json('derived/roads.json').license, 'ODbL 1.0');
 assert.equal(json('derived/vegetation.json').license, 'ODbL 1.0');
 assert.match(read('derived/ODbL-NOTICE.md').toString(), /© OpenStreetMap contributors/);
 
+// Hand-made buildings, their drawn materials and the ground zones around them.
+const buildings = json('derived/buildings/buildings.json');
+assert.equal(buildings.schema, 'campus-buildings/0.1');
+assert.equal(buildings.license, 'https://www.govdata.de/dl-de/by-2-0');
+assert.match(buildings.attribution, /Datenquelle: LGL, www\.lgl-bw\.de, dl-de\/by-2-0/);
+inventory.set('derived/buildings/buildings.json', lgl + ' (measured from, changed)');
+for (const entry of buildings.files) {
+  assert.match(entry.license, /^Own work, /, entry.file);
+  assert.equal(read('derived/buildings/' + entry.file).byteLength, entry.bytes, entry.file);
+  register('derived/buildings', entry, entry.license);
+}
+assert.match(creditsHtml, /Informatik and NWZ II/, 'Missing game credit for the hand-made buildings');
+assert.match(read('derived/ODbL-NOTICE.md').toString(), /buildings\/buildings\.json/);
+
 function list(folder = '') {
   return readdirSync(path.join(root, folder), { withFileTypes: true }).flatMap((entry) => {
     const file = path.posix.join(folder, entry.name);

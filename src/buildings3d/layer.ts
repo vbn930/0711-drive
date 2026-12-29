@@ -1,0 +1,421 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { ChunkContext, ChunkLayer, QualityProfile } from '../contracts/app.ts';
+import { createChunkOrthoTexture, type GpuPreparer } from '../world3d/materials.ts';
+import { resolveRelativeUrl, type FetchLike } from '../world3d/loader.ts';
+import { onNextFrame, RETRY_BASE_MS, RETRY_MAX_MS, type BuiltChunk } from '../world3d/streamer.ts';
+
+import { toModelXZ, type BuildingEntry, type BuildingsData, type GroundEntry } from './data.ts';
+import { GROUND_MATERIALS, type AerialRoof, type LoadImage, type SharedMaterialSet } from './materials.ts';
+
+/** Back to the far model only this much beyond the switch distance, so it cannot flicker. */
+export const SWITCH_HYSTERESIS = 1.1;
+/** The near model is fetched this far before the switch and dropped this far after it. */
+export const NEAR_FETCH_MARGIN_M = 60;
+export const NEAR_DROP_MARGIN_M = 150;
+/** Ground pictures are fetched this far before the made ground starts to show. */
+const GROUND_FETCH_MARGIN_M = 60;
+/** Made ground that arrives late fades in instead of jumping. */
+const GROUND_FADE_IN_S = 0.6;
+/** `ensureLoaded` waits for buildings within this distance, but never longer than the limit. */
+const ENSURE_RADIUS_M = 300;
+const ENSURE_TIMEOUT_MS = 5_000;
+
+type Level = 'near' | 'far';
+
+const ALWAYS_AERIAL: AerialRoof['fade'] = { value: new THREE.Vector2(0, 0.01) };
+
+/** One download with retries. `value` is set only once everything is on the GPU. */
+interface Resource<T> {
+  value: T | null;
+  controller: AbortController | null;
+  attempts: number;
+  retryAt: number;
+}
+
+interface Slot {
+  entry: BuildingEntry;
+  group: THREE.Group;
+  box: { minX: number; maxX: number; minZ: number; maxZ: number };
+  roof: { texture: THREE.Texture; rect: AerialRoof['rect'] } | null;
+  /** Camera distances over which the near roofs turn into the aerial image. */
+  roofFade: THREE.IUniform<THREE.Vector2>;
+  models: Record<Level, Resource<THREE.Group>>;
+  shown: Level | null;
+}
+
+interface GroundSlot {
+  entry: GroundEntry;
+  mask: THREE.Texture;
+  ready: THREE.IUniform<number>;
+  resource: Resource<true>;
+  bytes: number;
+  box: { minX: number; maxX: number; minZ: number; maxZ: number };
+}
+
+interface Point {
+  x: number;
+  z: number;
+}
+
+export interface BuildingLayerOptions {
+  data: BuildingsData;
+  /** URL of buildings.json; every file is relative to it. */
+  dataUrl: string;
+  materials: SharedMaterialSet;
+  profile: QualityProfile;
+  maxAnisotropy: number;
+  chunkSize: number;
+  fetchImpl: FetchLike;
+  /** A model replaces the LoD2 body (true), or the LoD2 body is needed again (false). */
+  onShown(id: string, shown: boolean): void;
+  loadImage?: LoadImage;
+  now?: () => number;
+  nextFrame?: (callback: () => void) => void;
+}
+
+export interface BuildingLayer extends ChunkLayer {
+  /** Hand over a new chunk's materials; call before it is mounted. */
+  chunkBuilt(chunk: BuiltChunk): void;
+  /** Call once per frame with the camera position. */
+  updateView(x: number, z: number): void;
+  /** Resolves when the buildings around a destination are ready or have failed. Never rejects. */
+  ensureLoaded(x: number, z: number): Promise<void>;
+  setPreparer(preparer: GpuPreparer | null): void;
+  setProfile(profile: QualityProfile): void;
+  setViewDistanceScale(scale: number): void;
+  occluders(): THREE.Object3D[];
+  /** Level drawn for each mounted building; null while the LoD2 body stands in. */
+  shownLevels(): Record<string, Level | null>;
+  readonly pending: number;
+  readonly gpuTextureBytes: number;
+}
+
+const newResource = <T>(): Resource<T> => ({ value: null, controller: null, attempts: 0, retryAt: 0 });
+
+function boxOf(points: readonly (readonly [number, number])[]) {
+  const xs = points.map((p) => p[0]);
+  const zs = points.map((p) => p[1]);
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+}
+
+function distanceToBox(box: Slot['box'], x: number, z: number): number {
+  return Math.hypot(Math.max(box.minX - x, 0, x - box.maxX), Math.max(box.minZ - z, 0, z - box.maxZ));
+}
+
+export function createBuildingLayer(options: BuildingLayerOptions): BuildingLayer {
+  const { data, dataUrl, materials, maxAnisotropy, chunkSize, fetchImpl, onShown } = options;
+  const now = options.now ?? (() => performance.now());
+  const nextFrame = options.nextFrame ?? onNextFrame;
+  let profile = options.profile;
+  const loadImage: LoadImage =
+    options.loadImage ??
+    (async (url, signal) =>
+      (await createChunkOrthoTexture(url, profile, maxAnisotropy, signal)).texture.image as TexImageSource);
+  const loader = new GLTFLoader();
+  const slots = new Map<string, Slot>();
+  const grounds = new Map<string, GroundSlot>();
+  const roofs = new Map<string, NonNullable<Slot['roof']>>();
+  /** Destinations being prepared: they fetch like the camera, but do not decide what is drawn. */
+  const pins = new Set<Point>();
+  const waiters = new Set<() => void>();
+  let camera: Point | null = null;
+  let preparer: GpuPreparer | null = null;
+  let scale = 1;
+  let pending = 0;
+  let lastViewAt = now();
+
+  const frame = () => new Promise<void>((resolve) => nextFrame(resolve));
+  const switchDistance = (entry: BuildingEntry) =>
+    (profile === 'mobile' ? entry.switchDistanceMobileM : entry.switchDistanceM) * scale;
+  const slotDistance = (slot: Slot, p: Point) => distanceToBox(slot.box, ...toModelXZ(slot.entry, p.x, p.z));
+
+  /** Runs `load` unless it is running, done or waiting after a failure. */
+  function start<T>(resource: Resource<T>, what: string, load: (signal: AbortSignal) => Promise<T>, discard: (v: T) => void): void {
+    if (resource.value !== null || resource.controller || now() < resource.retryAt) return;
+    const controller = new AbortController();
+    resource.controller = controller;
+    pending++;
+    load(controller.signal)
+      .then((value) => {
+        if (controller.signal.aborted) {
+          discard(value);
+          return;
+        }
+        resource.value = value;
+        resource.attempts = 0;
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        resource.retryAt = now() + Math.min(RETRY_BASE_MS * 2 ** resource.attempts, RETRY_MAX_MS);
+        resource.attempts++;
+        console.warn(`Could not load ${what}; the LGL data stays visible`, err);
+      })
+      .finally(() => {
+        if (resource.controller === controller) resource.controller = null;
+        pending--;
+        if (camera) refresh();
+        for (const check of [...waiters]) check();
+      });
+  }
+
+  function disposeModel(model: THREE.Group): void {
+    model.removeFromParent();
+    model.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.geometry.dispose();
+      if (o.userData.ownMaterial) (o.material as THREE.Material).dispose();
+    });
+  }
+
+  async function loadModel(slot: Slot, level: Level, signal: AbortSignal): Promise<THREE.Group> {
+    const { entry } = slot;
+    const url = resolveRelativeUrl(dataUrl, level === 'near' ? entry.detailedGlb : entry.distantGlb);
+    const res = await fetchImpl(url, { signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
+    const gltf = await loader.parseAsync(await res.arrayBuffer(), '');
+    const model = new THREE.Group();
+    model.name = `${entry.id}:${level}`;
+    model.add(gltf.scene);
+    const meshes: THREE.Mesh[] = [];
+    try {
+      const names = new Set<string>();
+      gltf.scene.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        meshes.push(o);
+        const parsed = o.material as THREE.Material;
+        const name = parsed.name;
+        parsed.dispose();
+        names.add(name);
+        o.material = materials.get(name);
+        const aerial = level === 'far' ? name === 'render' : name.startsWith('roof_');
+        if (aerial && slot.roof) {
+          const fade = level === 'far' ? ALWAYS_AERIAL : slot.roofFade;
+          o.material = materials.roofVariant(name, { ...slot.roof, minY: entry.roofMinY, fade });
+          o.userData.ownMaterial = true;
+        }
+      });
+      await materials.ensure(names);
+      for (const mesh of meshes) {
+        await frame();
+        signal.throwIfAborted();
+        preparer?.uploadObjects([mesh]);
+      }
+      model.visible = false;
+      slot.group.add(model);
+      return model;
+    } catch (err) {
+      disposeModel(model);
+      throw err;
+    }
+  }
+
+  function dropModel(slot: Slot, level: Level): void {
+    const resource = slot.models[level];
+    resource.controller?.abort();
+    resource.controller = null;
+    if (resource.value) disposeModel(resource.value);
+    slot.models[level] = newResource();
+  }
+
+  function show(slot: Slot, level: Level | null): void {
+    if (slot.shown === level) return;
+    const before = slot.shown;
+    slot.shown = level;
+    for (const key of ['near', 'far'] as const) {
+      const model = slot.models[key].value;
+      if (model) model.visible = key === level;
+    }
+    if ((before === null) !== (level === null)) onShown(slot.entry.id, level !== null);
+  }
+
+  function refreshBuilding(slot: Slot, view: Point): void {
+    const { near, far } = slot.models;
+    const limit = switchDistance(slot.entry);
+    // The aerial image takes over before the far model does, so the switch does not show.
+    slot.roofFade.value.set(limit * 0.35, limit * 0.9);
+    const d = slotDistance(slot, view);
+    const reach = Math.min(d, ...[...pins].map((p) => slotDistance(slot, p)));
+    start(far, `${slot.entry.id} (far)`, (signal) => loadModel(slot, 'far', signal), disposeModel);
+    // The small far model first: it is what most of the approach shows.
+    if (reach <= limit + NEAR_FETCH_MARGIN_M && !far.controller) {
+      start(near, `${slot.entry.id} (near)`, (signal) => loadModel(slot, 'near', signal), disposeModel);
+    } else if (reach > limit + NEAR_DROP_MARGIN_M && slot.shown !== 'near') {
+      if (near.value || near.controller) dropModel(slot, 'near');
+    }
+    const wantNear = d <= (slot.shown === 'near' ? limit * SWITCH_HYSTERESIS : limit);
+    show(slot, wantNear && near.value ? 'near' : far.value ? 'far' : null);
+  }
+
+  function refreshGround(slot: GroundSlot, view: Point): void {
+    const reach = Math.min(...[view, ...pins].map((p) => distanceToBox(slot.box, p.x, p.z)));
+    if (reach > data.groundFadeM[profile][1] + GROUND_FETCH_MARGIN_M) return;
+    start(slot.resource, `ground of ${slot.entry.chunk}`, async (signal) => {
+      const [image] = await Promise.all([
+        loadImage(resolveRelativeUrl(dataUrl, slot.entry.mask), signal),
+        materials.ensure(GROUND_MATERIALS),
+      ]);
+      await frame();
+      signal.throwIfAborted();
+      slot.mask.image = image;
+      slot.mask.needsUpdate = true;
+      const { width, height } = image as { width: number; height: number };
+      slot.bytes = Math.round((width * height * 16) / 3);
+      preparer?.uploadTexture(slot.mask);
+      return true as const;
+    }, () => {});
+  }
+
+  function refresh(): void {
+    if (!camera) return;
+    for (const slot of slots.values()) refreshBuilding(slot, camera);
+    for (const slot of grounds.values()) refreshGround(slot, camera);
+  }
+
+  const settled = (r: Resource<unknown>) => r.value !== null || (r.attempts > 0 && !r.controller);
+
+  return {
+    id: 'buildings',
+
+    chunkBuilt({ meta, terrainMaterial, roofTexture }) {
+      const [x, , z] = meta.worldPosition;
+      const [x0, z0, x1, z1] = meta.roofTexture.boundsLocal;
+      roofs.set(meta.id, { texture: roofTexture, rect: [x + x0, z + z0, x1 - x0, z1 - z0] });
+      const entry = data.ground.find((g) => g.chunk === meta.id);
+      if (!entry) return;
+      const mask = new THREE.Texture();
+      mask.flipY = false;
+      const { ready } = materials.addGround(terrainMaterial, mask, chunkSize);
+      grounds.set(meta.id, { entry, mask, ready, resource: newResource(), bytes: 0, box: boxOf(entry.area) });
+    },
+
+    mount(chunk: ChunkContext) {
+      const entries = data.buildings.filter((b) => b.chunk === chunk.id);
+      if (entries.length === 0) return null;
+      const root = new THREE.Group();
+      root.name = `buildings:${chunk.id}`;
+      for (const entry of entries) {
+        const group = new THREE.Group();
+        group.name = entry.id;
+        group.position.set(...entry.worldPosition);
+        group.rotation.y = entry.rotationYRad;
+        root.add(group);
+        slots.set(entry.id, {
+          entry,
+          group,
+          box: boxOf(entry.colliders.outlines.flat()),
+          roof: roofs.get(chunk.id) ?? null,
+          roofFade: { value: new THREE.Vector2() },
+          models: { near: newResource(), far: newResource() },
+          shown: null,
+        });
+      }
+      refresh();
+      return root;
+    },
+
+    setStride() {},
+
+    unmount(chunkId) {
+      for (const [id, slot] of slots) {
+        if (slot.entry.chunk !== chunkId) continue;
+        show(slot, null);
+        dropModel(slot, 'near');
+        dropModel(slot, 'far');
+        slots.delete(id);
+      }
+      const ground = grounds.get(chunkId);
+      ground?.resource.controller?.abort();
+      ground?.mask.dispose();
+      grounds.delete(chunkId);
+      roofs.delete(chunkId);
+      for (const check of [...waiters]) check();
+    },
+
+    updateView(x, z) {
+      const t = now();
+      const step = Math.min(0.1, (t - lastViewAt) / 1000) / GROUND_FADE_IN_S;
+      lastViewAt = t;
+      camera = { x, z };
+      refresh();
+      for (const slot of grounds.values()) {
+        if (slot.resource.value) slot.ready.value = Math.min(1, slot.ready.value + step);
+      }
+    },
+
+    ensureLoaded(x, z) {
+      const pin = { x, z };
+      pins.add(pin);
+      camera ??= pin;
+      refresh();
+      return new Promise<void>((resolve) => {
+        const finish = () => {
+          clearTimeout(timer);
+          waiters.delete(check);
+          pins.delete(pin);
+          // Nothing of the new place has been seen yet, so its ground need not fade in.
+          for (const slot of grounds.values()) if (slot.resource.value) slot.ready.value = 1;
+          resolve();
+        };
+        const check = () => {
+          for (const slot of slots.values()) {
+            const d = slotDistance(slot, pin);
+            if (d > ENSURE_RADIUS_M) continue;
+            if (!settled(slot.models.far)) return;
+            if (d <= switchDistance(slot.entry) && !settled(slot.models.near)) return;
+          }
+          for (const slot of grounds.values()) {
+            if (distanceToBox(slot.box, x, z) <= data.groundFadeM[profile][1] && !settled(slot.resource)) return;
+          }
+          finish();
+        };
+        const timer = setTimeout(finish, ENSURE_TIMEOUT_MS);
+        waiters.add(check);
+        check();
+      });
+    },
+
+    setPreparer(next) {
+      preparer = next;
+      materials.setPreparer(next);
+    },
+
+    setProfile(next) {
+      profile = next;
+    },
+
+    setViewDistanceScale(next) {
+      scale = next;
+    },
+
+    occluders() {
+      const out: THREE.Object3D[] = [];
+      for (const slot of slots.values()) {
+        // Raycasts ignore `visible`. The far model has few triangles and the same outline.
+        if (!slot.shown || !slot.group.parent?.parent?.visible) continue;
+        const model = slot.models.far.value ?? slot.models.near.value;
+        if (model) out.push(model);
+      }
+      return out;
+    },
+
+    shownLevels: () => Object.fromEntries([...slots].map(([id, slot]) => [id, slot.shown])),
+
+    get pending() {
+      return pending;
+    },
+
+    get gpuTextureBytes() {
+      let total = materials.gpuTextureBytes;
+      for (const slot of grounds.values()) total += slot.bytes;
+      return total;
+    },
+
+    dispose() {
+      for (const slot of [...slots.values()]) this.unmount(slot.entry.chunk);
+      for (const id of [...grounds.keys()]) this.unmount(id);
+      for (const check of [...waiters]) check();
+      materials.dispose();
+    },
+  };
+}

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { QualityProfile } from '../contracts/app.ts';
 import { createChunkOrthoTexture, type GpuPreparer } from '../world3d/materials.ts';
 import { resolveRelativeUrl } from '../world3d/loader.ts';
-import type { Bounds4, Vec2 } from '../world3d/types.ts';
+import type { Bounds4 } from '../world3d/types.ts';
 import type { BuildingsData, GroundMaterial } from './data.ts';
 
 export type LoadImage = (url: string, signal?: AbortSignal) => Promise<TexImageSource>;
@@ -13,7 +13,7 @@ export interface AerialRoof {
   rect: Bounds4;
   minY: number;
   /** Camera distances between which the material gives way to the aerial image. */
-  fadeM: Vec2;
+  fade: THREE.IUniform<THREE.Vector2>;
 }
 
 export interface BuildingMaterialWarmup {
@@ -33,8 +33,6 @@ export interface SharedMaterialSet {
   roofVariant(name: string, roof: AerialRoof): THREE.MeshStandardMaterial;
   /** Adds the made ground to a terrain material. `ready` switches it on. */
   addGround(terrain: THREE.MeshStandardMaterial, mask: THREE.Texture, chunkSize: number): { ready: THREE.IUniform<number> };
-  /** Asphalt of car park aisles, laid in world metres on the road ribbons. */
-  readonly lotAsphalt: THREE.MeshStandardMaterial;
   readonly warmup: readonly BuildingMaterialWarmup[];
   readonly gpuTextureBytes: number;
   dispose(): void;
@@ -139,7 +137,8 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uAerial = { value: roof.texture };
       shader.uniforms.uAerialRect = { value: new THREE.Vector4(...roof.rect) };
-      shader.uniforms.uRoof = { value: new THREE.Vector3(roof.minY, roof.fadeM[0], roof.fadeM[1]) };
+      shader.uniforms.uRoofMinY = { value: roof.minY };
+      shader.uniforms.uRoofFade = roof.fade;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec4 vRoof;')
         .replace(
@@ -149,15 +148,15 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nvarying vec4 vRoof;\nuniform sampler2D uAerial;\nuniform vec4 uAerialRect;\nuniform vec3 uRoof;',
+          '#include <common>\nvarying vec4 vRoof;\nuniform sampler2D uAerial;\nuniform vec4 uAerialRect;\nuniform float uRoofMinY;\nuniform vec2 uRoofFade;',
         )
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
           vec2 roofUv = (vRoof.xz - uAerialRect.xy) / uAerialRect.zw;
           vec3 aerial = texture2D(uAerial, vec2(roofUv.x, 1.0 - roofUv.y)).rgb;
-          float isRoof = step(0.7, vRoof.w) * step(uRoof.x, vRoof.y);
-          diffuseColor.rgb = mix(diffuseColor.rgb, aerial, isRoof * smoothstep(uRoof.y, uRoof.z, length(vViewPosition)));`,
+          float isRoof = step(0.7, vRoof.w) * step(uRoofMinY, vRoof.y);
+          diffuseColor.rgb = mix(diffuseColor.rgb, aerial, isRoof * smoothstep(uRoofFade.x, uRoofFade.y, length(vViewPosition)));`,
         );
     };
     material.customProgramCacheKey = () => 'building-roof';
@@ -226,37 +225,26 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
     return { ready };
   };
 
-  const lotAsphalt = new THREE.MeshStandardMaterial({
-    map: materials.get('asphalt')?.map ?? null,
-    color: 0xe4e4e4,
-    roughness: 0.95,
-    metalness: 0,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -2,
-  });
-
   // Kept for the whole session: three drops a program when its last material goes.
   const warmup: BuildingMaterialWarmup[] = [...materials].filter(([name]) => !GROUND_MATERIALS.includes(name as GroundMaterial))
     .map(([, material]) => ({ material, colorAlpha: true }));
   const placeholder = new THREE.Texture();
   const firstRoof = [...materials.keys()].find((name) => name.startsWith('roof_') || name === 'render');
-  const keep: THREE.Material[] = [lotAsphalt];
+  const keep: THREE.Material[] = [];
   if (firstRoof) {
-    const material = roofVariant(firstRoof, { texture: placeholder, rect: [0, 0, 1, 1], minY: 0, fadeM: [0, 1] });
+    const material = roofVariant(firstRoof, { texture: placeholder, rect: [0, 0, 1, 1], minY: 0, fade: { value: new THREE.Vector2(0, 1) } });
     warmup.push({ material, colorAlpha: true });
     keep.push(material);
   }
   if (hasGround) {
     const material = new THREE.MeshStandardMaterial({ map: placeholder, roughness: 0.94, metalness: 0 });
     addGround(material, placeholder, 250);
-    warmup.push({ material, receiveShadow: true }, { material: lotAsphalt, receiveShadow: true });
+    warmup.push({ material, receiveShadow: true });
     keep.push(material);
   }
 
   return {
     get,
-    lotAsphalt,
     warmup,
     roofVariant,
     addGround,

@@ -71,7 +71,7 @@ export const IMMEDIATE_GROUND_RADIUS_M = 40;
 /** Fallback when no animation frame arrives (background tab). */
 const PREPARE_FALLBACK_MS = 100;
 
-function onNextFrame(callback: () => void): void {
+export function onNextFrame(callback: () => void): void {
   let done = false;
   let timer: ReturnType<typeof setTimeout>;
   const run = () => {
@@ -468,6 +468,13 @@ export class ChunkStreamer {
       this.settleWaiters.push(check);
       check();
     });
+  }
+
+  /** Keeps the chunks around a point resident until the returned function is called. */
+  pin(x: number, z: number): () => void {
+    const pin = { x, z };
+    this.pins.add(pin);
+    return () => void this.pins.delete(pin);
   }
 
   private notifyStateChanged(): void {

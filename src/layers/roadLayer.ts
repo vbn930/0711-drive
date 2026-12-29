@@ -533,6 +533,31 @@ function roadOverlapsChunk(road: PreparedRoad, chunk: ChunkContext): boolean {
   );
 }
 
+/** Where the ground around hand-made buildings is drawn by the terrain itself. */
+export interface MadeGroundPlan {
+  covers(x: number, z: number): boolean;
+  /** Car park: its aisles are part of the ground, so they get no ribbon, kerb or line. */
+  isLot(x: number, z: number): boolean;
+}
+
+/** Inside the driving surface of a paved road other than `self`. */
+function onOtherRoad(prepared: readonly PreparedRoad[], self: PreparedRoad, x: number, z: number): boolean {
+  for (const road of prepared) {
+    if (road === self || road.surface !== 'road') continue;
+    if (x < road.minX || x > road.maxX || z < road.minZ || z > road.maxZ) continue;
+    const n = road.stations.length;
+    for (let i = 0; i < (road.closed ? n : n - 1); i++) {
+      const a = road.stations[i];
+      const b = road.stations[(i + 1) % n];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < road.halfWidth) return true;
+    }
+  }
+  return false;
+}
+
 interface MountedChunk {
   group: THREE.Group;
   stride: 1 | 4;
@@ -549,6 +574,7 @@ interface MountedChunk {
 export function createRoadLayer(
   input: readonly RoadPolyline[] | CampusRoadsAsset,
   heights: HeightSampler,
+  madeGround?: MadeGroundPlan,
 ): ChunkLayer {
   const roads: readonly RoadPolyline[] = isCampusRoadsAsset(input) ? input.roads : input;
 
@@ -599,6 +625,8 @@ export function createRoadLayer(
     const shoulderAcc = createAccumulator();
     const markingAcc = createAccumulator();
     const gravelAcc = createAccumulator();
+    const inLot = (...points: [number, number, number][]) =>
+      madeGround !== undefined && points.every((p) => madeGround.isLot(p[0], p[2]));
 
     for (const road of prepared) {
       if (!roadOverlapsChunk(road, chunk)) continue;
@@ -628,7 +656,7 @@ export function createRoadLayer(
           const p1 = rowA[c + 1];
           const p2 = rowB[c];
           const p3 = rowB[c + 1];
-          if (!p0 || !p1 || !p2 || !p3) continue;
+          if (!p0 || !p1 || !p2 || !p3 || inLot(p0, p1, p2, p3)) continue;
           pushQuad(
             targetAcc,
             p0,
@@ -646,13 +674,21 @@ export function createRoadLayer(
           );
         }
 
+        // On made ground a kerb ends where it would run across another road or a car park.
+        const kerbEnds = (a: [number, number, number], b: [number, number, number]) => {
+          const x = (a[0] + b[0]) / 2;
+          const z = (a[2] + b[2]) / 2;
+          return madeGround !== undefined && madeGround.covers(x, z) &&
+            (madeGround.isLot(x, z) || onOtherRoad(prepared, road, x, z));
+        };
+
         // Left & right curb shoulders (paved roads only)
         if (!isGravel && road.leftOuter && road.leftInner && road.rightInner && road.rightOuter) {
           const loA = road.leftOuter[i];
           const liA = road.leftInner[i];
           const loB = road.leftOuter[iNext];
           const liB = road.leftInner[iNext];
-          if (loA && liA && loB && liB) {
+          if (loA && liA && loB && liB && !kerbEnds(loA, liB)) {
             pushQuad(shoulderAcc, loA, liA, loB, liB, normA[0], normA[0], normB[0], normB[0], 0, v0, 1, v1);
           }
 
@@ -661,7 +697,7 @@ export function createRoadLayer(
           const riB = road.rightInner[iNext];
           const roB = road.rightOuter[iNext];
           const lastCol = road.ribbonCols;
-          if (riA && roA && riB && roB) {
+          if (riA && roA && riB && roB && !kerbEnds(riA, roB)) {
             pushQuad(
               shoulderAcc,
               riA,
@@ -683,7 +719,7 @@ export function createRoadLayer(
 
       // Dashed centerlines
       for (const d of road.dashes) {
-        if (!pointInChunk(d.midX, d.midZ, chunk)) continue;
+        if (!pointInChunk(d.midX, d.midZ, chunk) || inLot(d.p0)) continue;
         pushQuad(markingAcc, d.p0, d.p1, d.p2, d.p3, d.n0, d.n1, d.n2, d.n3, 0, 0, 1, 1);
       }
     }

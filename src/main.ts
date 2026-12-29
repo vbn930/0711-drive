@@ -153,6 +153,7 @@ class DriveApp {
     const runtime: PreparableWorldRuntime = await createWorldRuntime({
       assetBase,
       manifestRel: 'campus/manifest.json',
+      buildingsRel: 'derived/buildings/buildings.json',
       profile,
       maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
     });
@@ -172,7 +173,7 @@ class DriveApp {
     }
     const props = createPropsLayer(worldMap, runtime.heights, campusRoads.edgeBarriers);
     // The runtime owns the layers from here and disposes them with itself.
-    runtime.addLayer(createRoadLayer(campusRoads, runtime.heights));
+    runtime.addLayer(createRoadLayer(campusRoads, runtime.heights, runtime.groundPlan ?? undefined));
     runtime.addLayer(vegetation.layer);
     runtime.addLayer(props.layer);
 
@@ -227,11 +228,12 @@ class DriveApp {
 
     // Physics is not streamed: every collider is in place before the fleet parks.
     const roads = createRoadInfo(worldMap, campusRoads);
-    const collision = createCollisionWorld(withRoadSurface(runtime.heights, roads));
+    const collision = createCollisionWorld(withRoadSurface(runtime.heights, roads, runtime.groundPlan ?? undefined));
     collision.add(runtime.colliders);
     collision.add(vegetation.colliders);
     collision.add(props.colliders);
     collision.addFootprints(runtime.footprints);
+    runtime.bindBuildingColliders(collision);
     const sim = new GameSimulation(
       { x: worldMap.spawn.position[0], z: worldMap.spawn.position[1], heading: worldMap.spawn.heading },
       { world: collision, roads },
@@ -326,6 +328,7 @@ class DriveApp {
     const snapView = () => {
       carRig.updateFromState(sim.currState);
       cam.update(sim.currState, 0.016, true, runtime.heights, runtime.occluders());
+      runtime.updateView(cam.camera.position.x, cam.camera.position.z);
       sim.cameraSnapRequested = false;
       updateHUD(sim.currState);
     };
@@ -447,6 +450,7 @@ class DriveApp {
       primeShadowPass: quality.shadows && !qualityCtrl.getActiveSettings().shadows,
       extraMaterials: [
         ...runtime.sharedMaterials().map((material) => ({ material })),
+        ...runtime.buildingMaterials(),
         ...props.warmupMaterials,
       ],
     });
@@ -480,6 +484,7 @@ class DriveApp {
         snapView();
       },
       getRenderStats: renderStats,
+      getBuildingLevels: () => runtime.buildingLevels(),
       fastTravel: (id: FastTravelId) => travel.travel(id),
       getDistrict: () => tracker.current,
       getCameraMode: () => cam.mode,
@@ -519,6 +524,7 @@ class DriveApp {
       const snapCam = sim.cameraSnapRequested;
       sim.cameraSnapRequested = false;
       cam.update(renderState, Math.min(0.05, dtSec), snapCam, runtime.heights, runtime.occluders());
+      runtime.updateView(cam.camera.position.x, cam.camera.position.z);
 
       updateHUD(renderState);
       renderer.info.reset();

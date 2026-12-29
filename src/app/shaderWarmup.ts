@@ -5,6 +5,8 @@ export interface WarmupMaterialSpec {
   instanced?: boolean;
   receiveShadow?: boolean;
   castShadow?: boolean;
+  /** Vertex colours with alpha select another program than plain RGB ones. */
+  colorAlpha?: boolean;
 }
 
 export interface WarmupShadersOptions {
@@ -75,6 +77,7 @@ export async function warmupSceneShaders(
   const warmupGroup = new THREE.Group();
   warmupGroup.name = '__shader-warmup__';
   let triGeo: THREE.BufferGeometry | null = null;
+  let alphaGeo: THREE.BufferGeometry | null = null;
   const instancedProxies: THREE.InstancedMesh[] = [];
 
   let method: WarmupShadersResult['method'] = 'compile';
@@ -93,7 +96,11 @@ export async function warmupSceneShaders(
           instancedProxies.push(inst);
           mesh = inst;
         } else {
-          mesh = new THREE.Mesh(triGeo, spec.material);
+          if (spec.colorAlpha && !alphaGeo) {
+            alphaGeo = triGeo.clone();
+            alphaGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Array(12).fill(1), 4));
+          }
+          mesh = new THREE.Mesh(spec.colorAlpha ? alphaGeo! : triGeo, spec.material);
         }
         mesh.receiveShadow = Boolean(spec.receiveShadow);
         mesh.castShadow = Boolean(spec.castShadow);
@@ -170,6 +177,7 @@ export async function warmupSceneShaders(
     if (warmupGroup.parent) warmupGroup.removeFromParent();
     for (const inst of instancedProxies) inst.dispose();
     triGeo?.dispose();
+    alphaGeo?.dispose();
   }
 
   return {

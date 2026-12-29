@@ -77,6 +77,8 @@ export interface WorldRuntimeOptions {
   maxAnisotropy: number;
   /** Manifest path relative to assetBase (default 'pilot/manifest.json'; v0.3 'campus/manifest.json'). */
   manifestRel?: string;
+  /** Hand-made buildings and ground, relative to assetBase; without it LoD2 is shown everywhere. */
+  buildingsRel?: string;
 }
 export type CreateWorldRuntime = (options: WorldRuntimeOptions) => Promise<WorldRuntime>;
 

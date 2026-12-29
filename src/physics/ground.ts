@@ -59,12 +59,13 @@ export function followGround(
 
 /**
  * The sampler handed to the game: marks road/parking/gravel cells and lifts the drive surface there.
- * `madeGround` tells where the visible ground is the terrain itself, so parking has no lift.
+ * `madeGround` tells where the visible ground is the terrain itself; `parking` has no lift
+ * there, and neither has a road through a car park (`isLot`), which has no ribbon of its own.
  */
 export function withRoadSurface(
   base: HeightSampler,
   roads: RoadInfo,
-  madeGround?: (x: number, z: number) => boolean,
+  madeGround?: { covers(x: number, z: number): boolean; isLot(x: number, z: number): boolean },
 ): HeightSampler {
   return {
     heightAt: (x, z) => base.heightAt(x, z),
@@ -79,8 +80,8 @@ export function withRoadSurface(
           : 'terrain';
       const lift =
         kind === 'road'
-          ? ROAD_SURFACE_LIFT
-          : kind === 'gravel' || (kind === 'parking' && !madeGround?.(x, z))
+          ? madeGround?.isLot(x, z) ? 0 : ROAD_SURFACE_LIFT
+          : kind === 'gravel' || (kind === 'parking' && !madeGround?.covers(x, z))
             ? GRAVEL_SURFACE_LIFT
             : 0;
       return {
