@@ -18,7 +18,7 @@ import { toWorldMap } from './geo/coords.ts';
 import { createWorldRuntime, createGpuPreparer, type PreparableWorldRuntime } from './world3d/index.ts';
 import { createPropsLayer, createRoadLayer, createVegetation, loadCampusRoads } from './layers/index.ts';
 import { createSignsLayer } from './signs/signsLayer.ts';
-import { createStreetFurnitureLayer, setStreetFurnitureNightGlow } from './streetFurniture/layer.ts';
+import { createStreetFurnitureLayer, getStreetFurnitureNightGlow, setStreetFurnitureNightGlow } from './streetFurniture/layer.ts';
 import { createCollisionWorld, createRoadInfo, isPoseClear, withRoadSurface } from './physics/index.ts';
 import { KeyboardInputManager } from './sim/input.ts';
 import { GameSimulation } from './sim/simulation.ts';
@@ -649,7 +649,7 @@ class DriveApp {
       },
       getRenderStats: renderStats,
       setTimeOfDay,
-      getEnvironment: () => ({ ...environment, solar, reading, appearance: { ...weather.appearance() } }),
+      getEnvironment: () => ({ ...environment, solar, reading, appearance: { ...weather.appearance() }, streetFurnitureGlow: getStreetFurnitureNightGlow() }),
       setSolarMode: (mode: SolarMode) => {
         if (TIME_MODES.includes(mode)) setEnvironment({ ...environment, time: mode }, false);
       },

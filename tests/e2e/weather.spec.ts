@@ -5,6 +5,7 @@ import {test,open,hook,settle,stats,teleport,shot,OUT_DIR,ORIGIN} from './helper
 
 const conditions=['clear','cloudy','fog','rain','snow'] as const;
 const times=['day','dusk','night'] as const;
+const MiB=1024*1024;
 async function countLinks(page:Page){
   await page.addInitScript(()=>{
     const real=WebGL2RenderingContext.prototype.linkProgram;
@@ -50,6 +51,7 @@ test('weather/time: real campus 15 states, no late shader links or external requ
       const s=await setWeather(page,kind);
       const e=await hook(page,g=>g.getEnvironment());
       expect(e.solar.phase).toBe(time);expect(e.weather).toBe(kind);
+      expect(e.streetFurnitureGlow).toBe(time==='day'?0:time==='dusk'?0.5:1);
       expect(s.drawCalls).toBeGreaterThan(0);expect(s.triangles).toBeGreaterThan(0);
       report.push({time,kind,appearance:e.appearance,drawCalls:s.drawCalls,triangles:s.triangles,textureBytes:s.worldTextureBytes});
       await shot(page,'weather-'+time+'-'+kind);
@@ -60,6 +62,7 @@ test('weather/time: real campus 15 states, no late shader links or external requ
   await page.waitForFunction(()=>(window as any).__VAIHINGEN_TEST__.getEnvironment().reading.status==='off');
   expect(await links()).toBe(initial);
   fs.writeFileSync(path.join(OUT_DIR,'weather-desktop.json'),JSON.stringify({initialBytes,initialLinks:initial,finalLinks:await links(),report},null,2));
+  expect(initialBytes,'desktop transfer to playable').toBeLessThanOrEqual(6*MiB);
 });
 test.describe('phone',()=>{
   test.use({viewport:{width:844,height:390},deviceScaleFactor:3,isMobile:true,hasTouch:true});
@@ -85,5 +88,35 @@ test.describe('phone',()=>{
     expect((await hook(page,g=>g.getEnvironment())).solar.phase).toBe('night');
     expect(await links()).toBe(initial);
     fs.writeFileSync(path.join(OUT_DIR,'weather-mobile.json'),JSON.stringify({initialBytes,clear:{drawCalls:clear.drawCalls,triangles:clear.triangles,textureBytes:clear.worldTextureBytes},initialLinks:initial,finalLinks:await links(),report},null,2));
+    expect(initialBytes,'phone transfer to playable').toBeLessThanOrEqual(5*MiB);
+    for(const s of [{kind:'clear',drawCalls:clear.drawCalls,triangles:clear.triangles,textureBytes:clear.worldTextureBytes},...report]){
+      expect.soft(s.drawCalls,s.kind+' phone draw calls').toBeLessThanOrEqual(120);
+      expect.soft(s.triangles,s.kind+' phone triangles').toBeLessThanOrEqual(250_000);
+      expect.soft(s.textureBytes,s.kind+' phone texture bytes').toBeLessThanOrEqual(96*MiB);
+    }
   });
+});
+
+test('weather/time: offline startup uses default weather, no forecast request',async({page})=>{
+  // The local game assets remain reachable; only the browser's internet
+  // availability is simulated as offline. The shared request guard also
+  // rejects even an attempted external request in this test session.
+  await page.addInitScript(()=>Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false}));
+  await page.route('**/*',r=>new URL(r.request().url()).origin===ORIGIN?r.continue():r.abort());
+  await open(page);
+  expect(await page.evaluate(()=>navigator.onLine)).toBe(false);
+  const boot=await stats(page);
+  expect(boot.transferBytes).toBeLessThanOrEqual(6*MiB);
+  const initial=await hook(page,g=>g.getEnvironment());
+  expect(initial.solar.phase).toBe('day');
+  expect(initial.weather).toBe('clear');
+  await hook(page,g=>g.setWeatherMode('live'));
+  await page.waitForFunction(()=>(window as any).__VAIHINGEN_TEST__.getEnvironment().reading.status==='off');
+  const fallback=await hook(page,g=>g.getEnvironment());
+  expect(fallback.reading.kind).toBe('clear');
+  expect(fallback.appearance.wet).toBe(0);
+  expect(fallback.appearance.snow).toBe(0);
+  expect(fallback.streetFurnitureGlow).toBe(0);
+  await settle(page);
+  expect((await stats(page)).drawCalls).toBeGreaterThan(0);
 });
