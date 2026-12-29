@@ -285,6 +285,11 @@ test('M6 14-item fast travel menu shows more places in landscape and reaches new
 
 test('M7 R3 pause/credits visibility and R9 zero overlaps across landscape sizes with safe-area insets', async ({ page }) => {
   await open(page);
+  // Let the real spawn announcement finish before taking control of its DOM
+  // for the layout matrix. Otherwise its hide timer can dismiss the fixture.
+  const districtBanner = page.locator('.district-banner');
+  await expect(districtBanner).toHaveClass(/is-visible/);
+  await expect(districtBanner).not.toHaveClass(/is-visible/);
   const insets: SafeInsets = { left: 47, right: 47, bottom: 21, top: 0 };
 
   // Inject safe-area insets on both sides + bottom so layout math is verified under real notch geometry.
