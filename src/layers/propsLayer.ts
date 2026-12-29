@@ -16,7 +16,6 @@ import type {
 import type {
   BranchClosureData,
   CampusMapData,
-  SignData,
   TransitStopData,
 } from '../types/map.ts';
 
@@ -44,34 +43,6 @@ function makeCanvasTexture(
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
-}
-
-function makeSignTexture(
-  title: string,
-  subtitle: string,
-  bg = '#f8fafc',
-  fg = '#0f172a',
-  accent = '#1d4ed8',
-): THREE.CanvasTexture | null {
-  return makeCanvasTexture(512, 192, (ctx) => {
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 512, 192);
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 10;
-    ctx.strokeRect(8, 8, 496, 176);
-    ctx.fillStyle = accent;
-    ctx.fillRect(8, 8, 496, 22);
-    ctx.fillStyle = fg;
-    ctx.font = 'bold 42px "Segoe UI", Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(title, 256, 86, 460);
-    if (subtitle) {
-      ctx.fillStyle = '#334155';
-      ctx.font = '600 26px "Segoe UI", Arial, sans-serif';
-      ctx.fillText(subtitle, 256, 142, 460);
-    }
-  });
 }
 
 function makeStripeTexture(): THREE.CanvasTexture | null {
@@ -147,8 +118,6 @@ export function createEdgeBarrierGeometry(): THREE.BufferGeometry {
 interface MountedPropsChunk {
   group: THREE.Group;
   geometries: THREE.BufferGeometry[];
-  materials: THREE.Material[];
-  textures: THREE.Texture[];
   instancedMeshes: THREE.InstancedMesh[];
 }
 
@@ -180,8 +149,9 @@ export interface PropsLayerBundle extends VegetationBundle {
 }
 
 /**
- * Signs, bus stops, S-Bahn entrances, Allmandring gate, and instanced world-edge
+ * Bus stops, S-Bahn entrances, Allmandring gate, and instanced world-edge
  * road barriers from the world-frame map and optional `edgeBarriers` list.
+ * `map.signs` (v0.1 placeholders) is not drawn: the campus signs layer shows the real signs.
  * Exposed as a ChunkLayer + static colliders (finite solid gates/barriers + shelter/pole colliders).
  */
 export const createPropsLayer = (
@@ -289,8 +259,6 @@ export const createPropsLayer = (
   });
 
   // Shared reusable geometries
-  const poleGeo = new THREE.CylinderGeometry(0.06, 0.06, 2.65, 6);
-  const signBoardGeo = new THREE.BoxGeometry(3.2, 1.15, 0.08);
   // Roofs are merged with their posts so nothing floats and no draw call is added.
   const shelterRoofGeo = roofOnPosts([1.8, 0.12, 4.6], 2.55, [[-0.78, -2.1], [-0.78, 2.1], [0.75, -2.15], [0.75, 2.15]], [
     [-0.5, 2.5, 3.0], // carries the H disc
@@ -303,8 +271,6 @@ export const createPropsLayer = (
   const edgeBarrierGeo = createEdgeBarrierGeometry();
 
   const sharedGeometries: THREE.BufferGeometry[] = [
-    poleGeo,
-    signBoardGeo,
     shelterRoofGeo,
     shelterGlassGeo,
     hDiscGeo,
@@ -357,34 +323,6 @@ export const createPropsLayer = (
 
     const canopy = new THREE.Mesh(sbahnCanopyGeo, sbahnGreenMat);
     g.add(canopy);
-
-    return g;
-  }
-
-  function buildSign(
-    s: SignData,
-    y: number,
-    entryMaterials: THREE.Material[],
-    entryTextures: THREE.Texture[],
-  ): THREE.Group {
-    const g = new THREE.Group();
-    g.position.set(s.position[0], y, s.position[1]);
-    g.rotation.y = s.facing;
-
-    const pole = new THREE.Mesh(poleGeo, metalMat);
-    pole.position.set(0, 1.325, -0.09);
-    g.add(pole);
-
-    const tex = makeSignTexture(s.text, s.subtext);
-    if (tex) entryTextures.push(tex);
-    const mat = new THREE.MeshStandardMaterial(
-      tex ? { map: tex, roughness: 0.4 } : { color: 0xf8fafc, roughness: 0.4 },
-    );
-    entryMaterials.push(mat);
-
-    const board = new THREE.Mesh(signBoardGeo, mat);
-    board.position.set(0, 2.95, 0);
-    g.add(board);
 
     return g;
   }
@@ -446,14 +384,12 @@ export const createPropsLayer = (
     mount(chunk: ChunkContext): THREE.Object3D | null {
       const chunkStops = map.busStops.filter((s) => pointInChunk(s.position[0], s.position[1], chunk));
       const chunkSubs = map.subwayEntrances.filter((s) => pointInChunk(s.position[0], s.position[1], chunk));
-      const chunkSigns = map.signs.filter((s) => pointInChunk(s.position[0], s.position[1], chunk));
       const chunkGates = gates.filter((g) => pointInChunk(g.position[0], g.position[1], chunk));
       const chunkBarriers = validEdgeBarriers.filter((b) => pointInChunk(b.x, b.z, chunk));
 
       if (
         chunkStops.length === 0 &&
         chunkSubs.length === 0 &&
-        chunkSigns.length === 0 &&
         chunkGates.length === 0 &&
         chunkBarriers.length === 0
       ) {
@@ -467,8 +403,6 @@ export const createPropsLayer = (
       const group = new THREE.Group();
       group.name = `props:${chunk.id}`;
       const geometries: THREE.BufferGeometry[] = [];
-      const materials: THREE.Material[] = [];
-      const textures: THREE.Texture[] = [];
       const instancedMeshes: THREE.InstancedMesh[] = [];
 
       for (const stop of chunkStops) {
@@ -478,10 +412,6 @@ export const createPropsLayer = (
       for (const ent of chunkSubs) {
         const y = heights.heightAt(ent.position[0], ent.position[1]);
         if (y !== null) group.add(buildSubwayEntrance(ent, y));
-      }
-      for (const s of chunkSigns) {
-        const y = heights.heightAt(s.position[0], s.position[1]);
-        if (y !== null) group.add(buildSign(s, y, materials, textures));
       }
       for (const g of chunkGates) {
         const y = heights.heightAt(g.position[0], g.position[1]);
@@ -497,7 +427,7 @@ export const createPropsLayer = (
 
       if (group.children.length === 0) return null;
 
-      mounted.set(chunk.id, { group, geometries, materials, textures, instancedMeshes });
+      mounted.set(chunk.id, { group, geometries, instancedMeshes });
       return group;
     },
 
@@ -510,8 +440,6 @@ export const createPropsLayer = (
       if (!entry) return;
       for (const inst of entry.instancedMeshes) inst.dispose();
       for (const geo of entry.geometries) geo.dispose();
-      for (const mat of entry.materials) mat.dispose();
-      for (const tex of entry.textures) tex.dispose();
       entry.group.clear();
       mounted.delete(chunkId);
     },

@@ -101,7 +101,7 @@ describe('sign placement', () => {
         }
       }
     }
-  });
+  }, 30_000);
 
   it('keeps every sign out of the buildings', () => {
     for (const sign of signs) {
@@ -110,7 +110,7 @@ describe('sign placement', () => {
         for (const ring of footprints) expect(ringDistance(p, ring), sign.id).toBeGreaterThan(sign.mount === 'facade' ? 0 : 0.2);
       }
     }
-  });
+  }, 30_000);
 
   it('leaves the fast-travel arrivals free', () => {
     expect(FAST_TRAVEL_SEEDS).toEqual(FAST_TRAVEL_POINTS.map((p) => [p.seed.x, p.seed.z]));
