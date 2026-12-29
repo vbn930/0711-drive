@@ -78,7 +78,7 @@ test.describe('phone',()=>{
       report.push({kind,drawCalls:s.drawCalls,triangles:s.triangles,textureBytes:s.worldTextureBytes});
       await shot(page,'weather-phone-'+kind);
     }
-    await page.locator('#btn-pause').click();
+    await page.locator('.touch-btn[data-control="pause"]').tap();
     await expect(page.locator('#pause-overlay')).toBeVisible();
     await page.locator('select[data-environment="time"]').selectOption('night');
     await settle(page);
