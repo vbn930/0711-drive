@@ -1,130 +1,172 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  createStreetFurnitureSector, makeStreetFurnitureGeometry,
-  STREET_FURNITURE_KINDS, STREET_FURNITURE_LODS,
-  type StreetFurnitureKind, type StreetFurnitureLod, type StreetFurniturePlacement,
+  createStreetFurnitureSector,
+  getSharedStreetFurnitureGeometry,
+  getSharedStreetFurnitureMaterial,
+  getStreetFurnitureNightGlow,
+  makeStreetFurnitureGeometry,
+  setStreetFurnitureNightGlow,
+  STREET_FURNITURE_KINDS,
+  STREET_FURNITURE_LODS,
+  type StreetFurnitureKind,
+  type StreetFurnitureLod,
+  type StreetFurniturePlacement,
 } from '../../../src/streetFurniture/index.ts';
 
 const row = (
   kind: StreetFurnitureKind,
   lod: StreetFurnitureLod,
   x = 0, y = 0, z = 0, heading = 0,
-): StreetFurniturePlacement => ({kind, lod, x, y, z, heading});
+): StreetFurniturePlacement => ({ kind, lod, x, y, z, heading });
 
 describe('street furniture batching', () => {
-  it('creates no mesh or material for an empty sector and safely disposes it', () => {
+  it('creates no mesh for an empty sector and safely disposes it', () => {
     const sector = createStreetFurnitureSector([]);
     expect(sector.root.children).toEqual([]);
     expect(sector.meshes).toEqual([]);
-    expect(sector.counts).toEqual({instances: 0, triangles: 0, drawCalls: 0});
+    expect(sector.counts).toEqual({ instances: 0, triangles: 0, drawCalls: 0 });
     expect(() => { sector.dispose(); sector.dispose(); }).not.toThrow();
   });
 
-  it('dispatches every kind and LOD into a valid custom-colored geometry', () => {
+  it('dispatches every kind and LOD into a valid custom-colored geometry with emissiveMask', () => {
     expect(new Set(STREET_FURNITURE_KINDS).size).toBe(17);
     for (const kind of STREET_FURNITURE_KINDS) {
       for (const lod of STREET_FURNITURE_LODS) {
+        const shared = getSharedStreetFurnitureGeometry(kind, lod);
+        expect(getSharedStreetFurnitureGeometry(kind, lod)).toBe(shared);
         const geometry = makeStreetFurnitureGeometry(kind, lod);
         try {
+          expect(geometry).not.toBe(shared);
           const position = geometry.getAttribute('position');
           expect(position.count).toBeGreaterThan(0);
           expect(geometry.getAttribute('normal').count).toBe(position.count);
           expect(geometry.getAttribute('color').count).toBe(position.count);
+          expect(geometry.getAttribute('emissiveMask').count).toBe(position.count);
           expect((geometry.index?.count ?? position.count) % 3).toBe(0);
         } finally { geometry.dispose(); }
       }
     }
   });
 
-  it('groups both LODs and object/sign kinds in stable order using one material', () => {
-    const rows = Object.freeze([
-      Object.freeze(row('314', 'far')),
-      Object.freeze(row('roadLamp', 'far')),
-      Object.freeze(row('roadLamp', 'near', 1)),
-      Object.freeze(row('314', 'far', 2)),
-      Object.freeze(row('roadLamp', 'near', 3)),
-    ]);
-    const first = createStreetFurnitureSector(rows);
-    const second = createStreetFurnitureSector([rows[1], rows[2], rows[0], rows[4], rows[3]]);
+  it('merges all kinds and LODs of a zone into one Mesh with one shared material across zones', () => {
+    const allKinds: StreetFurniturePlacement[] = [];
+    for (let i = 0; i < STREET_FURNITURE_KINDS.length; i++) {
+      allKinds.push(row(STREET_FURNITURE_KINDS[i], 'near', i * 3, 0, 0, 0.25));
+      allKinds.push(row(STREET_FURNITURE_KINDS[i], 'far', i * 3, 0, 5, -0.25));
+    }
+    const first = createStreetFurnitureSector(allKinds);
+    const second = createStreetFurnitureSector([...allKinds].reverse());
     try {
-      const expected = ['street-furniture:roadLamp:near', 'street-furniture:roadLamp:far', 'street-furniture:314:far'];
-      expect(first.meshes.map((mesh) => mesh.name)).toEqual(expected);
-      expect(second.meshes.map((mesh) => mesh.name)).toEqual(expected);
+      expect(first.meshes).toHaveLength(1);
+      expect(first.counts.drawCalls).toBe(1);
+      expect(first.counts.instances).toBe(34);
       expect(first.root.children).toEqual(first.meshes);
-      expect(first.meshes.map((mesh) => mesh.count)).toEqual([2, 1, 2]);
-      expect(new Set(first.meshes.map((mesh) => mesh.material)).size).toBe(1);
-      expect(first.meshes[0].material).not.toBe(second.meshes[0].material);
-      expect(first.meshes[0].geometry).not.toBe(second.meshes[0].geometry);
+      expect(first.meshes[0].material).toBe(getSharedStreetFurnitureMaterial());
+      expect(second.meshes[0].material).toBe(first.meshes[0].material);
       expect(first.meshes[0].material).toBeInstanceOf(THREE.MeshStandardMaterial);
       expect((first.meshes[0].material as THREE.MeshStandardMaterial).vertexColors).toBe(true);
-      expect(first.counts.instances).toBe(5);
-      expect(first.counts.drawCalls).toBe(3);
-      expect(first.counts.triangles).toBe(first.meshes.reduce((sum, mesh) =>
-        sum + (mesh.geometry.index?.count ?? mesh.geometry.getAttribute('position').count) / 3 * mesh.count, 0));
-      for (let i = 0; i < first.meshes.length; i++) {
-        expect(first.meshes[i].instanceMatrix.array).toEqual(second.meshes[i].instanceMatrix.array);
-      }
+      expect(first.meshes[0].geometry).not.toBe(second.meshes[0].geometry);
+
+      const expectedTris = allKinds.reduce(
+        (sum, p) => sum + getSharedStreetFurnitureGeometry(p.kind, p.lod).getAttribute('position').count / 3,
+        0,
+      );
+      expect(first.counts.triangles).toBe(expectedTris);
+      expect(first.meshes[0].geometry.getAttribute('position').count / 3).toBe(expectedTris);
+      // Same canonical geometry ordering regardless of input permutation of different kinds.
+      expect(first.meshes[0].geometry.getAttribute('position').array)
+        .toEqual(second.meshes[0].geometry.getAttribute('position').array);
     } finally { first.dispose(); second.dispose(); }
   });
 
-  it('preserves placement translation, rotation, local scale and instance order', () => {
+  it('bakes placement translation and Y-heading rotation accurately into merged vertices and normals', () => {
     const sector = createStreetFurnitureSector([
-      row('bench', 'near', 6, 2, -3, Math.PI / 2),
-      row('bench', 'near', -4, 1, 8, -Math.PI / 2),
+      row('205', 'near', 6, 2, -3, Math.PI / 2),
     ]);
     try {
-      const matrix = new THREE.Matrix4();
-      sector.meshes[0].getMatrixAt(0, matrix);
-      const translation = new THREE.Vector3().setFromMatrixPosition(matrix);
-      expect(translation.toArray()).toEqual([6, 2, -3]);
-      const forward = new THREE.Vector3(0, 0, 1).transformDirection(matrix);
-      expect(forward.x).toBeCloseTo(1);
-      expect(forward.y).toBeCloseTo(0);
-      expect(forward.z).toBeCloseTo(0);
-      expect(new THREE.Vector3().setFromMatrixScale(matrix).toArray()).toEqual([1, 1, 1]);
-      sector.meshes[0].getMatrixAt(1, matrix);
-      expect(new THREE.Vector3().setFromMatrixPosition(matrix).toArray()).toEqual([-4, 1, 8]);
-      expect(new THREE.Vector3(0, 0, 1).transformDirection(matrix).x).toBeCloseTo(-1);
-      expect(sector.meshes[0].boundingBox).not.toBeNull();
-      expect(sector.meshes[0].boundingSphere).not.toBeNull();
+      const geo = sector.meshes[0].geometry;
+      const pos = geo.getAttribute('position');
+      const norm = geo.getAttribute('normal');
+      const box = geo.boundingBox!;
+      expect(box.min.y).toBeCloseTo(2, 5);
+      expect(box.max.y).toBeCloseTo(2 + 2 + 0.7794, 4);
+      // Local +Z sign front turns toward +X under heading = +PI/2.
+      let sawForwardX = false;
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getY(i) > 3.9 && norm.getX(i) > 0.999) {
+          sawForwardX = true;
+          expect(pos.getX(i)).toBeGreaterThan(6.04);
+          expect(Math.abs(pos.getZ(i) - (-3))).toBeLessThan(0.5);
+        }
+      }
+      expect(sawForwardX).toBe(true);
     } finally { sector.dispose(); }
   });
 
-  it('disposes instance buffers, each geometry and one material exactly once', () => {
-    const sector = createStreetFurnitureSector([row('bench', 'near'), row('bench', 'far'), row('205', 'near')]);
-    const host = new THREE.Group();
-    host.add(sector.root);
-    const meshListeners = sector.meshes.map((mesh) => {
-      const listener = vi.fn();
-      mesh.addEventListener('dispose', listener);
-      return listener;
-    });
-    const geometryListeners = sector.meshes.map((mesh) => {
-      const listener = vi.fn();
-      mesh.geometry.addEventListener('dispose', listener);
-      return listener;
-    });
-    const materialListener = vi.fn();
-    (sector.meshes[0].material as THREE.Material).addEventListener('dispose', materialListener);
-    sector.dispose();
-    sector.dispose();
-    expect(host.children).toEqual([]);
-    expect(sector.root.children).toEqual([]);
-    expect(materialListener).toHaveBeenCalledTimes(1);
-    for (const listener of [...meshListeners, ...geometryListeners]) expect(listener).toHaveBeenCalledTimes(1);
+  it('disposes sector geometry cleanly across many zone lifecycles without disposing shared material', () => {
+    const sharedMat = getSharedStreetFurnitureMaterial();
+    const sharedMatDispose = vi.fn();
+    sharedMat.addEventListener('dispose', sharedMatDispose);
+    const sharedGeo = getSharedStreetFurnitureGeometry('bench', 'near');
+    const sharedGeoDispose = vi.fn();
+    sharedGeo.addEventListener('dispose', sharedGeoDispose);
+
+    try {
+      const host = new THREE.Group();
+      let disposedCount = 0;
+      for (let i = 0; i < 60; i++) {
+        const sector = createStreetFurnitureSector([
+          row('bench', 'near', i * 4, 0, 0),
+          row('roadLamp', 'near', i * 4, 0, 2),
+          row('205', 'far', i * 4, 0, -2),
+        ]);
+        host.add(sector.root);
+        sector.meshes[0].geometry.addEventListener('dispose', () => { disposedCount++; });
+        sector.dispose();
+        sector.dispose();
+      }
+      expect(disposedCount).toBe(60);
+      expect(host.children).toEqual([]);
+      expect(sharedMatDispose).not.toHaveBeenCalled();
+      expect(sharedGeoDispose).not.toHaveBeenCalled();
+    } finally {
+      sharedMat.removeEventListener('dispose', sharedMatDispose);
+      sharedGeo.removeEventListener('dispose', sharedGeoDispose);
+    }
+  });
+
+  it('controls night lamp glow with one shared uniform clamped to [0, 1]', () => {
+    const prev = getStreetFurnitureNightGlow();
+    try {
+      const mat = getSharedStreetFurnitureMaterial();
+      const uniform = mat.userData.lampGlowUniform as THREE.IUniform<number>;
+      setStreetFurnitureNightGlow(0);
+      expect(getStreetFurnitureNightGlow()).toBe(0);
+      expect(uniform.value).toBe(0);
+      setStreetFurnitureNightGlow(0.65);
+      expect(getStreetFurnitureNightGlow()).toBeCloseTo(0.65, 6);
+      expect(uniform.value).toBeCloseTo(0.65, 6);
+      setStreetFurnitureNightGlow(1.5);
+      expect(getStreetFurnitureNightGlow()).toBe(1);
+      setStreetFurnitureNightGlow(-0.2);
+      expect(getStreetFurnitureNightGlow()).toBe(0);
+      expect(() => setStreetFurnitureNightGlow(Number.NaN)).toThrow(TypeError);
+    } finally {
+      setStreetFurnitureNightGlow(prev);
+    }
   });
 
   it('rejects invalid kinds, levels and nonfinite/overflow transforms before batching', () => {
     const sample = row('bench', 'near');
     for (const invalid of [
-      {...sample, kind: 'unknown'},
-      {...sample, lod: 'medium'},
-      {...sample, x: NaN},
-      {...sample, y: Infinity},
-      {...sample, z: 1e100},
-      {...sample, heading: -Infinity},
-      {...sample, x: '1'},
+      { ...sample, kind: 'unknown' },
+      { ...sample, lod: 'medium' },
+      { ...sample, x: NaN },
+      { ...sample, y: Infinity },
+      { ...sample, z: 1e100 },
+      { ...sample, heading: -Infinity },
+      { ...sample, x: '1' },
       null,
     ]) {
       expect(() => createStreetFurnitureSector([sample, invalid as StreetFurniturePlacement]))

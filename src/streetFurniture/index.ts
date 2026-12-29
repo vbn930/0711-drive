@@ -18,17 +18,17 @@ export interface StreetFurniturePlacement {
 
 export interface StreetFurnitureCounts {
   readonly instances: number;
-  /** Effective triangles across instances, not just unique geometry triangles. */
+  /** Effective triangles across all merged placements in this zone. */
   readonly triangles: number;
-  /** One draw call per nonempty kind + LOD combination. */
+  /** At most 1 draw call per non-empty zone (0 when empty). */
   readonly drawCalls: number;
 }
 
 export interface StreetFurnitureSector {
   readonly root: THREE.Group;
-  readonly meshes: readonly THREE.InstancedMesh[];
+  readonly meshes: readonly THREE.Mesh[];
   readonly counts: StreetFurnitureCounts;
-  /** Disposes all sector-owned instance buffers, geometries and shared material. */
+  /** Disposes the sector's merged geometry without disturbing shared source shapes or material. */
   dispose(): void;
 }
 
@@ -45,15 +45,98 @@ function validLod(lod: unknown): lod is StreetFurnitureLod {
   return lod === 'near' || lod === 'far';
 }
 
+interface SharedSourceGeometry {
+  readonly geometry: THREE.BufferGeometry;
+  readonly positions: Float32Array;
+  readonly normals: Float32Array;
+  readonly colors: Float32Array;
+  readonly emissiveMasks: Float32Array;
+  readonly vertexCount: number;
+}
+
+const sourceCache = new Map<string, SharedSourceGeometry>();
+const nightGlowUniform: THREE.IUniform<number> = { value: 0 };
+let sharedMaterial: THREE.MeshStandardMaterial | null = null;
+
+/** Sets the shared lamp-lens night glow factor in [0, 1] across all street furniture zones. */
+export function setStreetFurnitureNightGlow(level: number): void {
+  if (typeof level !== 'number' || !Number.isFinite(level)) {
+    throw new TypeError(`Expected finite night glow level, got ${String(level)}`);
+  }
+  nightGlowUniform.value = Math.max(0, Math.min(1, level));
+}
+
+/** Current shared lamp-lens night glow factor in [0, 1]. */
+export function getStreetFurnitureNightGlow(): number {
+  return nightGlowUniform.value;
+}
+
+/** Shared vertex-colored material with per-vertex emissiveMask support for lamp lenses. */
+export function getSharedStreetFurnitureMaterial(): THREE.MeshStandardMaterial {
+  if (!sharedMaterial) {
+    const material = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true });
+    material.name = 'street-furniture-shared';
+    material.customProgramCacheKey = () => 'street-furniture-emissive-mask-v1';
+    material.userData.lampGlowUniform = nightGlowUniform;
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uLampGlow = nightGlowUniform;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nattribute float emissiveMask;\nvarying float vEmissiveMask;',
+        )
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvEmissiveMask = emissiveMask;',
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nuniform float uLampGlow;\nvarying float vEmissiveMask;',
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.91, 0.70) * (vEmissiveMask * uLampGlow * 2.5);',
+        );
+    };
+    sharedMaterial = material;
+  }
+  return sharedMaterial;
+}
+
+function getSourceEntry(kind: StreetFurnitureKind, lod: StreetFurnitureLod): SharedSourceGeometry {
+  if (!validKind(kind)) throw new TypeError(`Unknown street furniture kind: ${String(kind)}`);
+  if (!validLod(lod)) throw new TypeError(`Unknown street furniture LOD: ${String(lod)}`);
+  const key = `${kind}:${lod}`;
+  let entry = sourceCache.get(key);
+  if (!entry) {
+    const geometry = objectKinds.has(kind)
+      ? makeObjectGeometry(kind as ObjectKind, lod)
+      : makeSignGeometry(kind as SignKind, lod);
+    const positions = geometry.getAttribute('position').array as Float32Array;
+    const normals = geometry.getAttribute('normal').array as Float32Array;
+    const colors = geometry.getAttribute('color').array as Float32Array;
+    const emissiveMasks = geometry.getAttribute('emissiveMask').array as Float32Array;
+    entry = { geometry, positions, normals, colors, emissiveMasks, vertexCount: positions.length / 3 };
+    sourceCache.set(key, entry);
+  }
+  return entry;
+}
+
+/** Returns the shared cached source template geometry (do not dispose directly). */
+export function getSharedStreetFurnitureGeometry(
+  kind: StreetFurnitureKind,
+  lod: StreetFurnitureLod,
+): THREE.BufferGeometry {
+  return getSourceEntry(kind, lod).geometry;
+}
+
+/** Returns an independent BufferGeometry copy for standalone inspection or disposal. */
 export function makeStreetFurnitureGeometry(
   kind: StreetFurnitureKind,
   lod: StreetFurnitureLod,
 ): THREE.BufferGeometry {
-  if (!validKind(kind)) throw new TypeError(`Unknown street furniture kind: ${String(kind)}`);
-  if (!validLod(lod)) throw new TypeError(`Unknown street furniture LOD: ${String(lod)}`);
-  return objectKinds.has(kind)
-    ? makeObjectGeometry(kind as ObjectKind, lod)
-    : makeSignGeometry(kind as SignKind, lod);
+  return getSourceEntry(kind, lod).geometry.clone();
 }
 
 const finiteFloat32 = (value: unknown): value is number =>
@@ -69,87 +152,119 @@ function validatePlacement(value: StreetFurniturePlacement, index: number): void
 }
 
 /**
- * Creates a standalone sector. Only populated batches allocate GPU resources.
- * The batch order is the canonical kind list followed by near then far; inside
- * a batch, instance indices follow the input rows without mutating them.
+ * Merges all static street furniture placements of a zone into a single Mesh
+ * using one shared material across all zones (1 draw call per non-empty zone).
+ * Source shapes are cached and shared across zones; calling `sector.dispose()`
+ * frees only the sector's merged geometry.
  */
 export function createStreetFurnitureSector(
   placements: readonly StreetFurniturePlacement[],
 ): StreetFurnitureSector {
   if (!Array.isArray(placements)) throw new TypeError('Expected a street furniture placement array');
-  // Validate the entire input before allocating any resources.
   for (let i = 0; i < placements.length; i++) validatePlacement(placements[i], i);
 
   const root = new THREE.Group();
   root.name = 'street-furniture-sector';
-  const batches = new Map<string, StreetFurniturePlacement[]>();
-  const meshes: THREE.InstancedMesh[] = [];
-  const geometries: THREE.BufferGeometry[] = [];
-  let material: THREE.MeshStandardMaterial | null = null;
-  let disposed = false;
-  let triangles = 0;
 
+  if (placements.length === 0) {
+    let disposed = false;
+    return {
+      root,
+      meshes: Object.freeze([]),
+      counts: Object.freeze({ instances: 0, triangles: 0, drawCalls: 0 }),
+      dispose(): void {
+        if (disposed) return;
+        disposed = true;
+        root.removeFromParent();
+      },
+    };
+  }
+
+  const buckets = new Map<string, StreetFurniturePlacement[]>();
+  for (const row of placements) {
+    const key = `${row.kind}:${row.lod}`;
+    const group = buckets.get(key);
+    if (group) group.push(row);
+    else buckets.set(key, [row]);
+  }
+
+  const orderedGroups: Array<{ source: SharedSourceGeometry; rows: StreetFurniturePlacement[] }> = [];
+  let totalVertices = 0;
+  for (const kind of STREET_FURNITURE_KINDS) {
+    for (const lod of STREET_FURNITURE_LODS) {
+      const rows = buckets.get(`${kind}:${lod}`);
+      if (!rows?.length) continue;
+      const source = getSourceEntry(kind, lod);
+      orderedGroups.push({ source, rows });
+      totalVertices += source.vertexCount * rows.length;
+    }
+  }
+
+  const positions = new Float32Array(totalVertices * 3);
+  const normals = new Float32Array(totalVertices * 3);
+  const colors = new Float32Array(totalVertices * 3);
+  const emissiveMasks = new Float32Array(totalVertices);
+
+  let vertexCursor = 0;
+  for (const { source, rows } of orderedGroups) {
+    const srcPos = source.positions;
+    const srcNorm = source.normals;
+    const srcCol = source.colors;
+    const srcEm = source.emissiveMasks;
+    const vCount = source.vertexCount;
+    for (let r = 0; r < rows.length; r++) {
+      const { x, y, z, heading } = rows[r];
+      const cos = Math.cos(heading);
+      const sin = Math.sin(heading);
+      const base3 = vertexCursor * 3;
+      for (let i = 0; i < vCount; i++) {
+        const i3 = i * 3;
+        const o3 = base3 + i3;
+        const lx = srcPos[i3], ly = srcPos[i3 + 1], lz = srcPos[i3 + 2];
+        positions[o3] = x + lx * cos + lz * sin;
+        positions[o3 + 1] = y + ly;
+        positions[o3 + 2] = z - lx * sin + lz * cos;
+
+        const nx = srcNorm[i3], ny = srcNorm[i3 + 1], nz = srcNorm[i3 + 2];
+        normals[o3] = nx * cos + nz * sin;
+        normals[o3 + 1] = ny;
+        normals[o3 + 2] = -nx * sin + nz * cos;
+      }
+      colors.set(srcCol, base3);
+      emissiveMasks.set(srcEm, vertexCursor);
+      vertexCursor += vCount;
+    }
+  }
+
+  const mergedGeometry = new THREE.BufferGeometry();
+  mergedGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  mergedGeometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  mergedGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  mergedGeometry.setAttribute('emissiveMask', new THREE.BufferAttribute(emissiveMasks, 1));
+  mergedGeometry.computeBoundingBox();
+  mergedGeometry.computeBoundingSphere();
+
+  const mesh = new THREE.Mesh(mergedGeometry, getSharedStreetFurnitureMaterial());
+  mesh.name = 'street-furniture:merged';
+  root.add(mesh);
+
+  let disposed = false;
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
     root.removeFromParent();
-    for (const mesh of meshes) {
-      mesh.removeFromParent();
-      mesh.dispose();
-    }
-    for (const geometry of geometries) geometry.dispose();
-    material?.dispose();
+    mesh.removeFromParent();
+    mergedGeometry.dispose();
   };
-
-  for (const row of placements) {
-    const key = `${row.kind}:${row.lod}`;
-    const group = batches.get(key);
-    if (group) group.push(row);
-    else batches.set(key, [row]);
-  }
-
-  const position = new THREE.Vector3();
-  const orientation = new THREE.Quaternion();
-  const axis = new THREE.Vector3(0, 1, 0);
-  const unitScale = new THREE.Vector3(1, 1, 1);
-  const matrix = new THREE.Matrix4();
-
-  try {
-    if (placements.length > 0) {
-      material = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true });
-    }
-    for (const kind of STREET_FURNITURE_KINDS) {
-      for (const lod of STREET_FURNITURE_LODS) {
-        const batch = batches.get(`${kind}:${lod}`);
-        if (!batch?.length || !material) continue;
-        const geometry = makeStreetFurnitureGeometry(kind, lod);
-        geometries.push(geometry);
-        const mesh = new THREE.InstancedMesh(geometry, material, batch.length);
-        meshes.push(mesh);
-        mesh.name = `street-furniture:${kind}:${lod}`;
-        for (let i = 0; i < batch.length; i++) {
-          const row = batch[i];
-          position.set(row.x, row.y, row.z);
-          orientation.setFromAxisAngle(axis, row.heading);
-          matrix.compose(position, orientation, unitScale);
-          mesh.setMatrixAt(i, matrix);
-        }
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.computeBoundingBox();
-        mesh.computeBoundingSphere();
-        root.add(mesh);
-        triangles += (geometry.index?.count ?? geometry.getAttribute('position').count) / 3 * mesh.count;
-      }
-    }
-  } catch (error) {
-    dispose();
-    throw error;
-  }
 
   return {
     root,
-    meshes: Object.freeze(meshes),
-    counts: Object.freeze({ instances: placements.length, triangles, drawCalls: meshes.length }),
+    meshes: Object.freeze([mesh]),
+    counts: Object.freeze({
+      instances: placements.length,
+      triangles: totalVertices / 3,
+      drawCalls: 1,
+    }),
     dispose,
   };
 }
