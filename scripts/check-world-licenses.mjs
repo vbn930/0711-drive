@@ -98,6 +98,20 @@ for (const entry of buildings.files) {
 assert.match(creditsHtml, /Informatik and NWZ II/, 'Missing game credit for the hand-made buildings');
 assert.match(read('derived/ODbL-NOTICE.md').toString(), /buildings\/buildings\.json/);
 
+// S-Bahn station and stops. The positions come from OpenStreetMap, so the file is under ODbL.
+const station = json('derived/station/station.json');
+assert.equal(station.schema, 'campus-station/0.1');
+assert.equal(station.license, 'ODbL 1.0');
+assert.match(station.attribution, /© OpenStreetMap contributors.*dl-de\/by-2-0/);
+inventory.set('derived/station/station.json', both + ' (measured from, changed)');
+for (const entry of station.files) {
+  assert.match(entry.license, /^Own work, /, entry.file);
+  assert.equal(read('derived/station/' + entry.file).byteLength, entry.bytes, entry.file);
+  register('derived/station', entry, entry.license);
+}
+assert.match(creditsHtml, /S-Bahn station/, 'Missing game credit for the station');
+assert.match(read('derived/ODbL-NOTICE.md').toString(), /station\/station\.json/);
+
 function list(folder = '') {
   return readdirSync(path.join(root, folder), { withFileTypes: true }).flatMap((entry) => {
     const file = path.posix.join(folder, entry.name);

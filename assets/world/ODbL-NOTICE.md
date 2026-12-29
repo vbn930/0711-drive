@@ -15,6 +15,7 @@ The following OpenStreetMap-derived files are distributed alongside this notice:
 - `vegetation.json` (`campus-vegetation/0.2`) contains compact projected tree positions from `natural=tree`, `natural=tree_row`, and deterministic jittered fill within mapped `natural=wood` / `landuse=forest` areas (excluding roads, forest tracks, paths, buildings, parking areas, and spawn/fast-travel points). Tree coverage is approximate.
 - `campus/route.json` contains the projected core driving route with sampled DGM1 heights and audited road pass-through corridor centerlines. `campus/landmarks.json` includes OSM cross-checks.
 - `colliders.json` contains simplified LoD2 building footprints, wall colliders, the 56-chunk outer perimeter, and 5 audited road pass-through corridors (Pfaffenwaldring 45: 4.5 m assumed clearance; Nobelstraße/HdM, Pfaffenwaldring 47, and Allmandstraße 41 / Im Birkhof west & east passages: 4.0 m assumed clearance).
+- `station/station.json` (`campus-station/0.1`) contains the S-Bahn station Universität and its bus stops: ground openings, colliders and model positions, placed with OpenStreetMap stairs, exits, stops and walls and measured in LGL DGM1, DOM1, DOP20 and LoD2 data. It also holds corrected roofs for two LoD2 buildings (heights from DOM1). The models in `station/` are drawn by this project; no photograph is used.
 
 Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert).
 https://www.govdata.de/dl-de/by-2-0
