@@ -1587,4 +1587,26 @@ describe('Road layer CPU preparation is atomic and abortable',()=>{
     streamer.disposeAll();facade.dispose();
   });
 
+  it('uses the faster scheduler only for bounded CPU slices, never terrain, uploads or commit',async()=>{
+    const chunk=manifest.chunks.find(c=>c.id==='c_2030_21596')!, id=chunk.id;
+    const facade=makeFakeFacadeLib(),normal:Array<()=>void>=[],cpu:Array<()=>void>=[],events:string[]=[];
+    const gpu:GpuPreparer={uploadTexture(){events.push('texture')},uploadObjects(objects){expect(objects).toHaveLength(1);events.push('upload')},dispose(){}};
+    const streamer=new ChunkStreamer({manifestUrl:'/world/pilot/manifest.json',manifest:{...manifest,chunks:[chunk]},route,texturesManifest,facadeLib:facade,profile:'mobile',maxAnisotropy:2,loadChunkDataFn:async(_url,c)=>loadLocalPayload(c.id),loadTextureFn:async()=>({texture:new THREE.Texture(),gpuBytes:64}),preparer:gpu,nextFrame:fn=>void normal.push(fn),nextRoadCpuFrame:fn=>void cpu.push(fn)});
+    let steps=0;
+    streamer.addLayer({id:'sliced-test',mount(){return new THREE.Group()},setStride(){},prepareStride(){return{step(){events.push('cpu');return{done:++steps===2,work:32}},uploadObjects(){return [new THREE.Group(),new THREE.Group()]},commit(){events.push('commit')},cancel(){events.push('cancel')}}},unmount(){},dispose(){}});
+    streamer.update(-375,-125);
+    for(let i=0;i<50&&!streamer.getLoadedChunkIds().includes(id);i++){
+      await new Promise(r=>setTimeout(r,5));if(!streamer.getLoadedChunkIds().includes(id))normal.shift()?.();
+    }
+    expect(strideOf(streamer,id)).toBe(4);expect(cpu).toHaveLength(1);expect(normal).toHaveLength(0);
+    cpu.shift()?.();expect(events).toEqual(['cpu']);expect(cpu).toHaveLength(1);
+    cpu.shift()?.();expect(events).toEqual(['cpu','cpu']);expect(cpu).toHaveLength(0);expect(normal).toHaveLength(1);
+    normal.shift()?.();expect(events).toEqual(['cpu','cpu']); // detached terrain preparation
+    for(let i=1;i<=3;i++){
+      normal.shift()?.();expect(cpu).toHaveLength(0);expect(events.filter(e=>e==='upload')).toHaveLength(i);expect(strideOf(streamer,id)).toBe(4);
+    }
+    normal.shift()?.();expect(events.at(-1)).toBe('commit');expect(strideOf(streamer,id)).toBe(1);
+    streamer.disposeAll();facade.dispose();
+  });
+
 });
