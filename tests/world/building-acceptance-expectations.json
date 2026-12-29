@@ -500,7 +500,7 @@
   "eti": {
     "geometry": {
       "near": {
-        "minValidTriangles": 20140,
+        "minValidTriangles": 20016,
         "maxTriangles": 30000,
         "maxDegenerateFraction": 0.005,
         "bottomY": [
@@ -524,7 +524,7 @@
         }
       },
       "far": {
-        "minValidTriangles": 1480,
+        "minValidTriangles": 1476,
         "maxTriangles": 1500,
         "maxDegenerateFraction": 0.005,
         "bottomY": [

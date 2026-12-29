@@ -102,6 +102,50 @@ test('three shared storey bands, projecting ETI I balcony slabs, silver ETI II a
  }
  assert.ok(models.near.parts.some(p=>p.material==='metal_corrugated'));
 });
+test('east-wing covered passage is clear up to 4 m in both actual meshes',()=>{
+ const route=JSON.parse(fs.readFileSync(new URL('../../../assets/world/campus/route.json',import.meta.url),'utf8'));
+ const pass=route.passThrough.find(p=>p.buildingId===lod2Id);
+ assert.ok(pass,'route passage');
+ assert.equal(pass.corridorHalfWidthM,3.5);
+ const centre=pass.centerline.map(([wx,wz])=>{const [x,,z]=local([wx,0,wz]);return [x,z];});
+ const hw=pass.corridorHalfWidthM;
+ const xs=centre.map(p=>p[0]),zs=centre.map(p=>p[1]);
+ const box={x0:Math.min(...xs)-hw,x1:Math.max(...xs)+hw,z0:Math.min(...zs),z1:Math.max(...zs)};
+ let gmin=Infinity,gmax=-Infinity;
+ for(let t=0;t<=1;t+=.05)for(let off=-hw;off<=hw;off+=.5){
+  const cx=centre[0][0]+(centre[centre.length-1][0]-centre[0][0])*t,cz=centre[0][1]+(centre[centre.length-1][1]-centre[0][1])*t;
+  const g=groundAt(cx+off,cz);gmin=Math.min(gmin,g);gmax=Math.max(gmax,g);
+ }
+ const y0=gmin,y1=gmax+4.0;
+ const clip=(poly,axis,value,sign)=>{
+  const out=[];
+  for(let i=0;i<poly.length;i++){
+   const p=poly[i],q=poly[(i+1)%poly.length],pin=sign*(p[axis]-value)>=-1e-9,qin=sign*(q[axis]-value)>=-1e-9;
+   if(pin)out.push(p);
+   if(pin!==qin){const k=(value-p[axis])/(q[axis]-p[axis]);out.push(p.map((v,j)=>v+(q[j]-v)*k));}
+  }
+  return out;
+ };
+ const intersects=(tri)=>{
+  let poly=tri.map(p=>p.slice());
+  for(const [axis,value,sign] of [[0,box.x0,1],[0,box.x1,-1],[1,y0,1],[1,y1,-1],[2,box.z0,1],[2,box.z1,-1]])poly=clip(poly,axis,value,sign);
+  let area=0;
+  for(let i=1;i+1<poly.length;i++)area+=Math.hypot(...cross(sub(poly[i],poly[0]),sub(poly[i+1],poly[0])))/2;
+  return area>1e-6;
+ };
+ const a=centre[0],b=centre[centre.length-1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,px=-uz,pz=ux;
+ for(const lod of ['near','far']){
+  const inside=tris[lod].filter(t=>intersects(t.v));
+  assert.equal(inside.length,0,lod+': '+inside.length+' triangles inside the east-wing passage clearance');
+  for(const off of [-2.5,0,2.5])for(const h of [0.6,1.2,1.8,3.5]){
+   const sx=a[0]+px*off-ux*2,sz=a[1]+pz*off-uz*2,sy=groundAt(sx,sz)+h;
+   assert.deepEqual(rays(tris[lod],[sx,sy,sz],[ux,0,uz],len+4),[],lod+' forward ray '+off+'/'+h);
+   const ex=b[0]+px*off+ux*2,ez=b[1]+pz*off+uz*2,ey=groundAt(ex,ez)+h;
+   assert.deepEqual(rays(tris[lod],[ex,ey,ez],[-ux,0,-uz],len+4),[],lod+' reverse ray '+off+'/'+h);
+  }
+ }
+});
+
 test('near forecourt entrance and pergola retain a clear pedestrian bay below beams',()=>{
  const s=decorSpans().find(s=>s.ri===0&&s.i===52),f=s.f,L=s.length,u0=2.2,u1=L-1.6;
  const grade=groundAt(...toXZ(f,(u0+u1)/2,3.45));

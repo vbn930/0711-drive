@@ -70,6 +70,83 @@ export const forecourt = (() => {
 
 const round6 = n => Math.round(n*1e6)/1e6;
 
+/** Existing covered campus passage through the east wing (route.json passThrough).
+ * The opening spans the corridor footprint with 4 m clearance; the tunnel is
+ * lined so the shell stays closed and no facade element floats in the passage. */
+const route = JSON.parse(fs.readFileSync(new URL('../../../assets/world/campus/route.json', import.meta.url), 'utf8'));
+const passageRoute = route.passThrough.find(p => p.buildingId === lod2Id);
+if (!passageRoute) throw Error('ETI passage missing from route.json');
+const passageCenterline = passageRoute.centerline.map(([wx, wz]) => {
+  const [x,,z] = turn([wx - origin[0], 0, wz - origin[2]], -rotationDeg);
+  return [round6(x), round6(z)];
+});
+const passageHalfWidth = passageRoute.corridorHalfWidthM;
+const passageXs = passageCenterline.map(p => p[0]);
+const passageX0 = round6(Math.min(...passageXs) - passageHalfWidth - .10);
+const passageX1 = round6(Math.max(...passageXs) + passageHalfWidth + .08);
+let passageGroundMin = Infinity, passageGroundMax = -Infinity;
+for (let t = 0; t <= 1; t += 1 / 24) {
+  const i = Math.min(passageCenterline.length - 2, Math.floor(t * (passageCenterline.length - 1)));
+  const a = passageCenterline[i], b = passageCenterline[i + 1];
+  const frac = Math.min(1, Math.max(0, t * (passageCenterline.length - 1) - i));
+  const cx = a[0] + (b[0] - a[0]) * frac, cz = a[1] + (b[1] - a[1]) * frac;
+  for (let off = -passageHalfWidth; off <= passageHalfWidth; off += .5) {
+    const g = groundAt(cx + off, cz);
+    passageGroundMin = Math.min(passageGroundMin, g);
+    passageGroundMax = Math.max(passageGroundMax, g);
+  }
+}
+export const passage = {
+  centerline: passageCenterline, halfWidthM: passageHalfWidth,
+  x0: passageX0, x1: passageX1,
+  floorY: Math.floor((passageGroundMin - .5) * 10) / 10,
+  ceilingY: Math.ceil((passageGroundMax + 4.05) * 10) / 10,
+};
+for (const span of spans()) {
+  if (span.ri !== 0 || ![22, 28].includes(span.i)) continue;
+  if (!(passage.x0 > Math.min(span.a[0], span.b[0]) && passage.x1 < Math.max(span.a[0], span.b[0]))) throw Error('ETI passage does not cross east wing walls as expected');
+}
+
+/** Point on an outer wall edge parameterised by model x, at height y. */
+function edgePoint(span, x, y) {
+  return [x, y, span.a[1] + (span.b[1] - span.a[1]) * (x - span.a[0]) / (span.b[0] - span.a[0])];
+}
+function sub3(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function cross3(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+function dot3(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+/** Emits a polygon whose normal (from corner order in world x/y/z) points along `normal`. */
+function orientedFace(mesh, paint, corners, normal) {
+  const n = cross3(sub3(corners[1], corners[0]), sub3(corners[2], corners[0]));
+  const ordered = dot3(n, normal) >= 0 ? corners : [corners[0], ...corners.slice(1).reverse()];
+  // face() takes [model x (u), model z (d), y] for the world-axis frame F.
+  face(mesh, F, paint, ordered.map(([x, y, z]) => [x, z, y]));
+}
+function passageCrosses(span) {
+  return span.ri === 0 && (span.i === 22 || span.i === 28);
+}
+function passageFrameCut(span) {
+  const uAt = x => (x - span.f.ox) / span.f.tx;
+  const a = uAt(passage.x0), b = uAt(passage.x1);
+  return [Math.min(a, b) - .03, Math.max(a, b) + .03];
+}
+function outsideRanges(u0, u1, cut) {
+  return [[u0, Math.min(u1, cut[0])], [Math.max(u0, cut[1]), u1]].filter(([a, b]) => b - a > .04);
+}
+function clippedBox(mesh, span, paint, u, d, y, mask) {
+  if (!passageCrosses(span) || y[0] >= passage.ceilingY || y[1] <= passage.floorY) {
+    box(mesh, span.f, paint, u, d, y, mask);
+    return;
+  }
+  for (const [a, b] of outsideRanges(u[0], u[1], passageFrameCut(span))) box(mesh, span.f, paint, [a, b], d, y, mask);
+}
+function clippedStrip(mesh, span, u0, u1, y0, y1, opts) {
+  if (!passageCrosses(span) || y0 >= passage.ceilingY || y1 <= passage.floorY) {
+    windowStrip(mesh, span.f, u0, u1, y0, y1, opts);
+    return;
+  }
+  for (const [a, b] of outsideRanges(u0, u1, passageFrameCut(span))) windowStrip(mesh, span.f, a, b, y0, y1, opts);
+}
+
 /** Car colliders in the model frame: the exact LoD2 outer ring, the exact
  * courtyard ring (a hole in the footprint and a wall around the open yard),
  * the glazed vestibule footprint, one circle per pergola post so the open bays
@@ -165,13 +242,8 @@ export function carColliders(nearTriangles) {
     }
   }
   // Keep the existing covered campus passage through the east wing (route.json passThrough).
-  const route=JSON.parse(fs.readFileSync(new URL('../../../assets/world/campus/route.json',import.meta.url),'utf8'));
-  const passage=route.passThrough.find(p=>p.buildingId===lod2Id);
-  const corridor=passage?{centerline:passage.centerline.map(([wx,wz])=>{
-    const [x,,z]=turn([wx-origin[0],0,wz-origin[2]],-rotationDeg);
-    return [round6(x),round6(z)];
-  }),halfWidthM:passage.corridorHalfWidthM}:null;
-  return {outlines,holes,circles,...(corridor?{corridor}:{})};
+  const corridor={centerline:passage.centerline.map(([x,z])=>[x,z]),halfWidthM:passage.halfWidthM};
+  return {outlines,holes,circles,corridor};
 }
 
 /** Long straight facade runs share one ornament span; the structural shell
@@ -202,20 +274,55 @@ function solid(mesh,clay) {
   for(const s of spans()){
     const color=clay?grey:s.type==='metal'?silver:s.type==='plain'?core:concrete;
     const {a,b}=s;
-    face(mesh,F,color,[[a[0],a[1],bottom],[a[0],a[1],top],[b[0],b[1],top],[b[0],b[1],bottom]]);
+    if(!passageCrosses(s)){
+      face(mesh,F,color,[[a[0],a[1],bottom],[a[0],a[1],top],[b[0],b[1],top],[b[0],b[1],bottom]]);
+      continue;
+    }
+    // Wall rectangle in (x, y) with the passage opening cut out; the hole
+    // edges are shared exactly with the tunnel lining below.
+    const outer=[[a[0],bottom],[b[0],bottom],[b[0],top],[a[0],top]];
+    const hole=[[passage.x0,passage.floorY],[passage.x1,passage.floorY],[passage.x1,passage.ceilingY],[passage.x0,passage.ceilingY]];
+    const wall=triangulatePolygonXZ(outer,[hole]);
+    const normal=[b[1]-a[1],0,-(b[0]-a[0])];
+    for(let i=0;i<wall.indices.length;i+=3){
+      const tri=wall.indices.slice(i,i+3).map(k=>edgePoint(s,wall.vertices[k][0],wall.vertices[k][1]));
+      orientedFace(mesh,color,tri,normal);
+    }
   }
+  // Tunnel lining through the east wing: floor and soffit ceiling are at least
+  // 0.5 m below the terrain and 4 m above it; the side walls sit just outside
+  // the corridor footprint and join the wall openings without open edges.
+  const s22=spans().find(s=>s.ri===0&&s.i===22), s28=spans().find(s=>s.ri===0&&s.i===28);
+  const p22Lf=edgePoint(s22,passage.x0,passage.floorY), p22Rf=edgePoint(s22,passage.x1,passage.floorY);
+  const p22Lc=edgePoint(s22,passage.x0,passage.ceilingY), p22Rc=edgePoint(s22,passage.x1,passage.ceilingY);
+  const p28Lf=edgePoint(s28,passage.x0,passage.floorY), p28Rf=edgePoint(s28,passage.x1,passage.floorY);
+  const p28Lc=edgePoint(s28,passage.x0,passage.ceilingY), p28Rc=edgePoint(s28,passage.x1,passage.ceilingY);
+  const lining=clay?grey:core;
+  orientedFace(mesh,lining,[p22Lf,p22Rf,p28Rf,p28Lf],[0,1,0]);
+  orientedFace(mesh,lining,[p22Lc,p22Rc,p28Rc,p28Lc],[0,-1,0]);
+  orientedFace(mesh,lining,[p22Lf,p22Lc,p28Lc,p28Lf],[1,0,0]);
+  orientedFace(mesh,lining,[p22Rf,p22Rc,p28Rc,p28Rf],[-1,0,0]);
 }
 
 const windowRange = s => s.type==='metal'&&[0,1,80,81].includes(s.i)
   ? [.34,s.length*.62] : [.34,s.length-.34];
 function simpleRibbon(mesh,s,far) {
   const pos=windowRange(s);
-  for(const [lo,hi] of bands)box(mesh,s.f,far?farGlass:glass,pos,[.035,.10],[lo,hi]);
+  for(const [lo,hi] of bands){
+    // Far LOD budget: omit the lowest ribbon on the two passage walls; the
+    // wall face above the opening stays closed and the remaining two bands match.
+    if(far&&passageCrosses(s)&&lo<passage.ceilingY)continue;
+    box(mesh,s.f,far?farGlass:glass,pos,[.035,.10],[lo,hi]);
+  }
 }
 function slabAndRails(mesh,s,detail) {
   const f=s.f, length=s.length, margin=1.04;
   for(const y of slabLevels) {
-    slabEdge(mesh,f,{u0:margin,u1:length-margin,d0:.02,d1:.86,top:y,thickness:.26,paint:concrete});
+    const opts={d0:.02,d1:.86,top:y,thickness:.26,paint:concrete};
+    if(passageCrosses(s)&&y<passage.ceilingY){
+      for(const [a,b] of outsideRanges(margin,length-margin,passageFrameCut(s)))
+        slabEdge(mesh,f,{...opts,u0:a,u1:b});
+    } else slabEdge(mesh,f,{...opts,u0:margin,u1:length-margin});
     if(!detail)continue;
     const n=Math.max(2,Math.round((length-2*margin)/2.55));
     for(let k=0;k<=n;k++){
@@ -232,7 +339,7 @@ function nearFacade(mesh) {
     if(s.type==='courtyard'){ simpleRibbon(mesh,s,false); continue; }
     const detail=s.type==='concrete'&&[51,52,60].includes(s.i);
     if(s.type==='concrete'){
-      for(const [lo,hi] of bands)windowStrip(mesh,f,margin,length-margin,lo,hi,
+      for(const [lo,hi] of bands)clippedStrip(mesh,s,margin,length-margin,lo,hi,
         {pitch:2.6,blinds:true,slatted:detail});
       slabAndRails(mesh,s,detail);
       // The reference forecourt shows lower glazing and exposed frame below
@@ -253,14 +360,14 @@ function nearFacade(mesh) {
       for(let j=0;j<cuts.length-1;j++){
         const a=cuts[j],b=cuts[j+1];
         const glazing=bands.some(([lo,hi])=>lo===a&&hi===b);
-        if(!glazing)box(mesh,f,corrugated,[margin,length-margin],[.019,.044],[a+.018,b-.018]);
-        else if(u1<length-margin-.1)box(mesh,f,corrugated,[u1+.07,length-margin],[.019,.044],[a+.025,b-.025]);
+        if(!glazing)clippedBox(mesh,s,corrugated,[margin,length-margin],[.019,.044],[a+.018,b-.018]);
+        else if(u1<length-margin-.1)clippedBox(mesh,s,corrugated,[u1+.07,length-margin],[.019,.044],[a+.025,b-.025]);
       }
       for(const [lo,hi] of bands){
-        windowStrip(mesh,f,u0,u1,lo,hi,{pitch:2.75,blinds:false,mullions:true});
-        box(mesh,f,metal,[margin,length-margin],[.053,.082],[lo-.14,lo-.075]);
+        clippedStrip(mesh,s,u0,u1,lo,hi,{pitch:2.75,blinds:false,mullions:true});
+        clippedBox(mesh,s,metal,[margin,length-margin],[.053,.082],[lo-.14,lo-.075]);
       }
-      if([3,5,6,13].includes(s.i))box(mesh,f,glass,[length*.14,length*.86],[.028,.08],[3.3,4.9]);
+      if([3,5,6,13].includes(s.i))clippedBox(mesh,s,glass,[length*.14,length*.86],[.028,.08],[3.3,4.9]);
     }
   }
 }
