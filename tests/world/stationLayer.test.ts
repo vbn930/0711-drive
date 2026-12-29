@@ -1,0 +1,229 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import * as THREE from 'three';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import rawBuildings from '../../assets/world/buildings/buildings.json';
+import raw from '../../assets/world/station/station.json';
+import { LIGHT } from '../../src/app/timeOfDay.ts';
+import { parseBuildingsData } from '../../src/buildings3d/data.ts';
+import { SWITCH_HYSTERESIS } from '../../src/buildings3d/layer.ts';
+import { createSharedMaterials } from '../../src/buildings3d/materials.ts';
+import { parseStationData } from '../../src/station3d/data.ts';
+import { createStationLayer } from '../../src/station3d/layer.ts';
+
+const DIR = path.resolve('assets/world/station');
+const BASE = 'http://game.test/station/';
+const data = parseStationData(raw);
+const [plaza, stops] = data.parts;
+const WEST = { id: 'c_2030_21596', originX: -500, originZ: -250, size: 250, stride: 1 as const };
+const EAST = { id: 'c_2031_21596', originX: -250, originZ: -250, size: 250, stride: 1 as const };
+const LIMIT = plaza.switchDistanceM!.desktop;
+const FAR_AWAY: [number, number] = [2000, 2000];
+/** Camera `d` metres north of the plaza. */
+const north = (d: number): [number, number] => [-251.85, plaza.box[1] - d];
+
+function setup(respond: (file: string) => Promise<void> | void | number = () => {}) {
+  const requests: string[] = [];
+  const openings: number[] = [];
+  const signals: AbortSignal[] = [];
+  let time = 0;
+  const state = { respond };
+  const materials = createSharedMaterials({
+    data: parseBuildingsData(rawBuildings), dataUrl: 'http://game.test/buildings/buildings.json',
+    profile: 'desktop', maxAnisotropy: 1, loadImage: async () => ({ width: 1, height: 1 }) as unknown as TexImageSource,
+  });
+  const layer = createStationLayer({
+    data, dataUrl: `${BASE}station.json`, materials, profile: 'desktop',
+    async fetchImpl(url, init) {
+      const file = url.slice(BASE.length);
+      requests.push(file);
+      if (init?.signal) signals.push(init.signal);
+      const status = await state.respond(file);
+      init?.signal?.throwIfAborted();
+      if (typeof status === 'number') return new Response(null, { status });
+      return new Response(new Uint8Array(fs.readFileSync(path.join(DIR, file))));
+    },
+    setOpenings(list) {
+      openings.push(list.length);
+      // Never open without the model that fills the hole, never a model on closed ground.
+      const shown = layer.root.children.filter((c) => c.visible).map((c) => c.name.split(':')[0]);
+      const expected = data.parts.filter((p) => shown.includes(p.id)).flatMap((p) => p.openings);
+      expect(list).toEqual(expected);
+    },
+    now: () => time,
+    nextFrame: (callback) => void setTimeout(callback, 0),
+  });
+  const idle = () => vi.waitFor(() => expect(layer.pending).toBe(0), { timeout: 5000 });
+  return { layer, materials, requests, openings, signals, state, idle, advance: (ms: number) => (time += ms) };
+}
+
+describe('station layer', () => {
+  let warn: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => { warn = vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+  afterEach(() => warn.mockRestore());
+
+  it('opens the ground only together with the finished model', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const t = setup(() => gate);
+    t.layer.mount(WEST);
+    t.layer.mount(EAST);
+    for (let i = 0; i < 5; i++) t.layer.updateView(...north(10));
+    expect(t.layer.shownLevels()).toEqual({ plaza: null, stops: null });
+    expect(t.openings).toEqual([]);
+    release();
+    await t.idle();
+    t.layer.updateView(...north(10));
+    await t.idle();
+    expect(t.layer.shownLevels()).toEqual({ plaza: 'near', stops: 'near' });
+    expect(t.openings.at(-1)).toBe(plaza.openings.length + stops.openings.length);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('starts with the far plaza and switches with hysteresis without cutting the ground again', async () => {
+    const t = setup();
+    t.layer.mount(EAST);
+    t.layer.updateView(...north(LIMIT + 70));
+    await t.idle();
+    expect(t.requests).not.toContain(plaza.near);
+    expect(t.layer.shownLevels().plaza).toBe('far');
+    t.layer.updateView(...north(LIMIT + 1));
+    await t.idle();
+    const cuts = t.openings.length;
+    const levels = (...ds: number[]) => ds.map((d) => (t.layer.updateView(...north(d)), t.layer.shownLevels().plaza));
+    expect(levels(LIMIT + 1, LIMIT - 1, LIMIT + 1, LIMIT * SWITCH_HYSTERESIS - 1)).toEqual(['far', 'near', 'near', 'near']);
+    expect(levels(LIMIT * SWITCH_HYSTERESIS + 1, LIMIT + 1, LIMIT - 1)).toEqual(['far', 'far', 'near']);
+    expect(t.openings).toHaveLength(cuts);
+    t.layer.setProfile('mobile');
+    expect(levels(LIMIT - 1, 59)).toEqual(['far', 'near']);
+  });
+
+  it('keeps the ground closed after a failure, retries, and opens it when a model comes late', async () => {
+    const t = setup(() => 404);
+    t.layer.mount(WEST);
+    t.layer.updateView(...north(5));
+    await t.idle();
+    expect(t.openings).toEqual([]);
+    expect(t.layer.shownLevels()).toEqual({ plaza: null, stops: null });
+    expect(t.layer.occluders()).toEqual([]);
+    const first = t.requests.length;
+    t.layer.updateView(...north(5));
+    expect(t.requests).toHaveLength(first);
+    t.state.respond = () => {};
+    t.advance(1_001);
+    t.layer.updateView(...north(5));
+    await t.idle();
+    t.layer.updateView(...north(5));
+    await t.idle();
+    expect(t.layer.shownLevels()).toEqual({ plaza: 'near', stops: 'near' });
+    expect(t.layer.occluders()).toHaveLength(2);
+  });
+
+  it('shows one plaza model when the other is missing', async () => {
+    for (const [missing, level] of [[plaza.near, 'far'], [plaza.far!, 'near']] as const) {
+      const t = setup((file) => (file === missing ? 404 : undefined));
+      t.layer.mount(WEST);
+      t.layer.updateView(...north(5));
+      await t.idle();
+      expect(t.layer.shownLevels().plaza).toBe(level);
+    }
+  });
+
+  it('closes the ground out of sight and opens it again on return', async () => {
+    const t = setup();
+    t.layer.mount(WEST);
+    t.layer.updateView(...north(5));
+    await t.idle();
+    t.layer.updateView(...FAR_AWAY);
+    expect(t.openings.at(-1)).toBe(0);
+    expect(t.layer.root.children.every((c) => !c.visible)).toBe(true);
+    t.layer.updateView(...north(5));
+    await t.idle();
+    expect(t.openings.at(-1)).toBe(plaza.openings.length + stops.openings.length);
+  });
+
+  it('stays while one of its two chunks is loaded and frees everything with the last', async () => {
+    const t = setup();
+    for (let round = 0; round < 3; round++) {
+      t.layer.mount(WEST);
+      t.layer.mount(EAST);
+      t.layer.updateView(...north(5));
+      await t.idle();
+      expect(t.layer.shownLevels().plaza).toBe('near');
+      const freed: string[] = [];
+      let meshes = 0;
+      t.layer.root.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        meshes++;
+        o.geometry.addEventListener('dispose', () => freed.push(o.name));
+      });
+      t.layer.unmount(WEST.id);
+      expect(t.layer.shownLevels().plaza).toBe('near');
+      expect(freed).toEqual([]);
+      t.layer.unmount(EAST.id);
+      expect(t.openings.at(-1)).toBe(0);
+      expect(freed).toHaveLength(meshes);
+      expect(meshes).toBeGreaterThan(15);
+      expect(t.layer.root.children).toHaveLength(0);
+    }
+  });
+
+  it('stops downloads when the car leaves while they run', async () => {
+    const t = setup(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    t.layer.mount(WEST);
+    t.layer.updateView(...north(5));
+    t.layer.unmount(WEST.id);
+    expect(t.signals.length).toBeGreaterThan(0);
+    expect(t.signals.every((s) => s.aborted)).toBe(true);
+    await t.idle();
+    expect(t.openings).toEqual([]);
+    expect(t.layer.root.children).toHaveLength(0);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('prepares a fast-travel destination without showing it, then shows it at once', async () => {
+    const t = setup();
+    t.layer.updateView(...FAR_AWAY);
+    t.layer.mount(WEST);
+    t.layer.mount(EAST);
+    await t.layer.ensureLoaded(...north(5));
+    expect(t.openings).toEqual([]);
+    t.layer.updateView(...north(5));
+    expect(t.layer.shownLevels()).toEqual({ plaza: 'near', stops: 'near' });
+    expect(t.openings).toEqual([plaza.openings.length + stops.openings.length]);
+  });
+
+  it('does not hold up fast travel when the models fail or never come', async () => {
+    const failed = setup(() => 500);
+    failed.layer.mount(WEST);
+    await failed.layer.ensureLoaded(...north(5));
+    expect(failed.openings).toEqual([]);
+
+    vi.useFakeTimers();
+    try {
+      const hung = setup(() => new Promise<void>(() => {}));
+      hung.layer.mount(WEST);
+      const wait = hung.layer.ensureLoaded(...north(5));
+      await vi.advanceTimersByTimeAsync(5_000);
+      await wait;
+      expect(hung.openings).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('lights windows and lamps at night without another texture or program', () => {
+    const { materials } = setup();
+    const names = ['glass', 'window_frame', 'metal_panel', 'glass_roof', 'far_windows'];
+    const versions = names.map((n) => materials.get(n).version);
+    const bytes = materials.gpuTextureBytes;
+    materials.setLight(LIGHT.night);
+    expect(names.every((n) => materials.get(n).emissiveIntensity > 0)).toBe(true);
+    expect(names.every((n) => materials.get(n).emissiveMap === null)).toBe(true);
+    expect(materials.get('glass_roof').map).toBe(materials.get('glass').map);
+    materials.setLight(LIGHT.day);
+    expect(names.every((n) => materials.get(n).emissiveIntensity === 0)).toBe(true);
+    expect(names.map((n) => materials.get(n).version)).toEqual(versions);
+    expect(materials.gpuTextureBytes).toBe(bytes);
+  });
+});

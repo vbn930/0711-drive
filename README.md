@@ -97,6 +97,12 @@ Informatik과 NWZ II, 그 주변 바닥은 모두 `assets/world/buildings/buildi
 
 모델 파일을 읽지 못하면 원래 LoD2 건물이 그대로 보입니다.
 
+### S-Bahn역과 정류장
+
+역은 `assets/world/station/station.json` 한 파일로 정합니다: 땅의 구멍, 충돌선, 모델 위치와 전환 거리, LoD2 지붕 보정. 이 파일과 모델은 `experiments/v04-station`에서 `node scripts/station/build-station.mjs`로 만들며 `--check`는 비교만 합니다. 땅은 해당 모델이 화면에 있을 때만 열리고, 모델을 읽지 못하면 닫힌 채로 남습니다. 충돌선은 처음부터 끝까지 있습니다.
+
+게임은 낮으로 시작합니다. 주소 뒤에 `?time=night`를 붙이면 밤으로 시작하고, 창문과 역의 조명이 켜집니다.
+
 ---
 
 ## 지도 데이터 출처 및 라이선스 (Attribution)
@@ -106,6 +112,7 @@ Informatik과 NWZ II, 그 주변 바닥은 모두 `assets/world/buildings/buildi
 - **Datenquelle: LGL, www.lgl-bw.de, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) (Daten verändert)**. DGM1 지형을 2.5 m 간격으로 재표본화하고 LoD2 건물을 변환해 충돌선을 만들었습니다. DOP20 정사영상은 잘라서 JPEG로 압축했습니다. 원본과 체크섬은 [manifest.json](experiments/campus/fixtures/pilot/manifest.json)에 있습니다.
 - 건물 외벽은 ambientCG와 Poly Haven의 [CC0 1.0 텍스처 6종](experiments/campus/fixtures/textures/textures.json)을 512 px로 축소해 사용합니다. OSM 나무와 가로수 데이터를 사용하고 숲 내부는 절차적으로 채웠습니다. 게임의 Credits에서 지도와 나무 데이터를 내려받을 수 있습니다. [가공 데이터 고지](assets/world/ODbL-NOTICE.md)를 참조하세요.
 - Informatik과 NWZ II의 모델, 재질, 바닥 마스크는 직접 만들었으며 사진 텍스처를 쓰지 않습니다. 외곽선, 높이, 바닥 구역은 LGL LoD2, DGM1, DOP20에서 쟀습니다(dl-de/by-2-0, Daten verändert). 파일별 라이선스와 체크섬은 [buildings.json](assets/world/buildings/buildings.json)에 있습니다.
+- S-Bahn역과 정류장의 모델도 직접 만들었으며 사진 텍스처를 쓰지 않습니다. 위치는 OpenStreetMap(ODbL 1.0), 크기와 높이는 LGL DGM1, DOM1, DOP20, LoD2에서 가져왔습니다. 자세한 내용은 [station.json](assets/world/station/station.json)에 있습니다.
 
 ## 현재 제한 사항 (Current Limitations)
 

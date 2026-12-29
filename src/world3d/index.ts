@@ -19,6 +19,8 @@ import {
 import { createBuildingLayer, type BuildingLayer } from '../buildings3d/layer.ts';
 import { createSharedMaterials, type BuildingMaterialWarmup, type SharedMaterialSet } from '../buildings3d/materials.ts';
 import type { CollisionWorld } from '../contracts/world.ts';
+import { correctLod2Roofs, loadStationData, stationColliders, type StationData } from '../station3d/data.ts';
+import { createStationLayer, type StationLayer, type StationLevel } from '../station3d/layer.ts';
 import { createTerrainHeightSampler } from './heightSampler.ts';
 import { createHorizonApron } from './horizon.ts';
 import {
@@ -37,9 +39,9 @@ export * from './heightSampler.ts';
 export * from './horizon.ts';
 export * from './loader.ts';
 export * from './materials.ts';
+export * from './openings.ts';
 export * from './streamer.ts';
 export * from './terrain.ts';
-export * from './openings.ts';
 export * from './types.ts';
 
 function ensureTrailingSlash(url: string): string {
@@ -62,13 +64,13 @@ export interface PreparableWorldRuntime extends WorldRuntime {
   sharedMaterials(): readonly THREE.Material[];
   /** Scale chunk load/unload radii together with fog distance (automatic quality). */
   setViewDistanceScale(scale: number): void;
-  /** Call once per frame with the camera position, after it moved. */
-  updateView(x: number, z: number): void;
   /**
    * Windows, lamps, reflections and everything with light of its own, for a time of day. Call after
    * the layers are added; the caller sets lights, sky and fog.
    */
   setLight(light: LightPreset): void;
+  /** Call once per frame with the camera position, after it moved. */
+  updateView(x: number, z: number): void;
   /** Made ground around the hand-made buildings, or null when there is none. */
   readonly groundPlan: GroundPlan | null;
   /** From now on what blocks the car follows what is drawn: LoD2 body or model. */
@@ -76,6 +78,8 @@ export interface PreparableWorldRuntime extends WorldRuntime {
   buildingMaterials(): readonly BuildingMaterialWarmup[];
   /** 'near' or 'far' per mounted building, null while its LoD2 body stands in. */
   buildingLevels(): Record<string, 'near' | 'far' | null>;
+  /** The same for the parts of the S-Bahn station; null while their ground is closed. */
+  stationLevels(): Record<string, StationLevel | null>;
 }
 
 /**
@@ -103,7 +107,9 @@ export async function createWorldRuntimeWithExtras(
 
   const buildingsUrl = options.buildingsRel ? new URL(options.buildingsRel, base).href : null;
 
-  const [bootstrap, parsedColliders, buildings] = await Promise.all([
+  const stationUrl = options.stationRel ? new URL(options.stationRel, base).href : null;
+
+  const [bootstrap, parsedColliders, buildings, stationFile] = await Promise.all([
     loadPilotBootstrap(manifestUrl, texturesUrl, fetchImpl),
     loadCollidersFile(collidersUrl, fetchImpl),
     buildingsUrl
@@ -112,7 +118,16 @@ export async function createWorldRuntimeWithExtras(
           return null;
         })
       : null,
+    stationUrl
+      ? loadStationData(stationUrl, fetchImpl).catch((err: unknown): StationData | null => {
+          console.warn('Could not load the S-Bahn station; its ground stays closed', err);
+          return null;
+        })
+      : null,
   ]);
+  // The station is drawn with the materials of the buildings.
+  const station = buildings ? stationFile : null;
+  let stationLayer: StationLayer | null = null;
   let buildingLayer: BuildingLayer | null = null;
   let buildingMaterials: SharedMaterialSet | null = null;
   let collisionWorld: Pick<CollisionWorld, 'setGroupEnabled'> | null = null;
@@ -150,6 +165,7 @@ export async function createWorldRuntimeWithExtras(
     preloadedTerrains: terrainsByChunkId,
     fetchImpl,
     managedReplacements: buildings?.buildings,
+    correctBuildings: station ? (chunk, list) => correctLod2Roofs(station.lod2Fixes, chunk, list) : undefined,
     onChunkBuilt: (chunk) => buildingLayer?.chunkBuilt(chunk),
   });
   if (buildings && buildingsUrl) {
@@ -175,8 +191,25 @@ export async function createWorldRuntimeWithExtras(
       },
     });
     streamer.addLayer(buildingLayer);
+    if (station) {
+      stationLayer = createStationLayer({
+        data: station,
+        dataUrl: stationUrl!,
+        materials: buildingMaterials,
+        profile: options.profile,
+        fetchImpl,
+        setOpenings: (openings) => streamer.setGroundOpenings(openings),
+      });
+      streamer.root.add(stationLayer.root);
+      streamer.addLayer(stationLayer);
+    }
   }
   const solid = mergeBuildingColliders(parsedColliders, buildings?.buildings ?? []);
+  if (station) {
+    const { colliders, footprints } = stationColliders(station);
+    solid.colliders.push(...colliders);
+    solid.footprints.push(...footprints);
+  }
 
   const horizon = createHorizonApron(
     bootstrap.manifest.chunks,
@@ -204,7 +237,7 @@ export async function createWorldRuntimeWithExtras(
       const release = streamer.pin(x, z);
       try {
         await streamer.ensureLoaded(x, z);
-        await buildingLayer?.ensureLoaded(x, z);
+        await Promise.all([buildingLayer?.ensureLoaded(x, z), stationLayer?.ensureLoaded(x, z)]);
       } finally {
         release();
       }
@@ -212,6 +245,7 @@ export async function createWorldRuntimeWithExtras(
 
     updateView(x: number, z: number): void {
       buildingLayer?.updateView(x, z);
+      stationLayer?.updateView(x, z);
     },
 
     bindBuildingColliders(world): void {
@@ -227,14 +261,20 @@ export async function createWorldRuntimeWithExtras(
       return buildingLayer?.shownLevels() ?? {};
     },
 
+    stationLevels() {
+      return stationLayer?.shownLevels() ?? {};
+    },
+
     setProfile(profile: QualityProfile): void {
       streamer.setProfile(profile);
       buildingLayer?.setProfile(profile);
+      stationLayer?.setProfile(profile);
     },
 
     setGpuPreparer(preparer: GpuPreparer | null): void {
       streamer.setGpuPreparer(preparer);
       buildingLayer?.setPreparer(preparer);
+      stationLayer?.setPreparer(preparer);
     },
 
     setLight(light: LightPreset): void {
@@ -250,16 +290,18 @@ export async function createWorldRuntimeWithExtras(
     setViewDistanceScale(scale: number): void {
       streamer.setViewDistanceScale(scale);
       buildingLayer?.setViewDistanceScale(scale);
+      stationLayer?.setViewDistanceScale(scale);
     },
 
     occluders() {
-      return [...streamer.occluders(), ...(buildingLayer?.occluders() ?? [])];
+      return [...streamer.occluders(), ...(buildingLayer?.occluders() ?? []), ...(stationLayer?.occluders() ?? [])];
     },
 
     stats() {
       return {
         chunkIds: streamer.getLoadedChunkIds(),
-        pending: streamer.inFlightCount + streamer.preparingCount + (buildingLayer?.pending ?? 0),
+        pending: streamer.inFlightCount + streamer.preparingCount +
+          (buildingLayer?.pending ?? 0) + (stationLayer?.pending ?? 0),
         chunksLoaded: streamer.loadedCount,
         chunksTotal: streamer.totalCount,
         chunksFailed: streamer.failedCount,

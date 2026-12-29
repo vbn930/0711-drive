@@ -159,6 +159,7 @@ class DriveApp {
       assetBase,
       manifestRel: 'campus/manifest.json',
       buildingsRel: 'derived/buildings/buildings.json',
+      stationRel: 'derived/station/station.json',
       profile,
       maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
     });
@@ -224,7 +225,6 @@ class DriveApp {
     scene.add(sunLight);
     scene.add(sunLight.target);
     this.disposers.push(() => sunLight.shadow.dispose());
-
     const setTimeOfDay = (time: TimeOfDay) => {
       const light = LIGHT[time];
       background.set(light.background);
@@ -237,6 +237,7 @@ class DriveApp {
       runtime.setLight(light);
     };
     setTimeOfDay(initialTimeOfDay(window.location.search));
+
     // --- v0.3 render & quality wiring ---
     const qualityCtrl = createQualityController({ profile });
     qualityCtrl.setSuspended('loading', true);
@@ -522,8 +523,16 @@ class DriveApp {
         snapView();
       },
       getRenderStats: renderStats,
-      getBuildingLevels: () => runtime.buildingLevels(),
       setTimeOfDay,
+      getBuildingLevels: () => runtime.buildingLevels(),
+      getStationLevels: () => runtime.stationLevels(),
+      /** What a ray from a metre above the ground meets first, null = a hole down to the sky. */
+      probeGround: (x: number, z: number) => {
+        const ray = new THREE.Raycaster(new THREE.Vector3(x, (runtime.heights.heightAt(x, z) ?? 400) + 1, z), new THREE.Vector3(0, -1, 0));
+        const visible = (o: THREE.Object3D | null): boolean => !o || (o.visible && visible(o.parent));
+        const hit = ray.intersectObject(runtime.root).find((h) => visible(h.object) && h.object.name !== 'world-horizon');
+        return hit ? { name: hit.object.name, y: hit.point.y } : null;
+      },
       fastTravel: (id: FastTravelId) => travel.travel(id),
       getDistrict: () => tracker.current,
       getCameraMode: () => cam.mode,

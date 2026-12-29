@@ -82,6 +82,8 @@ export interface WorldRuntimeOptions {
   manifestRel?: string;
   /** Hand-made buildings and ground, relative to assetBase; without it LoD2 is shown everywhere. */
   buildingsRel?: string;
+  /** S-Bahn station and stops, relative to assetBase; needs `buildingsRel` for its materials. */
+  stationRel?: string;
 }
 export type CreateWorldRuntime = (options: WorldRuntimeOptions) => Promise<WorldRuntime>;
 
