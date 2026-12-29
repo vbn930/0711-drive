@@ -1,0 +1,206 @@
+{
+ "maps": [
+  {
+   "source": "OpenStreetMap",
+   "licence": "ODbL 1.0",
+   "credit": "© OpenStreetMap contributors",
+   "use": "Plaza outline, stairs, lifts, exits, barrier, stops"
+  },
+  {
+   "source": "LGL Baden-Württemberg, DOP20, DGM1 and LoD2",
+   "licence": "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+   "credit": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
+   "use": "Position, size, ground height"
+  }
+ ],
+ "font": {
+  "file": "node_modules/three/examples/fonts/helvetiker_bold.typeface.json",
+  "licence": "node_modules/three/examples/fonts/LICENSE",
+  "use": "Outlines of the letters S, H, BUS and Universität; the dots on the ä are drawn"
+ },
+ "textures": "Shared set of ../v04-buildings, nothing added",
+ "photos": [
+  {
+   "page": "https://www.mapillary.com/app/?pKey=836631235791172",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2025-10-31",
+   "seen": "Plaza from the north",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=1187438506597201",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2025-10-31",
+   "seen": "Plaza from the north-east",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=868212252553899",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2025-10-31",
+   "seen": "Plaza from the east, service stair",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=2063388877847062",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2025-10-31",
+   "seen": "Plaza from the south-east, grating",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=4067604426885861",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2025-10-31",
+   "seen": "Plaza from the south",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=1217994333473273",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2025-10-31",
+   "seen": "Plaza from the south-west",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=1911283679450977",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2025-10-31",
+   "seen": "Trench and landing",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=808150005425993",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2025-10-31",
+   "seen": "Trench and landing",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=1607191164049656",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2025-10-31",
+   "seen": "Plaza from the west",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=5626694940734407",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2012",
+   "seen": "Lower level",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=3641203109336813",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2012",
+   "seen": "Exit A",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=709098773461112",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2012",
+   "seen": "Exit A from the side",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=588533468701024",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2012",
+   "seen": "Exit B",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=931155021231888",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2023",
+   "seen": "Stop, south side",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=1869966113370121",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2023",
+   "seen": "Stop, south side",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=187116470725766",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2023",
+   "seen": "Noise barrier",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=241188518264771",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2023",
+   "seen": "Stop, Universitätsstraße",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=1297242564156010",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2023",
+   "seen": "Stop, Universitätsstraße",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=594952289202127",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2023",
+   "seen": "Stop, west shelter",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=237431588140029",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2012",
+   "seen": "Stop, south side",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=1419043618459465",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2021",
+   "seen": "Loop, position 2 and wall",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=230587412164386",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2021",
+   "seen": "Loop, position 1 to 2",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=1231019540663993",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2021",
+   "seen": "Loop",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=1098877663967450",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2021",
+   "seen": "Loop",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=514483009687113",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2021",
+   "seen": "Loop, position 3",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  },
+  {
+   "page": "https://www.mapillary.com/app/?pKey=3782863865168765",
+   "licence": "CC BY-SA 4.0",
+   "taken": "2023",
+   "seen": "Noise barrier",
+   "use": "Looked at and measured only. No pixels used, not stored in the repository."
+  }
+ ]
+}
