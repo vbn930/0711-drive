@@ -21,7 +21,7 @@ export function bandWall(mesh, f, { length, y0, y1, openings = [], reveal = 0.18
     for (let i = 0; i < panes; i++) {
       const p = a + ((b - a) * i) / panes, q = a + ((b - a) * (i + 1)) / panes, s = 0.75 + 0.25 * rng();
       face(mesh, f, { material: glass.material, color: [...glass.color.slice(0, 3).map((v) => v * s), glow[0] + (glow[1] - glow[0]) * rng() ** 2] }, [[p, r, c], [q, r, c], [q, r, d], [p, r, d]]);
-      if (i) box(mesh, f, frame, [p - 0.035, p + 0.035], [r - 0.02, r + 0.06], [c - 0.01, d + 0.01]);
+      if (i) box(mesh, f, frame, [p - 0.035, p + 0.035], [r - 0.02, r + 0.06], [c + 0.06, d - 0.07]);
     }
     box(mesh, f, frame, [a - 0.01, b + 0.01], [r - 0.02, r + 0.05], [d - 0.07, d + 0.01]);
     box(mesh, f, frame, [a - 0.01, b + 0.01], [r - 0.02, r + 0.05], [c - 0.01, c + 0.06]);

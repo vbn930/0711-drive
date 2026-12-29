@@ -78,7 +78,7 @@ describe('driving around the two buildings', () => {
     const before = createGame(undefined, false).world;
     const after = createGame().world;
     // The Mensa stands on columns: its colliders are compared with the model itself below.
-    for (const b of [informatik, nwz2]) {
+    for (const b of buildings.buildings.filter((entry) => entry.id !== 'mensa')) {
       const main = b.colliders.outlines[0];
       const solids = [
         ...b.colliders.circles.map(([x, z]) => [x, z]),

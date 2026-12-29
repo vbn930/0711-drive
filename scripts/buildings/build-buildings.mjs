@@ -13,6 +13,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { parseBuildingsData } from '../../src/buildings3d/data.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const dir = path.join(root, 'assets/world/buildings');
@@ -150,6 +151,21 @@ for (const name of [...materialNames].sort()) {
     envMapIntensity: entry.envMapIntensity,
     ...(entry.opacity && { opacity: entry.opacity }),
   };
+}
+// Validate the full generated registry before writing even one asset. Runtime
+// shape checks cannot consult disk/chunk manifests; this build tool can.
+parseBuildingsData(data);
+const chunkIds = new Map();
+for (const building of data.buildings) {
+  const chunk = manifest.chunks.find(c => c.id === building.chunk);
+  if (!chunk) throw new Error(`Building ${building.id}: unknown chunk ${building.chunk}`);
+  let ids = chunkIds.get(chunk.id);
+  if (!ids) {
+    const file = path.join(root, 'assets/world/campus', chunk.buildings.file);
+    ids = new Set(JSON.parse(fs.readFileSync(file, 'utf8')).buildings.map(b => b.id));
+    chunkIds.set(chunk.id, ids);
+  }
+  for (const id of building.hideLod2Ids) if (!ids.has(id)) throw new Error(`Building ${building.id}: unknown LoD2 ${id} in chunk ${chunk.id}`);
 }
 for (const ground of data.ground) output.set(ground.mask, drawMask(ground));
 

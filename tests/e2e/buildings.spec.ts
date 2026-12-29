@@ -167,12 +167,45 @@ test('keeps the LoD2 Mensa, with its walls, when only its model files are missin
   await page.waitForTimeout(1500);
   expect((await levels(page)).mensa).toBeNull();
   await shot(page, 'mensa-lod2');
-  // 8 m beside the road LoD2 is a solid wall, where the model has an open walk behind columns.
-  await teleport(page, -439.6, -312, 0);
+  // A verified, clear start on the southern approach, 8 m beside the road.
+  // Deterministic physics hits the LoD2 wall after 8.29 m (1.80 s simulated).
+  const start = [-445.84120045281907, -240.77081024548067, 3.069259496567433] as const;
+  await teleport(page, ...start);
+  await settle(page);
+  const pose = await state(page);
+  expect(Math.hypot(pose.x-start[0],pose.z-start[1])).toBeLessThan(0.1);
+  expect(await hook(page, g => g.isCarClear())).toBe(true);
   await page.keyboard.down('KeyW');
-  await expect.poll(async () => (await state(page)).lastBarrierId, { timeout: 10_000 }).toBe('building:DEBW_5221000Qycz');
-  await page.keyboard.up('KeyW');
+  try {
+    await expect.poll(async () => (await state(page)).lastBarrierId, { timeout: 10_000 }).toBe('building:DEBW_5221000Qycz');
+  } finally { await page.keyboard.up('KeyW'); }
   expect(problems.length).toBeGreaterThan(0);
   expect(problems.every((p) => p.includes('404'))).toBe(true);
   problems.length = 0;
+});
+
+test('uses coherent LoD2 walls when the Mensa far model lacks near collision geometry', async ({ page, problems }) => {
+  await page.route('**/derived/buildings/models/mensa.glb.gz', route => route.fulfill({ status:404 }));
+  await open(page);
+  await northOfMensa(page,190);
+  await settle(page);
+  expect((await levels(page)).mensa).toBe('far');
+  await northOfMensa(page,30);
+  await settle(page);
+  expect((await levels(page)).mensa).toBeNull();
+  // Verified clear starting pose close to the visible LoD2 wall.
+  const start=[-439.6,-295,0] as const;
+  await teleport(page,...start);
+  await settle(page);
+  expect(await hook(page,g=>g.isCarClear())).toBe(true);
+  await page.keyboard.down('KeyW');
+  try {
+    await expect.poll(async()=> (await state(page)).lastBarrierId,{timeout:10_000}).toBe('building:DEBW_5221000Qycz');
+  } finally { await page.keyboard.up('KeyW'); }
+  await northOfMensa(page,190);
+  await settle(page);
+  expect((await levels(page)).mensa).toBe('far');
+  expect(problems.length).toBeGreaterThan(0);
+  expect(problems.every(p=>p.includes('404'))).toBe(true);
+  problems.length=0;
 });

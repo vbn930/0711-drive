@@ -198,7 +198,8 @@ describe('I4: Pfaffenwaldring 45', () => {
       const { sim, world } = createGame(pose);
       expect(world.isClear(pose.x, pose.z, 1.02)).toBe(true);
       // Until the car has left the building again at the other end.
-      while (Math.hypot(sim.currState.x - pose.x, sim.currState.z - pose.z) < 14 + to - from && !sim.currState.colliding) {
+      for (let ticks = 0; Math.hypot(sim.currState.x - pose.x, sim.currState.z - pose.z) < 14 + to - from && !sim.currState.colliding; ticks++) {
+        expect(ticks, 'off-corridor probe must settle or reach the end').toBeLessThan(60 / FIXED_DT);
         sim.stepFixed(THROTTLE);
       }
       if (sim.currState.colliding) hits.push(sim.currState.lastBarrierId ?? '');
