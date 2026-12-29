@@ -1,7 +1,7 @@
 /** S-Bahn station in the real game: open ground only with its model, fast travel, failed files, driving and budgets. */
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 import { OUT_DIR, hook, open, settle, shot, state, stats, teleport, test } from './helpers.ts';
 
 type Levels = Record<string, 'near' | 'far' | null>;
@@ -196,14 +196,43 @@ test('turns the lights on at night without a new shader or texture', async ({ pa
 });
 
 const LIMITS = {
-  desktop: { drawCalls: 200, triangles: 500_000, textureMiB: 150 },
-  mobile: { drawCalls: 120, triangles: 250_000, textureMiB: 96 },
+  desktop: { drawCalls: 200, triangles: 500_000, textureMiB: 150, initialMiB: 6 },
+  mobile: { drawCalls: 120, triangles: 250_000, textureMiB: 96, initialMiB: 5 },
 } as const;
 
 /** The heaviest poses found by driving every road around the station, and the plaza from all sides. */
-async function measure(page: Page, profile: keyof typeof LIMITS) {
+async function measure(page: Page, browser: Browser, profile: keyof typeof LIMITS) {
   await open(page);
+  const { transferBytes: initialBytes } = await stats(page);
+  const cdp = await browser.newBrowserCDPSession();
+  const { gpu } = await cdp.send('SystemInfo.getInfo');
+  await cdp.detach();
+  const renderer = String(gpu.auxAttributes?.glRenderer ?? 'unknown');
+  expect(initialBytes).toBeGreaterThan(0);
+  expect(initialBytes / (1024 * 1024)).toBeLessThanOrEqual(LIMITS[profile].initialMiB);
   await hook(page, (g) => g.setQualityMode('high'));
+  await hook(page, (g) => g.resetFrameStats());
+  // Observe every rendered frame through the pose changes, not only after loading.
+  const observer = await page.evaluateHandle(() => {
+    const game = (window as any).__VAIHINGEN_TEST__;
+    const peak = { drawCalls: 0, triangles: 0, textureMiB: 0, samples: 0, stop: false };
+    function sample() {
+      if (peak.stop) return;
+      const s = game.getRenderStats();
+      peak.drawCalls = Math.max(peak.drawCalls, s.drawCalls);
+      peak.triangles = Math.max(peak.triangles, s.triangles);
+      peak.textureMiB = Math.max(peak.textureMiB, s.worldTextureBytes / 1024 / 1024);
+      peak.samples++;
+      requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+    return peak;
+  });
+  expect(await hook(page, (g) => g.fastTravel('sbahn'))).toBe(true);
+  // Verify that the measured route actually draws both station parts.
+  await plazaView(page, 10);
+  await settle(page);
+  expect(await levels(page)).toEqual({ plaza: 'near', stops: 'near' });
   const poses = [[-91.9, -154.2, 4.91], [-263, -277.5, -0.06], [-274.4, -168.4, 2.62], [35.2, -33.8, 5.33], [6.4, -12.4, 5.53], [-185, -45, 0]];
   for (let i = 0; i < 8; i++) {
     const angle = (i * Math.PI) / 4;
@@ -220,24 +249,79 @@ async function measure(page: Page, profile: keyof typeof LIMITS) {
     }
   }
   const peak = { drawCalls: 0, triangles: 0, textureMiB: 0 };
+  let samples = 0;
   for (const [x, z, heading] of poses) {
     await teleport(page, x, z, heading);
     const s = await settle(page);
     expect(s.profile).toBe(profile);
+    expect(s.drawCalls).toBeGreaterThan(0);
+    expect(s.triangles).toBeGreaterThan(0);
     peak.drawCalls = Math.max(peak.drawCalls, s.drawCalls);
     peak.triangles = Math.max(peak.triangles, s.triangles);
     peak.textureMiB = Math.max(peak.textureMiB, s.worldTextureBytes / 1024 / 1024);
+    const observed = await observer.evaluate((p) => p.samples);
+    expect(observed, `rendered frames at ${x}, ${z}`).toBeGreaterThan(samples);
+    samples = observed;
   }
-  console.log(`STATION ${profile} ${JSON.stringify(peak)}`);
-  fs.writeFileSync(path.join(OUT_DIR, `station-${profile}.json`), JSON.stringify(peak, null, 2));
+  const transition = await observer.evaluate((p) => { p.stop = true; return p; });
+  await observer.dispose();
+  expect(transition.samples).toBeGreaterThan(poses.length);
+  peak.drawCalls = Math.max(peak.drawCalls, transition.drawCalls);
+  peak.triangles = Math.max(peak.triangles, transition.triangles);
+  peak.textureMiB = Math.max(peak.textureMiB, transition.textureMiB);
+  const frames = await hook(page, (g) => g.getFrameStats());
+  const report = { ...peak, initialBytes, renderer, browser: browser.version(), samples: transition.samples, frames };
+  console.log(`STATION ${profile} ${JSON.stringify(report)}`);
+  fs.writeFileSync(path.join(OUT_DIR, `station-${profile}.json`), JSON.stringify(report, null, 2));
   expect(peak.drawCalls).toBeLessThanOrEqual(LIMITS[profile].drawCalls);
   expect(peak.triangles).toBeLessThanOrEqual(LIMITS[profile].triangles);
   expect(peak.textureMiB).toBeLessThanOrEqual(LIMITS[profile].textureMiB);
+  await plazaView(page, 10);
+  await settle(page);
+  await shot(page, `station-${profile}-near`);
 }
 
-test('desktop budgets around the station', async ({ page }) => measure(page, 'desktop'));
+test('desktop budgets around the station', async ({ page, browser }) => measure(page, browser, 'desktop'));
 
 test.describe('phone', () => {
   test.use({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
-  test('mobile budgets around the station', async ({ page }) => measure(page, 'mobile'));
+  test('mobile budgets around the station', async ({ page, browser }) => measure(page, browser, 'mobile'));
+});
+
+test('repeated day/night reflection changes release old GPU targets', async ({ page }) => {
+  await page.addInitScript(() => {
+    const live = new Set<WebGLFramebuffer>();
+    const create = WebGL2RenderingContext.prototype.createFramebuffer;
+    const del = WebGL2RenderingContext.prototype.deleteFramebuffer;
+    WebGL2RenderingContext.prototype.createFramebuffer = function () {
+      const result = create.call(this);
+      if (result) live.add(result);
+      return result;
+    };
+    WebGL2RenderingContext.prototype.deleteFramebuffer = function (f) {
+      if (f) live.delete(f);
+      return del.call(this, f);
+    };
+    (window as any).__liveFramebuffers = () => live.size;
+  });
+  const count = () => page.evaluate(() => (window as any).__liveFramebuffers() as number);
+  await open(page);
+  await plazaView(page,10);
+  await settle(page);
+  // One complete cycle warms the already-existing paths, subsequent cycles
+  // must not accumulate backing targets.
+  for (const t of ['night','day']) {
+    await hook(page, (g, time) => g.setTimeOfDay(time), t);
+    await settle(page);
+  }
+  const before = await count();
+  for (let i=0;i<3;i++) {
+    for (const t of ['night','day']) {
+      await hook(page, (g, time) => g.setTimeOfDay(time), t);
+      await settle(page);
+    }
+  }
+  const after = await count();
+  console.log('PMREM framebuffers', before, after);
+  expect(after).toBeLessThanOrEqual(before);
 });

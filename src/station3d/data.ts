@@ -64,12 +64,29 @@ export function parseStationData(raw: unknown): StationData {
   need(!!d && typeof d === 'object', 'expected JSON object');
   need(d.schema === SUPPORTED_STATION_SCHEMA, `schema "${d.schema}", expected "${SUPPORTED_STATION_SCHEMA}"`);
   need(Array.isArray(d.chunks) && d.chunks.length > 0 && d.chunks.every(text), 'chunks');
-  need(Array.isArray(d.parts) && Array.isArray(d.colliders) && Array.isArray(d.footprints), 'missing section');
+  need(Array.isArray(d.parts) && d.parts.length > 0 && Array.isArray(d.colliders) && Array.isArray(d.footprints), 'missing section');
   need(Array.isArray(d.lod2Fixes) && !!d.cameraWalls, 'missing section');
+  const ids = new Set<string>();
+  const positive = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v > 0;
   for (const p of d.parts) {
     const at = `part "${p?.id}"`;
     need(text(p?.id) && text(p.near) && numbers(p.position, 3) && numbers(p.box, 4), at);
-    need(p.far === undefined || (text(p.far) && !!p.switchDistanceM), `${at}: far model`);
+    need(!ids.has(p.id), `duplicate part id "${p.id}"`);
+    ids.add(p.id);
+    need(p.box[0] <= p.box[2] && p.box[1] <= p.box[3], `${at}: inverted box`);
+    if (p.far !== undefined) {
+      need(text(p.far), `${at}: far model`);
+      need(positive(p.switchDistanceM?.desktop) && positive(p.switchDistanceM?.mobile), `${at}: switch distance`);
+    }
+    if (p.hideDistanceM !== undefined) {
+      const hide = p.hideDistanceM;
+      need(
+        !!hide && typeof hide === 'object' && !Array.isArray(hide) &&
+          (hide.desktop === undefined || positive(hide.desktop)) &&
+          (hide.mobile === undefined || positive(hide.mobile)),
+        `${at}: hide distance`,
+      );
+    }
     need(Array.isArray(p.openings) && p.openings.every(ring), `${at}: openings`);
     need((d.cameraWalls[p.id] ?? []).every((w) => numbers(w, 6)), `${at}: camera walls`);
   }

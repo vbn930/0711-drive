@@ -1263,13 +1263,28 @@ export class ChunkStreamer {
     }
   }
 
+  /** Avoid remeshing chunks whose bounds cannot intersect a station opening. */
+  private openingsFor(meta: ChunkManifest): readonly GroundOpening[] {
+    const [ox, , oz] = meta.worldPosition;
+    const size = this.manifest.chunkSize;
+    return this.openings.filter((ring) => {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (let i = 0; i < ring.length; i += 2) {
+        minX = Math.min(minX, ring[i]);
+        maxX = Math.max(maxX, ring[i]);
+        minZ = Math.min(minZ, ring[i + 1]);
+        maxZ = Math.max(maxZ, ring[i + 1]);
+      }
+      return maxX >= ox && minX <= ox + size && maxZ >= oz && minZ <= oz + size;
+    });
+  }
+
   /** Terrain of one chunk with the current openings cut out. */
-  private makeTerrain(meta: ChunkManifest, heights: Float32Array, stride: 1 | 4): THREE.BufferGeometry {
+  private makeTerrain(meta: ChunkManifest, heights: Float32Array, stride: 1 | 4, openings = this.openingsFor(meta)): THREE.BufferGeometry {
     const { width, height, spacing } = meta.terrain;
     const geometry = buildTerrainGeometry(heights, width, height, spacing, stride, this.manifest.chunkSize, 3);
     const [originX, , originZ] = meta.worldPosition;
-    geometry.userData.cut =
-      this.openings.length > 0 && cutGroundOpenings(geometry, this.openings, originX, originZ);
+    geometry.userData.cut = openings.length > 0 && cutGroundOpenings(geometry, openings, originX, originZ);
     return geometry;
   }
 
@@ -1282,10 +1297,16 @@ export class ChunkStreamer {
     if (this.disposed) return;
     for (const rec of this.loaded.values()) {
       const before = rec.terrainMesh.geometry;
-      const after = this.makeTerrain(rec.meta, rec.terrainHeights, rec.terrainStride);
-      if (!after.userData.cut && !before.userData.cut) continue;
+      const local = this.openingsFor(rec.meta);
+      if (!before.userData.cut && local.length === 0) continue;
+      const after = this.makeTerrain(rec.meta, rec.terrainHeights, rec.terrainStride, local);
+      if (!after.userData.cut && !before.userData.cut) {
+        after.dispose();
+        continue;
+      }
       before.dispose();
       rec.terrainMesh.geometry = after;
+      if (rec.hidden) this.queuePrepare(rec);
     }
   }
 

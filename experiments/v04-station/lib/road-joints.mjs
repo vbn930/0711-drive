@@ -27,9 +27,25 @@ export function fillJoints(roads, heightAt, places, radius) {
     const out = r => { const n = [-r.dir[1], r.dir[0]], o = r === a ? b.dir : a.dir; return n[0] * o[0] + n[1] * o[1] > 0 ? [-n[0], -n[1]] : n; };
     const na = out(a), nb = out(b);
     const point = (r, n, d, lift, back) => { const u = x + n[0] * d + r.dir[0] * back, w = z + n[1] * d + r.dir[1] * back, h = heightAt(u, w); return h === null ? null : [u, h + lift - BELOW, w]; };
-    // across the gap: under road a, edge of a, edge of b, under road b
-    const row = (da, db, lift) => [point(a, na, da, lift, UNDER), point(a, na, da, lift, 0), point(b, nb, db, lift, 0), point(b, nb, db, lift, UNDER)];
-    const strip = (list, p, q) => { for (let i = 0; i < 3; i++) for (const t of [[p[i], p[i + 1], q[i + 1]], [p[i], q[i + 1], q[i]]]) {
+    // Follow the outer arc between the road edges, with overlap at both ends.
+    const thetaA = Math.atan2(na[1], na[0]);
+    const delta = Math.atan2(na[0] * nb[1] - na[1] * nb[0], na[0] * nb[0] + na[1] * nb[1]);
+    const arcSegments = Math.max(1, Math.ceil(Math.abs(delta) * (Math.max(a.half, b.half) + CURB) / 0.6));
+    const row = (da, db, lift) => {
+      const result = [point(a, na, da, lift, UNDER), point(a, na, da, lift, 0)];
+      for (let i = 1; i < arcSegments; i++) {
+        const t = i / arcSegments;
+        const theta = thetaA + delta * t;
+        const across = da + (db - da) * t;
+        const u = x + Math.cos(theta) * across;
+        const w = z + Math.sin(theta) * across;
+        const h = heightAt(u, w);
+        result.push(h === null ? null : [u, h + lift - BELOW, w]);
+      }
+      result.push(point(b, nb, db, lift, 0), point(b, nb, db, lift, UNDER));
+      return result;
+    };
+    const strip = (list, p, q) => { for (let i = 0; i < p.length - 1; i++) for (const t of [[p[i], p[i + 1], q[i + 1]], [p[i], q[i + 1], q[i]]]) {
       if (t.some(v => !v)) continue;
       const [e, f, g] = t, up = (f[2] - e[2]) * (g[0] - e[0]) - (f[0] - e[0]) * (g[2] - e[2]);
       if (Math.abs(up) > 1e-6) list.push(...(up > 0 ? [e, f, g] : [e, g, f]).flat());

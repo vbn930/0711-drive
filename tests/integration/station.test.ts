@@ -103,7 +103,7 @@ describe('station in the campus world', () => {
       const length = Math.hypot(out[0], out[1]);
       const px = x + (out[0] / length) * (Math.min(a.half, b.half) - 0.3);
       const pz = z + (out[1] / length) * (Math.min(a.half, b.half) - 0.3);
-      if (length < 0.1 || length > 1.2 || heights.heightAt(px, pz) === null || groundPlan.isLot(px, pz)) continue;
+      if (length < 0.1 || heights.heightAt(px, pz) === null || groundPlan.isLot(px, pz)) continue;
       const chunk = campusManifest.chunks.find(({ worldPosition: [ox, , oz] }) => x >= ox && x < ox + 250 && z >= oz && z < oz + 250)!;
       const group = layer.mount({ id: chunk.id, originX: chunk.worldPosition[0], originZ: chunk.worldPosition[2], size: 250, stride: 1 })!;
       const asphalt = group.children.find((c) => c.name.startsWith('road-asphalt'))!;
@@ -112,9 +112,9 @@ describe('station in the campus world', () => {
       expect(hit, `bend at ${x} ${z}`).toBeDefined();
       expect(Math.abs(hit.point.y - heights.heightAt(px, pz)! - 0.06)).toBeLessThan(0.05);
       layer.unmount(chunk.id);
-      if (++tested === 12) break;
+      tested++;
     }
-    expect(tested).toBeGreaterThan(3);
+    expect(tested).toBeGreaterThan(50);
     layer.dispose();
   });
 

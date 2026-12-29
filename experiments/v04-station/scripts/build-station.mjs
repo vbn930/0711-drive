@@ -108,7 +108,8 @@ const inCircle = (a, r) => GRID_B0 + Math.sqrt(Math.max(0, r * r - a * a));
 function plazaRoof(m, c, far = false) {
   c = { ...c, steel: { ...c.steel, light: 0.05 }, dark: { ...c.dark, light: 0.12 }, roofGlass: { ...c.roofGlass, light: 0.14 } }; // the lamps below light it at night [A]
   const plain = paints(m).steel;
-  const n = far ? 24 : 32, start = COLUMN0, top = G + 7.05;
+  // Matching tessellation is essential at the glass crest and metal rim.
+  const n = far ? 20 : 32, start = COLUMN0, top = G + 7.05;
   for (let k = 0; k < 16; k++) {
     const az = COLUMN0 + 22.5 * k, foot = polar(az, 14.2);
     if (far) { for (let j = 0; j < 4; j++) { const [p, q] = [j, j + 1].map(i => [foot[0] + 0.14 * Math.cos(-i * Math.PI / 2), foot[1] + 0.14 * Math.sin(-i * Math.PI / 2)]); m.quad(c.steel, Y3(p, G), Y3(q, G), Y3(q, top), Y3(p, top)); } }
@@ -122,7 +123,7 @@ function plazaRoof(m, c, far = false) {
   ring(ROOF.ring - 0.1, ROOF.ringY, 0.2, far ? 0.4 : 0.32);
   // glass: outer band up to the crest, then the funnel down to the hub
   m.sweep(c.roofGlass, [[ROOF.ring, ROOF.ringY + 0.18], [ROOF.crest, ROOF.crestY]], start, start + 360, n);
-  m.sweep(c.roofGlass, far ? [[ROOF.crest, ROOF.crestY], ROOF.rings[0], [ROOF.hub, ROOF.hubY]] : [[ROOF.crest, ROOF.crestY], ...ROOF.rings, [ROOF.hub, ROOF.hubY]], start, start + 360, far ? 16 : n);
+  m.sweep(c.roofGlass, far ? [[ROOF.crest, ROOF.crestY], ROOF.rings[0], [ROOF.hub, ROOF.hubY]] : [[ROOF.crest, ROOF.crestY], ...ROOF.rings, [ROOF.hub, ROOF.hubY]], start, start + 360, n);
   if (far) { ring(7.65, ROOF.rings[1][1] - 0.3, 0.2, 0.44, 12); m.pipe(c.dark, [[0, F, 0], [0, ROOF.hubY, 0]], 0.25, 6, false); return; }
   ring(ROOF.crest - 0.04, ROOF.crestY + 0.02, 0.08, 0.08);
   for (const [r, y] of ROOF.rings) ring(r - 0.06, y - 0.33, 0.12, 0.44, r > 4 ? n : 16);

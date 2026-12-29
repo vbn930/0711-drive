@@ -316,9 +316,19 @@ export function createGpuPreparer(
 
     createEnvironment(equirectangular) {
       const generator = new THREE.PMREMGenerator(renderer);
-      const { texture } = generator.fromEquirectangular(equirectangular);
-      generator.dispose();
-      return texture;
+      try {
+        const target = generator.fromEquirectangular(equirectangular);
+        const { texture } = target;
+        // The render target owns the framebuffer behind the returned texture.
+        const release = () => {
+          texture.removeEventListener('dispose', release);
+          target.dispose();
+        };
+        texture.addEventListener('dispose', release);
+        return texture;
+      } finally {
+        generator.dispose();
+      }
     },
 
     dispose() {

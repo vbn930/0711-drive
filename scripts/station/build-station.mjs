@@ -127,14 +127,21 @@ function bakeStops() {
   const one = new THREE.Vector3(1, 1, 1);
   const parts = new Map();
   const put = (name, matrix, drape = false) => {
+    const isExit = name === 'exit-a' || name === 'exit-b';
     const local = new THREE.Matrix4().makeTranslation(-STOPS_ORIGIN[0], 0, -STOPS_ORIGIN[2]).multiply(matrix);
     const turn = new THREE.Matrix3().getNormalMatrix(local);
     const v = new THREE.Vector3();
     for (const p of readGlb(name)) {
-      if (!parts.has(p.material)) parts.set(p.material, { index: [], POSITION: [], NORMAL: [], TEXCOORD_0: [], COLOR_0: [] });
+      if (!parts.has(p.material)) parts.set(p.material, { index: [], keep: [], POSITION: [], NORMAL: [], TEXCOORD_0: [], COLOR_0: [] });
       const out = parts.get(p.material);
       const base = out.POSITION.length / 3;
       for (const i of p.index) out.index.push(base + i);
+      // The ground is cut under both exit wells in either LOD. Retain their
+      // surfaces touching or below the local ground plane: disconnected
+      // narrow landings and floors are essential, unlike the small sign details.
+      for (let t = 0; t < p.index.length; t += 3) {
+        out.keep.push(isExit && [0, 1, 2].some((k) => p.POSITION[p.index[t + k] * 3 + 1] <= 0.05));
+      }
       for (let i = 0; i < p.POSITION.length; i += 3) {
         v.fromArray(p.POSITION, i).applyMatrix4(local);
         if (drape) v.y += heightAt(v.x + STOPS_ORIGIN[0], v.z + STOPS_ORIGIN[2]) + PAINT_LIFT;
@@ -207,7 +214,7 @@ function withoutSmallParts(parts, size) {
     const used = new Map();
     const index = [];
     for (let t = 0; t < p.index.length; t += 3) {
-      if (!big(p.index[t])) continue;
+      if (!p.keep[t / 3] && !big(p.index[t])) continue;
       for (let k = 0; k < 3; k++) {
         const i = p.index[t + k];
         if (!used.has(i)) used.set(i, used.size);
@@ -261,10 +268,18 @@ const towerWalls = TOWERS.flatMap(({ x, z }) => Array.from({ length: 8 }, (_, i)
   const [a, b] = [i, i + 1].map((k) => [PLAZA.x + x + 2.45 * Math.cos((k * Math.PI) / 4), PLAZA.z + z + 2.45 * Math.sin((k * Math.PI) / 4)]);
   return [...a, ...b, PLAZA.ground, PLAZA.ground + 7.4];
 }));
-const barrierWalls = BARRIERS.flatMap(({ points }) => points.slice(1).map((q, i) => {
+const barrierWalls = BARRIERS.flatMap(({ points }) => points.slice(1).flatMap((q, i) => {
   const p = points[i];
-  const feet = [heightAt(...p), heightAt(...q)];
-  return [...p, ...q, Math.min(...feet) - 0.2, Math.min(...feet) + 4];
+  // Match the physical barrier's subdivisions (buildBarrier in the pilot).
+  // Camera rectangles are horizontal, so cover each sloped panel's higher
+  // end and its 4.05 m post, rather than truncating it at the lower end.
+  const n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 4));
+  const at = (k) => p.map((v, j) => v + (q[j] - v) * k / n);
+  return Array.from({ length: n }, (_, k) => {
+    const a = at(k), b = at(k + 1);
+    const feet = [heightAt(...a), heightAt(...b)];
+    return [...a, ...b, Math.min(...feet) - 0.25, Math.max(...feet) + 4.05];
+  });
 }));
 
 const data = {

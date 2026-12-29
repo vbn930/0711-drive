@@ -196,12 +196,17 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
 
   /** Renders the reflected sky once the renderer is known. */
   const drawEnvironment = () => {
-    if (!preparer?.createEnvironment) return;
+    if (disposed || !preparer?.createEnvironment) return;
     const sky = drawSky(light?.sky ?? data.sky);
     if (!sky) return;
+    let next: THREE.Texture;
+    try {
+      next = preparer.createEnvironment(sky);
+    } finally {
+      sky.dispose();
+    }
     environment?.dispose();
-    environment = preparer.createEnvironment(sky);
-    sky.dispose();
+    environment = next;
     for (const [name, material] of materials) {
       if (data.materials[name].envMapIntensity > 0) material.envMap = environment;
     }
@@ -361,6 +366,7 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
     addGround,
 
     async ensure(names) {
+      if (disposed) throw new Error('Building material set is disposed');
       await Promise.all(
         [...names].map((name) => {
           get(name);
@@ -375,14 +381,17 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
           return load;
         }),
       );
+      if (disposed) throw new Error('Building material set is disposed');
     },
 
     setPreparer(next) {
+      if (disposed) return;
       preparer = next;
       if (!environment) drawEnvironment();
     },
 
     setLight(next) {
+      if (disposed) return;
       const sameSky = light ? light.sky === next.sky : next.sky === null;
       light = next;
       for (const [name, material] of materials) {
@@ -400,13 +409,19 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
     },
 
     dispose() {
+      if (disposed) return;
       disposed = true;
       for (const controller of activeLoads) controller.abort(new Error('Building material set is disposed'));
       environment?.dispose();
+      environment = null;
+      for (const map of maps.values()) map.dispose();
       for (const material of materials.values()) {
-        material.map?.dispose();
+        material.envMap = null;
         material.dispose();
       }
+      loads.clear();
+      imageBytes = 0;
+      preparer = null;
       for (const material of keep) material.dispose();
       placeholder.dispose();
     },

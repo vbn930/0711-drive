@@ -119,7 +119,7 @@ function distanceToBox(box: Slot['box'], x: number, z: number): number {
 }
 
 /** A corrupt export must not hide a usable LoD2 body. Count alone is not enough. */
-function hasDrawableTriangle(mesh: THREE.Mesh): boolean {
+export function hasDrawableTriangle(mesh: THREE.Mesh): boolean {
   const geometry = mesh.geometry;
   const position = geometry.getAttribute('position');
   if (!position || position.count < 3) return false;

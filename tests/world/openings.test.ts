@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import raw from '../../assets/world/station/station.json';
 import { parseStationData } from '../../src/station3d/data.ts';
 import { buildTerrainGeometry, ChunkStreamer, cutGroundOpenings } from '../../src/world3d/index.ts';
@@ -116,7 +116,9 @@ describe('ground openings', () => {
     const other = mesh('c_2031_21597')?.geometry;
     let freed = 0;
     for (const g of before) g.addEventListener('dispose', () => freed++);
+    const make = vi.spyOn(streamer as unknown as { makeTerrain: (...args: any[]) => THREE.BufferGeometry }, 'makeTerrain');
     streamer.setGroundOpenings(openings);
+    expect(make).toHaveBeenCalledTimes(2);
     expect(open()).toBe(true);
     expect(freed).toBe(2);
     expect(mesh('c_2031_21597')?.geometry).toBe(other);
@@ -133,7 +135,9 @@ describe('ground openings', () => {
     await streamer.ensureLoaded(-185, -45);
     expect(open()).toBe(true);
 
+    make.mockClear();
     streamer.setGroundOpenings([]);
+    expect(make).toHaveBeenCalledTimes(2);
     expect(open()).toBe(false);
     expect(heights.heightAt(-251.85, -207.35)).not.toBeNull();
     streamer.disposeAll();

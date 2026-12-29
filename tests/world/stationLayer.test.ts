@@ -6,7 +6,7 @@ import rawBuildings from '../../assets/world/buildings/buildings.json';
 import raw from '../../assets/world/station/station.json';
 import { LIGHT } from '../../src/app/timeOfDay.ts';
 import { parseBuildingsData } from '../../src/buildings3d/data.ts';
-import { SWITCH_HYSTERESIS } from '../../src/buildings3d/layer.ts';
+import { SWITCH_HYSTERESIS, unpack, hasDrawableTriangle } from '../../src/buildings3d/layer.ts';
 import { createSharedMaterials } from '../../src/buildings3d/materials.ts';
 import { parseStationData } from '../../src/station3d/data.ts';
 import { createStationLayer } from '../../src/station3d/layer.ts';
@@ -19,10 +19,27 @@ const WEST = { id: 'c_2030_21596', originX: -500, originZ: -250, size: 250, stri
 const EAST = { id: 'c_2031_21596', originX: -250, originZ: -250, size: 250, stride: 1 as const };
 const LIMIT = plaza.switchDistanceM!.desktop;
 const FAR_AWAY: [number, number] = [2000, 2000];
+async function collapsedGlb(file: string): Promise<ArrayBuffer> {
+  const buf = new Uint8Array(await unpack(new Response(new Uint8Array(fs.readFileSync(path.join(DIR,file))))));
+  const view = new DataView(buf.buffer);
+  const oldLength = view.getUint32(12,true);
+  const gltf = JSON.parse(new TextDecoder().decode(buf.subarray(20,20+oldLength)));
+  for (const n of gltf.nodes) { delete n.matrix; n.scale = [0,0,0]; }
+  const json = new TextEncoder().encode(JSON.stringify(gltf));
+  const paddedLength = json.length + (4-json.length%4)%4;
+  const tail = buf.subarray(20+oldLength);
+  const changed = new Uint8Array(20+paddedLength+tail.length);
+  changed.set(buf.subarray(0,20));
+  changed.fill(32,20,20+paddedLength); changed.set(json,20); changed.set(tail,20+paddedLength);
+  const header = new DataView(changed.buffer);
+  header.setUint32(8,changed.length,true); header.setUint32(12,paddedLength,true);
+  return changed.buffer;
+}
+
 /** Camera `d` metres north of the plaza. */
 const north = (d: number): [number, number] => [-251.85, plaza.box[1] - d];
 
-function setup(respond: (file: string) => Promise<void> | void | number | ArrayBuffer = () => {}, requestTimeoutMs?: number) {
+function setup(respond: (file: string) => Promise<void | ArrayBuffer> | void | number | ArrayBuffer = () => {}, requestTimeoutMs?: number) {
   const requests: string[] = [];
   const openings: number[] = [];
   const signals: AbortSignal[] = [];
@@ -57,6 +74,25 @@ function setup(respond: (file: string) => Promise<void> | void | number | ArrayB
   const idle = () => vi.waitFor(() => expect(layer.pending).toBe(0), { timeout: 5000 });
   return { layer, materials, requests, openings, signals, state, idle, advance: (ms: number) => (time += ms) };
 }
+
+describe('station manifest', () => {
+  it('rejects duplicate parts, empty parts, inverted boxes and invalid distance thresholds', () => {
+    const changed = () => structuredClone(raw);
+    let x = changed(); x.parts.push(structuredClone(x.parts[0]));
+    expect(() => parseStationData(x)).toThrow('duplicate part');
+    x = changed(); x.parts = [];
+    expect(() => parseStationData(x)).toThrow('missing section');
+    x = changed(); x.parts[0].box[0] = x.parts[0].box[2] + 1;
+    expect(() => parseStationData(x)).toThrow('inverted box');
+    x = changed(); (x.parts[0] as any).switchDistanceM = { mobile:60 };
+    expect(() => parseStationData(x)).toThrow('switch distance');
+    x = changed(); (x.parts[0] as any).hideDistanceM = {desktop:-1};
+    expect(() => parseStationData(x)).toThrow('hide distance');
+    x = changed(); (x.parts[0] as any).switchDistanceM.desktop = NaN;
+    expect(() => parseStationData(x)).toThrow('switch distance');
+    expect(parseStationData(raw).parts).toHaveLength(2);
+  });
+});
 
 describe('station layer', () => {
   let warn: ReturnType<typeof vi.spyOn>;
@@ -160,6 +196,86 @@ describe('station layer', () => {
     expect(String(warn.mock.calls[0]?.[1])).toContain('No drawable mesh');
   });
 
+  it('detects an actual non-indexed triangle and rejects a collapsed one', () => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0, 1,0,0, 0,1,0],3));
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial());
+    mesh.updateMatrixWorld(true);
+    expect(hasDrawableTriangle(mesh)).toBe(true);
+    mesh.scale.set(0,0,0); mesh.updateMatrixWorld(true);
+    expect(hasDrawableTriangle(mesh)).toBe(false);
+    geometry.dispose(); mesh.material.dispose();
+  });
+
+  it('keeps ground closed if every mesh of a parsed model collapses to zero area', async () => {
+    const t = setup(collapsedGlb);
+    t.layer.mount(WEST);
+    t.layer.updateView(...north(5));
+    await t.idle();
+    expect(t.layer.shownLevels()).toEqual({ plaza: null, stops: null });
+    expect(t.openings).toEqual([]);
+    expect(t.layer.root.children).toHaveLength(0);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('does not prefetch at a fast-travel destination until the car leaves its arrival radius', async () => {
+    const t = setup();
+    t.layer.updateView(...FAR_AWAY);
+    t.layer.mount(WEST); t.layer.mount(EAST);
+    await t.layer.ensureLoaded(...north(LIMIT-30));
+    const before = [...t.requests];
+    t.layer.updateView(...north(LIMIT-30));
+    expect(t.requests).toEqual(before);
+    t.layer.updateView(...north(LIMIT-9));
+    await t.idle();
+    expect(t.requests.length).toBeGreaterThan(before.length);
+  });
+
+  it('loads the LOD required by each of two concurrent arrivals', async () => {
+    let releaseNear!: () => void;
+    const loadingNear = new Promise<void>((resolve) => { releaseNear = resolve; });
+    const t = setup((file) => file === plaza.near ? loadingNear : undefined);
+    t.layer.updateView(...FAR_AWAY);
+    t.layer.mount(WEST);
+    const nearArrival = t.layer.ensureLoaded(...north(LIMIT - 30));
+    const farArrival = t.layer.ensureLoaded(...north(LIMIT + 30));
+    try {
+      expect(t.requests).toContain(plaza.near);
+      expect(t.requests).toContain(plaza.far);
+      await farArrival;
+      t.layer.updateView(...north(LIMIT + 30));
+      expect(t.layer.shownLevels().plaza).toBe('far');
+    } finally {
+      releaseNear();
+      await nearArrival;
+      t.layer.dispose();
+      t.materials.dispose();
+    }
+  });
+
+  it('releases pending arrivals on disposal and ignores later completions', async () => {
+    let release!: () => void;
+    const loading = new Promise<void>((resolve) => { release = resolve; });
+    const t = setup(() => loading);
+    t.layer.mount(WEST);
+    const arrival = t.layer.ensureLoaded(...north(5));
+    expect(t.requests.length).toBeGreaterThan(0);
+    t.layer.dispose();
+    t.layer.dispose();
+    await arrival;
+    expect(t.signals.every((signal) => signal.aborted)).toBe(true);
+    release();
+    await t.idle();
+
+    const requested = [...t.requests];
+    t.layer.mount(WEST);
+    await t.layer.ensureLoaded(...north(5));
+    expect(t.requests).toEqual(requested);
+    expect(t.layer.root.children).toHaveLength(0);
+    expect(t.openings).toEqual([]);
+    t.materials.dispose();
+  });
+
   it('shows one plaza model when the other is missing', async () => {
     for (const [missing, level] of [[plaza.near, 'far'], [plaza.far!, 'near']] as const) {
       const t = setup((file) => (file === missing ? 404 : undefined));
@@ -256,6 +372,19 @@ describe('station layer', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('disposes shared images exactly once and rejects reuse', async () => {
+    const { materials } = setup();
+    const map = materials.get('glass').map!;
+    const release = vi.fn();
+    map.addEventListener('dispose',release);
+    await materials.ensure(['glass','glass_roof']);
+    expect(materials.gpuTextureBytes).toBeGreaterThan(0);
+    materials.dispose(); materials.dispose();
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(materials.gpuTextureBytes).toBe(0);
+    await expect(materials.ensure(['glass'])).rejects.toThrow('disposed');
   });
 
   it('lights windows and lamps at night without another texture or program', () => {

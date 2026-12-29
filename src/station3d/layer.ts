@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { QUALITY, type ChunkContext, type ChunkLayer, type QualityProfile } from '../contracts/app.ts';
-import { NEAR_DROP_MARGIN_M, NEAR_FETCH_MARGIN_M, SWITCH_HYSTERESIS, unpack } from '../buildings3d/layer.ts';
+import { NEAR_DROP_MARGIN_M, NEAR_FETCH_MARGIN_M, SWITCH_HYSTERESIS, unpack, hasDrawableTriangle } from '../buildings3d/layer.ts';
 import { GROUND_MATERIALS, type SharedMaterialSet } from '../buildings3d/materials.ts';
 import { resolveRelativeUrl, type FetchLike } from '../world3d/loader.ts';
 import type { GpuPreparer } from '../world3d/materials.ts';
@@ -99,9 +99,10 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
   let scale = 1;
   let camera: Point | null = null;
   /** Where the last start or fast travel ended, until the camera leaves it. */
-  let arrival: Point | null = null;
+  let arrival: { point: Point; reached: boolean } | null = null;
   let preparer: GpuPreparer | null = null;
   let pending = 0;
+  let disposed = false;
 
   const newModel = (file: string): Model => ({ file, value: null, controller: null, attempts: 0, retryAt: 0 });
   const parts = data.parts.map((part): Part => ({
@@ -146,7 +147,8 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
         o.receiveShadow = (GROUND_MATERIALS as readonly string[]).includes(parsed.name);
       });
       // An empty file must not open the ground.
-      if (!meshes.some((m) => (m.geometry.getAttribute('position')?.count ?? 0) >= 3 && (m.geometry.index?.count ?? Infinity) >= 3)) {
+      model.updateMatrixWorld(true);
+      if (!meshes.some(hasDrawableTriangle)) {
         throw new Error(`No drawable mesh in ${url}`);
       }
       signal.throwIfAborted();
@@ -254,18 +256,23 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
   }
 
   function refresh(): void {
-    if (!camera || mounted.size === 0) return;
+    if (disposed || !camera || mounted.size === 0) return;
     const view = camera;
     // At the start and after fast travel nothing is fetched in advance until the car has driven off.
-    if (arrival && Math.hypot(view.x - arrival.x, view.z - arrival.z) > ARRIVAL_RADIUS_M) arrival = null;
-    const margin = arrival || pins.size > 0 ? 0 : NEAR_FETCH_MARGIN_M;
+    if (arrival && !pins.has(arrival.point)) {
+      const d = Math.hypot(view.x - arrival.point.x, view.z - arrival.point.z);
+      if (d <= ARRIVAL_RADIUS_M) arrival.reached = true;
+      else if (arrival.reached) arrival = null;
+    }
+    const margin = arrival?.reached || pins.size > 0 ? 0 : NEAR_FETCH_MARGIN_M;
     show(parts.map((part) => choose(part, distanceTo(part.data.box, view))));
     for (const part of parts) {
-      const reach = Math.min(...[view, ...pins].map((p) => distanceTo(part.data.box, p)));
+      const distances = [view, ...pins].map((p) => distanceTo(part.data.box, p));
+      const reach = Math.min(...distances);
       const hide = hideDistance(part);
       const limit = Math.min(switchDistance(part), hide);
-      const needsFar = reach > limit - margin || part.models.near!.attempts > 0;
-      if (reach <= hide + margin && needsFar) start(part, 'far');
+      const nearFailed = part.models.near!.attempts > 0;
+      if (distances.some((d) => d <= hide + margin && (d > limit - margin || nearFailed))) start(part, 'far');
       // The small far model first: it is what most of the approach shows.
       if (reach <= limit + margin && !part.models.far?.controller) start(part, 'near');
       else if (reach > limit + NEAR_DROP_MARGIN_M && part.shown !== 'near') drop(part, 'near');
@@ -279,6 +286,7 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
     root,
 
     mount(chunk: ChunkContext) {
+      if (disposed) return null;
       if (data.chunks.includes(chunk.id)) mounted.add(chunk.id);
       return null;
     },
@@ -301,9 +309,10 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
     },
 
     ensureLoaded(x, z) {
+      if (disposed) return Promise.resolve();
       const pin = { x, z };
       pins.add(pin);
-      arrival = pin;
+      arrival = { point: pin, reached: false };
       camera ??= pin;
       refresh();
       return new Promise<void>((resolve) => {
@@ -353,7 +362,11 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
     },
 
     dispose() {
+      if (disposed) return;
+      disposed = true;
       for (const id of [...mounted]) this.unmount(id);
+      arrival = null;
+      preparer = null;
       for (const { walls } of parts) {
         walls?.geometry.dispose();
         (walls?.material as THREE.Material | undefined)?.dispose();

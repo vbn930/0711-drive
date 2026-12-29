@@ -69,15 +69,27 @@ export function fillJoint(
     const h = heightAt(u, w);
     return h === null ? null : [u, h + up - BELOW_M, w];
   };
-  // Below road a, edge of a, edge of b, below road b.
-  const row = (acrossA: number, acrossB: number, up: number) => [
-    point(a, na, acrossA, up, OVERLAP_M),
-    point(a, na, acrossA, up, 0),
-    point(b, nb, acrossB, up, 0),
-    point(b, nb, acrossB, up, OVERLAP_M),
-  ];
+  // Follow the same rounded outer cap as the road surface classifier; a chord leaves
+  // an uncovered wedge at sharp bends. Retain the overlap beneath both ribbons.
+  const thetaA = Math.atan2(na[1], na[0]);
+  const delta = Math.atan2(na[0] * nb[1] - na[1] * nb[0], na[0] * nb[0] + na[1] * nb[1]);
+  const arcSegments = Math.max(1, Math.ceil(Math.abs(delta) * (Math.max(a.half, b.half) + lift.kerbWidth) / 0.6));
+  const row = (acrossA: number, acrossB: number, up: number): (Vec3 | null)[] => {
+    const result = [point(a, na, acrossA, up, OVERLAP_M), point(a, na, acrossA, up, 0)];
+    for (let i = 1; i < arcSegments; i++) {
+      const t = i / arcSegments;
+      const theta = thetaA + delta * t;
+      const across = acrossA + (acrossB - acrossA) * t;
+      const u = x + Math.cos(theta) * across;
+      const w = z + Math.sin(theta) * across;
+      const h = heightAt(u, w);
+      result.push(h === null ? null : [u, h + up - BELOW_M, w]);
+    }
+    result.push(point(b, nb, acrossB, up, 0), point(b, nb, acrossB, up, OVERLAP_M));
+    return result;
+  };
   const strip = (out: Vec3[], p: (Vec3 | null)[], q: (Vec3 | null)[]) => {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < p.length - 1; i++) {
       for (const [e, f, g] of [[p[i], p[i + 1], q[i + 1]], [p[i], q[i + 1], q[i]]]) {
         if (!e || !f || !g) continue;
         const up = (f[2] - e[2]) * (g[0] - e[0]) - (f[0] - e[0]) * (g[2] - e[2]);
