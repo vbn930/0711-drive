@@ -116,3 +116,22 @@ test('short west delivery soffit is diagonal, physically recessed and windowless
   }
  }
 });
+
+test('exported alpha: only real north/south/east window glazing may glow; sails, solar panels and frames are opaque',()=>{
+ // This asset contains no authored lamps. The only allowed sub-unit alpha
+ // parts are windowRibbon panes: north lower/upper, south ground and east lobby.
+ const allowed={near:'glass',far:'far_windows'};
+ for(const lod of ['near','far']){
+  const g=parseGlb(fs.readFileSync(config.files[lod]));
+  const glowing=new Set();
+  for(const p of g.parts){
+   assert.equal(p.color.length/(p.position.length/3),4);
+   for(let i=3;i<p.color.length;i+=4){
+    const alpha=p.color[i];
+    if(alpha<1){glowing.add(p.material);assert.equal(p.material,allowed[lod],lod+' unexpected glowing part: '+p.material);assert.equal(alpha,Math.round(.42*255)/255);}
+    else assert.equal(alpha,1,lod+' opaque non-lamp alpha');
+   }
+  }
+  assert.deepEqual([...glowing],[allowed[lod]],lod+' only named actual glazing');
+ }
+});

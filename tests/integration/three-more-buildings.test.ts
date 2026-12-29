@@ -34,6 +34,26 @@ it('HdM: all thirteen aligned supports are solid at vehicle height',()=>{
   expect(isPoseClear(world,{x:wx,z:wz,heading:0},2.29)).toBe(false);
  }
 });
+it('ARENA: recessed east lobby and west delivery side are clear, actual walls solid',()=>{
+ const entry=buildings.buildings.find(b=>b.id==='arena2036')!;
+ expect(entry.farCollisionSafe).toBe(true);
+ const model=createGame(undefined,true).world,fallback=createGame(undefined,false).world;
+ for(const x of [64.6,-64.6]){
+  const [wx,wz]=toWorldXZ(entry,x,0),pose={x:wx,z:wz,heading:entry.rotationYRad};
+  expect(isPoseClear(model,pose,2.29)).toBe(true);
+  expect(isPoseClear(fallback,pose,2.29)).toBe(false);
+ }
+ for(const x of [62.9,-62.9]){
+  const [wx,wz]=toWorldXZ(entry,x,0);
+  expect(isPoseClear(model,{x:wx,z:wz,heading:entry.rotationYRad},2.29)).toBe(false);
+ }
+ for(const [x,z0,z1] of [[66.9,-15,18],[-66.7,-18,18]]){
+  for(let z=z0;z<=z1;z+=.5){
+   const [wx,wz]=toWorldXZ(entry,x,z);
+   expect(isPoseClear(model,{x:wx,z:wz,heading:entry.rotationYRad},2.29)).toBe(true);
+  }
+ }
+});
 it('HdM: full original 22m campus passage and both endpoints stay clear, not just mapped road',()=>{
  // Existing route.json passThrough for DEBW_5221000QulG, independent of the model.
  const spec=routeJson.passThrough.find(s=>s.buildingId==='DEBW_5221000QulG')!;

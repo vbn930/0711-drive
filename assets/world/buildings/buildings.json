@@ -1934,6 +1934,41 @@
     ],
     "circles": [[42.48866,-33.673452,0.15],[42.48866,-25.908285,0.15],[42.48866,-18.143118,0.15],[42.472356,-84.608278,0.15],[42.472356,-76.704297,0.15],[42.472356,-68.800315,0.15],[42.472356,-60.896334,0.15],[42.472356,-52.992352,0.15],[35.203788,-87.165912,0.15],[19.035451,-87.165912,0.15],[53.219802,81.52644,0.15],[27.8,-85.78,0.125],[27.8,-78.5,0.125]]
    }
+  },
+  {
+   "id": "arena2036",
+   "label": "ARENA2036, Pfaffenwaldring 19",
+   "chunk": "c_2031_21598",
+   "hideLod2Ids": [
+    "DEBW_522JR00002C"
+   ],
+   "trim": [],
+   "worldPosition": [-11,0,-536],
+   "rotationYRad": -0.06750933546714066,
+   "detailedGlb": "models/arena2036.glb.gz",
+   "distantGlb": "models/arena2036-far.glb.gz",
+   "switchDistanceM": 90,
+   "switchDistanceMobileM": 55,
+   "roofMinY": 20,
+   "fetchAfterStart": true,
+   "farCollisionSafe": true,
+   "colliders": {
+    "outlines": [
+     [[-63.31,-22.77],[-54.11,-22.77],[-54.11,-22.875],[42.9,-22.875],[42.9,-22.77],[63.2,-22.77],[63.2,-7.16],[63.305,-7.16],[63.305,21.24],[63.2,21.24],[63.2,23.34],[63.02,23.34],[63.02,23.445],[-63.14,23.445],[-63.14,23.34],[-63.31,23.34],[-63.31,21.94],[-63.382,21.94],[-63.382,-21.37],[-63.31,-21.37]]
+    ],
+    "circles": []
+   },
+   "source": "experiments/v04-arena2036/glb",
+   "creditName": "ARENA2036",
+   "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
+   "budgetSpots": [
+    {
+     "name": "arena2036_east",
+     "x": 92.7630994540532,
+     "z": -528.9843609208949,
+     "heading": -1.638305662262039
+    }
+   ]
   }
  ],
  "ground": [
@@ -2248,6 +2283,18 @@
    "bytes": 1881,
    "sha256": "bfcb27b38ea6ee7087d2cc1607f143c36863ab48fa2a658a677e6f4be12700eb",
    "license": "Own work, drawn from formulas"
+  },
+  {
+   "file": "models/arena2036-far.glb.gz",
+   "bytes": 10921,
+   "sha256": "26298bb992d5a09a27a23d3b02d8d59ddf45363f703334743a55bb33393854cb",
+   "license": "Own work, measured in LGL dl-de/by-2-0 data"
+  },
+  {
+   "file": "models/arena2036.glb.gz",
+   "bytes": 129046,
+   "sha256": "30b75174936993b0059ab258c98b7d6dada47c2e40f64220b3673d83b97035f9",
+   "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/eti-far.glb.gz",
