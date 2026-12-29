@@ -113,7 +113,8 @@ function setup(options: {
   const dataUrl = `${BASE}buildings.json`;
   const materials = createSharedMaterials({ data, dataUrl, profile, maxAnisotropy: 1, loadImage });
   const layer = createBuildingLayer({
-    data: { ...data, buildings: data.buildings.map((b) => (b.id === entry.id ? entry : b)) },
+    // Isolate per-building behaviors; manifest-wide lifecycle tests exercise shared chunks.
+    data: { ...data, buildings: [entry] },
     dataUrl, materials, profile, maxAnisotropy: 1, chunkSize: 250, fetchImpl, loadImage,
     onShown: (id, on) => shown.push([id, on]),
     now: () => time,

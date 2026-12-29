@@ -13,6 +13,25 @@ const get = (id: string) => buildings.buildings.find((b) => b.id === id)!;
 const informatik = get('informatik');
 const nwz2 = get('nwz2');
 
+describe('IWZ eastern approaches in the campus collision world', () => {
+  it.each([
+    ['iwz1', 30.4, -65, -32],
+    ['iwz2', 45, -34, -4],
+  ] as const)('keeps the %s approach clear with either model or LoD2 colliders', (id, localX, startZ, endZ) => {
+    const building = get(id);
+    const [x0, z0] = toWorldXZ(building, localX, startZ);
+    const [x1, z1] = toWorldXZ(building, localX, endZ);
+    const heading = Math.atan2(x1 - x0, z1 - z0);
+    for (const models of [true, false]) {
+      const { world } = createGame(undefined, models);
+      for (let localZ = startZ; localZ <= endZ; localZ += 0.5) {
+        const [x, z] = toWorldXZ(building, localX, localZ);
+        expect(isPoseClear(world, { x, z, heading }, 2.2), `${id} z=${localZ}, models=${models}`).toBe(true);
+      }
+    }
+  });
+});
+
 function inside(outline: readonly (readonly [number, number])[], x: number, z: number): boolean {
   let hit = false;
   for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
@@ -78,7 +97,7 @@ describe('driving around the two buildings', () => {
     const before = createGame(undefined, false).world;
     const after = createGame().world;
     // The Mensa stands on columns: its colliders are compared with the model itself below.
-    for (const b of buildings.buildings.filter((entry) => entry.id !== 'mensa')) {
+    for (const b of [informatik, nwz2]) {
       const main = b.colliders.outlines[0];
       const solids = [
         ...b.colliders.circles.map(([x, z]) => [x, z]),

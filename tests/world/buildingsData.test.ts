@@ -83,6 +83,15 @@ describe('buildings.json', () => {
     }
   });
 
+  it.each(['iwz1', 'iwz2'])('uses the generated %s placement and colliders', (id) => {
+    const proposal = JSON.parse(fs.readFileSync(path.resolve('experiments', 'v04-' + id, 'colliders.json'), 'utf8'));
+    const entry = data.buildings.find((b) => b.id === id)!;
+    expect(entry.worldPosition).toEqual(proposal.origin);
+    expect(entry.rotationYRad).toBeCloseTo(proposal.rotationDeg * Math.PI / 180, 10);
+    expect(entry.hideLod2Ids).toEqual(proposal.lod2Ids);
+    expect(entry.colliders).toEqual(proposal.colliders);
+  });
+
   it('reports a missing file', async () => {
     await expect(loadBuildingsData('x', async () => new Response(null, { status: 404 }))).rejects.toThrow('HTTP 404');
   });
