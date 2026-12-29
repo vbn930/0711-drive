@@ -13,6 +13,8 @@ import type {
   RoadPolyline,
 } from '../contracts/app.ts';
 
+import { fillJoint, roadJoints } from './roadJoints.ts';
+
 export const SUPPORTED_ROADS_SCHEMA = 'campus-roads/0.1';
 /**
  * Render-only lift for gravel forest tracks: 1.5 cm above GRAVEL_SURFACE_LIFT (0.04 m)
@@ -29,9 +31,9 @@ const CURB_SHOULDER_WIDTH_M = 0.65;
 const CURB_OUTER_LIFT_M = 0.045;
 const CURB_INNER_LIFT_M = ROAD_SURFACE_LIFT - 0.004; // 0.056 m
 const MARKING_LIFT_M = ROAD_SURFACE_LIFT + 0.014; // 0.074 m
+const MARKING_COLOR = 0xf1f5f9;
 const MARKING_HALF_WIDTH_M = 0.11;
 const MIN_DASH_HALF_WIDTH_M = 2.6;
-const MARKING_COLOR = 0xf1f5f9;
 const DASH_LEN_M = 3.2;
 const GAP_LEN_M = 4.2;
 
@@ -585,6 +587,20 @@ export function createRoadLayer(
     if (p) prepared.push(p);
   }
 
+  const joints = roadJoints(roads);
+  const pushTriangles = (acc: MeshAccumulator, points: [number, number, number][]) => {
+    for (let i = 0; i < points.length; i += 3) {
+      const triangle = points.slice(i, i + 3);
+      if (madeGround && triangle.every((p) => madeGround.isLot(p[0], p[2]))) continue;
+      for (const p of triangle) {
+        acc.indices.push(acc.positions.length / 3);
+        acc.positions.push(...p);
+        acc.normals.push(...sampleNormalOrUp(heights, p[0], p[2]));
+        acc.uvs.push(0, 0);
+      }
+    }
+  };
+
   const asphaltMat = new THREE.MeshStandardMaterial({
     color: 0x3b424d,
     roughness: 0.86,
@@ -723,6 +739,16 @@ export function createRoadLayer(
         if (!pointInChunk(d.midX, d.midZ, chunk) || inLot(d.p0)) continue;
         pushQuad(markingAcc, d.p0, d.p1, d.p2, d.p3, d.n0, d.n1, d.n2, d.n3, 0, 0, 1, 1);
       }
+    }
+
+    // Gaps on the outside of bends where two roads meet.
+    for (const joint of joints) {
+      if (!pointInChunk(joint.at[0], joint.at[1], chunk)) continue;
+      const fill = fillJoint(joint, (x, z) => heights.heightAt(x, z), {
+        surface: ROAD_SURFACE_LIFT, kerbInner: CURB_INNER_LIFT_M, kerbOuter: CURB_OUTER_LIFT_M, kerbWidth: CURB_SHOULDER_WIDTH_M,
+      });
+      pushTriangles(asphaltAcc, fill.asphalt);
+      pushTriangles(shoulderAcc, fill.shoulder);
     }
 
     const meshes: THREE.Mesh[] = [];
