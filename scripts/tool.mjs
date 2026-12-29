@@ -153,6 +153,11 @@ async function regeneration(){
   for(const script of new Set([...scripts,...modelBuilds]))if(fs.existsSync(path.join(root,script)))commandResult(await run('rebuild '+script,[script,'--check']));
   for(const script of experiments.map(dir=>dir+'/model.test.mjs').filter(file=>fs.existsSync(path.join(root,file))))
     commandResult(await run('model test '+script,['--test',script]));
+  const mensaTests='experiments/v04-mensa/test';
+  if(fs.existsSync(path.join(root,mensaTests))){
+    const files=fs.readdirSync(path.join(root,mensaTests)).filter(file=>file.endsWith('.test.mjs')).sort().map(file=>mensaTests+'/'+file);
+    if(files.length)commandResult(await run('mensa model tests',['--test',...files]));
+  }
   for(const script of ['experiments/v04-buildings/scripts/build-models.mjs','experiments/v04-library/scripts/build-models.mjs','experiments/nwz-sculta/scripts/build-models.mjs','experiments/nwz1-sculta/build-models.mjs'])if(fs.existsSync(path.join(root,script))){
     if(process.env.SCULTA||fs.existsSync(path.join(root,'.tools/sculta-0.6.0/sculta.exe')))commandResult(await run('rebuild '+script,[script,'--check']));
     else add('rebuild '+script,'not_checked','Sculta not installed (set SCULTA)');
