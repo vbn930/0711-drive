@@ -197,6 +197,8 @@ export interface GpuPreparer {
    * programs, without drawing anything on screen. Hidden roots are included.
    */
   uploadObjects(objects: readonly THREE.Object3D[]): void;
+  /** Turns an equirectangular picture into a reflection map. The caller disposes it. */
+  createEnvironment?(equirectangular: THREE.Texture): THREE.Texture;
   dispose(): void;
 }
 
@@ -262,6 +264,13 @@ export function createGpuPreparer(
         renderer.setRenderTarget(previousTarget);
         Object.assign(renderer.info.render, { calls, triangles, points, lines });
       }
+    },
+
+    createEnvironment(equirectangular) {
+      const generator = new THREE.PMREMGenerator(renderer);
+      const { texture } = generator.fromEquirectangular(equirectangular);
+      generator.dispose();
+      return texture;
     },
 
     dispose() {

@@ -5,7 +5,11 @@ import {
   type ChunkLayer,
   type QualityProfile,
 } from '../contracts/app.ts';
-import { buildChunkBuildingGeometries, collectHiddenBuildingIds } from './buildings.ts';
+import {
+  buildChunkBuildingGeometries,
+  collectHiddenBuildingIds,
+  splitReplacedBuildings,
+} from './buildings.ts';
 import { distanceToChunkXZ } from './coords.ts';
 import {
   loadChunkBuildings,
@@ -21,6 +25,8 @@ import {
 } from './materials.ts';
 import { buildTerrainGeometry, sampleTerrainHeight } from './terrain.ts';
 import type {
+  BuildingData,
+  BuildingReplacementRef,
   ChunkManifest,
   PassThroughSpec,
   PilotManifest,
@@ -40,6 +46,8 @@ interface LoadedChunkRecord {
   roofTexture: THREE.Texture | null;
   roofTextureShared: boolean;
   buildingMeshes: THREE.Object3D[];
+  /** LoD2 bodies shown until their replacement model is ready, by replacement id. */
+  fallbacks: Map<string, THREE.Group>;
   ownedMaterials: THREE.Material[];
   ownedGeometries: THREE.BufferGeometry[];
   gpuTextureBytes: number;
@@ -138,6 +146,13 @@ export type LoadTextureFn = (
   signal?: AbortSignal,
 ) => Promise<{ texture: THREE.Texture; gpuBytes: number }>;
 
+/** What a new chunk offers to layers that draw with its aerial images. */
+export interface BuiltChunk {
+  meta: ChunkManifest;
+  terrainMaterial: THREE.MeshStandardMaterial;
+  roofTexture: THREE.Texture;
+}
+
 export interface ChunkStreamerOptions {
   manifestUrl: string;
   manifest: PilotManifest;
@@ -157,6 +172,10 @@ export interface ChunkStreamerOptions {
   requestTimeoutMs?: number;
   /** Uploads hidden chunks ahead of a teleport; see `setGpuPreparer`. */
   preparer?: GpuPreparer;
+  /** Replacements drawn by the building layer; their LoD2 bodies follow `setReplacementShown`. */
+  managedReplacements?: readonly BuildingReplacementRef[];
+  /** Called for each new chunk before its layers are mounted. */
+  onChunkBuilt?: (chunk: BuiltChunk) => void;
   /** Runs one preparation slice later (default: next animation frame). */
   nextFrame?: (callback: () => void) => void;
 }
@@ -198,6 +217,9 @@ export class ChunkStreamer {
   private readonly loadChunkDataFn?: LoadChunkDataFn;
   private readonly loadTextureFn: LoadTextureFn;
   private readonly onChunksChanged?: () => void;
+  private readonly managedReplacements: readonly BuildingReplacementRef[];
+  private readonly onChunkBuilt?: (chunk: BuiltChunk) => void;
+  private readonly shownReplacements = new Set<string>();
   private readonly now: () => number;
   private readonly requestTimeoutMs: number;
 
@@ -220,6 +242,8 @@ export class ChunkStreamer {
     this.loadChunkDataFn = options.loadChunkDataFn;
     this.loadTextureFn = options.loadTextureFn ?? createChunkOrthoTexture;
     this.onChunksChanged = options.onChunksChanged;
+    this.managedReplacements = options.managedReplacements ?? [];
+    this.onChunkBuilt = options.onChunkBuilt;
     this.now = options.now ?? (() => performance.now());
     this.requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
     this.preparer = options.preparer ?? null;
@@ -331,8 +355,21 @@ export class ChunkStreamer {
       for (const mesh of rec.buildingMeshes) {
         out.push(mesh);
       }
+      for (const fallback of rec.fallbacks.values()) {
+        if (fallback.visible) out.push(fallback);
+      }
     }
     return out;
+  }
+
+  /** Hides the LoD2 bodies a replacement model stands for, or brings them back. */
+  setReplacementShown(id: string, shown: boolean): void {
+    if (shown) this.shownReplacements.add(id);
+    else this.shownReplacements.delete(id);
+    for (const rec of this.loaded.values()) {
+      const fallback = rec.fallbacks.get(id);
+      if (fallback) fallback.visible = !shown;
+    }
   }
 
   setProfile(profile: QualityProfile): void {
@@ -1076,8 +1113,13 @@ export class ChunkStreamer {
         ]);
 
         const passThroughSpecs: PassThroughSpec[] = this.route.passThrough ?? [];
-        const built = buildChunkBuildingGeometries({
-          buildings: payload.buildings.buildings,
+        const { kept, replaced } = splitReplacedBuildings(
+          payload.buildings.buildings,
+          this.managedReplacements,
+          [wx, wz],
+        );
+        const buildGeometries = (buildings: BuildingData[]) => buildChunkBuildingGeometries({
+          buildings,
           roofBoundsLocal: meta.roofTexture.boundsLocal,
           texturesManifest: this.texturesManifest,
           passThroughSpecs,
@@ -1092,46 +1134,59 @@ export class ChunkStreamer {
             this.localTerrainY(meta, payload.terrainHeights, lx, lz),
         });
 
-        if (built.roofGeometry) ownedGeometries.push(built.roofGeometry);
-        for (const wallGeo of built.wallGeometries.values()) {
-          ownedGeometries.push(wallGeo);
-        }
-
         const activeRoofTexture = roofSameAsTerrain
           ? terrainTex.texture
           : roofTex?.texture ?? terrainTex.texture;
 
-        if (built.roofGeometry) {
-          const roofMat = new THREE.MeshStandardMaterial({
-            map: activeRoofTexture,
-            roughness: 0.88,
-            metalness: 0.04,
-            side: THREE.FrontSide,
-          });
-          ownedMaterials.push(roofMat);
-          const roofMesh = new THREE.Mesh(built.roofGeometry, roofMat);
-          roofMesh.name = `${meta.id}_roofs`;
-          roofMesh.castShadow = false;
-          roofMesh.receiveShadow = true;
-          group.add(roofMesh);
-          buildingMeshes.push(roofMesh);
-        }
-
-        for (const [texKey, wallGeo] of built.wallGeometries.entries()) {
-          const sharedMat =
-            this.facadeLib.materials.get(texKey) ??
-            this.facadeLib.materials.get('facade_tiles');
-          if (!sharedMat) {
-            const idx = ownedGeometries.indexOf(wallGeo);
-            if (idx >= 0) ownedGeometries.splice(idx, 1);
-            wallGeo.dispose();
-            continue;
+        let roofMat: THREE.MeshStandardMaterial | null = null;
+        const addBuildings = (buildings: BuildingData[], parent: THREE.Group, name: string): THREE.Mesh[] => {
+          const built = buildGeometries(buildings);
+          const meshes: THREE.Mesh[] = [];
+          if (built.roofGeometry) {
+            ownedGeometries.push(built.roofGeometry);
+            if (!roofMat) {
+              roofMat = new THREE.MeshStandardMaterial({
+                map: activeRoofTexture,
+                roughness: 0.88,
+                metalness: 0.04,
+                side: THREE.FrontSide,
+              });
+              ownedMaterials.push(roofMat);
+            }
+            const roofMesh = new THREE.Mesh(built.roofGeometry, roofMat);
+            roofMesh.name = `${name}_roofs`;
+            roofMesh.castShadow = false;
+            roofMesh.receiveShadow = true;
+            meshes.push(roofMesh);
           }
-          const wallMesh = new THREE.Mesh(wallGeo, sharedMat);
-          wallMesh.name = `${meta.id}_walls_${texKey}`;
-          group.add(wallMesh);
-          buildingMeshes.push(wallMesh);
+          for (const [texKey, wallGeo] of built.wallGeometries.entries()) {
+            const sharedMat =
+              this.facadeLib.materials.get(texKey) ??
+              this.facadeLib.materials.get('facade_tiles');
+            if (!sharedMat) {
+              wallGeo.dispose();
+              continue;
+            }
+            ownedGeometries.push(wallGeo);
+            const wallMesh = new THREE.Mesh(wallGeo, sharedMat);
+            wallMesh.name = `${name}_walls_${texKey}`;
+            meshes.push(wallMesh);
+          }
+          if (meshes.length > 0) parent.add(...meshes);
+          return meshes;
+        };
+
+        buildingMeshes.push(...addBuildings(kept, group, meta.id));
+        const fallbacks = new Map<string, THREE.Group>();
+        for (const [id, buildings] of replaced) {
+          const fallback = new THREE.Group();
+          fallback.name = `${meta.id}_lod2_${id}`;
+          addBuildings(buildings, fallback, fallback.name);
+          fallback.visible = !this.shownReplacements.has(id);
+          group.add(fallback);
+          fallbacks.set(id, fallback);
         }
+        this.onChunkBuilt?.({ meta, terrainMaterial: terrainMat, roofTexture: activeRoofTexture });
 
         const rec: LoadedChunkRecord = {
           meta,
@@ -1144,6 +1199,7 @@ export class ChunkStreamer {
           roofTexture: roofSameAsTerrain ? null : roofTex?.texture ?? null,
           roofTextureShared: roofSameAsTerrain || !roofTex,
           buildingMeshes,
+          fallbacks,
           ownedMaterials,
           ownedGeometries,
           gpuTextureBytes:

@@ -573,6 +573,56 @@ export function collectHiddenBuildingIds(
 }
 
 /**
+ * Take the parts drawn by replacement models out of a chunk: whole buildings
+ * named by `hideLod2Ids` and the surfaces inside a `trim` box. They come back
+ * per replacement id, so they can be shown until the model is ready.
+ */
+export function splitReplacedBuildings(
+  buildings: readonly BuildingData[],
+  refs: readonly BuildingReplacementRef[],
+  originXZ: Vec2,
+): { kept: BuildingData[]; replaced: Map<string, BuildingData[]> } {
+  const replaced = new Map<string, BuildingData[]>();
+  const put = (id: string, building: BuildingData) => {
+    const list = replaced.get(id);
+    if (list) list.push(building);
+    else replaced.set(id, [building]);
+  };
+  const kept: BuildingData[] = [];
+  for (const building of buildings) {
+    const owner = refs.find((ref) => ref.hideLod2Ids.includes(building.id));
+    if (owner) {
+      put(owner.id, building);
+      continue;
+    }
+    let surfaces = building.surfaces;
+    for (const ref of refs) {
+      for (const trim of ref.trim ?? []) {
+        if (trim.lod2Id !== building.id) continue;
+        const cos = Math.cos(ref.rotationYRad);
+        const sin = Math.sin(ref.rotationYRad);
+        const inBox = (surface: BuildingData['surfaces'][number]) => {
+          const ring = surface.rings[0];
+          for (let i = 0; i + 2 < ring.length; i += 3) {
+            const dx = ring[i] + originXZ[0] - ref.worldPosition[0];
+            const dz = ring[i + 2] + originXZ[1] - ref.worldPosition[2];
+            const p = [dx * cos - dz * sin, ring[i + 1] - ref.worldPosition[1], dx * sin + dz * cos];
+            if (p.some((v, k) => v < trim.boxMin[k] || v > trim.boxMax[k])) return false;
+          }
+          return ring.length > 0;
+        };
+        const cut = surfaces.filter(inBox);
+        if (cut.length === 0) continue;
+        surfaces = surfaces.filter((surface) => !cut.includes(surface));
+        put(ref.id, { ...building, surfaces: cut });
+      }
+    }
+    kept.push(surfaces === building.surfaces ? building : { ...building, surfaces });
+  }
+  return { kept, replaced };
+}
+
+/**
  * Merge all roofs in a chunk into 1 BufferGeometry and all walls grouped by
  * texture key into <= 6 BufferGeometries.
  */

@@ -66,14 +66,22 @@ export interface HeightsPackMeta {
   sha256: string;
 }
 
+/** Cuts the surfaces of a neighbour that lie inside a box of the replacement's model frame. */
+export interface BuildingTrim {
+  lod2Id: string;
+  boxMin: Vec3;
+  boxMax: Vec3;
+}
+
 /**
- * Forward hook for v0.4 landmark GLBs (e.g. NWZ II Sculta pilot 901d7c5).
- * Ignored at runtime when absent or empty in v0.3; v0.4 attaches a GLB loader
- * that hides `hideLod2Ids` during chunk wall/roof build and swaps detailed/distant GLBs.
+ * A building drawn by its own model instead of LoD2. Entries handled by the
+ * building layer (src/buildings3d) keep their LoD2 body until the model is
+ * ready; any other entry hides it right away.
  */
 export interface BuildingReplacementRef {
   id: string;
   hideLod2Ids: string[];
+  trim?: BuildingTrim[];
   worldPosition: Vec3;
   rotationYRad: number;
   detailedGlb: string;
