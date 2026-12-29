@@ -9,6 +9,7 @@ import { packToGlb } from '../parts/glb-writer.js';
 import { MeshCollector } from '../parts/mesh-builder.js';
 import { SHARED_MATERIALS } from '../parts/shared-palette.js';
 import { projectPoint } from '../lib/camera-fit.js';
+import { makeCopy, removeCopy } from '../lib/copies.mjs';
 import { insideGit, LIMITS, listIds, loadConfig, REPO, validateConfig } from '../lib/config.mjs';
 import { parseGlb } from '../lib/glb.mjs';
 import { bestShift, heightMap, terrainAt } from '../lib/lod2.mjs';
@@ -127,4 +128,23 @@ test('quiet lock: holds until its time or its removal, an unreadable time holds'
     await waiting;
     assert.equal(free, true);
   } finally { fs.rmSync(dir, { recursive: true }); }
+});
+test('copy: unpacks a commit, notes it, drops the older copy and never follows the link to node_modules', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-copy-')), rootsFile = path.join(base, 'roots.json'), copies = path.join(base, 'copies');
+  try {
+    fs.writeFileSync(rootsFile, '{"sculta":"x"}');
+    fs.mkdirSync(path.join(copies, 'mensa-0123456789'), { recursive: true });
+    fs.mkdirSync(path.join(copies, 'mensa-new-0123456789'));
+    assert.throws(() => makeCopy('mensa', 'no-such-branch', { base: copies, rootsFile }), /not a branch or commit/);
+    const { name, dir } = makeCopy('mensa', 'HEAD', { base: copies, rootsFile });
+    assert.deepEqual(fs.readdirSync(copies).sort(), [name, 'mensa-new-0123456789'].sort());
+    assert.ok(fs.existsSync(path.join(dir, 'package.json')));
+    const roots = JSON.parse(fs.readFileSync(rootsFile, 'utf8'));
+    assert.equal(roots.sculta, 'x');
+    assert.equal(path.resolve(REPO, roots.mensa), dir);
+    removeCopy(name, copies);
+    assert.equal(fs.existsSync(dir), false);
+    assert.ok(fs.existsSync(path.join(REPO, 'node_modules/three/package.json')));
+    assert.throws(() => removeCopy('..', copies), /No copy/);
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });

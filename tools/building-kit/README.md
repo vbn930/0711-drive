@@ -37,7 +37,7 @@ One tool set for every building model. A new building needs one config file, no 
 
 Results are `pass`, `fail`, `accepted` (with the reason) or `not checked`. A check that could not run is listed as not checked, never as passed. The hole check casts 3,000 rays from outside, so it can miss a small hole.
 
-A building on another branch: name its checkout in `roots.local.json` (ignored by Git), for example `{ "iz": "<path>", "sculta": "<path of sculta.exe>" }`. The kit waits while `0711-quiet.lock` in the temp folder protects a measurement.
+A building on another branch: `copy <id> <branch or commit>` unpacks that commit into `.copies/` and notes it in `roots.local.json` (both ignored by Git). The copy is fixed: run `copy` again after new commits. Remove the entry once the branch is merged. The same file can name `"sculta": "<path of sculta.exe>"`. The kit waits while `0711-quiet.lock` in the temp folder protects a measurement.
 
 ## Parts
 

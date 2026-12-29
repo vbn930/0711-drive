@@ -9,6 +9,7 @@ import { label, reportText, summary } from './lib/report.mjs';
 
 const HELP = `node tools/building-kit/kit.mjs <command> <building or all> [options]
   list                      configured buildings
+  copy <building> <branch or commit>   fixed copy of another branch in .copies, used from then on
   view <building>           viewer in the browser, until Ctrl+C
   shots <building|all>      standard pictures and pictures.html   [--only <part of a name>] [--grey]
   photos <building|all>     photo comparison   --photos <folder> --photo-out <folder outside Git> [--only <part>] [--grey]
@@ -29,8 +30,14 @@ function parse(argv) {
 }
 
 async function main() {
-  const { words: [command, target], options } = parse(process.argv.slice(2));
+  const { words: [command, target, ref], options } = parse(process.argv.slice(2));
   if (command === 'list') { for (const id of listIds()) { const c = loadConfig(id), there = fs.existsSync(c.files.near); console.log(`${id.padEnd(14)} ${c.kind.padEnd(10)} ${c.name}${there ? '' : '  (model files not found, see roots.local.json)'}`); } return 0; }
+  if (command === 'copy' && target && ref) {
+    loadConfig(target);
+    const { name, commit } = (await import('./lib/copies.mjs')).makeCopy(target, ref);
+    console.log(`${target} is now read from .copies/${name} (commit ${commit})`);
+    return 0;
+  }
   if (!['view', 'shots', 'photos', 'verify', 'check'].includes(command) || !target || (command === 'view' && target === 'all')) { console.log(HELP); return 2; }
   if (options.only && command === 'check') throw new Error('check always runs everything; use shots or photos with --only');
   if (options.grey && command === 'check') throw new Error('--grey is for shots and photos');
