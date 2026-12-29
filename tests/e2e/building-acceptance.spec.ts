@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, type Page } from '@playwright/test';
-import { hook, open, settle, teleport, test } from './helpers.ts';
+import { hook, open, settle, shot, teleport, test } from './helpers.ts';
 
 type Pose = {x:number; z:number; heading:number};
 type Profile = 'desktop'|'mobile';
@@ -155,7 +155,7 @@ for(const profile of ['desktop','mobile'] as const)test.describe(`per-building $
       // geometry distance policy on physical GPUs and under software smoke runs.
       for(const lod of ['far','near'] as const){
         await checkPose(page,entry,profile,poses![lod],lod);
-        await info.attach(`${entry.id}-${profile}-${lod}`,{body:await page.screenshot(),contentType:'image/png'});
+        await info.attach(`${entry.id}-${profile}-${lod}`,{body:await shot(page,`acceptance-${entry.id}-${profile}-${lod}`),contentType:'image/png'});
       }
     });
     test(`${entry.id}: both model files 404, original LoD2 visibly drawn`,async({page,problems},info)=>{
@@ -172,7 +172,7 @@ for(const profile of ['desktop','mobile'] as const)test.describe(`per-building $
       // on the initial null while replacement downloads are still queued.
       await expect.poll(()=>[...urls].map(u=>hits.get(u)??0),{timeout:30_000}).toEqual([3,3]);
       await checkPose(page,entry,profile,poses!.near,'fallback');
-      await info.attach(`${entry.id}-${profile}-fallback`,{body:await page.screenshot(),contentType:'image/png'});
+      await info.attach(`${entry.id}-${profile}-fallback`,{body:await shot(page,`acceptance-${entry.id}-${profile}-fallback`),contentType:'image/png'});
       expect(problems.length).toBeGreaterThan(0);
       const unexpected=problems.filter(p=>!(/^console: .*404/.test(p)|| [...urls].some(u=>p.startsWith('404 ')&&p.endsWith(u))));
       expect(unexpected).toEqual([]);problems.length=0;
