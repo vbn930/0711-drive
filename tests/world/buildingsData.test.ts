@@ -42,6 +42,13 @@ describe('buildings.json', () => {
     }
   });
 
+  it('uses intact UTF-8 licence attribution text on the file and every building', () => {
+    for (const text of [data.attribution, ...data.buildings.map((b) => b.attribution ?? '')]) {
+      expect(text).toContain('Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)');
+      expect(text).not.toMatch(/ver\?ndert|\uFFFD/);
+    }
+  });
+
   it('hides buildings that exist in the chunk the model is mounted with', () => {
     for (const b of data.buildings) {
       const ids = lod2(b.chunk).buildings.map((x) => x.id);
@@ -84,6 +91,15 @@ describe('buildings.json', () => {
         expect(b.colliders, b.id).toEqual(JSON.parse(fs.readFileSync(path.resolve(b.colliderSource), 'utf8')).ground);
       }
     }
+  });
+
+  it.each(['iwz1', 'iwz2'])('uses the generated %s placement and colliders', (id) => {
+    const proposal = JSON.parse(fs.readFileSync(path.resolve('experiments', 'v04-' + id, 'colliders.json'), 'utf8'));
+    const entry = data.buildings.find((b) => b.id === id)!;
+    expect(entry.worldPosition).toEqual(proposal.origin);
+    expect(entry.rotationYRad).toBeCloseTo(proposal.rotationDeg * Math.PI / 180, 10);
+    expect(entry.hideLod2Ids).toEqual(proposal.lod2Ids);
+    expect(entry.colliders).toEqual(proposal.colliders);
   });
 
   it('reports a missing file', async () => {

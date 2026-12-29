@@ -1,9 +1,11 @@
 import {MeshCollector} from '../../../tools/building-kit/parts/mesh-builder.js';
-import {box,makeFrame,paint,face,plate} from '../../../tools/building-kit/parts/frame.js';
+import {box,makeFrame,paint,face,plate,toXZ} from '../../../tools/building-kit/parts/frame.js';
 import {slabEdge} from '../../../tools/building-kit/parts/index.js';
 import {packToGlb} from '../../../tools/building-kit/parts/glb-writer.js';
 import {createIwzFacade,floorBands,ribbonBand} from '../../../tools/building-kit/parts/iwz-facade.js';
 import {facadeSpans} from '../../v04-iwz1/scripts/model.mjs';
+import {terrainAt} from '../../v04-iwz1/scripts/colliders.mjs';
+import {turn} from '../../../tools/building-kit/lib/views.js';
 
 // Seven footprint masses of Qc0B, local rotation aligned to the shared PWR 7/9 grid.
 // Source roof planes simplified, heights in the existing game datum.
@@ -27,7 +29,7 @@ export const halls=[
 const F=makeFrame(0,0,0);
 const wall=paint('concrete_precast','#a6a49e'),roof=paint('concrete_precast','#77746c'),grey=paint('concrete_precast','#b6b6b6');
 const glass=paint('glass','#343a3b',.66),frame=paint('window_frame','#46494b'),slab=paint('concrete','#b7b2a1'),farGlass=paint('far_windows','#454c49',.48),blind=paint('window_frame','#777c78',.25),darkRibbon=paint('concrete_precast','#65767a');
-const {windowStrip,towerGlass,southernBalcony,southernPipes}=createIwzFacade({grade,glass,frame,blind,railColor:'#a6a9a3'});
+const {windowStrip,towerGlass,southernBalcony,southernPipes}=createIwzFacade({grade,glass,frame,blind,railColor:'#b9bdc0',pipeColor:'#b0b4b7'});
 const coords=(a,b)=>[...new Set(rectangles.flatMap(r=>[r[a],r[b]]))].sort((a,b)=>a-b);
 export function coreGrid(){
  const xs=coords(1,2),zs=coords(3,4),ys=[bottom,...new Set(rectangles.map(r=>r[5]))].sort((a,b)=>a-b);
@@ -74,16 +76,27 @@ function nearFacade(mesh,spans){
   if(kind==='tower'){towerGlass(mesh,s,f);continue;}
   if(kind!=='ribbon')continue;
   const margin=Math.min(.40,s.length*.07);
-  const detailedRail=s.axis===0 && s.line===-16.21 && s.length>10;
+  const longFace=s.length>=10;
+  const facadeBands=bands(s);
   // Photo-derived horizontal rhythm; detailed window pitch/blinds are estimates.
   for(const [a,b] of levels(s)){
    const [lo,hi]=ribbonBand(a,b);
-   if(!bands(s).some(p=>p[0]===lo&&p[1]===hi))continue;
+   if(!facadeBands.some(p=>p[0]===lo&&p[1]===hi))continue;
    windowStrip(mesh,f,margin,s.length-margin,lo,hi,{pitch:2.55,blinds:true,slatted:true});
-   if(a>grade+.1){slabEdge(mesh,f,{u0:margin,u1:s.length-margin,d0:.02,d1:detailedRail?1.12:.94,top:a+.18,thickness:.27,paint:slab});if(detailedRail)southernBalcony(mesh,f,s.length,a,margin);}
+   if(a>grade+.1){slabEdge(mesh,f,{u0:margin,u1:s.length-margin,d0:.02,d1:longFace?1.24:1.04,top:a+.18,thickness:.44,paint:slab});if(longFace)southernBalcony(mesh,f,s.length,a,margin);}
   }
-  if(s.roof-s.base>4)slabEdge(mesh,f,{u0:margin,u1:s.length-margin,d0:.02,d1:detailedRail?1.12:.94,top:s.roof-.02,thickness:.27,paint:slab});
-  if(detailedRail)southernPipes(mesh,f,s.length,grade+2,s.roof-.5);
+  if(s.roof-s.base>4)slabEdge(mesh,f,{u0:margin,u1:s.length-margin,d0:.02,d1:longFace?1.24:1.04,top:s.roof-.02,thickness:.44,paint:slab});
+  if(longFace && facadeBands.length){
+   // Keep the rods and their angled feet at least 2.5 m above the sloped terrain
+   // along the whole facade, not at the constant grade datum.
+   let ground=-Infinity;
+   for(let u=0;u<=s.length;u+=.25)for(let d=.65;d<=1.45;d+=.1){
+    const [x,z]=toXZ(f,u,d),[wx,,wz]=turn([x,0,z],rotationDeg),h=terrainAt(wx+origin[0],wz+origin[2]);
+    if(Number.isFinite(h))ground=Math.max(ground,h);
+   }
+   const y0=Math.max(grade+2,facadeBands[0][0],ground+2.5+.34+.05);
+   southernPipes(mesh,f,s.length,y0,s.roof-.5,{front:1.33});
+  }
  }
  // The documented east automatic glass entry; location along east wing estimated.
  // Outer east stair side, offset from the central glazed strip.
