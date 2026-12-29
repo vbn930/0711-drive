@@ -1,0 +1,88 @@
+{
+  "textures": {
+    "source": "Drawn by scripts/build-materials.mjs from formulas with fixed seeds. No photo and no downloaded file is used.",
+    "licence": "Own work of this project",
+    "checksums": "materials/library.json (SHA-256 per file)",
+    "downloadedFiles": []
+  },
+  "photos": [
+    {
+      "title": "Universität Stuttgart (Vaihingen) 012",
+      "author": "Christoph Hoffmann, 2006",
+      "licence": "CC BY-SA 2.0 de",
+      "page": "https://commons.wikimedia.org/wiki/File:Universit%C3%A4t_Stuttgart_(Vaihingen)_012.JPG",
+      "use": "Looked at and measured only. No pixels used, not stored in the repository.",
+      "seen": "North face and entrance"
+    },
+    {
+      "title": "Campus Vaihingen",
+      "author": "HkomUS, 2015",
+      "licence": "CC BY-SA 4.0",
+      "page": "https://commons.wikimedia.org/wiki/File:Campus_Vaihingen.jpg",
+      "use": "Looked at and measured only. No pixels used, not stored in the repository.",
+      "seen": "North face"
+    },
+    {
+      "title": "50 Jahre Informatik, page 6",
+      "author": "University of Stuttgart",
+      "licence": "not open, link only",
+      "page": "https://www.f05.uni-stuttgart.de/informatik/50-jahre-informatik/informatik-uni-stuttgart.pdf#page=6",
+      "use": "Looked at and measured only. No pixels used, not stored in the repository.",
+      "seen": "North-west corner and west face"
+    },
+    {
+      "title": "Geschichte der Informatik, page 75",
+      "author": "University of Stuttgart",
+      "licence": "not open, link only",
+      "page": "https://www.f05.uni-stuttgart.de/informatik/dokumente-intern/B04_Geschichte_Informatik_Web.pdf#page=75",
+      "use": "Looked at and measured only. No pixels used, not stored in the repository.",
+      "seen": "South and west face, 2002"
+    },
+    {
+      "title": "Geschichte der Informatik, page 77",
+      "author": "University of Stuttgart",
+      "licence": "not open, link only",
+      "page": "https://www.f05.uni-stuttgart.de/informatik/dokumente-intern/B04_Geschichte_Informatik_Web.pdf#page=77",
+      "use": "Looked at and measured only. No pixels used, not stored in the repository.",
+      "seen": "Aerial view, May 2003"
+    },
+    {
+      "title": "Architekturführer Stuttgart, no. 24",
+      "author": "published at www.akbw.de",
+      "licence": "not open, link only",
+      "page": "https://www.akbw.de/fileadmin/download/Freie_Dokumente/Publikationen/ArchfuehrerS.pdf#page=8",
+      "use": "Looked at and measured only. No pixels used, not stored in the repository.",
+      "seen": "Floor plans"
+    },
+    {
+      "title": "SE 2019 booklet, page 23",
+      "author": "University of Stuttgart",
+      "licence": "not open, link only",
+      "page": "https://se19.uni-stuttgart.de/dokumente/booklet.pdf#page=23",
+      "use": "Looked at and measured only. No pixels used, not stored in the repository.",
+      "seen": "South side and floor plans"
+    }
+  ],
+  "data": [
+    {
+      "title": "LoD2 building DEBW_5221000QfxH, TrueDOP20 orthophoto and DGM1 terrain, tile c_2031_21596",
+      "author": "Datenquelle: LGL, www.lgl-bw.de",
+      "page": "https://opengeodata.lgl-bw.de",
+      "licence": "dl-de/by-2-0",
+      "use": "Footprint, heights, position, roof plan, ground areas. Measured only; the page shows the orthophoto from the game assets.",
+      "downloaded": [
+        {
+          "file": "TrueDOP20 archive, not stored in the repository",
+          "sha256": "b7645f813b0f8d02d9c7d739a14e68f566529440547faa92d3107351942dec6b"
+        }
+      ]
+    }
+  ],
+  "tool": {
+    "name": "Sculta",
+    "version": "0.6.0",
+    "license": "MIT",
+    "url": "https://github.com/wrong-nebula/sculta/releases/tag/v0.6.0",
+    "sha256": "0467e5962d864999de5ab58f8b05f6f985e385308d80cd35a3e6652e7548efba"
+  }
+}

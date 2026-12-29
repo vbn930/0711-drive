@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>v0.4 buildings: Informatik, NWZ II and ordinary houses</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #bcd8ee; font: 14px/1.4 system-ui, sans-serif; color: #111a24; }
+  canvas { display: block; }
+  #bar { position: fixed; left: 10px; top: 10px; display: grid; gap: 6px; max-width: calc(100% - 20px); }
+  .group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .group span { background: #ffffffe6; padding: 5px 8px; border-radius: 6px; font-weight: 600; min-width: 5.5em; }
+  button { font: inherit; padding: 5px 10px; border: 1px solid #7c8b99; border-radius: 6px; background: #fff; color: inherit; cursor: pointer; }
+  button[aria-pressed=true] { background: #17324d; color: #fff; border-color: #17324d; }
+  button:focus-visible { outline: 3px solid #e08a00; outline-offset: 1px; }
+  #status { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 12px 18px; background: #fff; border-radius: 8px; }
+  footer { position: fixed; inset: auto 0 0 0; padding: 3px 12px; background: #fffffff0; font-size: 12px; }
+  .bare #bar { display: none; }
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="status" role="status">Loading</div>
+<footer>Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert) · © OpenStreetMap contributors · Informatik: east face and courtyard covers estimated, see README</footer>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
