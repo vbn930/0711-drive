@@ -529,6 +529,12 @@ body,
       calc(12px + var(--safe-left));
   }
 
+  /* The wrapped touch attribution remains outside a tall pause/credits card.
+     Only the modal body scrolls; the 44px action buttons stay visible. */
+  .has-touch-controls .overlay {
+    padding-bottom: calc(56px + var(--safe-bottom));
+  }
+
   .modal-card {
     padding: 14px 18px;
   }
