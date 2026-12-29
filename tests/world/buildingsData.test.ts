@@ -26,7 +26,7 @@ const changed = (edit: (copy: any) => void) => {
 
 describe('buildings.json', () => {
   it('lists the hand-made buildings with files that exist and distances inside the limits', () => {
-    expect(data.buildings.map((b) => b.id)).toEqual(expect.arrayContaining(['informatik', 'nwz2', 'mensa']));
+    expect(data.buildings.map((b) => b.id)).toEqual(expect.arrayContaining(['informatik', 'nwz2', 'mensa', 'eti']));
     // Every building has exactly one entry in the shared expectations.
     const expected = expectedRaw as Record<string, { maxSwitchDistanceM?: number }>;
     expect(data.buildings.map((b) => b.id).sort()).toEqual(Object.keys(expected).sort());
@@ -81,6 +81,8 @@ describe('buildings.json', () => {
     ['non-array budget spots', (d: any) => (d.buildings[0].budgetSpots = {})],
     ['no colliders', (d: any) => (d.buildings[0].colliders.outlines = [])],
     ['an unknown ground material', (d: any) => (d.ground[0].zones[0].material = 'lava')],
+    ['a degenerate courtyard hole', (d: any) => (d.buildings[0].colliders.holes = [[[0,0],[0,0],[0,0]]])],
+    ['non-array courtyard holes', (d: any) => (d.buildings[0].colliders.holes = {})],
   ])('refuses %s', (_name, edit) => {
     expect(changed(edit)).toThrow(/Invalid buildings file/);
   });
@@ -108,6 +110,21 @@ describe('buildings.json', () => {
 
   it('replaces the whole Mensa and only the Mensa', () => {
     expect(data.buildings.find((b) => b.id === 'mensa')!.hideLod2Ids).toEqual(['DEBW_5221000Qycz']);
+  });
+
+  it('replaces only the ETI I/II body and leaves the separate lecture halls QyG2', () => {
+    const eti = data.buildings.find((b) => b.id === 'eti')!;
+    expect(eti.chunk).toBe('c_2030_21597');
+    expect(eti.hideLod2Ids).toEqual(['DEBW_5221000Qxmf']);
+    expect(data.buildings.flatMap((b) => b.hideLod2Ids)).not.toContain('DEBW_5221000QyG2');
+  });
+
+  it('keeps clean UTF-8 Daten verändert in every attribution string', () => {
+    for (const b of data.buildings) {
+      expect(b.attribution, b.id).toContain('Daten verändert');
+      expect(b.attribution, b.id).not.toMatch(/ver\?ndert|ver\uFFFDndert/);
+    }
+    expect(data.attribution).toContain('Daten verändert');
   });
 
   it('converts between model and world coordinates', () => {

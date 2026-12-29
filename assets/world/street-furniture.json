@@ -12,7 +12,7 @@
   "roads": "assets/world/roads.json"
  },
  "stats": {
-  "totalPlacements": 796,
+  "totalPlacements": 784,
   "occupiedZones": 42,
   "byKind": {
    "205": 38,
@@ -23,13 +23,13 @@
    "274.1": 7,
    "bench": 90,
    "bin": 60,
-   "cycleRack": 255,
+   "cycleRack": 243,
    "pedestrianLamp": 72,
    "postBollard": 34,
    "roadLamp": 145
   },
   "movedCount": 97,
-  "omittedCount": 89
+  "omittedCount": 90
  },
  "zones": {
   "c_2026_21593": [
@@ -4177,114 +4177,6 @@
     "heading": -0.064,
     "headingEstimated": true,
     "osmNodeId": "3623640566"
-   },
-   {
-    "kind": "cycleRack",
-    "x": -277.61,
-    "y": 5.23,
-    "z": -261.11,
-    "heading": -1.633,
-    "headingEstimated": true,
-    "osmNodeId": "12952045969"
-   },
-   {
-    "kind": "cycleRack",
-    "x": -276.62,
-    "y": 5.22,
-    "z": -261.05,
-    "heading": -1.633,
-    "headingEstimated": true,
-    "osmNodeId": "12952045969"
-   },
-   {
-    "kind": "cycleRack",
-    "x": -275.62,
-    "y": 5.22,
-    "z": -260.98,
-    "heading": -1.633,
-    "headingEstimated": true,
-    "osmNodeId": "12952045969"
-   },
-   {
-    "kind": "cycleRack",
-    "x": -274.62,
-    "y": 5.21,
-    "z": -260.92,
-    "heading": -1.633,
-    "headingEstimated": true,
-    "osmNodeId": "12952045969"
-   },
-   {
-    "kind": "cycleRack",
-    "x": -273.62,
-    "y": 5.21,
-    "z": -260.86,
-    "heading": -1.633,
-    "headingEstimated": true,
-    "osmNodeId": "12952045969"
-   },
-   {
-    "kind": "cycleRack",
-    "x": -272.62,
-    "y": 5.21,
-    "z": -260.8,
-    "heading": -1.633,
-    "headingEstimated": true,
-    "osmNodeId": "12952045969"
-   },
-   {
-    "kind": "cycleRack",
-    "x": -271.63,
-    "y": 5.2,
-    "z": -260.73,
-    "heading": -1.633,
-    "headingEstimated": true,
-    "osmNodeId": "12952045969"
-   },
-   {
-    "kind": "cycleRack",
-    "x": -270.63,
-    "y": 5.19,
-    "z": -260.67,
-    "heading": -1.633,
-    "headingEstimated": true,
-    "osmNodeId": "12952045969"
-   },
-   {
-    "kind": "cycleRack",
-    "x": -269.63,
-    "y": 5.18,
-    "z": -260.61,
-    "heading": -1.633,
-    "headingEstimated": true,
-    "osmNodeId": "12952045969"
-   },
-   {
-    "kind": "cycleRack",
-    "x": -268.63,
-    "y": 5.18,
-    "z": -260.55,
-    "heading": -1.633,
-    "headingEstimated": true,
-    "osmNodeId": "12952045969"
-   },
-   {
-    "kind": "cycleRack",
-    "x": -267.63,
-    "y": 5.18,
-    "z": -260.49,
-    "heading": -1.633,
-    "headingEstimated": true,
-    "osmNodeId": "12952045969"
-   },
-   {
-    "kind": "cycleRack",
-    "x": -266.63,
-    "y": 5.17,
-    "z": -260.42,
-    "heading": -1.633,
-    "headingEstimated": true,
-    "osmNodeId": "12952045969"
    },
    {
     "kind": "cycleRack",
