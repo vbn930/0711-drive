@@ -1,0 +1,58 @@
+{
+  "photos": [
+    {
+      "key": "herzog_v57",
+      "title": "V57 Universität Stuttgart.jpg",
+      "author": "Julian Herzog",
+      "page": "https://commons.wikimedia.org/wiki/File:V57_Universit%C3%A4t_Stuttgart.jpg",
+      "file": "https://commons.wikimedia.org/wiki/Special:FilePath/V57_Universit%C3%A4t_Stuttgart.jpg",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "taken": "2013-03-05",
+      "sha1": "88af707d64cc950e15e543f9363dbe5f5c3ba71d",
+      "use": "Measured only, no pixels used: storey heights, window module, columns and balcony relief. (The first version of the pilot used it as a texture.)"
+    },
+    {
+      "key": "herzog_5557",
+      "title": "Pfaffenwaldring 55 57 Universität Stuttgart 2015 01.jpg",
+      "author": "Julian Herzog",
+      "page": "https://commons.wikimedia.org/wiki/File:Pfaffenwaldring_55_57_Universit%C3%A4t_Stuttgart_2015_01.jpg",
+      "file": "https://commons.wikimedia.org/wiki/Special:FilePath/Pfaffenwaldring_55_57_Universit%C3%A4t_Stuttgart_2015_01.jpg",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "taken": "2015-06-03",
+      "sha1": "c338400dfa13659bbc47cf5ee4db036ed3de8cbb",
+      "use": "Measured only, no pixels used: north end wall, rooftop structures, ducts."
+    },
+    {
+      "key": "hahn_nwz",
+      "title": "Landappbw 97885 1819 Universität Naturwissenschaftliches Zentrum Stuttgart-Vaihingen.jpg",
+      "author": "Martin Hahn",
+      "page": "https://commons.wikimedia.org/wiki/File:Landappbw_97885_1819_Universit%C3%A4t_Naturwissenschaftliches_Zentrum_Stuttgart-Vaihingen.jpg",
+      "file": "https://commons.wikimedia.org/wiki/Special:FilePath/Landappbw_97885_1819_Universit%C3%A4t_Naturwissenschaftliches_Zentrum_Stuttgart-Vaihingen.jpg",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "taken": "uploaded 2019-05-05",
+      "sha1": "672243eb8ca11ef1b6084d575dd8b5517c2e6020",
+      "use": "Looked at only, no pixels used: north part of the east facade (blank panel position)."
+    }
+  ],
+  "data": [
+    {
+      "key": "lgl_lod2_dop20_dgm1",
+      "title": "LoD2 building DEBW_5221000Qfvo, TrueDOP20 orthophoto and DGM1 terrain, tile c_2030_21596",
+      "author": "Datenquelle: LGL, www.lgl-bw.de",
+      "page": "https://opengeodata.lgl-bw.de",
+      "license": "dl-de/by-2-0",
+      "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+      "use": "Footprint, heights, orientation, roof plan. Measured only, no pixels used."
+    }
+  ],
+  "tool": {
+    "name": "Sculta",
+    "version": "0.6.0",
+    "license": "MIT",
+    "url": "https://github.com/wrong-nebula/sculta/releases/tag/v0.6.0",
+    "sha256": "0467e5962d864999de5ab58f8b05f6f985e385308d80cd35a3e6652e7548efba"
+  }
+}
