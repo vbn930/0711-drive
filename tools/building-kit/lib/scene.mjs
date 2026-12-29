@@ -775,16 +775,17 @@ function localModelMinY(grid, cell, x, z, r) {
 /** Check 3: ground contact along every configured support outline, at the runtime placement
  * and in both LODs. Each support sample must have local near/far geometry within 0.35 m and that
  * local triangle underside must be at least `depth` below the terrain (no visible daylight gap).
- * Supports are the configured outline rings (single `points` or disjoint `rings`); the kit's
- * foundation check uses the same outlines and depth. */
+ * Supports follow the placement rotation and shift; each failing or uncovered sample is returned
+ * individually so known baselines freeze positions and gaps one by one. */
 export function groundContactCheck({ config, entry, near, far, terrain, depth = GROUND_DEPTH_M }) {
   const rings = groundRingsOf(config);
   if (!rings.length) {
     return { name: 'ground contact', result: 'not checked', detail: 'the config has no "ground" outline (the kit foundation check does not cover this model)' };
   }
+  const configRotationDeg = config.rotationDeg ?? 0;
   const configPlacement = {
     worldPosition: config.position,
-    rotationYRad: ((config.rotationDeg ?? 0) * Math.PI) / 180,
+    rotationYRad: (configRotationDeg * Math.PI) / 180,
   };
   const placements = [{ label: 'config', ...configPlacement }];
   if (entry) {
@@ -802,10 +803,14 @@ export function groundContactCheck({ config, entry, near, far, terrain, depth = 
     }
   }
   if (!outlineLocal.length) return { name: 'ground contact', result: 'not checked', detail: 'the configured ground outline has no samples' };
-  const failures = [];
+  const sampleFailures = [];
   let worstAll = { gap: -Infinity, lod: '', placement: '', at: null };
   for (const placement of placements) for (const [lod, model] of [['near', near], ['far', far]]) {
-    const outline = outlineLocal.map(([x, z]) => [x + placement.worldPosition[0], z + placement.worldPosition[2]]);
+    const deltaDeg = (placement.rotationYRad * 180) / Math.PI - configRotationDeg;
+    const outline = outlineLocal.map(([x, z]) => {
+      const [rx, , rz] = turn([x, 0, z], deltaDeg);
+      return [rx + placement.worldPosition[0], rz + placement.worldPosition[2]];
+    });
     const world = worldTriangles(model, placement);
     const grid = new Map(), cell = 4;
     for (const t of world) {
@@ -817,29 +822,26 @@ export function groundContactCheck({ config, entry, near, far, terrain, depth = 
         list.push(t);
       }
     }
-    let used = 0, missing = 0, firstMissing = null, worst = { gap: -Infinity, at: null, minY: 0, h: 0 };
     for (const [x, z] of outline) {
+      const sx = Math.round(x * 1000) / 1000, sz = Math.round(z * 1000) / 1000;
       const h = terrain(x, z);
-      if (!Number.isFinite(h)) { missing++; firstMissing ??= [x, z]; continue; }
+      if (!Number.isFinite(h)) { sampleFailures.push({ lod, placement: placement.label, kind: 'coverage', x: sx, z: sz, gapM: null }); continue; }
       const minY = localModelMinY(grid, cell, x, z, GROUND_LOCAL_RADIUS_M);
-      if (!Number.isFinite(minY)) { missing++; firstMissing ??= [x, z]; continue; }
-      used++;
+      if (!Number.isFinite(minY)) { sampleFailures.push({ lod, placement: placement.label, kind: 'coverage', x: sx, z: sz, gapM: null }); continue; }
       const gap = minY - h; // positive = daylight between model underside and terrain
-      if (gap > worst.gap) worst = { gap, at: [x, h, z], minY, h };
+      if (gap > worstAll.gap) worstAll = { gap, lod, placement: placement.label, at: [x, h, z], minY, h };
+      if (gap > -depth) sampleFailures.push({ lod, placement: placement.label, kind: 'gap', x: sx, z: sz, gapM: gap, h, minY });
     }
-    if (missing > 0) failures.push({ lod, placement: placement.label, kind: 'coverage', missing, total: outlineLocal.length, at: firstMissing, gapM: null });
-    if (used > 0 && worst.gap > -depth) failures.push({ lod, placement: placement.label, kind: 'gap', gapM: worst.gap, at: worst.at, minY: worst.minY, h: worst.h });
-    if (worst.gap > worstAll.gap) worstAll = { gap: worst.gap, lod, placement: placement.label, at: worst.at, minY: worst.minY, h: worst.h };
   }
-  if (!failures.length) {
+  if (!sampleFailures.length) {
     return { name: 'ground contact', result: 'pass', detail: `no gap along ${outlineLocal.length} support samples in near and far (runtime placement); shallowest foundation ${clean(-worstAll.gap)} m below terrain (${worstAll.lod} near ${pt([worstAll.at[0], 0, worstAll.at[2]])}), limit ${clean(depth)} m` };
   }
-  const first = failures[0];
+  const first = sampleFailures[0];
   const describe = (f) => f.kind === 'coverage'
-    ? `${f.lod}/${f.placement}: ${f.missing} of ${f.total} support samples have no local model geometry (first ${f.at ? pt([f.at[0], 0, f.at[1]]) : 'n/a'})`
-    : `${f.lod}/${f.placement}: gap ${clean(Math.max(0, f.gapM))} m / depth ${clean(-f.gapM)} m at ${pt(f.at)} (model ${clean(f.minY)}, terrain ${clean(f.h)}; limit ${clean(depth)} m depth)`;
-  const extra = failures.length > 1 ? `; ${failures.length - 1} more failure(s)` : '';
-  return { name: 'ground contact', result: 'fail', failures, gapM: first.gapM, detail: describe(first) + extra };
+    ? `${f.lod}/${f.placement}: sample at ${clean(f.x)}, ${clean(f.z)} has no local model geometry`
+    : `${f.lod}/${f.placement}: gap ${clean(Math.max(0, f.gapM))} m / depth ${clean(-f.gapM)} m at ${clean(f.x)}, 0.00, ${clean(f.z)} (model ${clean(f.minY)}, terrain ${clean(f.h)}; limit ${clean(depth)} m depth)`;
+  const more = sampleFailures.length > 1 ? `; ${sampleFailures.length} failing sample(s) total` : '';
+  return { name: 'ground contact', result: 'fail', sampleFailures, detail: describe(first) + more };
 }
 
 // ---------- building runner ----------
@@ -875,32 +877,26 @@ export function sceneBuildingIds(scene = loadGameScene()) {
   return scene.buildings.buildings.map((b) => b.id).filter((id) => { try { loadConfig(id); return true; } catch { return false; } });
 }
 
-const LEGACY_KNOWN_META = {
-  nwz1: { 'ground contact': { lods: ['near', 'far'], placement: 'config', place: [-329.457, -89.951], radius: 1.0 } },
-};
-/** Known pre-existing failures are reported as known, not passed only for the exact frozen LODs,
- * location and value; any additional failure or worsening fails again. */
+const sampleKey = (f) => `${f.lod}|${f.placement}|${Math.round(f.x * 1000)}|${Math.round(f.z * 1000)}`;
+/** Known failing ground samples are frozen one by one by LOD, placement, position and gap.
+ * Any new uncovered/failing sample or larger gap on a frozen sample fails again, even below the
+ * largest frozen gap. */
 export function applyKnownScene(id, checks, known = {}) {
   return checks.map((c) => {
     const raw = known?.[id]?.[c.name];
     if (c.result !== 'fail' || !raw) return c;
-    const k = { ...(LEGACY_KNOWN_META[id]?.[c.name] ?? {}), ...raw };
-    if (c.name === 'ground contact' && Array.isArray(c.failures) && typeof k.gapM === 'number') {
-      const lods = k.lods ?? (k.lod ? [k.lod] : ['near', 'far']);
-      const placeOk = (at) => !k.place || (at && Math.hypot(at[0] - k.place[0], (at.length === 2 ? at[1] : at[2]) - k.place[1]) <= (k.radius ?? 1.0));
-      const covered = c.failures.every((f) => {
-        if (!lods.includes(f.lod) || (k.placement && f.placement !== k.placement)) return false;
-        if (f.kind === 'gap') return placeOk(f.at) && f.gapM <= k.gapM + 1e-4;
-        if (f.kind === 'coverage') {
-          if (typeof k.maxCoverageMissing !== 'number' || f.missing > k.maxCoverageMissing) return false;
-          if (!k.coverageAt) return true;
-          return f.at && Math.hypot(f.at[0] - k.coverageAt[0], f.at[1] - k.coverageAt[1]) <= (k.radius ?? 1.0);
-        }
-        return false;
-      });
-      if (covered) return { ...c, result: 'not checked', detail: `known, not passed (frozen ${lods.join('/')} gap ${k.gapM} m): ${c.detail}` };
-      return { ...c, detail: `frozen known failure exceeded (frozen ${JSON.stringify(k)}): ${c.detail}` };
+    if (c.name === 'ground contact' && Array.isArray(c.sampleFailures)) {
+      const frozen = new Map((raw.samples ?? []).map((s) => [sampleKey(s), s]));
+      const bad = [];
+      for (const f of c.sampleFailures) {
+        const k = frozen.get(sampleKey(f));
+        if (!k) { bad.push(`new ${f.kind} sample at ${clean(f.x)}, ${clean(f.z)}${f.kind === 'gap' ? ` gap ${clean(f.gapM)} m` : ''}`); continue; }
+        if ((k.kind ?? 'gap') !== f.kind) { bad.push(`sample ${clean(f.x)}, ${clean(f.z)} changed to ${f.kind}`); continue; }
+        if (f.kind === 'gap' && f.gapM > k.gapM + 1e-4) bad.push(`frozen gap at ${clean(f.x)}, ${clean(f.z)} grew ${clean(k.gapM)} -> ${clean(f.gapM)} m`);
+      }
+      if (!bad.length) return { ...c, result: 'not checked', detail: `known, not passed (${c.sampleFailures.length} frozen failing sample(s))${c.detail ? `: ${c.detail}` : ''}` };
+      return { ...c, detail: `frozen known failure exceeded: ${bad.slice(0, 2).join('; ')}${bad.length > 2 ? ` +${bad.length - 2}` : ''}${c.detail ? `: ${c.detail}` : ''}` };
     }
-    return { ...c, detail: `frozen known failure exceeded (frozen ${JSON.stringify(k)}): ${c.detail}` };
+    return { ...c, detail: `frozen known failure exceeded${c.detail ? `: ${c.detail}` : ''}` };
   });
 }

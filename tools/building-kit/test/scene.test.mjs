@@ -119,18 +119,82 @@ test('ground contact requires coverage at every support in far LOD too (far move
   assert.match(raised.detail, /far\/config: gap/);
 });
 
-test('NWZ I known exception is keyed to LOD and place, so raising its far LOD fails again', () => {
-  const place = [-329.457, -89.951];
-  const ok = { name: 'ground contact', result: 'fail', failures: [
-    { lod: 'near', placement: 'config', kind: 'gap', gapM: -0.059, at: [place[0], 0, place[1]] },
-    { lod: 'far', placement: 'config', kind: 'gap', gapM: -0.059, at: [place[0], 0, place[1]] },
-  ] };
-  const known = { nwz1: { 'ground contact': { gapM: -0.0591 } } };
-  assert.equal(applyKnownScene('nwz1', [ok], known)[0].result, 'not checked');
-  const raised = { ...ok, failures: [ok.failures[0], { ...ok.failures[1], gapM: 0.44 }] };
-  assert.equal(applyKnownScene('nwz1', [raised], known)[0].result, 'fail');
-  const moved = { ...ok, failures: [ok.failures[0], { ...ok.failures[1], at: [place[0] + 3, 0, place[1]] }] };
-  assert.equal(applyKnownScene('nwz1', [moved], known)[0].result, 'fail');
+test('known ground gaps are frozen one by one: a second 0.10 m gap beside a frozen 0.20 m gap fails', () => {
+  const frozen = { lod: 'near', placement: 'config', kind: 'gap', x: 1, z: 2, gapM: 0.2 };
+  const known = { synthetic: { 'ground contact': { samples: [frozen] } } };
+  const check = (sampleFailures) => ({ name: 'ground contact', result: 'fail', sampleFailures });
+  const apply = (sampleFailures) => applyKnownScene('synthetic', [check(sampleFailures)], known)[0];
+  assert.equal(apply([frozen]).result, 'not checked');
+  assert.equal(apply([{ ...frozen, gapM: 0.15 }]).result, 'not checked');
+  const second = { lod: 'near', placement: 'config', kind: 'gap', x: 1.4, z: 2.2, gapM: 0.1 };
+  const hiddenBefore = apply([frozen, second]);
+  assert.equal(hiddenBefore.result, 'fail');
+  assert.match(hiddenBefore.detail, /new gap sample/);
+  assert.match(hiddenBefore.detail, /0\.10 m/);
+  const grown = apply([{ ...frozen, gapM: 0.25 }]);
+  assert.equal(grown.result, 'fail');
+  assert.match(grown.detail, /grew 0\.20 -> 0\.25 m/);
+  // the same place in another LOD/placement or with another failure kind is a new sample
+  for (const change of [{ lod: 'far' }, { placement: 'runtime' }, { kind: 'coverage', gapM: null }]) {
+    assert.equal(apply([{ ...frozen, ...change }]).result, 'fail', JSON.stringify(change));
+  }
+});
+
+test('known uncovered ground samples are frozen by position, not by count', () => {
+  const frozen = { lod: 'far', placement: 'config', kind: 'coverage', x: -389.709, z: -233.631 };
+  const known = { synthetic: { 'ground contact': { samples: [frozen] } } };
+  const check = (sampleFailures) => ({ name: 'ground contact', result: 'fail', sampleFailures });
+  const apply = (sampleFailures) => applyKnownScene('synthetic', [check(sampleFailures)], known)[0];
+  assert.equal(apply([frozen]).result, 'not checked');
+  // same count and LOD, different location, fails
+  const moved = apply([{ ...frozen, x: frozen.x + 0.5 }]);
+  assert.equal(moved.result, 'fail');
+  assert.match(moved.detail, /new coverage sample/);
+  // an extra uncovered sample fails too
+  const extra = apply([frozen, { lod: 'far', placement: 'config', kind: 'coverage', x: 1, z: 2 }]);
+  assert.equal(extra.result, 'fail');
+  assert.match(extra.detail, /new coverage sample/);
+  // turning a frozen uncovered sample into a gap fails
+  const changed = apply([{ ...frozen, kind: 'gap', gapM: 0.05 }]);
+  assert.equal(changed.result, 'fail');
+  assert.match(changed.detail, /changed to gap/);
+});
+
+test('Mensa uncovered samples are frozen by identity: an extra or different sample fails after known', () => {
+  const scene = loadGameScene();
+  const id = 'mensa';
+  const c = loadConfig(id), e = scene.buildings.buildings.find((b) => b.id === id);
+  const known = JSON.parse(fs.readFileSync(path.join(REPO, 'tools/building-kit/scene-known.json'), 'utf8'));
+  const near = readGlb(c.files.near), far = readGlb(c.files.far);
+  const raw = groundContactCheck({ config: c, entry: e, near, far, terrain: terrainAt });
+  assert.equal(raw.result, 'fail');
+  assert.equal(applyKnownScene(id, [raw], known)[0].result, 'not checked');
+  const coverage = raw.sampleFailures.filter((f) => f.kind === 'coverage');
+  assert.ok(coverage.length >= 33, `${coverage.length} frozen uncovered samples`);
+  const extra = { lod: 'far', placement: 'config', kind: 'coverage', x: 1234.567, z: -1234.567, gapM: null };
+  const withExtra = applyKnownScene(id, [{ ...raw, sampleFailures: [...raw.sampleFailures, extra] }], known)[0];
+  assert.equal(withExtra.result, 'fail');
+  assert.match(withExtra.detail, /new coverage sample/);
+  const replaced = [...raw.sampleFailures];
+  const firstAt = replaced.findIndex((f) => f.kind === 'coverage');
+  // keep the old frozen first uncovered location and count, move a later uncovered sample elsewhere
+  const at = replaced.findIndex((f, i) => i > firstAt && f.kind === 'coverage');
+  assert.ok(at > firstAt && firstAt >= 0);
+  replaced[at] = { ...replaced[at], x: 1234.567, z: -1234.567 };
+  const different = applyKnownScene(id, [{ ...raw, sampleFailures: replaced }], known)[0];
+  assert.equal(different.result, 'fail');
+  assert.match(different.detail, /new coverage sample/);
+});
+
+test('ground outline follows placement rotation: a rectangular support rotated 90 degrees on the ground passes', () => {
+  const rectangle = [[-4, -2], [4, -2], [4, 2], [-4, 2]];
+  const block = makeModel((m) => box(m, F, wall, [-4, 4], [-2, 2], [-0.3, 5]));
+  const c = { id: 'synthetic', position: [0, 0, 0], rotationDeg: 0, axesDeg: 0, ground: { points: rectangle, bottom: -0.3 } };
+  const rotated = entry([rectangle]);
+  rotated.worldPosition = [10, 0, 20];
+  rotated.rotationYRad = Math.PI / 2;
+  const r = groundContactCheck({ config: c, entry: rotated, near: block, far: block, terrain });
+  assert.equal(r.result, 'pass');
 });
 
 test('moving a tunnel side collider 0.5 m or 1.0 m outward fails the default 0.40 m tolerance', () => {

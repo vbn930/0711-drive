@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // All checks that need no browser. Each result is { name, result, detail }; result is pass, fail, accepted, not checked or info.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -100,16 +101,17 @@ export function worldChecks(config, near, far) {
 /** Vertex alpha below 1 on these materials is a night lamp in src/buildings3d/materials.ts. */
 const GLOWING = ['window_frame', 'metal_panel', 'glass_roof'];
 const WINDOW_MATERIALS = new Set(['glass', 'far_windows', 'glass_roof']);
-/** Thresholds derived from the nine approved game buildings. The largest approved glow share is
- * 7.2% (IWZ II; arena2036 8.2% is not registered in the game), largest shell chromaticity
- * difference 0.013 (IWZ II), largest shell brightness difference 0.434 (Informatik) and largest
- * near/far window-share difference 0.530 (Informatik far wall texture). The limits below are the
- * observed approved maxima with a small margin and still reject ZVE at 29bdc7d (69.7% glowing shell,
- * shell chromaticity difference 0.030). */
-export const MAX_GLOW_SHARE = 0.25;
+/** Thresholds derived from the nine approved game buildings. The largest approved shell
+ * chromaticity difference is 0.013 (IWZ II), largest shell brightness difference 0.434
+ * (Informatik) and largest near/far window-share difference 0.530 (Informatik far wall texture);
+ * limits are the observed approved maxima with a small margin and still reject ZVE at 29bdc7d. */
 export const MAX_CHROMA_DISTANCE = 0.02;
 export const MAX_BRIGHTNESS_DISTANCE = 0.5;
 export const MAX_WINDOW_SHARE_DIFF = 0.55;
+/** Fingerprints and per-side colour baselines are rounded to 0.0001 m² / 0.0001; differences
+ * within these rounding tolerances stay known, any larger increase fails. */
+export const AREA_TOLERANCE_M2 = 0.0001;
+export const COLOUR_TOLERANCE = 0.0005;
 
 let cachedMeans = null;
 function materialMeans() {
@@ -124,39 +126,36 @@ function materialMeans() {
 }
 const toSrgb = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055);
 const hexOf = (rgb) => '#' + rgb.map((v) => Math.max(0, Math.min(255, Math.round(toSrgb(v)))).toString(16).padStart(2, '0')).join('');
-function glowOf(model) {
-  let total = 0, glow = 0;
-  const list = [];
+
+/** Fingerprint of all glowing faces: area, triangle count and an order-independent hash of
+ * their vertex positions rounded to 1 mm. Any moved, swapped, added or removed glowing face
+ * changes the hash (and usually count/area). */
+export function glowFingerprint(model) {
+  let total = 0, glow = 0, count = 0;
+  const faces = [];
   for (const t of triangles(model).list) {
     total += t.area;
     if (!GLOWING.includes(t.material)) continue;
     const part = model.parts[t.part], nv = part.position.length / 3, ch = part.color ? part.color.length / nv : 0;
     if (ch !== 4) continue;
-    const minAlpha = Math.min(...t.id.map((k) => part.color[k * 4 + 3]));
-    if (minAlpha < 1 - 1e-6) {
-      glow += t.area;
-      list.push({
-        material: t.material, area: t.area,
-        centroid: [0, 1, 2].map((k) => (t.v[0][k] + t.v[1][k] + t.v[2][k]) / 3),
-      });
-    }
+    if (Math.min(...t.id.map((k) => part.color[k * 4 + 3])) >= 1 - 1e-6) continue;
+    glow += t.area;
+    count++;
+    faces.push(t.v.map((p) => p.map((x) => (Math.round(x * 1000) / 1000).toFixed(3)).join(',')).sort().join('|'));
   }
-  return { total, glow, share: total > 0 ? glow / total : 0, list };
+  faces.sort();
+  const hash = createHash('sha256').update(faces.join('\n')).digest('hex');
+  return { areaM2: Math.round(glow * 1e4) / 1e4, triangles: count, hash, share: total > 0 ? glow / total : 0 };
 }
-const inLampBox = (box, p) => p[0] >= box[0][0] && p[0] <= box[1][0] && p[1] >= box[0][1] && p[1] <= box[1][1] && p[2] >= box[0][2] && p[2] <= box[1][2];
-/** Matches luminous triangles to declared sections by LOD, material and place box. */
-export function matchGlow(model, lod, sections) {
-  const g = glowOf(model), matched = new Map(), unmatched = [];
-  let matchedArea = 0;
-  for (const tri of g.list) {
-    const section = sections.find((s) => s.lod === lod && s.material === tri.material && inLampBox(s.box, tri.centroid));
-    if (section) {
-      matchedArea += tri.area;
-      matched.set(section, (matched.get(section) ?? 0) + tri.area);
-    } else unmatched.push(tri);
-  }
-  return { ...g, matchedArea, matched, unmatched, unmatchedArea: unmatched.reduce((sum, t) => sum + t.area, 0) };
-}
+export const fingerprintDiff = (lod, expected, actual) => {
+  if (!expected || typeof expected !== 'object') return [`${lod}: not approved`];
+  const out = [];
+  if (Math.abs(actual.areaM2 - expected.areaM2) > AREA_TOLERANCE_M2) out.push(`${lod}: area ${expected.areaM2.toFixed(4)} -> ${actual.areaM2.toFixed(4)} m²`);
+  if (actual.triangles !== expected.triangles) out.push(`${lod}: triangles ${expected.triangles} -> ${actual.triangles}`);
+  if (actual.hash !== expected.hash) out.push(`${lod}: hash ${expected.hash.slice(0, 12)} -> ${actual.hash.slice(0, 12)}`);
+  return out;
+};
+
 function sideStats(model, axesDeg) {
   const sides = {};
   for (const side of ['north', 'east', 'south', 'west']) sides[side] = { facade: 0, window: 0, shell: 0, rgb: [0, 0, 0] };
@@ -193,97 +192,97 @@ function sideStats(model, axesDeg) {
   return sides;
 }
 
-/** Checks 4 and 5: night glow (declared sections) and near/far colour + window share. */
+/** Checks 4 and 5: approved night-glow fingerprint and near/far colour + window share. */
 export function presentationChecks(config, near, far) {
   const out = [];
-  const glow = { near: glowOf(near), far: glowOf(far) };
-  const declared = Array.isArray(config.lampAreas) ? config.lampAreas : [];
-  const matches = { near: matchGlow(near, 'near', declared), far: matchGlow(far, 'far', declared) };
-  const overflow = [];
-  for (const lod of ['near', 'far']) for (const section of declared) {
-    if (section.lod !== lod) continue;
-    const actual = matches[lod].matched.get(section) ?? 0;
-    if (actual > section.maxAreaM2 + 1e-6) overflow.push(`${section.name} ${actual.toFixed(2)} > cap ${section.maxAreaM2.toFixed(2)}`);
+  const fp = { near: glowFingerprint(near), far: glowFingerprint(far) };
+  const glowing = fp.near.triangles > 0 || fp.far.triangles > 0;
+  const fmt = (f) => `${f.areaM2.toFixed(4)} m², ${f.triangles} triangles, hash ${f.hash.slice(0, 12)}`;
+  if (!glowing) {
+    out.push({ name: 'night glow', result: 'pass', detail: `no glowing faces; near ${fmt(fp.near)}, far ${fmt(fp.far)}` });
+  } else if (!config.lampFingerprint) {
+    out.push({ name: 'night glow', result: 'fail', detail: `glowing faces are not approved: near ${fmt(fp.near)}, far ${fmt(fp.far)} (use approve-lamps.mjs to approve and describe them)` });
+  } else {
+    const diffs = [...fingerprintDiff('near', config.lampFingerprint.near, fp.near), ...fingerprintDiff('far', config.lampFingerprint.far, fp.far)];
+    out.push({
+      name: 'night glow',
+      result: diffs.length ? 'fail' : 'pass',
+      detail: diffs.length ? `lamp fingerprint changed: ${diffs.join('; ')}; approved note: ${config.lampFingerprint.note}` : `approved fingerprint: near ${fmt(fp.near)}, far ${fmt(fp.far)}; note: ${config.lampFingerprint.note}`,
+    });
   }
-  const unmatched = matches.near.unmatchedArea + matches.far.unmatchedArea;
-  const hasGlow = glow.near.glow > 1e-4 || glow.far.glow > 1e-4;
-  const overLimit = Math.max(glow.near.share, glow.far.share) > MAX_GLOW_SHARE;
-  const declaredArea = matches.near.matchedArea + matches.far.matchedArea;
-  const glowOk = !hasGlow || (unmatched <= 1e-4 && overflow.length === 0 && !overLimit);
-  const fmtGlow = (g) => `${g.glow.toFixed(2)} m² (${(100 * g.share).toFixed(1)}% of ${g.total.toFixed(0)} m²)`;
-  const firstUnmatched = matches.near.unmatched[0] ?? matches.far.unmatched[0];
-  const extra = [];
-  if (unmatched > 1e-4) extra.push(`${unmatched.toFixed(2)} m² undeclared${firstUnmatched ? ` (${firstUnmatched.material} near ${fixed(firstUnmatched.centroid, 1)})` : ''}`);
-  if (overflow.length) extra.push(`area cap exceeded: ${overflow.slice(0, 2).join(', ')}${overflow.length > 2 ? ` +${overflow.length - 2}` : ''}`);
-  if (overLimit) extra.push(`implausibly large (limit ${(100 * MAX_GLOW_SHARE).toFixed(0)}% of area)`);
-  out.push({
-    name: 'night glow',
-    result: glowOk ? 'pass' : 'fail',
-    detail: `near ${fmtGlow(glow.near)}, far ${fmtGlow(glow.far)}; ${hasGlow ? `${declaredArea.toFixed(2)} m² in ${declared.length} declared section(s)` : 'no glowing area'}${extra.length ? '; ' + extra.join('; ') : ''}`,
-  });
   const axes = config.axesDeg ?? config.rotationDeg ?? 0;
   const sn = sideStats(near, axes), sf = sideStats(far, axes);
   let maxChroma = 0, maxBright = 0, maxWindow = 0;
   let worst = null, compared = 0;
-  const parts = [], missingSides = [];
+  const parts = [], missingSides = [], sides = {};
   for (const [key, label] of [['north', 'N'], ['east', 'E'], ['south', 'S'], ['west', 'W']]) {
     const a = sn[key], b = sf[key];
     if (a.facade <= 0 || a.shell <= 0 || b.facade <= 0) missingSides.push(label);
     const win = Math.abs(a.share - b.share);
     maxWindow = Math.max(maxWindow, win);
     if (a.facade > 0 && b.facade > 0) compared++;
+    let chroma = null, bright = null;
     if (a.shell > 0 && b.shell > 0) {
-      const chroma = Math.hypot(...a.chroma.map((v, k) => v - b.chroma[k]));
-      const bright = Math.hypot(...a.color.map((v, k) => v - b.color[k]));
+      chroma = Math.hypot(...a.chroma.map((v, k) => v - b.chroma[k]));
+      bright = Math.hypot(...a.color.map((v, k) => v - b.color[k]));
       maxChroma = Math.max(maxChroma, chroma);
       maxBright = Math.max(maxBright, bright);
       if (!worst || chroma > worst.chroma) worst = { label, chroma };
     }
+    sides[label] = { chroma, bright, window: win };
     parts.push(`${label} ${a.shell > 0 ? hexOf(a.color) : 'none'}/${b.shell > 0 ? hexOf(b.color) : 'none'} win ${(100 * a.share).toFixed(1)}%/${(100 * b.share).toFixed(1)}%`);
   }
   const ok = missingSides.length === 0 && compared === 4 && maxChroma <= MAX_CHROMA_DISTANCE && maxBright <= MAX_BRIGHTNESS_DISTANCE && maxWindow <= MAX_WINDOW_SHARE_DIFF;
   out.push({
     name: 'near/far colour',
     result: ok ? 'pass' : 'fail',
-    metrics: { maxChroma, maxBright, maxWindow, missingSides },
+    metrics: { maxChroma, maxBright, maxWindow, missingSides, sides },
     detail: `${parts.join('; ')}${missingSides.length ? `; missing side evidence: ${missingSides.join(', ')}` : ''}; shell colour Δ ${maxChroma.toFixed(3)}${worst ? ` (${worst.label})` : ''} limit ${MAX_CHROMA_DISTANCE.toFixed(3)}, brightness Δ ${maxBright.toFixed(3)} limit ${MAX_BRIGHTNESS_DISTANCE.toFixed(3)}, window share Δ ${(100 * maxWindow).toFixed(1)}% limit ${(100 * MAX_WINDOW_SHARE_DIFF).toFixed(0)}%`,
   });
   return out;
 }
 
-/** Applies frozen known model findings (arena2036 glow parts, hdm colour) without declaring them
- * as intended lamps; any new/uncovered glowing geometry or any metric increase stays a failure. */
+/** Applies frozen known model findings: ARENA2036 glowing parts as a known fault (never pass)
+ * and HdM far colour baseline per side. Any changed/new glowing face, growth of total glow or
+ * any side worse than its own baseline beyond rounding stays a failure. */
 export function applyPresentationKnown(id, checks, near, far, known = {}) {
   return checks.map((c) => {
     const k = known?.[id]?.[c.name];
-    if (c.result !== 'fail' || !k) return c;
+    if (!k) return c;
+    if (c.result !== 'fail' && c.name !== 'night glow') return c;
     if (c.name === 'night glow') {
-      const sections = k.sections ?? [];
-      const matches = { near: matchGlow(near, 'near', sections), far: matchGlow(far, 'far', sections) };
-      const unmatched = matches.near.unmatchedArea + matches.far.unmatchedArea;
-      const overflow = [];
-      for (const lod of ['near', 'far']) for (const section of sections) {
-        if (section.lod !== lod) continue;
-        const actual = matches[lod].matched.get(section) ?? 0;
-        if (actual > section.maxAreaM2 + 1e-4) overflow.push(`${section.name} ${actual.toFixed(2)} > ${section.maxAreaM2.toFixed(2)}`);
+      const expected = k.fingerprint;
+      if (!expected) return { ...c, detail: `frozen known failure exceeded (missing fingerprint): ${c.detail}` };
+      const actual = { near: glowFingerprint(near), far: glowFingerprint(far) };
+      const diffs = [...fingerprintDiff('near', expected.near, actual.near), ...fingerprintDiff('far', expected.far, actual.far)];
+      if (typeof k.totalAreaM2 === 'number' && Math.abs(actual.near.areaM2 + actual.far.areaM2 - k.totalAreaM2) > AREA_TOLERANCE_M2) {
+        diffs.push(`total area ${k.totalAreaM2.toFixed(4)} -> ${(actual.near.areaM2 + actual.far.areaM2).toFixed(4)} m²`);
       }
-      const okay = unmatched <= 1e-4 && overflow.length === 0;
       return {
         ...c,
-        result: okay ? 'not checked' : 'fail',
-        detail: `${okay ? `known, not passed (frozen ${k.areaM2.toFixed(2)} m² in ${sections.length} named parts)` : `frozen known glow exceeded: ${unmatched > 1e-4 ? `${unmatched.toFixed(2)} m² outside frozen parts` : overflow.join(', ')}`}: ${c.detail}`,
+        result: diffs.length ? 'fail' : 'not checked',
+        detail: diffs.length ? `frozen known glow changed: ${diffs.join('; ')}: ${c.detail}`
+          : `known, not passed (frozen glow ${k.totalAreaM2.toFixed(4)} m²; ${expected.note}): ${c.detail}`,
       };
     }
     if (c.name === 'near/far colour' && c.metrics) {
-      const okay = c.metrics.missingSides.length === 0 &&
-        c.metrics.maxChroma <= k.maxChroma + 1e-4 && c.metrics.maxBright <= k.maxBright + 1e-4 && c.metrics.maxWindow <= k.maxWindow + 1e-4;
+      if (c.metrics.missingSides.length) return { ...c, detail: `frozen known colour exceeded (missing side evidence): ${c.detail}` };
+      const diffs = [];
+      for (const label of ['N', 'E', 'S', 'W']) {
+        const base = k.sides?.[label], cur = c.metrics.sides?.[label];
+        if (!base || !cur || cur.chroma === null || cur.bright === null) { diffs.push(`${label}: no baseline evidence`); continue; }
+        if (cur.chroma > base.chroma + COLOUR_TOLERANCE) diffs.push(`${label}: chroma ${base.chroma.toFixed(4)} -> ${cur.chroma.toFixed(4)}`);
+        if (cur.bright > base.bright + COLOUR_TOLERANCE) diffs.push(`${label}: brightness ${base.bright.toFixed(4)} -> ${cur.bright.toFixed(4)}`);
+        if (cur.window > base.window + COLOUR_TOLERANCE) diffs.push(`${label}: window ${base.window.toFixed(4)} -> ${cur.window.toFixed(4)}`);
+      }
       return {
         ...c,
-        result: okay ? 'not checked' : 'fail',
-        detail: `${okay ? `known, not passed (frozen chroma ${k.maxChroma.toFixed(3)}, brightness ${k.maxBright.toFixed(3)}, window ${(100 * k.maxWindow).toFixed(1)}%)` : 'frozen known colour exceeded'}: ${c.detail}`,
+        result: diffs.length ? 'fail' : 'not checked',
+        detail: diffs.length ? `frozen known colour exceeded: ${diffs.join('; ')}: ${c.detail}`
+          : `known, not passed (frozen per-side colour baseline): ${c.detail}`,
       };
     }
-    return c;
+    return { ...c, detail: `frozen known failure exceeded (unknown baseline): ${c.detail}` };
   });
 }
 
