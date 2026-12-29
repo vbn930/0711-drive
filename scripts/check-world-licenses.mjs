@@ -30,6 +30,7 @@ const inventory = new Map([
   ['derived/ODbL-NOTICE.md', 'Attribution notice for ' + both + ' + CC0 1.0'],
   ['textures/textures.json', 'CC0 1.0 texture credits and provenance'],
   ['derived/signs/signs.json', both + ' (campus sign text and positions)'],
+  ['derived/street-furniture.json', both + ' (OSM street furniture positions on LGL terrain)'],
   ['derived/signs/SignSans-Regular.ttf', font],
   ['derived/signs/SignSans-Bold.ttf', font],
   ['derived/signs/LICENSE-DejaVu.txt', 'Licence of the sign font'],
@@ -73,6 +74,11 @@ assert.equal(json('derived/vegetation.json').license, 'ODbL 1.0');
 const signs = json('derived/signs/signs.json');
 assert.equal(signs.license, 'ODbL 1.0');
 assert.match(signs.attribution, /© OpenStreetMap contributors.*dl-de\/by-2-0/);
+const furniture = json('derived/street-furniture.json');
+assert.equal(furniture.schema, 'campus-street-furniture/0.1');
+assert.equal(furniture.license, 'ODbL 1.0');
+assert.match(furniture.attribution, /© OpenStreetMap contributors.*dl-de\/by-2-0/);
+assert.match(read('derived/ODbL-NOTICE.md').toString(), /street-furniture\.json/);
 assert.match(read('derived/signs/LICENSE-DejaVu.txt').toString(), /Bitstream Vera Fonts Copyright/);
 assert.ok(creditsHtml.includes('./world/derived/signs/LICENSE-DejaVu.txt'), 'Missing sign font credit');
 assert.match(read('derived/ODbL-NOTICE.md').toString(), /© OpenStreetMap contributors/);
