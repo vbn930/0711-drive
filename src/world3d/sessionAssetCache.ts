@@ -1,6 +1,7 @@
 import type { FetchLike } from './loader.ts';
 
-export const SESSION_ASSET_CACHE_BYTES = 16 * 1024 * 1024;
+/** The 56-chunk tour plus its building, station and ground assets is about 23 MiB decoded. */
+export const SESSION_ASSET_CACHE_BYTES = 32 * 1024 * 1024;
 
 interface Download {
   body: Blob | null;

@@ -29,6 +29,13 @@ async function measure(page: Page, profile: 'desktop' | 'mobile') {
     // Playwright disables the browser HTTP cache while request routing is active.
     await page.route('**/*', (route) => route.continue());
   }
+  const requested = new Map<string, number>();
+  const onRequest = (request: { url(): string }) => {
+    const url = request.url();
+    if (!url.startsWith('http')) return;
+    requested.set(url, (requested.get(url) ?? 0) + 1);
+  };
+  page.on('request', onRequest);
   await open(page);
   const playableS = (await page.evaluate(() => performance.now())) / 1000;
   const playableMiB = await transferred();
@@ -72,6 +79,9 @@ async function measure(page: Page, profile: 'desktop' | 'mobile') {
   }
   const tourMiB = await transferred();
   expect((await stats(page)).chunksFailed).toBe(0);
+  page.off('request', onRequest);
+  const repeated = [...requested].filter(([, count]) => count > 1).map(([url]) => url);
+  expect(repeated, `assets transferred more than once in a tour: ${repeated.join(', ')}`).toEqual([]);
 
   const result = {
     profile,
