@@ -95,7 +95,13 @@ for (const entry of buildings.files) {
   assert.equal(read('derived/buildings/' + entry.file).byteLength, entry.bytes, entry.file);
   register('derived/buildings', entry, entry.license);
 }
-assert.match(creditsHtml, /Informatik and NWZ II/, 'Missing game credit for the hand-made buildings');
+const modelCredit = creditsHtml.match(/The models of ([^.]*?) and the ground around them/)?.[1] ?? '';
+const modelNotice = read('derived/ODbL-NOTICE.md').toString().match(/The hand-made models of ([^.]*?), their materials/)?.[1] ?? '';
+for (const { id, creditName, attribution } of buildings.buildings) {
+  assert.ok(creditName && modelCredit.includes(creditName), `Missing game credit for the building ${id}`);
+  assert.ok(modelNotice.includes(creditName), `Missing attribution notice for the building ${id}`);
+  assert.match(attribution, /Datenquelle: LGL, www\.lgl-bw\.de, dl-de\/by-2-0/, id);
+}
 assert.match(read('derived/ODbL-NOTICE.md').toString(), /buildings\/buildings\.json/);
 
 // S-Bahn station and stops. The positions come from OpenStreetMap, so the file is under ODbL.

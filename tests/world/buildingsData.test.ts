@@ -24,11 +24,12 @@ const changed = (edit: (copy: any) => void) => {
 };
 
 describe('buildings.json', () => {
-  it('lists the two pilot buildings with files that exist and distances inside the limits', () => {
-    expect(data.buildings.map((b) => b.id)).toEqual(['informatik', 'nwz2']);
+  it('lists the hand-made buildings with files that exist and distances inside the limits', () => {
+    expect(data.buildings.map((b) => b.id)).toEqual(expect.arrayContaining(['informatik', 'nwz2', 'mensa']));
+    // A new building may be near at up to 200 m. The first two keep the limits they were accepted with.
     const limit: Record<string, number> = { informatik: 150, nwz2: 300 };
     for (const b of data.buildings) {
-      expect(b.switchDistanceM).toBeLessThanOrEqual(limit[b.id]);
+      expect(b.switchDistanceM, b.id).toBeLessThanOrEqual(limit[b.id] ?? 200);
       expect(b.switchDistanceMobileM).toBeLessThan(b.switchDistanceM);
       for (const file of [b.detailedGlb, b.distantGlb]) {
         expect(fs.readFileSync(path.resolve('assets/world/buildings', file)).byteLength, file).toBeGreaterThan(1_000);
@@ -49,6 +50,8 @@ describe('buildings.json', () => {
     ['a missing model', (d: any) => delete d.buildings[0].distantGlb],
     ['a bad position', (d: any) => (d.buildings[0].worldPosition = [0, 0])],
     ['no switch distance', (d: any) => (d.buildings[0].switchDistanceM = 0)],
+    ['no name for the credits', (d: any) => delete d.buildings[0].creditName],
+    ['a bad budget spot', (d: any) => (d.buildings[0].budgetSpots = [{ name: 'x', x: 1, z: 2 }])],
     ['no colliders', (d: any) => (d.buildings[0].colliders.outlines = [])],
     ['an unknown ground material', (d: any) => (d.ground[0].zones[0].material = 'lava')],
   ])('refuses %s', (_name, edit) => {
@@ -57,6 +60,10 @@ describe('buildings.json', () => {
 
   it('reports a missing file', async () => {
     await expect(loadBuildingsData('x', async () => new Response(null, { status: 404 }))).rejects.toThrow('HTTP 404');
+  });
+
+  it('replaces the whole Mensa and only the Mensa', () => {
+    expect(data.buildings.find((b) => b.id === 'mensa')!.hideLod2Ids).toEqual(['DEBW_5221000Qycz']);
   });
 
   it('converts between model and world coordinates', () => {
@@ -84,6 +91,20 @@ describe('splitting LoD2', () => {
     expect(cut).toBeLessThan(before.surfaces.length * 0.2);
     // Nothing gets lost: the rest is shown until the model is ready.
     expect(surfaces(kept) + surfaces(replaced.get('nwz2')!)).toBe(surfaces(buildings));
+  });
+
+  it.each(data.buildings.filter((b) => !b.trim?.length))('takes out the LoD2 of $id and nothing else of its chunk', (entry) => {
+    const { meta, buildings } = lod2(entry.chunk);
+    const { kept, replaced } = splitReplacedBuildings(
+      buildings, data.buildings, [meta.worldPosition[0], meta.worldPosition[2]],
+    );
+    const old = buildings.filter((b) => entry.hideLod2Ids.includes(b.id));
+    expect(old).toHaveLength(entry.hideLod2Ids.length);
+    const count = (list: readonly BuildingData[]) => list.map((b) => [b.id, b.surfaces.length]);
+    expect(count(replaced.get(entry.id)!)).toEqual(count(old));
+    // Other models may share the chunk; everything they do not replace stays.
+    const others = data.buildings.filter((b) => b.chunk === entry.chunk).flatMap((b) => b.hideLod2Ids);
+    expect(count(kept)).toEqual(count(buildings.filter((b) => !others.includes(b.id))));
   });
 });
 

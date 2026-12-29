@@ -10,8 +10,9 @@ import { createSharedMaterials } from '../../src/buildings3d/materials.ts';
 const DIR = path.resolve('assets/world/buildings');
 const BASE = 'http://game.test/buildings/';
 const data = parseBuildingsData(raw);
-const entry = data.buildings.find((b) => b.id === 'informatik')!;
-const chunk = { id: entry.chunk, originX: -250, originZ: -250, size: 250, stride: 1 as const };
+const informatik = data.buildings.find((b) => b.id === 'informatik')!;
+const entry = informatik;
+const informatikChunk = { id: entry.chunk, originX: -250, originZ: -250, size: 250, stride: 1 as const };
 
 /** Camera position `d` metres east of the building's box. */
 function eastOf(b: BuildingEntry, d: number): [number, number] {
@@ -61,11 +62,14 @@ function nonIndexedGlb(positions: number[]): Uint8Array {
 }
 
 function setup(options: {
+  building?: BuildingEntry;
   missing?: (url: string) => boolean;
   empty?: (url: string) => boolean;
   collapsed?: (url: string) => boolean;
   override?: (url: string) => Uint8Array | null;
 } = {}) {
+  const entry = options.building ?? informatik;
+  const chunk = { ...informatikChunk, id: entry.chunk };
   const requests: string[] = [];
   const images: string[] = [];
   const shown: [string, boolean][] = [];
@@ -276,7 +280,7 @@ describe('building layer', () => {
     expect(disposed).toHaveLength(meshes);
     expect(t.shown).toEqual([['informatik', true], ['informatik', false]]);
     expect(t.layer.shownLevels()).toEqual({});
-    t.layer.mount(chunk);
+    t.layer.mount(informatikChunk);
     await t.idle();
     expect(t.shown.at(-1)).toEqual(['informatik', true]);
     // The shared pictures are downloaded once for the whole session.
@@ -353,5 +357,34 @@ describe('building layer', () => {
       else expect(shared.has(o.material as THREE.MeshStandardMaterial)).toBe(true);
     });
     expect(t.layer.gpuTextureBytes).toBeGreaterThan(1e6);
+  });
+
+  describe.each(data.buildings.filter((b) => b !== informatik))('$id', (building) => {
+  it.each([
+    ['are missing', { missing: () => true }],
+    ['are empty', { empty: () => true }],
+    ['are collapsed', { collapsed: () => true }],
+  ] as const)('keeps the LoD2 body when both models %s', async (_name, broken) => {
+    const t = setup({ building, ...broken });
+    t.view(20);
+    await t.idle();
+    t.view(20);
+    await t.idle();
+    expect(t.shown).toEqual([]);
+    expect(t.layer.shownLevels()).toEqual({ [building.id]: null });
+  });
+
+  it('shows far and near and gives LoD2 back when its chunk goes', async () => {
+    const t = setup({ building });
+    t.view(building.switchDistanceM + 80);
+    await t.idle();
+    expect(t.requests).toEqual([building.distantGlb]);
+    expect(t.visible()).toEqual([`${building.id}:far`]);
+    t.view(20);
+    await t.idle();
+    expect(t.visible()).toEqual([`${building.id}:near`]);
+    t.layer.unmount(building.chunk);
+    expect(t.shown).toEqual([[building.id, true], [building.id, false]]);
+  });
   });
 });

@@ -145,19 +145,27 @@ describe('I4: Pfaffenwaldring 45', () => {
     return { loop, from: inside[0], to: inside[inside.length - 1] };
   }
 
-  it('drives through the passage without contact', () => {
+  it.each([
+    ['the Mensa model', true], ['the LoD2 building', false],
+  ])('drives through the passage without contact below %s', (_name, models) => {
     const { loop, from, to } = passage();
     console.info(`PWR 45 passage: loop stations ${from} to ${to}`);
     expect(to - from).toBeGreaterThan(5);
     const start = loop.at(from - 25);
-    const { sim } = createGame(start);
+    const { sim } = createGame(start, models);
     for (let ticks = 0; loop.project(sim.currState).station < to + 15; ticks++) {
       expect(ticks).toBeLessThan(60 / FIXED_DT);
       cleanTick(sim, pursue(sim.currState, loop.at(loop.project(sim.currState).station + 6), 8), 'underpass');
     }
+    const end = loop.at(to + 25);
+    const back = createGame({ ...end, heading: normalizeAngle(end.heading + Math.PI) }, models).sim;
+    for (let ticks = 0; loop.project(back.currState).station > from - 15; ticks++) {
+      expect(ticks).toBeLessThan(60 / FIXED_DT);
+      cleanTick(back, pursue(back.currState, loop.at(loop.project(back.currState).station - 6), 8), 'underpass, back');
+    }
   });
 
-  it('a car 8 m off the corridor runs into the building', () => {
+  it('a car 8 m off the corridor runs into the LoD2 building', () => {
     const { loop, from } = passage();
     const entry = loop.at(from);
     const hits: string[] = [];
@@ -165,7 +173,7 @@ describe('I4: Pfaffenwaldring 45', () => {
       const s = Math.sin(entry.heading);
       const c = Math.cos(entry.heading);
       const pose = { x: entry.x - s * 14 - c * side, z: entry.z - c * 14 + s * side, heading: entry.heading };
-      const { sim, world } = createGame(pose);
+      const { sim, world } = createGame(pose, false);
       if (!world.isClear(pose.x, pose.z, 1.02)) continue;
       for (let ticks = 0; ticks < 4 / FIXED_DT; ticks++) {
         sim.stepFixed(THROTTLE);
@@ -176,6 +184,26 @@ describe('I4: Pfaffenwaldring 45', () => {
       }
     }
     expect(hits).toContain(`building:${PWR45}`);
+  });
+
+  // The model is open where LoD2 is solid: beside the road stand columns, a stair and a base wall set back 9 m.
+  it.each([1, -1])('a car 8 m off the corridor runs into the Mensa model, direction %i', (direction) => {
+    const { loop, from, to } = passage();
+    const entry = loop.at(direction === 1 ? from : to);
+    const heading = normalizeAngle(entry.heading + (direction === 1 ? 0 : Math.PI));
+    const [s, c] = [Math.sin(heading), Math.cos(heading)];
+    const hits: string[] = [];
+    for (const side of [-8, 8]) {
+      const pose = { x: entry.x - s * 14 - c * side, z: entry.z - c * 14 + s * side, heading };
+      const { sim, world } = createGame(pose);
+      expect(world.isClear(pose.x, pose.z, 1.02)).toBe(true);
+      // Until the car has left the building again at the other end.
+      while (Math.hypot(sim.currState.x - pose.x, sim.currState.z - pose.z) < 14 + to - from && !sim.currState.colliding) {
+        sim.stepFixed(THROTTLE);
+      }
+      if (sim.currState.colliding) hits.push(sim.currState.lastBarrierId ?? '');
+    }
+    expect(hits).toContain('building:mensa');
   });
 });
 

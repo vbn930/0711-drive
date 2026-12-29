@@ -17,6 +17,10 @@ export interface BuildingEntry extends BuildingReplacementRef {
   roofMinY: number;
   /** Model frame: metres, x east, z south, before `rotationYRad`. */
   colliders: { outlines: Vec2[][]; circles: Vec3[] };
+  /** Name in the game credits; scripts/check-world-licenses.mjs looks for it there. */
+  creditName: string;
+  /** Extra places where the browser test measures the budget with this building near. */
+  budgetSpots?: { name: string; x: number; z: number; heading: number }[];
 }
 
 export interface SharedMaterialEntry {
@@ -78,6 +82,8 @@ export function parseBuildingsData(raw: unknown): BuildingsData {
     need(Array.isArray(b.hideLod2Ids) && b.hideLod2Ids.every(text), `${at}: hideLod2Ids`);
     need(positive(b.switchDistanceM) && positive(b.switchDistanceMobileM), `${at}: switch distances`);
     need(Number.isFinite(b.roofMinY), `${at}: roofMinY`);
+    need(text(b.creditName), `${at}: creditName`);
+    need((b.budgetSpots ?? []).every((s) => text(s.name) && finite([s.x, s.z, s.heading], 3)), `${at}: budgetSpots`);
     need((b.trim ?? []).every((t) => text(t.lod2Id) && finite(t.boxMin, 3) && finite(t.boxMax, 3)), `${at}: trim`);
     need(
       !!b.colliders?.outlines?.length &&
