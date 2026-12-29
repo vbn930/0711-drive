@@ -89,6 +89,8 @@ for (const [name, { m, rough, metal, env, use, draw }] of Object.entries(M)) {
 }
 write('far_windows', FAR, far(false)); write('far_windows_night', FAR, far(true));
 materials.far_windows = { use: 'distant models only: drawn window rhythms', ...files.far_windows, emissive: files.far_windows_night, roughness: 0.4, metalness: 0.3, envMapIntensity: 0.6 };
+// Clear roof glass: the glass texture again, drawn see-through and from both sides. It adds no texture.
+materials.glass_roof = { ...materials.glass, use: 'see-through roof glass; same texture as glass', roughness: 0.12, metalness: 0, envMapIntensity: 0.8, opacity: 0.5 };
 const all = Object.values(files), library = {
   schema: 'shared-materials/0.1',
   source: 'Drawn by scripts/build-materials.mjs from formulas with fixed seeds. No photo and no downloaded file is used.', licence: 'Own work of this project',

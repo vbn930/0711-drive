@@ -19,8 +19,9 @@ function skyTexture({ zenith, horizon, trees, ground }) {
 
 export async function createSharedMaterials(renderer, { anisotropy = 4, mobile = false } = {}) {
   const library = await (await fetch(`${base}library.json`)).json();
-  const loader = new THREE.TextureLoader(), materials = new Map(), textures = [];
-  const load = async entry => {
+  const loader = new THREE.TextureLoader(), materials = new Map(), textures = [], files = new Map();
+  const load = entry => { if (!files.has(entry.file)) files.set(entry.file, loadFile(entry)); return files.get(entry.file); };
+  const loadFile = async entry => {
     const t = await loader.loadAsync(base + entry.file);
     t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false;
     t.anisotropy = mobile ? 2 : anisotropy; textures.push(t); return t;
@@ -29,6 +30,7 @@ export async function createSharedMaterials(renderer, { anisotropy = 4, mobile =
     const m = new THREE.MeshStandardMaterial({ name, map: await load(e), vertexColors: true, roughness: e.roughness, metalness: e.metalness });
     m.envMapIntensity = e.envMapIntensity;
     if (e.emissive) { m.emissiveMap = await load(e.emissive); m.emissive.set(0xffffff); m.emissiveIntensity = 0; }
+    if (e.opacity) { m.transparent = true; m.opacity = e.opacity; m.side = THREE.DoubleSide; m.forceSinglePass = true; m.depthWrite = false; }
     if (name === 'glass') {
       // Vertex alpha is the brightness of that window at night. The material stays opaque.
       m.emissive.set(0xffc27c); m.emissiveIntensity = 0;
@@ -58,7 +60,7 @@ export async function createSharedMaterials(renderer, { anisotropy = 4, mobile =
         if (!o.isMesh) return;
         const m = materials.get(o.material.userData.sharedMaterial);
         if (!m) throw new Error(`No shared material for ${o.material.name}`);
-        o.material = m; o.castShadow = o.receiveShadow = true;
+        o.material = m; o.castShadow = o.receiveShadow = !m.transparent;
       });
       return scene;
     },
