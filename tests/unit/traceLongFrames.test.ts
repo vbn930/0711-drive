@@ -1,10 +1,20 @@
+// @ts-expect-error The project provides only a small subset of Node ambient types.
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+// @ts-expect-error The project provides only a small subset of Node ambient types.
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+// @ts-expect-error The project provides only a small subset of Node ambient types.
+import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error The dependency-free Node .mjs analyzer is tested directly.
-import { analyzeRun, analyzeRuns, classifyEvent } from '../../scripts/trace-long-frames-analysis.mjs';
+import { analyzeRun, analyzeRuns, analyzeTraceFile, classifyEvent } from '../../scripts/trace-long-frames-analysis.mjs';
+
+// @ts-expect-error The Node stream reader is tested directly.
+import { readTraceEvents } from '../../scripts/trace-long-frames-reader.mjs';
 
 const marker = { name:'sync-mark', ph:'R', ts:1_000_000, pid:1, tid:10, cat:'blink.user_timing' };
 const mainName = { name:'thread_name', ph:'M', pid:1, tid:10, args:{name:'CrRendererMain'} };
-const frame = (end: number, durationMs: number) => ({rafTimestampMs:end, nowMs:end, durationMs});
+const frame = (end: number, durationMs: number): {rafTimestampMs:number; nowMs:number; durationMs:number; callbackGapMs?:number} => ({rafTimestampMs:end, nowMs:end, durationMs});
 const doc = (frames: ReturnType<typeof frame>[], more: Record<string, unknown> = {}) => ({
   schema:'0711-long-frame-run/1',mode:'traced',durationMs:500,frames,
   sync:{markName:'sync-mark',performanceNowMs:0,timeOriginMs:0},
@@ -130,5 +140,56 @@ describe('long-frame trace attribution', () => {
     expect(result.summary).toEqual({frames:1,longFrames:0,medianMs:20,p99Ms:20,maxMs:20});
     expect(result.traceDiagnostics.invalidFrames).toBe(2);
     expect(result.longFrames).toEqual([]);
+  });
+});
+
+describe('streaming trace reader', () => {
+  it('handles chunk boundaries, gzip and escaped strings and rejects a truncated array', async () => {
+    const dir = await mkdtemp(join(tmpdir(), '0711-trace-'));
+    try {
+      const file = join(dir, 'trace.json.gz');
+      const events = [ev('][,\\"{}🚗', 0, 5), { ...mainName, args: { name: 'Renderer [Main]' } }];
+      await writeFile(file, gzipSync(JSON.stringify({ traceEvents: events, metadata: { unrelated: [] } })));
+      const seen = [];
+      for await (const event of readTraceEvents(file, { highWaterMark: 1 })) seen.push(event);
+      expect(seen).toEqual(events);
+      const plain = join(dir, 'trace.json');
+      await writeFile(plain, '[{"name":"incomplete"}');
+      await expect(async () => { for await (const _event of readTraceEvents(plain)) { /* drain */ } }).rejects.toThrow('closed');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('lists clipped raw overlaps by thread and counts the union of main-thread task spans', async () => {
+    const dir = await mkdtemp(join(tmpdir(), '0711-trace-'));
+    try {
+      const file = join(dir, 'trace.json');
+      const renderTask = { ...ev('ThreadControllerImpl::RunTask', 70, 0), ph:'B' };
+      const events = trace(
+        ev('RunTask', -10, 25), renderTask, { ...renderTask, ph:'E', ts:1_085_000 },
+        ev('FunctionCall', 73, 4), ev('Outside', 200, 80),
+        ev('DrawAndSwap', 70, 40, {pid:2,tid:20}),
+        {name:'process_name', ph:'M', pid:2, args:{name:'GPU Process'}},
+        {name:'thread_name', ph:'M', pid:2, tid:20, args:{name:'VizCompositorThread'}},
+      );
+      await writeFile(file, JSON.stringify(events));
+      const frames = doc([frame(100,100)]);
+      const streamed = await analyzeTraceFile(frames, file);
+      expect(streamed).toEqual(analyzeRun(frames, events));
+      const row = streamed.longFrames[0];
+      expect(row.mainThreadTaskCoverage).toEqual({
+        status:'partly_inside_recorded_task', insideTaskMs:30, outsideTaskMs:70,
+      });
+      expect(row.rawSlicesByThread[0]).toMatchObject({
+        pid:2, tid:20, processName:'GPU Process', threadName:'VizCompositorThread',
+        gpuProcess:true, compositor:true,
+        slices:[{name:'DrawAndSwap', startUs:1_070_000, durationUs:40_000, overlapUs:30_000}],
+      });
+      expect(row.rawSlicesByThread[1].slices.map((slice: {name:string}) => slice.name))
+        .toEqual(['RunTask', 'ThreadControllerImpl::RunTask', 'FunctionCall']);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

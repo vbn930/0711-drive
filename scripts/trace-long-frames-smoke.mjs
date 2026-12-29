@@ -97,9 +97,9 @@ try {
 } finally { await browser.close(); }
 console.log(`Captured ${tracePath}; deliberate JS stall ${result.actualStall.toFixed(1)} ms, RAF gap ${result.maxRafGapMs.toFixed(1)} ms.`);
 // The analyzer works on the same captured bytes as the standalone CLI.
-const { analyzeRun } = await import('./trace-long-frames-analysis.mjs');
+const { analyzeTraceFile } = await import('./trace-long-frames-analysis.mjs');
 const readJson = async (file) => JSON.parse(await fs.readFile(file, 'utf8'));
-const analysis = analyzeRun(await readJson(path.join(out, 'frames.json')), await readJson(tracePath), 'synthetic-80ms');
+const analysis = await analyzeTraceFile(await readJson(path.join(out, 'frames.json')), tracePath, 'synthetic-80ms');
 await fs.writeFile(path.join(out, 'analysis.json'), JSON.stringify(analysis, null, 2) + '\n');
 assert.ok(analysis.longFrames.some(row => row.durationMs > 50 && row.breakdownMs?.script > 0), 'Analyzer did not attribute a >50 ms RAF gap to script work');
 console.log('Analyzer confirmed a >50 ms frame with main-thread script work.');

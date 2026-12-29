@@ -6,6 +6,8 @@
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import os from 'node:os';
+import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { chromium } from '@playwright/test';
@@ -14,8 +16,7 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const ANALYZER = fileURLToPath(new URL('./trace-long-frames-analysis.mjs', import.meta.url));
 const DEFAULT_URL = 'http://127.0.0.1:4175/';
 const CATEGORIES = [
-  'toplevel', 'devtools.timeline', 'blink.user_timing', 'v8', 'gpu', 'cc', 'viz',
-  'disabled-by-default-devtools.timeline', 'disabled-by-default-devtools.timeline.frame',
+  'toplevel', 'devtools.timeline', 'blink.user_timing', 'disabled-by-default-devtools.timeline.frame',
   'disabled-by-default-v8.gc', 'disabled-by-default-gpu.service',
 ];
 const VIEWPORT = { width: 1280, height: 720 };
@@ -155,7 +156,7 @@ async function startTrace(session) {
   const usage=[];
   session.on('Tracing.bufferUsage',event=>usage.push(event));
   await session.send('Tracing.start',{
-    transferMode:'ReturnAsStream',streamFormat:'json',streamCompression:'none',
+    transferMode:'ReturnAsStream',streamFormat:'json',streamCompression:'gzip',
     traceConfig:{recordMode:'recordAsMuchAsPossible',includedCategories:CATEGORIES},
     bufferUsageReportingInterval:1000,
   });
@@ -179,6 +180,30 @@ async function finishTrace(session,file) {
     }
   } finally {await handle.close();await session.send('IO.close',{handle:event.stream}).catch(()=>{});}
   return {dataLossOccurred:event.dataLossOccurred??null};
+}
+
+function cpuTimes() {
+  let total = 0, idle = 0;
+  for (const {times} of os.cpus()) {
+    total += times.user + times.nice + times.sys + times.idle + times.irq;
+    idle += times.idle;
+  }
+  return {total,idle};
+}
+
+function sampleHost(samples) {
+  const started = performance.now();
+  let previous = cpuTimes();
+  samples.push({elapsedMs:0, unixTimeMs:Date.now(), cpuBusyPercent:null, freeMemoryBytes:os.freemem()});
+  const timer = setInterval(() => {
+    const next = cpuTimes();
+    const total = next.total - previous.total;
+    const idle = next.idle - previous.idle;
+    samples.push({elapsedMs:performance.now() - started, unixTimeMs:Date.now(),
+      cpuBusyPercent:total > 0 ? 100 * (1 - idle / total) : null, freeMemoryBytes:os.freemem()});
+    previous = next;
+  },1000);
+  return () => clearInterval(timer);
 }
 
 async function startCapture(page,markName) {
@@ -216,7 +241,7 @@ async function runOne(options,root,pair,mode,url) {
   const dir=path.join(root,runName); await fs.mkdir(dir);
   const settings={requestedBrowser:options.browser,executableOverride:options.executable??null,headed:options.headed,viewport:VIEWPORT,deviceScaleFactor:1,qualityMode:options.quality,url,route:'budget drive60s keyboard loop',speedMps:10,lookaheadM:8,pollMs:40,durationTargetMs:options.duration*1000,traceCategories:mode==='traced'?CATEGORIES:[],gpuFlags:[],browserVersion:null};
   const record={schema:'0711-long-frame-run/1',mode,pair,runName,settings,smoke:options.duration<60||Boolean(options.executable),durationMs:0,frames:[],sync:null,network:[],routeSamples:[],summary:null,problems:[],error:null};
-  let browser,context,page,traceSession,traceActive=false,captureActive=false;
+  let browser,context,page,traceSession,stopHostSampling,traceActive=false,captureActive=false;
   try {
     browser=await chromium.launch({...(options.executable?{executablePath:options.executable}:{channel:options.browser}),headless:!options.headed});
     settings.browserVersion=browser.version();
@@ -243,13 +268,17 @@ async function runOne(options,root,pair,mode,url) {
     }
     settings.start=await page.evaluate(()=>({qualityMode:window.__VAIHINGEN_TEST__.getQualityMode(),qualityLevel:window.__VAIHINGEN_TEST__.getQualityLevel(),stats:window.__VAIHINGEN_TEST__.getRenderStats(),state:window.__VAIHINGEN_TEST__.getState(),visibility:document.visibilityState,userAgent:navigator.userAgent}));
     record.sync=await startCapture(page,`0711-long-frames-${runName}`);captureActive=true;
+    record.hostSamples=[];
+    stopHostSampling=sampleHost(record.hostSamples);
     record.drive=await drive(page,loop,options.duration*1000,record.routeSamples);
+    stopHostSampling();
     Object.assign(record,await stopCapture(page));captureActive=false;
     settings.end=await page.evaluate(()=>({qualityMode:window.__VAIHINGEN_TEST__.getQualityMode(),qualityLevel:window.__VAIHINGEN_TEST__.getQualityLevel(),stats:window.__VAIHINGEN_TEST__.getRenderStats(),state:window.__VAIHINGEN_TEST__.getState(),visibility:document.visibilityState}));
   } catch(error) {record.error=String(error?.stack??error);}
   finally {
+    stopHostSampling?.();
     if(captureActive&&page)try{Object.assign(record,await stopCapture(page));}catch(error){record.problems.push(`capture stop: ${error}`);}
-    if(traceActive)try{record.trace=await finishTrace(traceSession,path.join(dir,'trace.json'));}catch(error){record.error=record.error??String(error);record.problems.push(`trace stop: ${error}`);}
+    if(traceActive)try{record.trace=await finishTrace(traceSession,path.join(dir,'trace.json.gz'));}catch(error){record.error=record.error??String(error);record.problems.push(`trace stop: ${error}`);}
     if(context)await context.close().catch(error=>record.problems.push(`context close: ${error}`));
     if(browser)await browser.close().catch(error=>record.problems.push(`browser close: ${error}`));
     record.summary=summarise(record.frames);

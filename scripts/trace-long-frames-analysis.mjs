@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import { readTraceEvents } from './trace-long-frames-reader.mjs';
 import { pathToFileURL } from 'node:url';
 
 export const LONG_FRAME_MS = 50;
@@ -46,44 +47,51 @@ function eventsFrom(trace) {
   return Array.isArray(trace) ? trace : Array.isArray(trace?.traceEvents) ? trace.traceEvents : [];
 }
 
-function traceIntervals(events) {
-  const byThread = new Map(), names = new Map(), stacks = new Map();
+function intervalCollector(overlaps = () => true) {
+  const byThread = new Map(), names = new Map(), processes = new Map(), stacks = new Map();
   let unmatchedBegins = 0, unmatchedEnds = 0, ignoredAsync = 0;
   const add = (e, endUs) => {
     if (!finite(e.ts) || !finite(endUs) || endUs <= e.ts || !finite(e.pid) || !finite(e.tid)) return;
+    if (!overlaps(e.ts, endUs)) return;
     const category = classifyEvent(e);
-    if (category === 'unknown') return;
     const key = threadKey(e);
     if (!byThread.has(key)) byThread.set(key, []);
-    byThread.get(key).push({ startUs: e.ts, endUs, category, name: String(e.name), functionName: functionName(e) });
+    byThread.get(key).push({ startUs: e.ts, endUs, category, name: String(e.name), functionName: functionName(e), pid:e.pid, tid:e.tid, traceCategory:e.cat, task:isTask(e) });
   };
   // Complete events and metadata do not require sorting the full trace.
   // Sort just synchronous B/E boundaries so multiple trace streams may be
   // merged out of order without duplicating every complete-event object.
   const boundaries = [];
-  for (let i=0;i<events.length;i++) {
-    const e=events[i];
-    if (!e || typeof e !== 'object') continue;
+  function push(e) {
+    if (!e || typeof e !== 'object') return;
     if (e.ph === 'M' && e.name === 'thread_name' && typeof e.args?.name === 'string') names.set(threadKey(e), e.args.name);
+    if (e.ph === 'M' && e.name === 'process_name' && typeof e.args?.name === 'string') processes.set(e.pid, e.args.name);
     if (e.ph === 'X' && finite(e.dur) && e.dur > 0) add(e, e.ts + e.dur);
-    else if ((e.ph === 'B' || e.ph === 'E') && finite(e.ts)) boundaries.push({e,i});
+    else if ((e.ph === 'B' || e.ph === 'E') && finite(e.ts)) boundaries.push({e:{name:e.name,cat:e.cat,ph:e.ph,pid:e.pid,tid:e.tid,ts:e.ts,args:{data:{functionName:functionName(e),url:e.args?.data?.url ?? e.args?.beginData?.url}}},i:boundaries.length});
     else if (['b','e','n','S','T','F'].includes(e.ph)) ignoredAsync++;
   }
-  boundaries.sort((a,b)=>a.e.ts-b.e.ts || a.i-b.i);
-  for (const {e} of boundaries) {
-    if (e.ph === 'B') {
-      const key = threadKey(e);
-      if (!stacks.has(key)) stacks.set(key, []);
-      stacks.get(key).push(e);
-    } else {
-      const begin = stacks.get(threadKey(e))?.pop();
-      if (begin) add(begin, e.ts);
-      else unmatchedEnds++;
+  function finish() {
+    boundaries.sort((a,b)=>a.e.ts-b.e.ts || a.i-b.i);
+    for (const {e} of boundaries) {
+      if (e.ph === 'B') {
+        const key = threadKey(e);
+        if (!stacks.has(key)) stacks.set(key, []);
+        stacks.get(key).push(e);
+      } else {
+        const begin = stacks.get(threadKey(e))?.pop();
+        if (begin) add(begin, e.ts);
+        else unmatchedEnds++;
+      }
     }
+    for (const stack of stacks.values()) unmatchedBegins += stack.length;
+    for (const intervals of byThread.values()) intervals.sort((a,b) => a.startUs - b.startUs);
+    return { byThread, names, processes, diagnostics: { unmatchedBegins, unmatchedEnds, ignoredAsync } };
   }
-  for (const stack of stacks.values()) unmatchedBegins += stack.length;
-  for (const intervals of byThread.values()) intervals.sort((a,b) => a.startUs - b.startUs);
-  return { byThread, names, diagnostics: { unmatchedBegins, unmatchedEnds, ignoredAsync } };
+  return {push, finish};
+}
+
+function isTask(e) {
+  return e.name === 'RunTask' || e.name === 'ThreadControllerImpl::RunTask';
 }
 
 function align(sync, events, names) {
@@ -133,7 +141,7 @@ function partition(intervals, startUs, endUs) {
   const points = [];
   for (const e of intervals ?? []) {
     if (e.startUs >= endUs) break;
-    if (e.endUs <= startUs) continue;
+    if (e.endUs <= startUs || e.category === 'unknown') continue;
     points.push({ ts: Math.max(startUs,e.startUs), start: true, e });
     points.push({ ts: Math.min(endUs,e.endUs), start: false, e });
   }
@@ -204,6 +212,45 @@ function nearbyNetwork(network, startUs, endUs) {
     }));
 }
 
+function longestSlices(byThread, names, processes, startUs, endUs) {
+  const groups = [];
+  for (const [thread, intervals] of byThread) {
+    const slices = [];
+    for (const slice of intervals) {
+      if (slice.startUs >= endUs) break;
+      if (slice.endUs <= startUs) continue;
+      const overlapUs = Math.min(endUs, slice.endUs) - Math.max(startUs, slice.startUs);
+      if (slices.length === 5 && overlapUs <= slices.at(-1).overlapUs) continue;
+      slices.push({name:slice.name, category:slice.traceCategory, startUs:slice.startUs,
+        durationUs:duration(slice), overlapUs});
+      slices.sort((a,b) => b.overlapUs - a.overlapUs);
+      if (slices.length > 5) slices.pop();
+    }
+    if (!slices.length) continue;
+    const {pid,tid} = intervals[0];
+    const processName = processes.get(pid) ?? 'unknown';
+    const threadName = names.get(thread) ?? 'unknown';
+    groups.push({pid, tid, processName, threadName, gpuProcess:/GPU Process/i.test(processName),
+      compositor:/compositor/i.test(threadName), slices});
+  }
+  return groups.sort((a,b) => b.slices[0].overlapUs - a.slices[0].overlapUs);
+}
+
+function taskCoverage(intervals, startUs, endUs, available) {
+  if (!available) return {status:'unavailable'};
+  let coveredUs = 0, cursor = startUs;
+  for (const slice of intervals ?? []) {
+    if (slice.startUs >= endUs) break;
+    if (!slice.task) continue;
+    const end = Math.min(endUs, slice.endUs);
+    if (end <= cursor) continue;
+    coveredUs += end - Math.max(cursor, slice.startUs);
+    cursor = end;
+  }
+  return {status:coveredUs === 0 ? 'no_recorded_task' : coveredUs === endUs - startUs ? 'inside_recorded_task' : 'partly_inside_recorded_task',
+    insideTaskMs:rounded(coveredUs / 1000), outsideTaskMs:rounded((endUs - startUs - coveredUs) / 1000)};
+}
+
 function durationSummary(durations) {
   if (durations.length === 0) return { frames: 0, longFrames: 0, medianMs: null, p99Ms: null, maxMs: null };
   const sorted = [...durations].sort((a,b) => a-b);
@@ -214,12 +261,74 @@ function durationSummary(durations) {
     maxMs: rounded(sorted.at(-1)) };
 }
 
-export function analyzeRun(framesDocument, traceDocument, runId='run') {
-  const valid = Array.isArray(framesDocument?.frames) ? framesDocument.frames.filter(f =>
+function validFrames(doc) {
+  return Array.isArray(doc?.frames) ? doc.frames.filter(f =>
     finite(f?.rafTimestampMs) && finite(f.durationMs) && f.durationMs > 0) : [];
+}
+
+function callbackFramesOf(frames) {
+  return frames.filter(f => finite(f.nowMs) && finite(f.callbackGapMs) && f.callbackGapMs > 0);
+}
+
+function markerNames(doc) {
+  return new Set([doc?.sync?.markName, doc?.endMark?.markName].filter(n => typeof n === 'string'));
+}
+
+export function analyzeRun(framesDocument, traceDocument, runId='run') {
   const events = eventsFrom(traceDocument);
-  const {byThread,names,diagnostics} = traceIntervals(events);
+  const collector = intervalCollector();
+  for (const event of events) collector.push(event);
+  return analyzePrepared(framesDocument, Boolean(traceDocument), runId, events, events.length, collector.finish());
+}
+
+export async function analyzeTraceFile(framesDocument, tracePath, runId='run') {
+  const keys = markerNames(framesDocument);
+  const names = new Map(), markers = [];
+  let eventCount = 0;
+  const taskThreads = new Set();
+  // Resolve page-clock alignment first, then retain only slices touching a long interval.
+  for await (const event of readTraceEvents(tracePath)) {
+    eventCount++;
+    if (isTask(event)) taskThreads.add(threadKey(event));
+    if (keys.has(event.name)) markers.push({name:event.name, ph:event.ph, ts:event.ts, pid:event.pid, tid:event.tid});
+    if (event.ph === 'M' && event.name === 'thread_name') names.set(threadKey(event), event.args?.name);
+  }
+  const alignment = align(framesDocument?.sync, markers, names);
+  const windows = [];
+  if (alignment.status !== 'unavailable') {
+    const valid = validFrames(framesDocument);
+    const addWindow = (end, length) => {
+      if (length <= LONG_FRAME_MS) return;
+      const endUs = alignment.offsetUs + end * 1000;
+      windows.push({startUs:endUs - length * 1000, endUs});
+    };
+    for (const f of valid) addWindow(f.rafTimestampMs, f.durationMs);
+    for (const f of callbackFramesOf(valid)) addWindow(f.nowMs, f.callbackGapMs);
+  }
+  const merged = [];
+  for (const window of windows.sort((a,b) => a.startUs - b.startUs)) {
+    const previous = merged.at(-1);
+    if (previous && window.startUs <= previous.endUs) previous.endUs = Math.max(previous.endUs, window.endUs);
+    else merged.push(window);
+  }
+  const collector = intervalCollector((startUs, endUs) => {
+    let low = 0, high = merged.length;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (merged[mid].endUs <= startUs) low = mid + 1;
+      else high = mid;
+    }
+    return low < merged.length && merged[low].startUs < endUs;
+  });
+  for await (const event of readTraceEvents(tracePath)) collector.push(event);
+  return analyzePrepared(framesDocument, true, runId, markers, eventCount, {...collector.finish(), taskCoverageAvailable:taskThreads.has(alignment.mainThread)});
+}
+
+function analyzePrepared(framesDocument, hasTrace, runId, events, eventCount, trace) {
+  const valid = validFrames(framesDocument);
+  const {byThread,names,processes,diagnostics} = trace;
   const alignment = align(framesDocument?.sync, events, names);
+  const taskCoverageAvailable = trace.taskCoverageAvailable ?? events.some(e => e && isTask(e) && threadKey(e) === alignment.mainThread);
   const endMark = framesDocument?.endMark;
   if (alignment.status !== 'unavailable' && finite(endMark?.performanceNowMs) && typeof endMark.markName === 'string') {
     const endMarkers = events.filter(e => e?.name === endMark.markName && finite(e.ts) && threadKey(e) === alignment.mainThread);
@@ -255,6 +364,8 @@ export function analyzeRun(framesDocument, traceDocument, runId='run') {
         confidence:'concurrent_observation_only'});
     }
     row.otherThreadEvidence.sort((a,b) => b.observedMs-a.observedMs || a.thread.localeCompare(b.thread));
+    row.rawSlicesByThread = longestSlices(byThread, names, processes, startUs, endUs);
+    row.mainThreadTaskCoverage = taskCoverage(byThread.get(alignment.mainThread), startUs, endUs, taskCoverageAvailable && !captureIncomplete);
     row.networkCompletions = nearbyNetwork(framesDocument?.network,startUs,endUs);
     return {...row, traceStartUs:startUs, traceEndUs:endUs,
       confidence:alignment.confidence,
@@ -262,20 +373,21 @@ export function analyzeRun(framesDocument, traceDocument, runId='run') {
   };
   const longFrames = valid.filter(f => f.durationMs > LONG_FRAME_MS)
     .map(f => describeInterval(f, f.rafTimestampMs, f.durationMs));
-  const callbackFrames = valid.filter(f => finite(f.nowMs) && finite(f.callbackGapMs) && f.callbackGapMs > 0);
+  const callbackFrames = callbackFramesOf(valid);
   const callbackLongFrames = callbackFrames.filter(f => f.callbackGapMs > LONG_FRAME_MS)
     .map(f => describeInterval(f, f.nowMs, f.callbackGapMs));
   const gameFrameStats = framesDocument?.gameFrameStats ?? null;
   const gameLongFrameMaximum = finite(gameFrameStats?.maxMs) && gameFrameStats.maxMs > LONG_FRAME_MS
     ? { durationMs:gameFrameStats.maxMs, source:'gameFrameStats', timing:'aggregate_only' } : null;
-  return {id:runId, mode:framesDocument?.mode ?? (traceDocument ? 'traced' : 'untraced'),
+  return {id:runId, mode:framesDocument?.mode ?? (hasTrace ? 'traced' : 'untraced'),
     durationMs:framesDocument?.durationMs ?? null, settings:framesDocument?.settings ?? null,
     summary:durationSummary(valid.map(f=>f.durationMs)),
     gameFrameStats, gameLongFrameMaximum, callbackLongFrames,
     callbackSummary:durationSummary(callbackFrames.map(f=>f.callbackGapMs)),
     alignment, captureStatus:captureIncomplete ? 'incomplete' : 'no_error_or_data_loss_reported',
     captureProblems:Array.isArray(framesDocument?.problems) ? framesDocument.problems : [],
-    traceDiagnostics:{events:events.length, ...diagnostics, invalidFrames:(Array.isArray(framesDocument?.frames) ? framesDocument.frames.length : 0)-valid.length}, longFrames};
+    hostSamples:framesDocument?.hostSamples ?? [],
+    traceDiagnostics:{events:eventCount, ...diagnostics, invalidFrames:(Array.isArray(framesDocument?.frames) ? framesDocument.frames.length : 0)-valid.length}, longFrames};
 }
 
 function summarizeRuns(runs,inputs) {
@@ -297,6 +409,8 @@ function summarizeRuns(runs,inputs) {
     networkLookbackMs:NETWORK_LOOKBACK_MS, comparison, runs, occurrences,
     caveats:['Only explicit trace event names/function evidence are classified; no evidence does not establish absence.',
       'Unclassified or missing duration is unknown, not idle. Main thread durations do not double count nested events.',
+      'Raw slices are the five greatest overlaps per thread. Slices can be nested and include waiting. GPU and compositor slices are observations, not proof of blocking.',
+      'Time outside recorded renderer tasks is not evidence that the thread or computer was idle. Host CPU is across logical processors, and free memory is system-wide.',
       'Other-thread durations are separately reported; do not sum them with main-thread durations or infer blocking.',
       'Network records are correlated by Chromium monotonic time only; completion does not prove a specific CPU/GPU stall.',
       'P99 uses nearest rank; pooled comparison weights each valid RAF interval equally (including partial captures, flagged per run) and is descriptive, not a significance test. URLs omit query/fragment.',
@@ -340,7 +454,7 @@ function printReport(report) {
   console.log('\nCaveats: '+report.caveats.join(' '));
 }
 
-function cli(args) {
+async function cli(args) {
   const dirs=[]; let out;
   for(let i=0;i<args.length;i++){
     if(args[i]==='--out'){ if(!args[++i] || args[i].startsWith('--')) throw new Error('--out requires a directory'); out=args[i]; }
@@ -351,17 +465,17 @@ function cli(args) {
   const runDirs=[...new Set(dirs.flatMap(p=>findRuns(path.resolve(p))))];
   if(!runDirs.length) throw new Error('No frames.json files found');
   const inputs=runDirs.map(dir=>{
-    const tracePath=path.join(dir,'trace.json');
+    const tracePath = ['trace.json.gz','trace.json'].map(file => path.join(dir,file)).find(file => fs.existsSync(file));
     const frames=JSON.parse(fs.readFileSync(path.join(dir,'frames.json'),'utf8'));
     return {id:frames.runName ?? path.basename(dir),frames,
-      tracePath:fs.existsSync(tracePath)?tracePath:null};
+      tracePath:tracePath ?? null};
   });
   const duplicateIds = new Set(inputs.filter((r,i) => inputs.findIndex(x=>x.id===r.id)!==i).map(r=>r.id));
   for (let i=0;i<inputs.length;i++) if (duplicateIds.has(inputs[i].id)) inputs[i].id=`${inputs[i].id} #${i+1}`;
-  // Parse and release one raw trace at a time: a 60-second Chrome trace can
-  // be large, so retaining every paired run's events needlessly risks OOM.
-  const runs=inputs.map(({id,frames,tracePath})=>analyzeRun(frames,
-    tracePath ? JSON.parse(fs.readFileSync(tracePath,'utf8')) : null,id));
+  const runs = [];
+  for (const {id,frames,tracePath} of inputs) {
+    runs.push(tracePath ? await analyzeTraceFile(frames, tracePath, id) : analyzeRun(frames, null, id));
+  }
   const result=summarizeRuns(runs,inputs.map(({id,frames,tracePath})=>({id,frames,trace:Boolean(tracePath)})));
   fs.mkdirSync(out,{recursive:true});
   const reportPath = path.join(out, 'analysis.json');
@@ -370,5 +484,5 @@ function cli(args) {
   console.log(`\nJSON: ${path.resolve(reportPath)}`);
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
-  try{cli(process.argv.slice(2));}catch(e){console.error(e.message);process.exitCode=1;}
+  try{await cli(process.argv.slice(2));}catch(e){console.error(e.message);process.exitCode=1;}
 }

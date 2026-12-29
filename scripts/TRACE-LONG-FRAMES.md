@@ -30,7 +30,7 @@ node scripts/trace-long-frames-smoke.mjs --channel chrome --out output/trace-smo
 ## 결과 읽기
 
 - 상위 폴더의 `runs.json`은 전체 설정·실행 상태·pair 비교(중앙값, p99, max 차이·비율, 이동거리 차이)를, `analysis.json`은 자동 실행된 analyzer 결과를 담습니다. 각 `run-01-untraced/`, `run-01-traced/` 같은 하위 폴더에 원시 증거가 있습니다.
-- 각 traced run의 `trace.json`: Chrome/Edge DevTools Performance에서 Load profile (또는 Perfetto 호환 뷰어)로 열 수 있는 CDP 원본. `frames.json`은 RAF 끝 타임스탬프, performance.now(), 구간 ms, trace sync mark, network 완료 이벤트, 설정/요약을 담습니다. untraced counterpart는 같은 RAF 측정을 하되 CDP trace를 기록하지 않습니다. 통계에서 둘을 섞지 마십시오.
+- 각 traced run의 `trace.json.gz`: Chrome/Edge DevTools Performance에서 Load profile (또는 Perfetto 호환 뷰어)로 열 수 있는 CDP 원본. `frames.json`은 RAF 끝 타임스탬프, performance.now(), 구간 ms, trace sync mark, network 완료 이벤트, 설정/요약을 담습니다. untraced counterpart는 같은 RAF 측정을 하되 CDP trace를 기록하지 않습니다. 통계에서 둘을 섞지 마십시오.
 - Analyzer CLI를 원시 run 폴더 또는 여러 run을 포함한 상위 폴더에 다시 실행합니다. 예: `node scripts/trace-long-frames-analysis.mjs output/long-frames-chrome --out output/long-frames-chrome-reanalysis`.
 - `longFrames` 항목은 50 ms를 **초과한** 구간별 `durationMs`, `breakdownMs` (`script`, `gc`, `model_parse`, `texture_upload`, `shader_compile`, `gpu_wait`, `unknown`), `mainThreadEvidence`, `otherThreadEvidence`, `networkCompletions`, `dominantCategory`를 제공합니다. runner의 `frames.json`/`runs.json`에서 p50/p95/p99/max, analyzer에서 >50 ms count, traced/untraced 차이와 actual quality를 함께 비교해 tracing 오버헤드를 확인합니다. 한 번만 나타난 분류(`one_run_only`)와 여러 번 관찰된 분류(`repeated_across_runs`)를 구분합니다. 이것도 같은 정확한 원인이라는 보증은 아닙니다. 하나의 우연한 최대값은 원인 확정으로 보고하지 마십시오.
 - 반복 실행에서 같은 hitch 구간, URL/모델, trace event가 겹치는지 보고 원시 trace에서 자세한 타임라인을 확인합니다. trace의 timestamp와 페이지 performance clock은 기준점이 다르므로 sync mark를 사용합니다. sync가 없거나 thread 식별이 불확실할 때 `unknown`은 정상적인 결과입니다.
@@ -65,3 +65,19 @@ frame timestamp can precede the end of the delayed work. The separate
 `callbackSummary` and `callbackLongFrames` use elapsed time between observer
 callback entries, with trace attribution over that wall-clock window. The two
 sets of intervals can overlap and should be read independently.
+
+## Trace size and scheduling evidence
+
+The runner writes compressed Chromium traces as `trace.json.gz`. The analyzer
+streams both that format and older `trace.json` captures. It first reads clock
+markers and thread metadata, then keeps slices that overlap long RAF or
+callback-entry intervals, plus synchronous begin/end boundaries for pairing.
+
+For each aligned interval, `rawSlicesByThread` lists up to five slices per
+process/thread ranked by overlap. It includes IDs, names, original starts and
+lengths in trace microseconds, and flags for GPU-process and compositor groups.
+Slices can overlap or nest. `mainThreadTaskCoverage` measures the union of
+recorded task spans. An interval outside those spans only tells us that the
+trace shows no renderer-main task there. Host samples in `frames.json` and
+`analysis.json` record system-wide CPU utilization and free memory at about
+one-second intervals during the drive. The initial CPU sample is a baseline.
