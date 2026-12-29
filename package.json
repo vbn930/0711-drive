@@ -6,6 +6,7 @@
   "description": "0711 Drive: original 3D free-drive browser game set on the real terrain of Universität Stuttgart Campus Vaihingen",
   "scripts": {
     "map:build": "node scripts/build-map-data.mjs",
+    "world": "node scripts/world-placement/cli.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
