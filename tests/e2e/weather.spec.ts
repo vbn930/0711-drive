@@ -1,0 +1,89 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {expect, type Page} from '@playwright/test';
+import {test,open,hook,settle,stats,teleport,shot,OUT_DIR,ORIGIN} from './helpers.ts';
+
+const conditions=['clear','cloudy','fog','rain','snow'] as const;
+const times=['day','dusk','night'] as const;
+async function countLinks(page:Page){
+  await page.addInitScript(()=>{
+    const real=WebGL2RenderingContext.prototype.linkProgram;
+    (window as any).__weatherLinks=0;
+    WebGL2RenderingContext.prototype.linkProgram=function(program){(window as any).__weatherLinks++;return real.call(this,program);};
+  });
+  return ()=>page.evaluate(()=>Number((window as any).__weatherLinks));
+}
+async function setWeather(page:Page,kind:typeof conditions[number]){
+  await hook(page,(g,k)=>g.setWeatherMode(k),kind);
+  await page.waitForFunction(k=>{
+    const a=(window as any).__VAIHINGEN_TEST__.getEnvironment().appearance;
+    if(k==='rain')return a.wet>.96&&a.snow<.002;
+    if(k==='snow')return a.snow>.96&&a.wet<.002;
+    if(a.wet>=.002||a.snow>=.002)return false;
+    return k==='clear'?a.overcast<.002&&a.haze<.002:k==='cloudy'?a.overcast>.75&&a.haze<.15:a.haze>.8&&a.overcast<.2;
+  },kind,{timeout:30_000});
+  return settle(page);
+}
+test('weather/time: real campus 15 states, no late shader links or external requests',async({page})=>{
+  test.setTimeout(240_000);
+  await page.route('**/*',r=>new URL(r.request().url()).origin===ORIGIN?r.continue():r.abort());
+  const links=await countLinks(page);
+  await open(page);
+  const initialBytes=(await stats(page)).transferBytes;
+  const bootLinks=await links();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pause-overlay')).toBeVisible();
+  await page.locator('select[data-environment="time"]').selectOption('dusk');
+  await page.locator('select[data-environment="weather"]').selectOption('fog');
+  expect((await hook(page,g=>g.getEnvironment())).solar.phase).toBe('dusk');
+  expect((await hook(page,g=>g.getEnvironment())).weather).toBe('fog');
+  await page.keyboard.press('Escape');
+  await hook(page,g=>g.setSolarMode('day'));
+  await setWeather(page,'clear');
+  await hook(page,g=>g.setQualityMode('high'));
+  await teleport(page,-274.4,-168.4,2.62);await settle(page);
+  const initial=await links(),report=[];
+  expect(initial).toBe(bootLinks);
+  for(const time of times){
+    await hook(page,(g,t)=>g.setSolarMode(t),time);
+    for(const kind of conditions){
+      const s=await setWeather(page,kind);
+      const e=await hook(page,g=>g.getEnvironment());
+      expect(e.solar.phase).toBe(time);expect(e.weather).toBe(kind);
+      expect(s.drawCalls).toBeGreaterThan(0);expect(s.triangles).toBeGreaterThan(0);
+      report.push({time,kind,appearance:e.appearance,drawCalls:s.drawCalls,triangles:s.triangles,textureBytes:s.worldTextureBytes});
+      await shot(page,'weather-'+time+'-'+kind);
+    }
+  }
+  expect(await links()).toBe(initial);
+  await hook(page,g=>g.setWeatherMode('live'));
+  await page.waitForFunction(()=>(window as any).__VAIHINGEN_TEST__.getEnvironment().reading.status==='off');
+  expect(await links()).toBe(initial);
+  fs.writeFileSync(path.join(OUT_DIR,'weather-desktop.json'),JSON.stringify({initialBytes,initialLinks:initial,finalLinks:await links(),report},null,2));
+});
+test.describe('phone',()=>{
+  test.use({viewport:{width:844,height:390},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+  test('weather/time phone: manual settings, one draw and ≤2000 triangles',async({page})=>{
+    const links=await countLinks(page);
+    await open(page);const initialBytes=(await stats(page)).transferBytes;
+    await hook(page,g=>g.setQualityMode('high'));
+    await teleport(page,-274.4,-168.4,2.62);await settle(page);
+    const clear=await setWeather(page,'clear'),initial=await links(),report=[];
+    expect(clear.profile).toBe('mobile');
+    for(const kind of ['rain','snow'] as const){
+      const s=await setWeather(page,kind);
+      expect(s.drawCalls-clear.drawCalls).toBeLessThanOrEqual(1);
+      expect(s.triangles-clear.triangles).toBeLessThanOrEqual(2000);
+      expect(s.triangles).toBeGreaterThan(clear.triangles);
+      report.push({kind,drawCalls:s.drawCalls,triangles:s.triangles,textureBytes:s.worldTextureBytes});
+      await shot(page,'weather-phone-'+kind);
+    }
+    await page.locator('#btn-pause').click();
+    await expect(page.locator('#pause-overlay')).toBeVisible();
+    await page.locator('select[data-environment="time"]').selectOption('night');
+    await settle(page);
+    expect((await hook(page,g=>g.getEnvironment())).solar.phase).toBe('night');
+    expect(await links()).toBe(initial);
+    fs.writeFileSync(path.join(OUT_DIR,'weather-mobile.json'),JSON.stringify({initialBytes,clear:{drawCalls:clear.drawCalls,triangles:clear.triangles,textureBytes:clear.worldTextureBytes},initialLinks:initial,finalLinks:await links(),report},null,2));
+  });
+});

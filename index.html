@@ -17,6 +17,7 @@
             <div class="game-label">0711 Drive</div>
             <div class="road-label" id="hud-road-name">Universitätsstraße</div>
             <div class="landmark-label" id="hud-landmark"><span class="landmark-name" id="hud-landmark-name">Universität S-Bahn &amp; Bus</span><span class="landmark-dist" id="hud-landmark-dist"></span></div>
+            <div class="environment-display" id="hud-environment"></div>
           </div>
           <canvas id="hud-minimap" class="minimap" width="136" height="136" aria-label="Campus route minimap"></canvas>
         </div>
@@ -85,6 +86,7 @@
               <div><strong>Fast travel</strong><br />T</div>
             </div>
             <div id="pause-quality-slot" class="quality-slot"></div>
+            <div id="pause-weather-slot"></div>
           </div>
           <div class="modal-actions">
             <button id="btn-resume" class="primary-btn" type="button">Resume Driving</button>
@@ -126,6 +128,16 @@
               · <a href="./world/derived/roads.json" download>Road data (JSON)</a>
               · <a href="./world/derived/vegetation.json" download>Tree data (JSON)</a>
               · <a href="./world/derived/station/station.json" download>Station data (JSON)</a>
+            </p>
+            <h3>Stuttgart live time and weather</h3>
+            <p>
+              Time of day is calculated for Campus Vaihingen in Europe/Berlin. Weather is an optional,
+              adapted forecast model from <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>
+              (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>).
+              It is not a local measurement; forecast categories are mapped to artistic effects.
+              Enabling Live forecast sends your IP address to Open-Meteo, with fixed campus coordinates
+              (48.75° N, 9.10° E), no personal location. Manual weather is the default and turns this request off.
+              Only the chosen time and weather modes are stored locally.
             </p>
             <h3>Campus signs</h3>
             <p>
