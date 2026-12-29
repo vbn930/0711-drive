@@ -23,7 +23,7 @@ Page: http://127.0.0.1:4191/experiments/v04-buildings/viewer/index.html
 `--check` rebuilds and compares byte for byte. Unpack Sculta 0.6.0 into `.tools/sculta-0.6.0/` (ignored by Git) or point
 the `SCULTA` variable at the program; the archive checksum is in `sources.json`. The buttons on the page can also be set
 in the address: `mode=row|campus|station`, `time=day|sunset|night`, `lod=near|far`, `ground=aerial|made`, `roof=aerial|made`, `trees=on|off`,
-`houses=now|lighter`. The S-Bahn station is described in `../v04-station/README.md`.
+`houses=lighter|now` (lighter is the default). The S-Bahn station is described in `../v04-station/README.md`.
 
 ## Budgets
 

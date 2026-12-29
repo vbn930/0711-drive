@@ -1,13 +1,24 @@
 {
  "models": {
   "plaza-far": {
-   "triangles": 1499,
+   "triangles": 1491,
    "drawCalls": 2,
-   "geometryBytes": 82858,
+   "geometryBytes": 82530,
    "sharedTextures": 2,
    "sharedTextureBytes": 699051,
    "ownTextureBytes": 0,
-   "fileBytes": 85496,
+   "fileBytes": 85168,
+   "copies": 1,
+   "withinBudget": true
+  },
+  "plaza": {
+   "triangles": 15580,
+   "drawCalls": 8,
+   "geometryBytes": 849368,
+   "sharedTextures": 7,
+   "sharedTextureBytes": 7689557,
+   "ownTextureBytes": 0,
+   "fileBytes": 858952,
    "copies": 1,
    "withinBudget": true
   },
@@ -23,13 +34,13 @@
    "withinBudget": true
   },
   "exit-b": {
-   "triangles": 1118,
+   "triangles": 1122,
    "drawCalls": 7,
-   "geometryBytes": 51956,
+   "geometryBytes": 52204,
    "sharedTextures": 7,
    "sharedTextureBytes": 7689557,
    "ownTextureBytes": 0,
-   "fileBytes": 60280,
+   "fileBytes": 60512,
    "copies": 1,
    "withinBudget": true
   },
@@ -42,17 +53,6 @@
    "ownTextureBytes": 0,
    "fileBytes": 37464,
    "copies": 2,
-   "withinBudget": true
-  },
-  "plaza": {
-   "triangles": 15568,
-   "drawCalls": 8,
-   "geometryBytes": 848680,
-   "sharedTextures": 7,
-   "sharedTextureBytes": 7689557,
-   "ownTextureBytes": 0,
-   "fileBytes": 858264,
-   "copies": 1,
    "withinBudget": true
   },
   "shelter-west": {
@@ -77,17 +77,6 @@
    "copies": 5,
    "withinBudget": true
   },
-  "display": {
-   "triangles": 56,
-   "drawCalls": 3,
-   "geometryBytes": 3024,
-   "sharedTextures": 3,
-   "sharedTextureBytes": 2097152,
-   "ownTextureBytes": 0,
-   "fileBytes": 6756,
-   "copies": 2,
-   "withinBudget": true
-  },
   "vitrine": {
    "triangles": 40,
    "drawCalls": 2,
@@ -97,6 +86,17 @@
    "ownTextureBytes": 0,
    "fileBytes": 5064,
    "copies": 1,
+   "withinBudget": true
+  },
+  "display": {
+   "triangles": 56,
+   "drawCalls": 3,
+   "geometryBytes": 3024,
+   "sharedTextures": 3,
+   "sharedTextureBytes": 2097152,
+   "ownTextureBytes": 0,
+   "fileBytes": 6756,
+   "copies": 2,
    "withinBudget": true
   },
   "bus-marking": {
@@ -122,13 +122,13 @@
    "withinBudget": true
   },
   "pavement": {
-   "triangles": 490,
+   "triangles": 1144,
    "drawCalls": 1,
-   "geometryBytes": 38024,
+   "geometryBytes": 74932,
    "sharedTextures": 1,
    "sharedTextureBytes": 1398101,
    "ownTextureBytes": 0,
-   "fileBytes": 39512,
+   "fileBytes": 76420,
    "copies": 1,
    "withinBudget": true
   },
@@ -145,23 +145,23 @@
   }
  },
  "zFightingPercent": {
-  "30 m": 0.022,
-  "60 m": 0.07,
-  "100 m": 0.136,
-  "150 m": 0.202
+  "30 m": 0.019,
+  "60 m": 0.064,
+  "100 m": 0.129,
+  "150 m": 0.194
  },
  "scene": {
   "without station, with shadow pass": {
    "drawCalls": 63,
-   "triangles": 206705
+   "triangles": 206711
   },
   "near, with shadow pass": {
-   "drawCalls": 112,
-   "triangles": 247366
+   "drawCalls": 114,
+   "triangles": 248347
   },
   "far, with shadow pass": {
-   "drawCalls": 92,
-   "triangles": 162568
+   "drawCalls": 94,
+   "triangles": 163509
   }
  },
  "opening": {
@@ -181,52 +181,52 @@
   }
  },
  "cut": {
-  "milliseconds": 22.700000000186265,
+  "milliseconds": 46.6999999997206,
   "meshes": {
    "c_2031_21596_terrain": {
-    "milliseconds": 10,
+    "milliseconds": 18.5,
     "trianglesCut": 207,
     "triangles": 20951,
     "before": 20800
    },
    "c_2030_21596_terrain": {
-    "milliseconds": 6.1,
+    "milliseconds": 13.7,
     "trianglesCut": 175,
     "triangles": 20960,
     "before": 20800
    },
    "road-shoulders:c_2031_21596": {
-    "milliseconds": 1.8,
+    "milliseconds": 3.2,
     "trianglesCut": 0,
     "triangles": 3816,
     "before": 3816
    },
    "road-asphalt:c_2031_21596": {
-    "milliseconds": 3.5,
+    "milliseconds": 7.9,
     "trianglesCut": 0,
     "triangles": 9368,
     "before": 9368
    },
    "road-markings:c_2031_21596": {
-    "milliseconds": 0.3,
+    "milliseconds": 0.6,
     "trianglesCut": 0,
     "triangles": 598,
     "before": 598
    },
    "road-shoulders:c_2030_21596": {
-    "milliseconds": 0.3,
+    "milliseconds": 1,
     "trianglesCut": 0,
     "triangles": 1280,
     "before": 1280
    },
    "road-asphalt:c_2030_21596": {
-    "milliseconds": 0.7,
+    "milliseconds": 1.7,
     "trianglesCut": 0,
     "triangles": 3276,
     "before": 3276
    },
    "road-markings:c_2030_21596": {
-    "milliseconds": 0,
+    "milliseconds": 0.1,
     "trianglesCut": 0,
     "triangles": 302,
     "before": 302
@@ -246,6 +246,36 @@
   "textures": 17,
   "textureBytes": 19573413,
   "downloadBytes": 1012072
+ },
+ "profiles": {
+  "desktop": {
+   "near": {
+    "stationDrawCalls": 79,
+    "stationTriangles": 47501,
+    "sceneDrawCalls": 171,
+    "sceneTriangles": 390735
+   },
+   "far": {
+    "stationDrawCalls": 67,
+    "stationTriangles": 19651,
+    "sceneDrawCalls": 144,
+    "sceneTriangles": 273083
+   }
+  },
+  "mobile": {
+   "near": {
+    "stationDrawCalls": 41,
+    "stationTriangles": 23993,
+    "sceneDrawCalls": 95,
+    "sceneTriangles": 214604
+   },
+   "far": {
+    "stationDrawCalls": 36,
+    "stationTriangles": 10080,
+    "sceneDrawCalls": 82,
+    "sceneTriangles": 174751
+   }
+  }
  },
  "colliders": {
   "segments": 90,

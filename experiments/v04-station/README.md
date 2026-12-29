@@ -15,32 +15,36 @@ npx vite --config experiments/v04-buildings/vite.config.mjs                  # p
 node experiments/v04-station/scripts/build-station.mjs [--check]             # the 13 GLBs; --check compares byte for byte
 node experiments/v04-station/scripts/test-opening.mjs                        # cut, driving and placing tests, no browser
 node experiments/v04-station/scripts/verify.mjs                              # needs the page; writes verify.json
+node experiments/v04-station/scripts/see-through.mjs                         # needs the page; looks for sky showing through the openings
 node experiments/v04-station/scripts/screenshots.mjs <folder> [key=value]    # needs the page
 ```
 
 Address: `http://127.0.0.1:4191/experiments/v04-buildings/viewer/index.html?mode=station&view=photo-se`.
-More options: `openings=on|off`, `colliders=on|off` (red fences), `houses=now|lighter`, and those of the other scenes.
+More options: `openings=on|off`, `colliders=on|off` (red fences), `houses=lighter|now`, `profile=desktop|mobile`, and those of the other scenes.
+The defaults are what the owner chose: opening cut, lighter houses with lit windows at night, the drawn H and S signs.
 
 ## Budgets
 
 | Model | Triangles | Draw calls | File | Limit |
 | --- | --- | --- | --- | --- |
-| plaza | 15,568 | 8 | 0.86 MB | 30,000 / 8 / 2 MB |
-| plaza-far | 1,499 | 2 | 0.09 MB | 1,500 / 2 |
+| plaza | 15,580 | 8 | 0.86 MB | 30,000 / 8 / 2 MB |
+| plaza-far | 1,491 | 2 | 0.09 MB | 1,500 / 2 |
 | exit-a | 818 | 7 | 0.04 MB | 3,000 |
-| exit-b | 1,118 | 7 | 0.06 MB | 3,000 |
+| exit-b | 1,122 | 7 | 0.06 MB | 3,000 |
 | shelter (2 copies) | 836 | 3 | 0.04 MB | 3,000 |
 | shelter-west | 200 | 2 | 0.02 MB | 3,000 |
 | stop-post (5), display (2), vitrine, bus-marking (8) | 144, 56, 40, 153 | 2, 3, 2, 1 | under 0.01 MB each | 3,000 |
-| barrier, loop-wall, pavement | 1,068, 288, 490 | 3, 2, 1 | 0.07, 0.02, 0.04 MB | 3,000 |
+| barrier, loop-wall, pavement | 1,068, 288, 1,144 | 3, 2, 1 | 0.07, 0.02, 0.08 MB | 3,000 |
 
-Copies are drawn instanced. The whole station adds 49 draw calls near, 29 with the far plaza, to the page's scene (63 without it), shadow pass included.
+Copies are drawn instanced. The whole station adds 51 draw calls near, 31 with the far plaza, to the page's scene (63 without it), shadow pass included, in the view `south-30`. The worst views are under "Integration".
 Texture memory: nothing new; the shared set stays at 18.7 MiB. `glass_roof` reuses the glass picture.
 
 ## Files
 
 - `lib/layout.mjs`: every position, opening, collision line and ground shape. Models, page and tests all read it.
 - `lib/opening.mjs`: cuts convex rings out of a triangle mesh. No dependency.
+- `lib/lod2-fix.mjs`: corrected roofs for two LoD2 buildings behind the stops (see below).
+- `lib/road-joints.mjs`: fills the wedge that the game's road layer leaves open where two roads meet at a bend.
 - `lib/mesh.mjs`, `lib/heights.mjs`: GLB writer and the game's terrain heights in Node.
 - `viewer/station.js`, `viewer/views.js`: the layer and the cameras for the page.
 
@@ -73,12 +77,29 @@ east), kiosk with its leaning glass front, parapet, wall with the S, tubes, rail
 - Loop position 2 was moved 0.9 m off the game's road, which is wider there than in reality.
 - Which lamps, notice cases, displays and signs glow at night, and how bright the lit underside of the roof is.
 
+- Step lines of the two corrected roofs, read from a 1 m grid and the orthophoto. One terrace is 14.05 instead of the measured 14.3,
+  so that the facade picture ends on its white band.
+
 **Left out on purpose:** adverts and shop names, display and timetable text, campus sign boards (another task), a small
 octagonal pavilion near loop position 1 (seen from above only), and bicycles.
 The only written words are "Universität" (seen on the shelter), "BUS", "H" and "S".
 
 **Trademark point:** the green S and the H are simple drawings made with the font that comes with three.js, not copies of a
 logo file. The S-Bahn sign is still a protected mark. This has to be decided before publication.
+
+## The tent behind the west stop
+
+The brown, tent-like surface was no part of the shelter. The official LoD2 data draws flat, stepped roofs as one large ramp, and
+the game drapes the orthophoto over it. The game shows the same.
+
+| LoD2 id | Tile | What was wrong | Now |
+| --- | --- | --- | --- |
+| `DEBW_5221000QfQm` (Pfaffenwaldring 55) | `c_2030_21596` | Surface 42: a 53 m wide ramp from 9.4 to 17.0 m; the tower's southern front 8 m too far south | Flat terraces at 9.8, 14.05 and 17.1 m, roof box, front moved back |
+| `DEBW_5221000Qxpc` (Pfaffenwaldring 53) | `c_2031_21596` | Surfaces 15 and 52: steep tilted planes over the lecture halls | One slightly tilted hall roof and four lower flat ones |
+
+Heights are world heights (NHN − 450 m) from the LGL surface model DOM1. **Do not hide these ids in the game**: the first one
+contains the 53 to 56 m tower. Replace the surfaces with `fixLod2`. Other LoD2 roofs near the station have the same fault to a smaller
+degree (seen: `DEBW_5221000Qyf4`, `DEBW_5221000QyG2`, `DEBW_5221000QyCg`, `DEBW_5221000Qyxs`); they were not changed.
 
 ## The opening
 
@@ -98,31 +119,56 @@ The game's terrain has no pit here. `cutOpenings` splits the ground triangles ex
 
 A car cannot fall: the physics reads the height grid, which stays level across the hole. Without collision lines it would
 float across. The grid must therefore stay as it is, and the lines alone must keep cars out.
+The far model was checked too: from 360 cameras looking down, at most 3 of 240,000 pixels show sky (`see-through.mjs`).
 Stairs have no railing at their head, so an invisible line closes them. The paved northern part of the plaza is solid
 and can be driven on. The ground shapes are needed as well: with lines only, 38 of 200 searches put the car into the pit.
 
-### What the game would need
+### Integration
 
-1. **Opening data per tile**, prepared with the assets: convex rings in tile coordinates. Both tiles carry the plaza ring.
-2. **The cut in `src/world3d/streamer.ts`** after both calls of `buildTerrainGeometry`: loading, and rebuilding when the detail step
-   changes. The 3 m skirts on the tile border run through the plaza and must be cut too; the function does this.
-   Nothing changes in the height grid. To avoid a slow frame, cut in the preparation step or store the cut mesh.
-3. **Collision** in `src/main.ts`, once at the start like all others: `collision.add(COLLIDERS)` and
-   `collision.addFootprints(FOOTPRINTS)`. They are not streamed, so tile loading cannot open a gap.
-4. **Station model tied to the ground**: it must be ready before either cut tile is shown, or the sky appears in the hole.
-   If the model fails to load, keep the uncut ground. The far model closes all openings except the two south exits, which have one model.
-5. **Remove the game's placeholders** in `src/layers/propsLayer.ts`: two S-Bahn boxes (OSM 873822141, 873822147) and the
-   two "Universität" bus stops, with their colliders.
-6. **Shared materials in the game**, including see-through glass drawn after everything solid and the night glow by vertex alpha.
-   No light source is added.
-7. **Roads:** the noise barrier crosses a game path near (−183, −13) for about 1.5 m. The game has no bus bays, so the BUS
-   markings were moved onto its lane. With real bays they belong back at their mapped places.
+The game code was not touched. Files and functions to change:
+
+| Game file | What |
+| --- | --- |
+| `src/world3d/streamer.ts` | `cutOpenings` after both calls of `buildTerrainGeometry` (first build and change of detail step); `fixLod2` on the tile's buildings before `buildChunkBuildingGeometries` |
+| `src/main.ts` | `collision.add(COLLIDERS)` and `collision.addFootprints(FOOTPRINTS)` beside the existing calls; `runtime.addLayer(...)` for the station |
+| `src/layers/` (new file) | A `ChunkLayer` made from `viewer/station.js`, with the near/far switch and a cut-off at the fog distance |
+| `src/layers/propsLayer.ts`, `createPropsLayer` | Leave out the two S-Bahn boxes (OSM 873822141, 873822147), the two "Universität" stops and their colliders (`sbahn:<id>`, `bus:<id>`) |
+| `src/layers/roadLayer.ts`, `createRoadLayer` | Fill the joints of two road ends as in `fillJoints`; best for every bend, not only near the station |
+| `src/world3d/materials.ts`, `createFacadeMaterialLibrary` | Lighter facades and lit windows (`../v04-buildings/viewer/houses.js`), about 25 lines, and one value for the night light |
+| Shared materials | `../v04-buildings/viewer/shared-materials.js` with see-through glass and the night glow by vertex alpha. No light source is added |
+
+**Opening and collision**
+1. Store the rings of `OPENINGS` per tile, in tile coordinates. Both plaza tiles carry the plaza ring. The 3 m skirts on the tile border
+   run through the plaza and are cut by the same function.
+2. The height grid does not change. The car physics keeps reading level ground, so the collision lines alone keep cars out.
+3. Collision lines and ground shapes are added once at the start and never streamed, so loading tiles cannot open a gap.
+4. The station model must be ready before a cut tile is shown, or the sky appears in the hole. If it fails to load, keep the uncut ground.
+5. Cutting takes about 20 to 40 ms for both tiles on this PC. Do it in the preparation step or store the cut mesh.
+
+**Expected cost** (largest of nine views, `profiles` in `verify.json`; station = scene with it minus scene without it)
+
+| Profile | Plaza | Station draw calls | Station triangles | Page scene draw calls | Page scene triangles | Game limit |
+| --- | --- | --- | --- | --- | --- | --- |
+| Desktop, with shadows | near | 79 | 47,501 | 171 | 390,735 | 200 / 500,000 |
+| Desktop, with shadows | far | 67 | 19,651 | 144 | 273,083 | 200 / 500,000 |
+| Mobile, no shadows | near | 41 | 23,993 | 95 | 214,604 | 120 / 250,000 |
+| Mobile, no shadows | far | 36 | 10,080 | 82 | 174,751 | 120 / 250,000 |
+
+The page scene has no cars and no game props (signs, barriers). In the far rows Informatik and NWZ II are far models too.
+
+**Far model on mobile** (a proposal, not tried on a phone): far plaza from 60 m on, back to near below 50 m; always far on the quality
+level "low" and while a fast travel is loading. On desktop the 150 m of the other models is enough.
+On mobile the draw calls are the tight limit, not the triangles, and the far plaza saves only about 5 of them: the stops, exits, barrier
+and paving make up the rest. If the full game exceeds 120, merge these small models by material or hide the stops beyond about 120 m.
+
+**Roads:** the noise barrier crosses a game path near (−183, −13) for about 1.5 m. The game has no bus bays, so the BUS markings were
+moved onto its lane. With real bays they belong back at their mapped places.
 
 Not tested: streaming in and out while driving, phones, the chase camera under the roof (it has no collision with models), parked cars.
 
 ## Houses
 
-`houses=lighter` changes only the game's facade materials, on this page: half the saturation, slightly lighter, and lit
+`houses=lighter` is the default. It changes only the game's facade materials, on this page: half the saturation, slightly lighter, and lit
 windows at night by window position. No texture and no draw call is added. In the game this is one shader addition in
 `src/world3d/materials.ts` (about 25 lines) and one value for the night light. On this PC the frame time did not change
 measurably. Facades without a window picture (plain plaster, brick, metal) get no lit windows.

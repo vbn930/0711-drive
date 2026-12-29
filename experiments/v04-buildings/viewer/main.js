@@ -158,7 +158,7 @@ const VIEWS = {
   },
   station: STATION_VIEWS,
 };
-const state = { mode: 'row', time: 'day', view: 'row-30', lod: 'near', ground: 'aerial', roof: 'made', trees: 'on', houses: 'now', openings: 'on', colliders: 'off' };
+const state = { mode: 'row', time: 'day', view: 'row-30', lod: 'near', ground: 'aerial', roof: 'made', trees: 'on', houses: 'lighter', openings: 'on', colliders: 'off' };
 const bar = document.getElementById('bar');
 
 function apply(change = {}) {

@@ -14,7 +14,7 @@ await page.goto('http://127.0.0.1:4191/experiments/v04-buildings/viewer/index.ht
 await page.waitForFunction(() => window.__v04?.ready, null, { timeout: 40000 });
 const report = await page.evaluate(async ({ COLLIDERS, FOOTPRINTS, OPENINGS }) => {
   const v = window.__v04, { THREE: T, renderer, station, world, vegetation, shared } = v, gl = renderer.getContext(), out = { models: {} };
-  const show = s => { v.apply({ mode: 'station', time: 'day', view: 'south-30', lod: 'near', ground: 'aerial', trees: 'on', openings: 'on', colliders: 'off', houses: 'now', ...s }); v.render(); v.render(); };
+  const show = s => { v.apply({ mode: 'station', time: 'day', view: 'south-30', lod: 'near', ground: 'aerial', trees: 'on', openings: 'on', colliders: 'off', houses: 'lighter', ...s }); v.render(); v.render(); };
   const cam = (eye, look, near) => { const c = new T.PerspectiveCamera(50, 1280 / 720, near, 2000); c.position.set(...eye); c.lookAt(...look); c.updateMatrixWorld(); return c; };
   const pixels = (scene, camera) => { renderer.render(scene, camera); const p = new Uint8Array(1280 * 720 * 4); gl.readPixels(0, 0, 1280, 720, gl.RGBA, gl.UNSIGNED_BYTE, p); return p; };
   for (const [name, model] of Object.entries(station.models)) {
@@ -51,6 +51,25 @@ const report = await page.evaluate(async ({ COLLIDERS, FOOTPRINTS, OPENINGS }) =
   out.shared = { textures: shared.textures.length, textureBytes: shared.library.totalGpuBytes, downloadBytes: shared.library.totalBytes };
   return out;
 }, { COLLIDERS, FOOTPRINTS, OPENINGS });
+// What the station adds in each quality profile of the game: the largest difference over the views. Mobile has no shadow pass.
+report.profiles = {};
+for (const profile of ['desktop', 'mobile']) {
+  await page.goto(`http://127.0.0.1:4191/experiments/v04-buildings/viewer/index.html?test&bare&profile=${profile}`);
+  await page.waitForFunction(() => window.__v04?.ready, null, { timeout: 40000 });
+  report.profiles[profile] = await page.evaluate(async () => {
+    const v = window.__v04, out = {}, count = () => { v.render(); const r = v.renderer.info.render; return [r.calls, r.triangles]; };
+    for (const lod of ['near', 'far']) {
+      const worst = { stationDrawCalls: 0, stationTriangles: 0, sceneDrawCalls: 0, sceneTriangles: 0 };
+      for (const view of ['south-30', 'photo-n', 'photo-se', 'above', 'stop-south-10', 'stop-west-10', 'loop-2', 'exit-a-10', 'exit-b-10']) {
+        v.apply({ mode: 'station', time: 'day', view, lod, trees: 'on', openings: 'on' }); await v.world.ensureLoaded(v.controls.target.x, v.controls.target.z); v.render();
+        const [c, t] = count(); v.station.root.visible = false; const [c0, t0] = count(); v.station.root.visible = true;
+        for (const [k, n] of Object.entries({ stationDrawCalls: c - c0, stationTriangles: t - t0, sceneDrawCalls: c, sceneTriangles: t })) worst[k] = Math.max(worst[k], n);
+      }
+      out[lod] = worst;
+    }
+    return out;
+  });
+}
 await browser.close();
 const limits = { plaza: [30000, 8, 2e6], 'plaza-far': [1500, 2, 2e6] };
 for (const [name, r] of Object.entries(report.models)) { r.fileBytes = fs.statSync(new URL(`glb/${name}.glb`, here)).size; r.copies = PLACED.filter(p => p.model === name).length || 1; const l = limits[name] ?? [3000, 8, 2e6]; r.withinBudget = r.triangles <= l[0] && r.drawCalls <= l[1] && r.fileBytes <= l[2]; }
