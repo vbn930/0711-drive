@@ -12,7 +12,7 @@ import type { StationData, StationPart } from './data.ts';
 /** `ensureLoaded` waits this long for the models of a destination; without them the ground stays closed. */
 const ENSURE_TIMEOUT_MS = 5_000;
 
-/** The chase camera stays within this distance of a car that has not moved. */
+/** Suppress prefetch until the camera has moved this far from the actual arrival. */
 const ARRIVAL_RADIUS_M = 20;
 
 export type StationLevel = 'near' | 'far';
@@ -56,8 +56,8 @@ export interface StationLayerOptions {
 export interface StationLayer extends ChunkLayer {
   /** Holds the models; the station lies on two chunks, so it belongs to neither. */
   readonly root: THREE.Group;
-  /** Call once per frame with the camera position. */
-  updateView(x: number, z: number): void;
+  /** Call once per frame with the camera position; mark actual spawn/teleport, not a pending request. */
+  updateView(x: number, z: number, arrived?: boolean): void;
   /** Resolves when the parts seen from a destination are ready or have failed. Never rejects. */
   ensureLoaded(x: number, z: number): Promise<void>;
   setPreparer(preparer: GpuPreparer | null): void;
@@ -99,7 +99,7 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
   let scale = 1;
   let camera: Point | null = null;
   /** Where the last start or fast travel ended, until the camera leaves it. */
-  let arrival: { point: Point; reached: boolean } | null = null;
+  let arrival: Point | null = null;
   let preparer: GpuPreparer | null = null;
   let pending = 0;
   let disposed = false;
@@ -146,10 +146,10 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
         // Cars throw their shadow on the pavement as they do on the road beside it.
         o.receiveShadow = (GROUND_MATERIALS as readonly string[]).includes(parsed.name);
       });
-      // An empty file must not open the ground.
+      // A wholly collapsed component may leave the opened ground unsupported.
       model.updateMatrixWorld(true);
-      if (!meshes.some(hasDrawableTriangle)) {
-        throw new Error(`No drawable mesh in ${url}`);
+      if (meshes.length === 0 || !meshes.every(hasDrawableTriangle)) {
+        throw new Error(`No drawable mesh in one or more components of ${url}`);
       }
       signal.throwIfAborted();
       progress();
@@ -259,12 +259,8 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
     if (disposed || !camera || mounted.size === 0) return;
     const view = camera;
     // At the start and after fast travel nothing is fetched in advance until the car has driven off.
-    if (arrival && !pins.has(arrival.point)) {
-      const d = Math.hypot(view.x - arrival.point.x, view.z - arrival.point.z);
-      if (d <= ARRIVAL_RADIUS_M) arrival.reached = true;
-      else if (arrival.reached) arrival = null;
-    }
-    const margin = arrival?.reached || pins.size > 0 ? 0 : NEAR_FETCH_MARGIN_M;
+    if (arrival && Math.hypot(view.x - arrival.x, view.z - arrival.z) > ARRIVAL_RADIUS_M) arrival = null;
+    const margin = arrival || pins.size > 0 ? 0 : NEAR_FETCH_MARGIN_M;
     show(parts.map((part) => choose(part, distanceTo(part.data.box, view))));
     for (const part of parts) {
       const distances = [view, ...pins].map((p) => distanceTo(part.data.box, p));
@@ -303,8 +299,9 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
       for (const check of [...waiters]) check();
     },
 
-    updateView(x, z) {
+    updateView(x, z, arrived = false) {
       camera = { x, z };
+      if (arrived) arrival = camera;
       refresh();
     },
 
@@ -312,7 +309,6 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
       if (disposed) return Promise.resolve();
       const pin = { x, z };
       pins.add(pin);
-      arrival = { point: pin, reached: false };
       camera ??= pin;
       refresh();
       return new Promise<void>((resolve) => {
