@@ -6,7 +6,7 @@ import path from 'node:path';
 import { loadCampusData } from './pipeline-lib.mjs';
 import { extractLod2Building } from '../src/lod2-extract.js';
 import { simplifyRing, signedAreaXZ } from '../src/mesh-builder.js';
-import { PRESET_NAMES } from '../src/presets.js';
+import { PRESET_NAMES, PRESETS } from '../src/presets.js';
 
 const args = process.argv.slice(2);
 const lod2Id = args.find((a) => !a.startsWith('--'));
@@ -55,16 +55,18 @@ for (let i = 0; i < ring.length; i++) {
 }
 
 const address = (building.addresses && building.addresses[0]) || lm?.addresses?.[0] || null;
-const slug =
-  customId ||
-  (address ? address.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : lod2Id.toLowerCase());
+const slug = customId || lod2Id.toLowerCase(); // Address labels are not unique.
 
 // Estimate storey count from LoD2 height above average terrain (marked estimated!)
 const allG = Object.values(faceSummary).flatMap((f) => [f.minG, f.maxG]).filter(Number.isFinite);
 const avgG = allG.length ? allG.reduce((s, v) => s + v, 0) / allG.length : lod2.baseY;
-const visibleH = Math.max(3.0, lod2.topY - avgG);
-const estStoreys = Math.max(1, Math.min(12, Math.round((visibleH - 0.4) / 3.3)));
-const estStoreyH = +((visibleH - 0.4) / estStoreys).toFixed(2);
+const chosenPreset = preset || (building.function === '31001_1020' ? 'dormitory_plaster' : 'punched_concrete');
+const style = PRESETS[chosenPreset];
+const availableH = lod2.topY - avgG - style.roof.edge.parapetHeight.value;
+if (availableH < 2) throw new Error(`LoD2 ${lod2Id}: insufficient exposed height for supported storey (available ${availableH.toFixed(2)}m, minimum 2m); manual low-object model required`);
+const estStoreys = Math.max(1, Math.min(20, Math.round(availableH / 3.3)));
+const estStoreyH = +(availableH / estStoreys).toFixed(2);
+if (estStoreyH > 8) throw new Error(`LoD2 ${lod2Id}: exceeds supported storey height; manual volumes required`);
 
 // Function code hint from ALKIS (31001_1020 = dormitory/residential, 31001_3023/3024 = university/institute)
 const useLabel =
@@ -74,25 +76,17 @@ const useLabel =
       ? 'university / institute (ALKIS ' + building.function + ')'
       : 'building (ALKIS ' + (building.function || 'unknown') + ')';
 
-const chosenPreset =
-  preset ||
-  (building.function === '31001_1020' ? 'dormitory_plaster' : 'punched_concrete');
-
-const faces = {};
+const facePattern = structuredClone(style.faces.default.pattern);
+const bandHeight = style.wall.bandHeight.value;
+facePattern.head.value = +Math.min(facePattern.head.value, estStoreyH - bandHeight - 0.05).toFixed(2);
+// The pattern is an estimate; no actual shading has been observed.
+facePattern.shading.status = 'not_found';
+const faceDefault = { bayWidth: structuredClone(style.faces.default.bayWidth), pattern: facePattern };
+const faces = { default: structuredClone(faceDefault) };
 for (const dir of ['north', 'south', 'east', 'west']) {
   const info = faceSummary[dir];
   faces[dir] = {
-    bayWidth: { value: 3.0, status: 'estimated' },
-    pattern: {
-      windowType: { value: 'punched', status: 'estimated' },
-      widthShare: { value: 0.58, status: 'estimated' },
-      sill: { value: 0.85, status: 'estimated' },
-      head: { value: +Math.min(estStoreyH - 0.35, 2.45).toFixed(2), status: 'estimated' },
-      recess: { value: 0.16, status: 'estimated' },
-      divisions: { value: 2, status: 'estimated' },
-      frameColour: { value: '#6c7278', status: 'estimated' },
-      shading: { value: 'none', status: 'not_found' },
-    },
+    ...structuredClone(faceDefault),
     ...(info
       ? {
           _draftHint: `LoD2 ${dir}: ${info.edgeCount} edge(s), longest ${info.maxLen.toFixed(1)} m, terrain ${info.minG.toFixed(2)}..${info.maxG.toFixed(2)} m`,
@@ -114,6 +108,7 @@ const draft = {
     { value: `LoD2 footprint (${ring.length} outer edges, ${lod2.holes.length} hole(s)), roof top ${lod2.topY.toFixed(2)} m`, status: 'confirmed' },
     { value: `Use: ${useLabel}, chunk ${chunk.id}`, status: 'confirmed' },
     { value: `Draft facade from preset "${chosenPreset}" — replace with photo-confirmed material, bays, and entrance`, status: 'estimated' },
+    { value: `Flat envelope at maximum LoD2 roof height: ${building.surfaces.filter(s => s.kind === 'roof').length} roof surface(s) require manual fit if non-flat or stepped`, status: 'estimated' },
   ],
   storeys: {
     count: { value: estStoreys, status: 'estimated' },

@@ -42,10 +42,10 @@
       "size": {
         "cardBytes": 8554,
         "cardGz": 2051,
-        "nearGlbBytes": 485972,
-        "farGlbBytes": 29424,
-        "nearTriangles": 7696,
-        "farTriangles": 426,
+        "nearGlbBytes": 489164,
+        "farGlbBytes": 30756,
+        "nearTriangles": 7747,
+        "farTriangles": 447,
         "nearDrawCalls": 7,
         "farDrawCalls": 2
       },
@@ -92,9 +92,9 @@
       "size": {
         "cardBytes": 11744,
         "cardGz": 2144,
-        "nearGlbBytes": 879072,
+        "nearGlbBytes": 883392,
         "farGlbBytes": 10468,
-        "nearTriangles": 14060,
+        "nearTriangles": 14108,
         "farTriangles": 126,
         "nearDrawCalls": 6,
         "farDrawCalls": 2
@@ -117,10 +117,10 @@
       "size": {
         "cardBytes": 4392,
         "cardGz": 1234,
-        "nearGlbBytes": 109124,
-        "farGlbBytes": 19828,
-        "nearTriangles": 1642,
-        "farTriangles": 274,
+        "nearGlbBytes": 119936,
+        "farGlbBytes": 23428,
+        "nearTriangles": 1762,
+        "farTriangles": 314,
         "nearDrawCalls": 6,
         "farDrawCalls": 2
       },

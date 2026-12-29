@@ -1,3 +1,4 @@
+import { createCardLoader } from '../src/card-loader.js';
 // Comparison page for v0.4 building generator trial.
 //   compare  Hand-made Informatik (left) and Generated Informatik (right) side-by-side from identical cameras
 //   row      Generated Informatik, ETI II, and Allmandring 26H side-by-side on a flat street
@@ -100,9 +101,15 @@ const BUILDING_IDS = ['informatik', 'eti2', 'allmandring-26e', 'hdm-wuerfel', 'o
 const CAMPUS_IDS = ['informatik', 'eti2', 'allmandring-26e', 'hdm-wuerfel'];
 const clayMaterial = new THREE.MeshStandardMaterial({ color: 0xc6c8cb, roughness: 0.88, metalness: 0.0 });
 const cards = {};
-for (const id of BUILDING_IDS) {
-  cards[id] = await (await fetch(new URL(`../cards/${id}.json`, import.meta.url))).json();
-}
+const cardUrls = import.meta.glob('../cards/**/*.json', { eager: true, query: '?url', import: 'default' });
+const loadCard = createCardLoader(async (key) => {
+  const url = cardUrls['../cards/' + key];
+  if (!url) throw new Error('Missing local card: ' + key);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Failed to load card ' + key + ': HTTP ' + response.status);
+  return response.json();
+});
+for (const id of BUILDING_IDS) cards[id] = await loadCard(id + '.json');
 const lod2Inputs = await (await fetch(new URL('../glb/lod2-inputs.json', import.meta.url))).json();
 
 // Load hand-made Informatik (read-only from v04-buildings)
@@ -125,9 +132,9 @@ async function loadGlbPair(id) {
   const farGltf = await gltfLoader.parseAsync(fBuf, '');
   const near = shared.apply(nearGltf.scene);
   const far = shared.apply(farGltf.scene);
-  const mainBlockMs = performance.now() - tParse0;
+  const parseApplyElapsedMs = performance.now() - tParse0;
   const totalMs = performance.now() - t0;
-  return { near, far, timing: { totalMs: +totalMs.toFixed(2), mainBlockMs: +mainBlockMs.toFixed(2), bytes: nBuf.byteLength + fBuf.byteLength } };
+  return { near, far, timing: { totalMs: +totalMs.toFixed(2), parseApplyElapsedMs: +parseApplyElapsedMs.toFixed(2), bytes: nBuf.byteLength + fBuf.byteLength } };
 }
 
 async function loadWorkerPair(id) {
@@ -136,9 +143,9 @@ async function loadWorkerPair(id) {
   const tMain0 = performance.now();
   const near = partsToGroup(msg.near.parts, `${id}-near`);
   const far = partsToGroup(msg.far.parts, `${id}-far`);
-  const mainBlockMs = performance.now() - tMain0;
+  const groupBuildMs = performance.now() - tMain0;
   const totalMs = performance.now() - t0;
-  return { near, far, stats: msg.stats, timing: { totalMs: +totalMs.toFixed(2), workerMs: +msg.workerMs.toFixed(2), mainBlockMs: +mainBlockMs.toFixed(2) } };
+  return { near, far, stats: msg.stats, timing: { totalMs: +totalMs.toFixed(2), workerMs: +msg.workerMs.toFixed(2), groupBuildMs: +groupBuildMs.toFixed(2) } };
 }
 
 for (const id of BUILDING_IDS) {
@@ -362,7 +369,7 @@ function updateHud() {
   for (const id of BUILDING_IDS) {
     const t = s[id];
     const st = workerModels[id].stats;
-    lines.push(`${id}: ${st.nearTriangles}/${st.farTriangles}t ${st.nearDrawCalls}dc | ${t.totalMs}ms (main ${t.mainBlockMs}ms)`);
+    lines.push(`${id}: ${st.nearTriangles}/${st.farTriangles}t ${st.nearDrawCalls}dc | ${t.totalMs}ms (${state.ship==='glb' ? 'parse/apply '+t.parseApplyElapsedMs : 'group build '+t.groupBuildMs}ms)`);
   }
   hud.textContent = lines.join('\n');
 }
@@ -585,7 +592,7 @@ function render() {
 
 // Benchmark helper callable by Playwright to measure repeated fresh loads + longest main-thread block
 async function benchmarkShipping(iterations = 3) {
-  const out = { glb: {}, worker: {} };
+  const out = { glb: {}, worker: {}, scope: 'Repeated pair loads; default browser cache; excludes initial card/LoD2 fetch and GPU upload', iterations };
   for (const id of BUILDING_IDS) {
     const glbRuns = [], wrkRuns = [];
     for (let i = 0; i < iterations; i++) {
@@ -601,15 +608,15 @@ async function benchmarkShipping(iterations = 3) {
     const maxOf = (arr, k) => Math.max(...arr.map((x) => x[k]));
     out.glb[id] = {
       medianTotalMs: med(glbRuns, 'totalMs'),
-      medianMainBlockMs: med(glbRuns, 'mainBlockMs'),
-      maxMainBlockMs: maxOf(glbRuns, 'mainBlockMs'),
-      bytes: glbRuns[0].bytes,
+      medianParseApplyElapsedMs: med(glbRuns, 'parseApplyElapsedMs'),
+      maxParseApplyElapsedMs: maxOf(glbRuns, 'parseApplyElapsedMs'),
+      sampledPairBytes: glbRuns[0].bytes,
     };
     out.worker[id] = {
       medianTotalMs: med(wrkRuns, 'totalMs'),
       medianWorkerMs: med(wrkRuns, 'workerMs'),
-      medianMainBlockMs: med(wrkRuns, 'mainBlockMs'),
-      maxMainBlockMs: maxOf(wrkRuns, 'mainBlockMs'),
+      medianGroupBuildMs: med(wrkRuns, 'groupBuildMs'),
+      maxGroupBuildMs: maxOf(wrkRuns, 'groupBuildMs'),
     };
   }
   return out;

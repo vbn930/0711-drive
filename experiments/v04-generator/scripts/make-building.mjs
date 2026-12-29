@@ -50,12 +50,17 @@ if (!water.ok) {
 
 const nearGlb = Buffer.from(packToGlb(card.id, built.near));
 const farGlb = Buffer.from(packToGlb(`${card.id}-far`, built.far));
-fs.writeFileSync(path.join(GEN_ROOT, 'glb', `${card.id}.glb`), nearGlb);
-fs.writeFileSync(path.join(GEN_ROOT, 'glb', `${card.id}-far.glb`), farGlb);
-
-// Update lod2-inputs.json entry for this building
+// Refuse to overwrite a different LoD2 building under a reused card ID.
 const lod2Path = path.join(GEN_ROOT, 'glb/lod2-inputs.json');
 const lod2All = fs.existsSync(lod2Path) ? JSON.parse(fs.readFileSync(lod2Path, 'utf8')) : {};
+const nearPath = path.join(GEN_ROOT, 'glb', `${card.id}.glb`);
+const farPath = path.join(GEN_ROOT, 'glb', `${card.id}-far.glb`);
+const previous = lod2All[card.id];
+if ((previous && previous.id !== lod2.id) || (!previous && (fs.existsSync(nearPath) || fs.existsSync(farPath)))) {
+  throw new Error(`Card ID ${card.id} already belongs to a different or unknown LoD2 building; choose a unique --id`);
+}
+fs.writeFileSync(nearPath, nearGlb);
+fs.writeFileSync(farPath, farGlb);
 lod2All[card.id] = {
   ...lod2,
   chunkId,

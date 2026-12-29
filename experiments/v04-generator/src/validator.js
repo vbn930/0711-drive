@@ -21,7 +21,7 @@ function isPlainObject(v) {
  * Validate a provenance-wrapped field: { value, status }.
  * Returns the inner value if valid, or pushes clear errors and returns undefined.
  */
-function checkField(obj, path, errors, checkValue, { optional = false, allowNullWhenNotFound = true } = {}) {
+function checkField(obj, path, errors, checkValue, { optional = false, allowNullWhenNotFound = false } = {}) {
   if (obj === undefined) {
     if (!optional) errors.push(`${path}: required field is missing`);
     return undefined;
@@ -37,6 +37,7 @@ function checkField(obj, path, errors, checkValue, { optional = false, allowNull
   if (obj.value === null) {
     if (obj.status === 'not_found' && allowNullWhenNotFound) return null;
     if (optional) return null;
+    if (obj.status === 'not_found') { errors.push(`${path}.value: a concrete fallback is required for generation`); return undefined; }
     errors.push(`${path}.value: cannot be null when status is "${obj.status}"`);
     return undefined;
   }
@@ -64,6 +65,11 @@ const isOneOf = (list) => (v) =>
   list.includes(v) ? null : `must be one of ${list.join(', ')} (got ${JSON.stringify(v)})`;
 const isBool = (v) => (typeof v === 'boolean' ? null : 'must be a boolean');
 
+function validateWindowOverride(ov, path, errors) {
+  const checks = {windowType:isOneOf(WINDOW_TYPES), widthShare:isFiniteNum(0,1), sill:isFiniteNum(0,6), head:isFiniteNum(0,8), divisions:isInt(1,8), frameColour:isHex, shading:isOneOf(SHADING_TYPES)};
+  for (const [k,check] of Object.entries(checks)) if (ov[k] !== undefined) { const err = check(ov[k]); if(err) errors.push(`${path}.${k}: ${err}`); }
+  if (ov.windowType !== 'none' && typeof ov.sill === 'number' && typeof ov.head === 'number' && ov.head <= ov.sill) errors.push(`${path}: head must be greater than sill`);
+}
 function validateWindowPattern(pat, path, storeyCount, errors) {
   if (!isPlainObject(pat)) {
     errors.push(`${path}: must be an object`);
@@ -124,7 +130,9 @@ export function validateCard(rawCard, { baseCard = null } = {}) {
     errors.push(`preset: unknown preset "${rawCard.preset}" (allowed: ${PRESET_NAMES.join(', ')})`);
     return { valid: false, errors, stats: { confirmed: 0, estimated: 0, not_found: 0 } };
   }
-  const card = resolveCard(rawCard, { baseCard });
+  let card;
+  try { card = resolveCard(rawCard, { baseCard }); }
+  catch (error) { return { valid: false, errors: [`card resolution: ${error.message}`], stats: { confirmed: 0, estimated: 0, not_found: 0 } }; }
   if (card.schema !== 'building-card/0.1') {
     errors.push(`schema: expected "building-card/0.1" (got ${JSON.stringify(card.schema)})`);
   }
@@ -223,11 +231,38 @@ export function validateCard(rawCard, { baseCard = null } = {}) {
         if (typeof vol.bottomY === 'number' && typeof vol.topY === 'number' && vol.topY <= vol.bottomY) {
           errors.push(`${p}: topY (${vol.topY}) must be greater than bottomY (${vol.bottomY})`);
         }
-        if (vol.wall !== undefined && vol.wall.material !== undefined && !WALL_MATERIALS.includes(vol.wall.material)) {
+        if (vol.wall !== undefined && !isPlainObject(vol.wall)) errors.push(`${p}.wall: must be an object`);
+        if (isPlainObject(vol.wall) && vol.wall.material !== undefined && !WALL_MATERIALS.includes(vol.wall.material)) {
           errors.push(`${p}.wall.material: unknown shared material "${vol.wall.material}"`);
         }
-        if (vol.roof !== undefined && vol.roof.material !== undefined && !ROOF_MATERIALS.includes(vol.roof.material)) {
+        if (vol.roof !== undefined && !isPlainObject(vol.roof)) errors.push(`${p}.roof: must be an object`);
+        if (isPlainObject(vol.roof) && vol.roof.material !== undefined && !ROOF_MATERIALS.includes(vol.roof.material)) {
           errors.push(`${p}.roof.material: unknown shared material "${vol.roof.material}"`);
+        }
+        if (vol.storeys !== undefined) {
+          const st = vol.storeys;
+          if (!isPlainObject(st)) errors.push(`${p}.storeys: must be an object`);
+          else {
+            if (st.heights !== undefined && (!Array.isArray(st.heights) || st.heights.length < 1 || st.heights.length > 20 || st.heights.some(h => isFiniteNum(2, 8)(h)))) errors.push(`${p}.storeys.heights: must contain 1–20 heights in [2, 8]`);
+            if (st.count !== undefined && (isInt(1,20)(st.count) || (Array.isArray(st.heights) && st.heights.length !== st.count))) errors.push(`${p}.storeys.count: must agree with heights`);
+          }
+        }
+        if (vol.faces !== undefined && (!isPlainObject(vol.faces) || Object.entries(vol.faces).some(([k,f]) => !FACES.includes(k) || !isPlainObject(f) || !isPlainObject(f.pattern)))) errors.push(`${p}.faces: must contain complete face objects with a pattern`);
+        const checkRaw = (obj, path, checks) => {
+          if (!isPlainObject(obj)) return;
+          for (const [k, check] of Object.entries(checks)) if (obj[k] !== undefined) {
+            const err = check(obj[k]); if (err) errors.push(`${path}.${k}: ${err}`);
+          }
+        };
+        checkRaw(vol.wall, `${p}.wall`, {colour:isHex, bandColour:isHex, bandHeight:isFiniteNum(0,1.5), panelJoint:isFiniteNum(0,.08), textureOrientation:isOneOf(['vertical','horizontal'])});
+        checkRaw(vol.roof, `${p}.roof`, {colour:isHex, edgeColour:isHex, parapetHeight:isFiniteNum(0,2), parapetWidth:isFiniteNum(.1,1.5)});
+        if (isPlainObject(vol.faces)) for (const [key, face] of Object.entries(vol.faces)) {
+          if (!isPlainObject(face) || !isPlainObject(face.pattern)) continue;
+          const fp = `${p}.faces.${key}`;
+          if (face.bays === undefined && face.bayWidth === undefined) errors.push(`${fp}: must specify bays or bayWidth`);
+          checkRaw(face, fp, {bays:isInt(1,120), bayWidth:isFiniteNum(.8,12)});
+          const wrappedPattern = Object.fromEntries(Object.entries(face.pattern).map(([k,value]) => [k,{value,status:'estimated'}]));
+          validateWindowPattern(wrappedPattern, `${fp}.pattern`, 0, errors);
         }
         if (vol.columns !== undefined) {
           const validGrid = isPlainObject(vol.columns) && typeof vol.columns.spacing === 'number' && vol.columns.spacing > 0.5 && typeof vol.columns.radius === 'number' && vol.columns.radius > 0.05;
@@ -271,7 +306,7 @@ export function validateCard(rawCard, { baseCard = null } = {}) {
         errors.push(`faces.${key}: must be an object`);
         continue;
       }
-      if (f.bays === undefined && f.bayWidth === undefined) {
+      if (f.bays?.value == null && f.bayWidth?.value == null) {
         errors.push(`faces.${key}: must specify bays or bayWidth`);
       }
       if (f.bays !== undefined) {
@@ -293,10 +328,8 @@ export function validateCard(rawCard, { baseCard = null } = {}) {
               errors.push(`${p}.storey: must be an integer in [0, ${Math.max(0, storeyCount - 1)}]`);
             }
             if (!STATUSES.includes(ov.status)) errors.push(`${p}.status: invalid status`);
-            if (ov.windowType !== undefined && !WINDOW_TYPES.includes(ov.windowType)) errors.push(`${p}.windowType: invalid`);
-            if (ov.widthShare !== undefined && (typeof ov.widthShare !== 'number' || ov.widthShare < 0 || ov.widthShare > 1)) errors.push(`${p}.widthShare: must be in [0, 1]`);
-            if (ov.sill !== undefined && (typeof ov.sill !== 'number' || ov.sill < 0)) errors.push(`${p}.sill: must be >= 0`);
-            if (ov.head !== undefined && (typeof ov.head !== 'number' || ov.head <= 0)) errors.push(`${p}.head: must be > 0`);
+            validateWindowOverride(ov, p, errors);
+            if (typeof ov.head === 'number' && ov.head <= 0) errors.push(`${p}.head: must be > 0`);
           });
         }
       }
@@ -309,15 +342,13 @@ export function validateCard(rawCard, { baseCard = null } = {}) {
             const p = `faces.${key}.exceptions[${idx}]`;
             if (!isPlainObject(ex)) { errors.push(`${p}: must be an object`); return; }
             if (!STATUSES.includes(ex.status)) errors.push(`${p}.status: invalid status`);
+            validateWindowOverride(ex, p, errors);
             if (!Array.isArray(ex.bays) || ex.bays.length !== 2 || !Number.isInteger(ex.bays[0]) || !Number.isInteger(ex.bays[1]) || ex.bays[0] < 0 || ex.bays[1] < ex.bays[0]) {
               errors.push(`${p}.bays: must be [startBay, endBay] with 0 <= startBay <= endBay`);
             }
             if (ex.storeys !== undefined && (!Array.isArray(ex.storeys) || ex.storeys.some((s) => !Number.isInteger(s) || s < 0))) {
               errors.push(`${p}.storeys: must be an array of non-negative storey indices`);
             }
-            if (ex.windowType !== undefined && !WINDOW_TYPES.includes(ex.windowType)) errors.push(`${p}.windowType: invalid`);
-            if (ex.shading !== undefined && !SHADING_TYPES.includes(ex.shading)) errors.push(`${p}.shading: invalid`);
-            if (ex.widthShare !== undefined && (typeof ex.widthShare !== 'number' || ex.widthShare < 0 || ex.widthShare > 1)) errors.push(`${p}.widthShare: must be in [0, 1]`);
           });
         }
       }
@@ -508,7 +539,7 @@ export function validateCard(rawCard, { baseCard = null } = {}) {
               const entBay0 = Math.floor((pos - halfFrac) * faceBays);
               const entBay1 = Math.floor((pos + halfFrac) * faceBays);
               fSpec.exceptions.forEach((ex, xi) => {
-                if (ex?.windowType && ex.windowType !== 'none' && (!ex.storeys || ex.storeys.includes(0))) {
+                if (Array.isArray(ex?.bays) && ex.bays.length === 2 && ex.windowType && ex.windowType !== 'none' && (ex.storeys === undefined || (Array.isArray(ex.storeys) && ex.storeys.includes(0)))) {
                   if (ex.bays[0] <= entBay1 && ex.bays[1] >= entBay0 && ex.bays[0] >= entBay0 && ex.bays[1] <= entBay1) {
                     errors.push(`faces.${fKey}.exceptions[${xi}]: window exception bays [${ex.bays[0]}, ${ex.bays[1]}] directly overlaps entrances[${ei}] on storey 0`);
                   }
@@ -543,7 +574,7 @@ export function validateCard(rawCard, { baseCard = null } = {}) {
 export function unwrapCard(node) {
   if (Array.isArray(node)) return node.map(unwrapCard);
   if (!isPlainObject(node)) return node;
-  if ('value' in node && 'status' in node && Object.keys(node).length === 2) {
+  if ('value' in node && STATUSES.includes(node.status)) {
     return unwrapCard(node.value);
   }
   const out = {};

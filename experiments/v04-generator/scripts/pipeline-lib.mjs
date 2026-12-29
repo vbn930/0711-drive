@@ -69,6 +69,7 @@ export function loadAndResolveCard(cardPath) {
 
 /** Extract LoD2 input for either a real campus LoD2 ID or a SYNTH_* test ID. */
 export function getLod2ForCard(card) {
+  if (card.lod2Ids.value.length !== 1) throw new Error(`Card ${card.id}: multiple LoD2 IDs are unsupported; refusing partial generation`);
   const lod2Id = card.lod2Ids.value[0];
   if (lod2Id.startsWith('SYNTH_')) {
     return {
@@ -146,10 +147,12 @@ export function checkWatertight(built) {
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i], b = ring[(i + 1) % ring.length];
     const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
-    if (len < 3) continue;
+    if (len < 1e-6) continue;
     const tx = dx / len, tz = dz / len, nx = -tz, nz = tx;
-    for (let hi = 0; hi < 10; hi++) {
-      const u = ((hi + 0.5) / 10) * (len - 0.4) + 0.2;
+    const samples = len >= 3 ? 10 : Math.max(1, Math.ceil(len / 0.75));
+    const inset = Math.min(0.2, len * 0.25);
+    for (let hi = 0; hi < samples; hi++) {
+      const u = ((hi + 0.5) / samples) * (len - 2 * inset) + inset;
       const px = a[0] + tx * u, pz = a[1] + tz * u;
       for (let vi = 0; vi < 3; vi++) {
         const py = minY + ((vi + 0.5) / 3) * (maxY - minY);
@@ -169,7 +172,7 @@ export function checkWatertight(built) {
       }
     }
   }
-  return { ok: inverted === 0 && misses === 0, inverted, misses, totalRays };
+  return { ok: inverted === 0 && misses === 0 && totalRays > 0, inverted, misses, totalRays };
 }
 
 export const KOREAN_NAMES = {

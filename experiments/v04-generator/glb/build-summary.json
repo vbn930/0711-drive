@@ -4,7 +4,7 @@
     "lod2Id": "DEBW_522oh00001t",
     "cardBytes": 6116,
     "cardGz": 1183,
-    "genMs": 10.89,
+    "genMs": 7.03,
     "nearTriangles": 2288,
     "nearDrawCalls": 4,
     "nearGlbBytes": 146872,
@@ -27,15 +27,15 @@
     "lod2Id": "DEBW_5221000Qxmf",
     "cardBytes": 8554,
     "cardGz": 2051,
-    "genMs": 13.6,
-    "nearTriangles": 7696,
+    "genMs": 9.37,
+    "nearTriangles": 7747,
     "nearDrawCalls": 7,
-    "nearGlbBytes": 485972,
-    "nearGlbGz": 122440,
-    "farTriangles": 426,
+    "nearGlbBytes": 489164,
+    "nearGlbGz": 123040,
+    "farTriangles": 447,
     "farDrawCalls": 2,
-    "farGlbBytes": 29424,
-    "farGlbGz": 5301,
+    "farGlbBytes": 30756,
+    "farGlbGz": 5605,
     "withinBudget": true,
     "watertight": true,
     "provenance": {
@@ -43,14 +43,14 @@
       "estimated": 44,
       "not_found": 0
     },
-    "nearSha": "f9602ac95899"
+    "nearSha": "24d57ff819da"
   },
   {
     "id": "hdm-wuerfel",
     "lod2Id": "DEBW_522uJ000015",
     "cardBytes": 6236,
     "cardGz": 1136,
-    "genMs": 2.74,
+    "genMs": 1.63,
     "nearTriangles": 1112,
     "nearDrawCalls": 4,
     "nearGlbBytes": 73936,
@@ -73,11 +73,11 @@
     "lod2Id": "DEBW_5221000QfxH",
     "cardBytes": 11744,
     "cardGz": 2144,
-    "genMs": 13.24,
-    "nearTriangles": 14060,
+    "genMs": 8.37,
+    "nearTriangles": 14108,
     "nearDrawCalls": 6,
-    "nearGlbBytes": 879072,
-    "nearGlbGz": 218533,
+    "nearGlbBytes": 883392,
+    "nearGlbGz": 219751,
     "farTriangles": 126,
     "farDrawCalls": 2,
     "farGlbBytes": 10468,
@@ -89,22 +89,22 @@
       "estimated": 30,
       "not_found": 0
     },
-    "nearSha": "c5225a91aefa"
+    "nearSha": "2fc0ce1080bf"
   },
   {
     "id": "overhang-test",
     "lod2Id": "SYNTH_OVERHANG_TEST",
     "cardBytes": 4392,
     "cardGz": 1234,
-    "genMs": 2.62,
-    "nearTriangles": 1642,
+    "genMs": 2.17,
+    "nearTriangles": 1762,
     "nearDrawCalls": 6,
-    "nearGlbBytes": 109124,
-    "nearGlbGz": 19861,
-    "farTriangles": 274,
+    "nearGlbBytes": 119936,
+    "nearGlbGz": 22726,
+    "farTriangles": 314,
     "farDrawCalls": 2,
-    "farGlbBytes": 19828,
-    "farGlbGz": 3917,
+    "farGlbBytes": 23428,
+    "farGlbGz": 4811,
     "withinBudget": true,
     "watertight": true,
     "provenance": {
@@ -112,6 +112,6 @@
       "estimated": 0,
       "not_found": 0
     },
-    "nearSha": "9c441fc204f1"
+    "nearSha": "d4ef564c3d7f"
   }
 ]

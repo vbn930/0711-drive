@@ -94,6 +94,7 @@ for (const [name, s] of shots) {
 await browser.close();
 
 const report = {
+  status: 'measured',
   ...benchmark,
   shotsCount: shots.length,
   consoleProblems: [...new Set(problems)],

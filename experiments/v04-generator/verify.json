@@ -1,68 +1,70 @@
 {
+  "status": "historical_stale_report_rerun_required",
+  "scope": "Old benchmark; byte counts differ from current GLBs; not verified against this commit. Current GLB sizes: glb/index.json.",
   "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)",
   "shipping": {
     "glb": {
       "informatik": {
         "medianTotalMs": 5.5,
-        "medianMainBlockMs": 1.2,
-        "maxMainBlockMs": 1.5,
-        "bytes": 875652
+        "medianParseApplyElapsedMs": 1.2,
+        "maxParseApplyElapsedMs": 1.5,
+        "sampledPairBytes": 875652
       },
       "eti2": {
         "medianTotalMs": 4.7,
-        "medianMainBlockMs": 1.2,
-        "maxMainBlockMs": 1.3,
-        "bytes": 589924
+        "medianParseApplyElapsedMs": 1.2,
+        "maxParseApplyElapsedMs": 1.3,
+        "sampledPairBytes": 589924
       },
       "allmandring-26e": {
         "medianTotalMs": 2.8,
-        "medianMainBlockMs": 0.7,
-        "maxMainBlockMs": 0.8,
-        "bytes": 154256
+        "medianParseApplyElapsedMs": 0.7,
+        "maxParseApplyElapsedMs": 0.8,
+        "sampledPairBytes": 154256
       },
       "hdm-wuerfel": {
         "medianTotalMs": 2.5,
-        "medianMainBlockMs": 0.4,
-        "maxMainBlockMs": 0.5,
-        "bytes": 166068
+        "medianParseApplyElapsedMs": 0.4,
+        "maxParseApplyElapsedMs": 0.5,
+        "sampledPairBytes": 166068
       },
       "overhang-test": {
         "medianTotalMs": 2.8,
-        "medianMainBlockMs": 0.6,
-        "maxMainBlockMs": 0.8,
-        "bytes": 128952
+        "medianParseApplyElapsedMs": 0.6,
+        "maxParseApplyElapsedMs": 0.8,
+        "sampledPairBytes": 128952
       }
     },
     "worker": {
       "informatik": {
         "medianTotalMs": 5.8,
         "medianWorkerMs": 4.8,
-        "medianMainBlockMs": 0.6,
-        "maxMainBlockMs": 0.7
+        "medianGroupBuildMs": 0.6,
+        "maxGroupBuildMs": 0.7
       },
       "eti2": {
         "medianTotalMs": 6.1,
         "medianWorkerMs": 5.4,
-        "medianMainBlockMs": 0.5,
-        "maxMainBlockMs": 0.5
+        "medianGroupBuildMs": 0.5,
+        "maxGroupBuildMs": 0.5
       },
       "allmandring-26e": {
         "medianTotalMs": 1.6,
         "medianWorkerMs": 1.2,
-        "medianMainBlockMs": 0.2,
-        "maxMainBlockMs": 0.2
+        "medianGroupBuildMs": 0.2,
+        "maxGroupBuildMs": 0.2
       },
       "hdm-wuerfel": {
         "medianTotalMs": 1.7,
         "medianWorkerMs": 1.4,
-        "medianMainBlockMs": 0.1,
-        "maxMainBlockMs": 0.1
+        "medianGroupBuildMs": 0.1,
+        "maxGroupBuildMs": 0.1
       },
       "overhang-test": {
         "medianTotalMs": 1.2,
         "medianWorkerMs": 0.8,
-        "medianMainBlockMs": 0.1,
-        "maxMainBlockMs": 0.2
+        "medianGroupBuildMs": 0.1,
+        "maxGroupBuildMs": 0.2
       }
     }
   },

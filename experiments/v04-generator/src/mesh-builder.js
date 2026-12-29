@@ -44,6 +44,7 @@ export function simplifyRing(ring, angleTolDeg = 2.5, minEdgeLen = 0.12) {
   if (pts.length > 1 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) <= 0.02) {
     pts.pop();
   }
+  const original = pts.map(p => [...p]);
   const cosTol = Math.cos((angleTolDeg * Math.PI) / 180);
   let changed = true;
   let guard = 0;
@@ -71,6 +72,19 @@ export function simplifyRing(ring, angleTolDeg = 2.5, minEdgeLen = 0.12) {
     }
     if (next.length >= 3) pts = next;
     else break;
+  }
+  // A run of locally nearly-collinear vertices can describe a large curve.
+  const distanceToRing = (p, r) => Math.min(...r.map((a, i) => {
+    const b = r[(i + 1) % r.length], dx = b[0] - a[0], dz = b[1] - a[1];
+    const denom = dx * dx + dz * dz;
+    const t = denom > 0 ? Math.max(0, Math.min(1, ((p[0]-a[0])*dx + (p[1]-a[1])*dz) / denom)) : 0;
+    return Math.hypot(p[0]-a[0]-t*dx, p[1]-a[1]-t*dz);
+  }));
+  const before = signedAreaXZ(original), after = signedAreaXZ(pts);
+  if (Math.sign(before) !== Math.sign(after) || Math.abs(after-before) > Math.max(0.01, Math.abs(before)*0.02) ||
+      original.some(p => distanceToRing(p, pts) > 0.25) ||
+      pts.some((a,i) => { const b=pts[(i+1)%pts.length]; return distanceToRing([(a[0]+b[0])/2,(a[1]+b[1])/2],original)>0.25; })) {
+    return original;
   }
   return pts;
 }
@@ -183,6 +197,17 @@ export function triangulatePolygonXZ(outerXZ, holesXZ = []) {
     return hh;
   });
 
+  // A hole outside the outer ring cannot be triangulated as a roof.
+  const inside = (p, ring) => {
+    let hit = false;
+    for (let i=0,j=ring.length-1;i<ring.length;j=i++) {
+      const a=ring[i], b=ring[j];
+      if ((a[1]>p[1]) !== (b[1]>p[1]) && p[0] < (b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0]) hit=!hit;
+    }
+    return hit;
+  };
+  if (holes.some(h => h.some(p => !inside(p, outer)))) throw new Error('Roof triangulation: courtyard hole lies outside outer footprint');
+  const targetArea = areaXY(outer) + holes.reduce((sum,h)=>sum+areaXY(h),0);
   const poly = holes.length > 0 ? bridgeHoles(outer, holes) : outer;
   const n = poly.length;
   const idx = Array.from({ length: n }, (_, i) => i);
@@ -229,6 +254,16 @@ export function triangulatePolygonXZ(outerXZ, holesXZ = []) {
     }
   }
   if (idx.length === 3) triangles.push(idx[0], idx[1], idx[2]);
+  let coveredArea=0;
+  for(let i=0;i<triangles.length;i+=3){
+    const a=poly[triangles[i]],b=poly[triangles[i+1]],c=poly[triangles[i+2]];
+    const twiceArea=cross2(a,b,c);
+    if (!(twiceArea>1e-8)) throw new Error('Roof triangulation: inverted or degenerate triangle');
+    coveredArea += twiceArea*0.5;
+  }
+  if (!(targetArea>0) || Math.abs(coveredArea-targetArea)>Math.max(1e-5,targetArea*1e-6)) {
+    throw new Error('Roof triangulation: triangles do not cover the expected polygon area');
+  }
 
   return {
     vertices: poly.map(([x, y]) => [x, -y]),

@@ -195,7 +195,7 @@ export function mergeCardData(base, override) {
   if (base === undefined || !isPlainObject(base) || !isPlainObject(override)) {
     return structuredClone(override);
   }
-  if ('value' in override && 'status' in override && Object.keys(override).length === 2) {
+  if ('value' in override && 'status' in override) {
     return structuredClone(override);
   }
   const out = structuredClone(base);

@@ -8,7 +8,11 @@
  * @param {(wx: number, wz: number) => number} [worldHeightAt] - optional world terrain height function
  */
 export function extractLod2Building(building, chunkWorldPos, worldHeightAt = null) {
-  const groundSurf = building.surfaces.find((s) => s.kind === 'ground');
+  const groundSurfs = building.surfaces.filter((s) => s.kind === 'ground');
+  // The current generator accepts a single outer ring and its holes.
+  // Never silently discard another footprint component.
+  if (groundSurfs.length > 1) throw new Error(`LoD2 building ${building.id} has ${groundSurfs.length} ground surfaces; multipart footprint is unsupported and requires explicit modelling`);
+  const groundSurf = groundSurfs[0];
   const roofSurfs = building.surfaces.filter((s) => s.kind === 'roof');
   if (!groundSurf || !groundSurf.rings || groundSurf.rings.length === 0) {
     throw new Error(`LoD2 building ${building.id} has no ground surface`);

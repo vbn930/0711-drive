@@ -190,6 +190,12 @@ function addColumn(collector, material, cx, cz, radius, y0, y1, color, segs = 8)
       color,
     );
   }
+  // Support columns and entrance bollards are solid, not open tubes.
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[0], b = pts[i], c = pts[i + 1];
+    const uv = [a, b, c].map(([x, z]) => [x / m, z / m]);
+    collector.addTri(material, [a[0], y1, a[1]], [b[0], y1, b[1]], [c[0], y1, c[1]], [0, 1, 0], uv, color);
+  }
 }
 
 /**
@@ -265,7 +271,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
       for (let i = 0; i < r.length; i++) {
         const a = r[i], b = r[(i + 1) % r.length];
         const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        if (len < 0.15) continue;
+        if (len < 1e-6) continue;
         const nx = -(b[1] - a[1]) / len, nz = (b[0] - a[0]) / len;
         const face = classifyFace(nx, nz);
         const fs = vFaces[face] ?? vFaces.default;
@@ -325,9 +331,15 @@ export function generateBuilding(rawCard, lod2, options = {}) {
     const floorBaseY = isOverhang ? Math.max(volBottomY, roofDeckY - totalStoreyH) : roofDeckY - totalStoreyH;
     const storeys = [];
     let curY = floorBaseY;
+    // A tall requested stack on an elevated volume must not extend into
+    // the parapet. Preserve floor proportions within the available height.
+    const storeyScale = Math.min(1, (roofDeckY - floorBaseY) / totalStoreyH);
+    if (!(storeyScale > 0)) throw new Error(`Volume ${vol.id}: roof deck must be above floor base`);
     for (let i = 0; i < storeyCount; i++) {
-      storeys.push({ index: i, y0: curY, y1: curY + vStoreyHeights[i], h: vStoreyHeights[i] });
-      curY += vStoreyHeights[i];
+      const h = vStoreyHeights[i] * storeyScale;
+      const nextY = i === storeyCount - 1 ? roofDeckY : curY + h;
+      storeys.push({ index: i, y0: curY, y1: nextY, h: nextY - curY });
+      curY = nextY;
     }
     if (vIdx === 0) primaryStoreys = storeys;
 
@@ -340,7 +352,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
         const a = r[i], b = r[(i + 1) % n];
         const dx = b[0] - a[0], dz = b[1] - a[1];
         const len = Math.hypot(dx, dz);
-        if (len < 0.15) continue;
+        if (len < 1e-6) continue;
         const tx = dx / len, tz = dz / len;
         const nx = -tz, nz = tx;
         const face = isHole && vFaces.courtyard ? 'courtyard' : classifyFace(nx, nz);
@@ -455,7 +467,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
             ? pt.bottomY
             : isOverhang
               ? Math.max(volBottomY, gEnt + pt.bottomOffset)
-              : Math.max(edgeBottom + 0.15, gEnt + pt.bottomOffset - 0.05);
+              : Math.max(edgeBottom + 0.15, gEnt + pt.bottomOffset + (pt.ramp ? 0.10 : -0.05));
         const st0Head = storeys[0] ? storeys[0].y1 - bandH : roofDeckY - 0.25;
         let y1 = Math.min(roofDeckY - 0.25, y0 + pt.height);
         if (pt.door === 'metal_glass' && st0Head > y0 + 2.5 && Math.abs(y1 - st0Head) < 0.8) {
@@ -572,6 +584,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
             }
           }
           for (const pb of bandCuts) {
+            if (pb.y0 > yBand0 + 1e-4) wallQuad(pb.u0, pb.u1, yBand0, Math.min(st.y1, pb.y0), [...bandTint, 1], bandD);
             if (pb.y1 < st.y1 - 0.01) wallQuad(pb.u0, pb.u1, Math.max(yBand0, pb.y1), st.y1, [...bandTint, 1], bandD);
           }
         }
@@ -619,7 +632,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
           const groundSill = isOverhang ? st.y0 : localG + plinthHeight;
           const wy0 = Math.max(nominalSill, groundSill);
           const wy1 = Math.min(yWindowMax, st.y0 + win.head);
-          const canOpen = !hitPortal && win.winType !== 'none' && wy1 - wy0 > 0.4;
+          const canOpen = len >= 0.15 && !hitPortal && win.winType !== 'none' && wy1 - wy0 > 0.4;
           bayInfos.push({ bIdx, bu0, bu1, origBu0, origBu1, localG, hitPortal, partialPortalFill, win, wy0, wy1, canOpen });
         }
 
@@ -661,6 +674,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
             while (
               endIdx + 1 < bayCount &&
               bayInfos[endIdx + 1].canOpen &&
+              Math.abs(bayInfos[endIdx + 1].bu0 - bayInfos[endIdx].bu1) < 1e-4 &&
               (bayInfos[endIdx + 1].win.winType === 'band' || (bayInfos[endIdx + 1].win.winType === 'punched' && bayInfos[endIdx + 1].win.mergeAdjacent)) &&
               Math.abs(bayInfos[endIdx + 1].wy0 - bi.wy0) < 0.35 &&
               Math.abs(bayInfos[endIdx + 1].wy1 - bi.wy1) < 0.15
@@ -930,7 +944,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
             const t = s / segs;
             // Smoothly interpolate from door threshold ey0 to outer terrain + 0.12 m, always >= gLocal + 0.10 m
             const yTarget = ey0 * (1 - t) + (gLocal + 0.12) * t;
-            deckY.push(Math.max(yTarget, gLocal + 0.10));
+            deckY.push(s === 0 ? ey0 : Math.max(yTarget, gLocal + 0.10));
             baseSkirt.push(Math.min(ey0, gLocal) - 0.65);
           }
           const pt = (u, d, y) => [ox + tx * u + nx * d, y, oz + tz * u + nz * d];
@@ -1035,7 +1049,9 @@ export function generateBuilding(rawCard, lod2, options = {}) {
         farWallQuad('render', roofDeckY, volTopY, [[0, 0], [len / farTile, 0], [len / farTile, parapetH / farTile], [0, parapetH / farTile]], farCol);
       }
       const farRow = chooseFarRow(faceSpec.pattern);
-      if (edges.length <= 24 && preparedVolumes.length <= 3) {
+      if (len < 0.15) {
+        farWallQuad('render', floorBaseY, roofDeckY, [[0, 0], [len / farTile, 0], [len / farTile, (roofDeckY-floorBaseY)/farTile], [0, (roofDeckY-floorBaseY)/farTile]], farCol);
+      } else if (edges.length <= 24 && preparedVolumes.length <= 3) {
         for (let sIdx = 0; sIdx < storeyCount; sIdx++) {
           const st = storeys[sIdx];
           const y0 = st.y0, y1 = st.y1 - bandH;

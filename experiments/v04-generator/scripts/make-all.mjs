@@ -18,6 +18,13 @@ const cardFiles = fs
   .filter((f) => f.endsWith('.json'))
   .sort();
 
+// Preflight duplicate IDs before changing any generated files.
+const seenIds = new Set();
+for (const file of cardFiles) {
+  const { card } = loadAndResolveCard(path.join(GEN_ROOT, 'cards', file));
+  if (seenIds.has(card.id)) throw new Error(`Duplicate card ID: ${card.id} (${file})`);
+  seenIds.add(card.id);
+}
 const lod2Inputs = {};
 const summary = [];
 const indexEntries = [];
