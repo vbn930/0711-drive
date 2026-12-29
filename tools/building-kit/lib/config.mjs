@@ -13,7 +13,7 @@ export const LIMITS = {
 /** Only a difference from LoD2 may be accepted with a reason. Every other failed check stays failed. */
 export const ACCEPTABLE = ['LoD2 position', 'LoD2 top height', 'LoD2 footprint covered', 'LoD2 outline'];
 const KEYS = ['id', 'name', 'kind', 'lod2', 'near', 'far', 'position', 'rotationDeg', 'axesDeg', 'build', 'needsSculta', 'tests', 'card', 'limits',
-  'flatNormals', 'closed', 'ground', 'accepted', 'with', 'glow', 'lamps', 'views', 'photos', 'note'];
+  'flatNormals', 'closed', 'ground', 'accepted', 'with', 'glow', 'lamps', 'lampAreas', 'views', 'photos', 'note'];
 
 const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isPoint = (v, n = 3) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
@@ -44,7 +44,14 @@ export function validateConfig(c) {
   need(c.flatNormals === undefined || typeof c.flatNormals === 'boolean', 'flatNormals: boolean');
   need(c.needsSculta === undefined || typeof c.needsSculta === 'boolean', 'needsSculta: boolean');
   need(c.closed === undefined || (Array.isArray(c.closed) && c.closed.every((x) => x === 'near' || x === 'far')), 'closed: list of near and far');
-  need(c.ground === undefined || (Array.isArray(c.ground?.points) && c.ground.points.length >= 3 && c.ground.points.every((p) => isPoint(p, 2)) && Number.isFinite(c.ground.bottom) && Math.abs(c.ground.points.reduce((sum,p,i) => { const q = c.ground.points[(i+1)%c.ground.points.length]; return sum+p[0]*q[1]-p[1]*q[0]; },0)) > 1e-8), 'ground: { points: [[x, z], ...], bottom }');
+  const validGroundRing = (pts) => Array.isArray(pts) && pts.length >= 3 && pts.every((p) => isPoint(p, 2)) && Math.abs(pts.reduce((sum, p, i) => { const q = pts[(i + 1) % pts.length]; return sum + p[0] * q[1] - p[1] * q[0]; }, 0)) > 1e-8;
+  need(c.ground === undefined || (isRecord(c.ground) && Number.isFinite(c.ground.bottom) && ((validGroundRing(c.ground.points) && c.ground.rings === undefined) || (c.ground.points === undefined && Array.isArray(c.ground.rings) && c.ground.rings.length > 0 && c.ground.rings.every(validGroundRing)))), 'ground: { points: [[x, z], ...] } or { rings: [points, ...] }, and bottom');
+  need(c.lampAreas === undefined || (Array.isArray(c.lampAreas) && c.lampAreas.every((a) => isRecord(a) &&
+    Object.keys(a).every((k) => ['name', 'lod', 'material', 'box', 'maxAreaM2'].includes(k)) &&
+    typeof a.name === 'string' && a.name.trim().length > 0 &&
+    ['near', 'far'].includes(a.lod) && ['window_frame', 'metal_panel', 'glass_roof'].includes(a.material) &&
+    Array.isArray(a.box) && a.box.length === 2 && a.box.every((p) => isPoint(p, 3)) && [0, 1, 2].every((k) => a.box[0][k] < a.box[1][k]) &&
+    Number.isFinite(a.maxAreaM2) && a.maxAreaM2 > 0)), 'lampAreas: [{ name, lod, material, box: [[minX,minY,minZ],[maxX,maxY,maxZ]], maxAreaM2 }]');
   for (const [name, v] of Object.entries(c.views ?? {})) {
     need(/^[a-z0-9-]+$/.test(name) && isPoint(v.eye) && isPoint(v.look) && v.fov > 0 && v.fov < 120, `views.${name}: needs eye, look and fov`);
   }

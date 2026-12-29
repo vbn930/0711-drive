@@ -364,6 +364,1106 @@
       ]
     ]
   },
+  "lampAreas": [
+    {
+      "name": "window blinds 01",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.816,
+          15.465,
+          7.644
+        ],
+        [
+          -58.729,
+          18.247,
+          10.123
+        ]
+      ],
+      "maxAreaM2": 14.412
+    },
+    {
+      "name": "window blinds 02",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.789,
+          11.378,
+          10.232
+        ],
+        [
+          -58.674,
+          14.209,
+          15.299
+        ]
+      ],
+      "maxAreaM2": 29.314
+    },
+    {
+      "name": "window blinds 03",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.761,
+          7.278,
+          12.819
+        ],
+        [
+          -58.674,
+          10.108,
+          15.299
+        ]
+      ],
+      "maxAreaM2": 14.657
+    },
+    {
+      "name": "window blinds 04",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.721,
+          15.465,
+          -1.479
+        ],
+        [
+          -58.657,
+          18.247,
+          0.905
+        ]
+      ],
+      "maxAreaM2": 13.872
+    },
+    {
+      "name": "window blinds 05",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.718,
+          7.278,
+          -3.972
+        ],
+        [
+          -58.653,
+          10.108,
+          -1.588
+        ]
+      ],
+      "maxAreaM2": 14.108
+    },
+    {
+      "name": "window blinds 06",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.714,
+          11.378,
+          -8.957
+        ],
+        [
+          -58.647,
+          14.209,
+          -4.081
+        ]
+      ],
+      "maxAreaM2": 28.215
+    },
+    {
+      "name": "window blinds 07",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.711,
+          15.465,
+          -11.45
+        ],
+        [
+          -58.643,
+          18.247,
+          -6.574
+        ]
+      ],
+      "maxAreaM2": 27.743
+    },
+    {
+      "name": "window blinds 08",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.704,
+          7.278,
+          -16.436
+        ],
+        [
+          -58.637,
+          10.108,
+          -11.559
+        ]
+      ],
+      "maxAreaM2": 28.215
+    },
+    {
+      "name": "window blinds 09",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.701,
+          11.378,
+          -18.928
+        ],
+        [
+          -58.634,
+          14.209,
+          -14.052
+        ]
+      ],
+      "maxAreaM2": 28.215
+    },
+    {
+      "name": "window blinds 10",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.694,
+          15.465,
+          -21.421
+        ],
+        [
+          -58.63,
+          18.247,
+          -19.037
+        ]
+      ],
+      "maxAreaM2": 13.872
+    },
+    {
+      "name": "window blinds 11",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.68,
+          11.378,
+          -30.856
+        ],
+        [
+          -58.617,
+          14.209,
+          -28.275
+        ]
+      ],
+      "maxAreaM2": 15.247
+    },
+    {
+      "name": "window blinds 12",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.678,
+          15.465,
+          -36.236
+        ],
+        [
+          -58.614,
+          18.247,
+          -30.965
+        ]
+      ],
+      "maxAreaM2": 29.984
+    },
+    {
+      "name": "window blinds 13",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.675,
+          7.278,
+          -38.926
+        ],
+        [
+          -58.612,
+          10.108,
+          -36.345
+        ]
+      ],
+      "maxAreaM2": 15.247
+    },
+    {
+      "name": "window blinds 14",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.673,
+          11.378,
+          -44.306
+        ],
+        [
+          -58.609,
+          14.209,
+          -39.035
+        ]
+      ],
+      "maxAreaM2": 30.494
+    },
+    {
+      "name": "window blinds 15",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.671,
+          15.465,
+          -46.996
+        ],
+        [
+          -58.607,
+          18.247,
+          -41.725
+        ]
+      ],
+      "maxAreaM2": 29.984
+    },
+    {
+      "name": "window blinds 16",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.668,
+          7.278,
+          -52.376
+        ],
+        [
+          -58.604,
+          10.108,
+          -47.105
+        ]
+      ],
+      "maxAreaM2": 30.494
+    },
+    {
+      "name": "window blinds 17",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.667,
+          11.378,
+          -55.066
+        ],
+        [
+          -58.603,
+          14.209,
+          -49.795
+        ]
+      ],
+      "maxAreaM2": 30.494
+    },
+    {
+      "name": "window blinds 18",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.663,
+          15.465,
+          -57.756
+        ],
+        [
+          -58.601,
+          18.247,
+          -55.175
+        ]
+      ],
+      "maxAreaM2": 14.992
+    },
+    {
+      "name": "window blinds 19",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.233,
+          7.957,
+          15.778
+        ],
+        [
+          -53.04,
+          10.063,
+          15.804
+        ]
+      ],
+      "maxAreaM2": 21.477
+    },
+    {
+      "name": "window blinds 20",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -58.233,
+          12.057,
+          15.778
+        ],
+        [
+          -55.719,
+          14.164,
+          15.8
+        ]
+      ],
+      "maxAreaM2": 10.739
+    },
+    {
+      "name": "window blinds 21",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -55.555,
+          16.133,
+          15.782
+        ],
+        [
+          -47.684,
+          18.202,
+          15.812
+        ]
+      ],
+      "maxAreaM2": 31.659
+    },
+    {
+      "name": "window blinds 22",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -50.198,
+          12.057,
+          15.79
+        ],
+        [
+          -45.005,
+          14.164,
+          15.816
+        ]
+      ],
+      "maxAreaM2": 21.477
+    },
+    {
+      "name": "window blinds 23",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -47.52,
+          7.957,
+          15.794
+        ],
+        [
+          -39.649,
+          10.063,
+          15.825
+        ]
+      ],
+      "maxAreaM2": 32.216
+    },
+    {
+      "name": "window blinds 24",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -42.163,
+          16.133,
+          15.803
+        ],
+        [
+          -36.97,
+          18.202,
+          15.829
+        ]
+      ],
+      "maxAreaM2": 21.106
+    },
+    {
+      "name": "window blinds 25",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -39.485,
+          12.057,
+          15.807
+        ],
+        [
+          -31.614,
+          14.164,
+          15.837
+        ]
+      ],
+      "maxAreaM2": 32.216
+    },
+    {
+      "name": "window blinds 26",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -36.806,
+          7.957,
+          15.811
+        ],
+        [
+          -28.935,
+          10.063,
+          15.841
+        ]
+      ],
+      "maxAreaM2": 32.216
+    },
+    {
+      "name": "window blinds 27",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -31.45,
+          16.133,
+          15.819
+        ],
+        [
+          -28.935,
+          18.202,
+          15.841
+        ]
+      ],
+      "maxAreaM2": 10.553
+    },
+    {
+      "name": "window blinds 28",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -22.384,
+          7.957,
+          15.856
+        ],
+        [
+          -17.27,
+          10.063,
+          15.895
+        ]
+      ],
+      "maxAreaM2": 21.145
+    },
+    {
+      "name": "window blinds 29",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -22.384,
+          12.057,
+          15.867
+        ],
+        [
+          -19.909,
+          14.164,
+          15.895
+        ]
+      ],
+      "maxAreaM2": 10.573
+    },
+    {
+      "name": "window blinds 30",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -19.745,
+          16.133,
+          15.834
+        ],
+        [
+          -11.991,
+          18.202,
+          15.884
+        ]
+      ],
+      "maxAreaM2": 31.169
+    },
+    {
+      "name": "window blinds 31",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -14.467,
+          12.057,
+          15.823
+        ],
+        [
+          -9.352,
+          14.164,
+          15.862
+        ]
+      ],
+      "maxAreaM2": 21.145
+    },
+    {
+      "name": "window blinds 32",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -11.827,
+          7.957,
+          15.801
+        ],
+        [
+          -4.074,
+          10.063,
+          15.851
+        ]
+      ],
+      "maxAreaM2": 31.718
+    },
+    {
+      "name": "window blinds 33",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -6.549,
+          16.133,
+          15.79
+        ],
+        [
+          -1.435,
+          18.202,
+          15.83
+        ]
+      ],
+      "maxAreaM2": 20.78
+    },
+    {
+      "name": "window blinds 34",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -3.91,
+          12.057,
+          15.79
+        ],
+        [
+          -1.435,
+          14.164,
+          15.819
+        ]
+      ],
+      "maxAreaM2": 10.573
+    },
+    {
+      "name": "window blinds 35",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -1.164,
+          12.057,
+          24.44
+        ],
+        [
+          -1.127,
+          14.164,
+          29.818
+        ]
+      ],
+      "maxAreaM2": 22.267
+    },
+    {
+      "name": "window blinds 36",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -1.164,
+          7.957,
+          27.211
+        ],
+        [
+          -1.137,
+          10.063,
+          29.818
+        ]
+      ],
+      "maxAreaM2": 11.134
+    },
+    {
+      "name": "window blinds 37",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -1.155,
+          15.465,
+          37.492
+        ],
+        [
+          -1.092,
+          18.247,
+          40.023
+        ]
+      ],
+      "maxAreaM2": 14.707
+    },
+    {
+      "name": "window blinds 38",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -1.154,
+          16.133,
+          18.897
+        ],
+        [
+          -1.108,
+          18.202,
+          27.047
+        ]
+      ],
+      "maxAreaM2": 32.822
+    },
+    {
+      "name": "window blinds 39",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -1.153,
+          11.378,
+          40.132
+        ],
+        [
+          -1.087,
+          14.209,
+          45.302
+        ]
+      ],
+      "maxAreaM2": 29.914
+    },
+    {
+      "name": "window blinds 40",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -1.15,
+          7.278,
+          42.771
+        ],
+        [
+          -1.084,
+          10.108,
+          47.942
+        ]
+      ],
+      "maxAreaM2": 29.914
+    },
+    {
+      "name": "window blinds 41",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -1.145,
+          15.465,
+          48.051
+        ],
+        [
+          -1.079,
+          18.247,
+          53.222
+        ]
+      ],
+      "maxAreaM2": 29.413
+    },
+    {
+      "name": "window blinds 42",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -1.143,
+          11.378,
+          50.691
+        ],
+        [
+          -1.077,
+          14.209,
+          55.861
+        ]
+      ],
+      "maxAreaM2": 29.914
+    },
+    {
+      "name": "window blinds 43",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -1.138,
+          7.278,
+          55.97
+        ],
+        [
+          -1.074,
+          10.108,
+          58.501
+        ]
+      ],
+      "maxAreaM2": 14.957
+    },
+    {
+      "name": "window blinds 44",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -1.135,
+          7.957,
+          16.126
+        ],
+        [
+          -1.099,
+          10.063,
+          21.504
+        ]
+      ],
+      "maxAreaM2": 22.266
+    },
+    {
+      "name": "window blinds 45",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          -1.126,
+          12.057,
+          16.126
+        ],
+        [
+          -1.099,
+          14.164,
+          18.733
+        ]
+      ],
+      "maxAreaM2": 11.134
+    },
+    {
+      "name": "window blinds 46",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          15.139,
+          15.465,
+          44.503
+        ],
+        [
+          17.576,
+          18.247,
+          44.576
+        ]
+      ],
+      "maxAreaM2": 14.172
+    },
+    {
+      "name": "window blinds 47",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          17.684,
+          11.378,
+          44.515
+        ],
+        [
+          22.667,
+          14.209,
+          44.6
+        ]
+      ],
+      "maxAreaM2": 28.826
+    },
+    {
+      "name": "window blinds 48",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          20.23,
+          7.278,
+          44.527
+        ],
+        [
+          25.212,
+          10.108,
+          44.612
+        ]
+      ],
+      "maxAreaM2": 28.826
+    },
+    {
+      "name": "window blinds 49",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          25.321,
+          15.465,
+          44.552
+        ],
+        [
+          30.304,
+          18.247,
+          44.637
+        ]
+      ],
+      "maxAreaM2": 28.343
+    },
+    {
+      "name": "window blinds 50",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          27.867,
+          11.378,
+          44.564
+        ],
+        [
+          32.849,
+          14.209,
+          44.649
+        ]
+      ],
+      "maxAreaM2": 28.826
+    },
+    {
+      "name": "window blinds 51",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          32.958,
+          7.278,
+          44.588
+        ],
+        [
+          35.395,
+          10.108,
+          44.661
+        ]
+      ],
+      "maxAreaM2": 14.413
+    },
+    {
+      "name": "window blinds 52",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          42.462,
+          15.465,
+          44.509
+        ],
+        [
+          44.844,
+          18.247,
+          44.573
+        ]
+      ],
+      "maxAreaM2": 13.865
+    },
+    {
+      "name": "window blinds 53",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          44.953,
+          11.378,
+          44.512
+        ],
+        [
+          49.828,
+          14.209,
+          44.58
+        ]
+      ],
+      "maxAreaM2": 28.202
+    },
+    {
+      "name": "window blinds 54",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          47.458,
+          7.278,
+          44.515
+        ],
+        [
+          52.346,
+          10.108,
+          44.583
+        ]
+      ],
+      "maxAreaM2": 28.278
+    },
+    {
+      "name": "window blinds 55",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          52.428,
+          15.465,
+          44.522
+        ],
+        [
+          57.303,
+          18.247,
+          44.59
+        ]
+      ],
+      "maxAreaM2": 27.73
+    },
+    {
+      "name": "window blinds 56",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          54.92,
+          11.378,
+          44.526
+        ],
+        [
+          59.794,
+          14.209,
+          44.593
+        ]
+      ],
+      "maxAreaM2": 28.202
+    },
+    {
+      "name": "window blinds 57",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          62.395,
+          15.465,
+          44.536
+        ],
+        [
+          64.778,
+          18.247,
+          44.6
+        ]
+      ],
+      "maxAreaM2": 13.865
+    },
+    {
+      "name": "window blinds 58",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          66.144,
+          15.465,
+          30.452
+        ],
+        [
+          66.21,
+          18.247,
+          32.869
+        ]
+      ],
+      "maxAreaM2": 14.059
+    },
+    {
+      "name": "window blinds 59",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          66.149,
+          7.278,
+          32.978
+        ],
+        [
+          66.22,
+          10.108,
+          37.92
+        ]
+      ],
+      "maxAreaM2": 28.595
+    },
+    {
+      "name": "window blinds 60",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          66.154,
+          11.378,
+          35.503
+        ],
+        [
+          66.225,
+          14.209,
+          40.446
+        ]
+      ],
+      "maxAreaM2": 28.595
+    },
+    {
+      "name": "window blinds 61",
+      "lod": "near",
+      "material": "window_frame",
+      "box": [
+        [
+          66.165,
+          15.465,
+          40.555
+        ],
+        [
+          66.231,
+          18.247,
+          42.971
+        ]
+      ],
+      "maxAreaM2": 14.059
+    }
+  ],
   "views": {
     "south-oblique": {
       "eye": [

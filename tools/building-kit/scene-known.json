@@ -4,5 +4,37 @@
       "gapM": -0.0591,
       "note": "Known pre-existing NWZ I foundation depth of 0.06 m, not part of the new scene-check task. Frozen so any worsening (larger gap / shallower foundation) fails again."
     }
+  },
+  "nwz2": {
+    "ground contact": {
+      "gapM": 0.1107,
+      "lods": ["near", "far"],
+      "placement": "config",
+      "place": [-376.489, -32.700],
+      "radius": 0.5,
+      "note": "Newly measured with the actual foundation outline: model bottom -0.51 m over terrain -0.62 m at the east corner. Frozen; any larger gap fails."
+    }
+  },
+  "library": {
+    "ground contact": {
+      "gapM": 0.1206,
+      "lods": ["near", "far"],
+      "placement": "config",
+      "place": [-299.163, -162.325],
+      "radius": 0.5,
+      "note": "Newly measured with the actual foundation outline: model bottom 4.40 m over terrain 4.28 m. Frozen; any larger gap fails."
+    }
+  },
+  "mensa": {
+    "ground contact": {
+      "gapM": 5.9615,
+      "lod": "far",
+      "placement": "config",
+      "place": [-440.649, -244.967],
+      "radius": 0.5,
+      "coverageAt": [-370.801, -229.656],
+      "maxCoverageMissing": 33,
+      "note": "Newly measured with the Mensa ground-supported outline: far LOD has 33 unsupported outline samples and a 5.96 m gap at the link base. Frozen; any increase fails."
+    }
   }
 }

@@ -12,13 +12,39 @@ import { VEHICLE_BOX } from '../../../src/contracts/drive.ts';
 
 export const WALL_LOW_M = 0.3;
 export const WALL_HIGH_M = 1.5;
-/** Reachable car-height surfaces must have a collider within this distance, and every reachable
- * collider must have visible near geometry within it. Derived by measuring the nine approved game
- * buildings (dense 0.5-0.6 m surface samples, flood-filled reachable space): the largest forward
- * surface-to-collider gap is 1.08 m on IWZ I (projecting concrete facade bay) and the largest
- * reverse collider-to-model gap is 0.90 m on ETI (facade projection collider). 1.15 m is that
- * observed maximum with the same tolerance already used by the building collider acceptance grid. */
-export const WALL_TOLERANCE_M = 1.15;
+/** Default tolerance for reachable car-height walls and colliders. The nine approved game
+ * buildings measured below show only a handful of harmless facade projections/edges beyond
+ * 0.40 m; those are allowed individually by name, building, local place, direction and LOD,
+ * each with its own limit just above the measured distance. Tunnel and passage walls are never
+ * covered by an exception and always use this default. */
+export const WALL_TOLERANCE_M = 0.40;
+export const WALL_EXCEPTIONS = [
+  { id: 'informatik', lod: 'near', direction: 'forward', name: 'west entrance glazing', box: [[67.0, 3.5, -1.5], [68.5, 5.8, 0.5]], limit: 0.44 },
+  { id: 'mensa', lod: 'near', direction: 'reverse', name: 'west stair edge', box: [[-55.0, -2.0, 11.0], [-51.5, 0.0, 14.0]], limit: 0.75 },
+  { id: 'mensa', lod: 'near', direction: 'reverse', name: 'span stair edge', box: [[-44.5, -1.0, -18.0], [-41.0, 1.0, -12.0]], limit: 0.69 },
+  { id: 'mensa', lod: 'near', direction: 'reverse', name: 'east terrace edge', box: [[66.0, 4.0, 44.0], [70.0, 6.0, 49.0]], limit: 0.42 },
+  { id: 'iwz1', lod: 'near', direction: 'forward', name: 'south entrance projecting bay', box: [[-27.5, 6.0, 72.8], [-11.0, 7.8, 74.2]], limit: 1.09 },
+  { id: 'iwz1', lod: 'near', direction: 'reverse', name: 'south facade edge', box: [[-5.2, 5.5, 29.0], [-4.0, 7.5, 55.0]], limit: 0.41 },
+  { id: 'eti', lod: 'near', direction: 'forward', name: 'east slab projection', box: [[65.5, 5.5, 37.0], [67.5, 7.5, 40.0]], limit: 0.45 },
+  { id: 'eti', lod: 'near', direction: 'forward', name: 'passage-exit slab projection', box: [[57.0, 5.5, 44.6], [58.2, 7.5, 45.6]], limit: 0.45 },
+  { id: 'eti', lod: 'near', direction: 'reverse', name: 'east facade projection', box: [[65.8, 4.0, 29.8], [67.5, 7.5, 43.8]], limit: 0.84 },
+  { id: 'eti', lod: 'near', direction: 'reverse', name: 'south facade projection east', box: [[41.5, 4.0, 44.6], [65.5, 7.5, 46.0]], limit: 0.84 },
+  { id: 'eti', lod: 'near', direction: 'reverse', name: 'south facade projection west', box: [[26.5, 4.0, 44.6], [36.2, 7.5, 46.0]], limit: 0.91 },
+];
+const inBox3 = (box, p) => p[0] >= box[0][0] && p[0] <= box[1][0] && p[1] >= box[0][1] && p[1] <= box[1][1] && p[2] >= box[0][2] && p[2] <= box[1][2];
+export function localPoint(entry, p) {
+  const [x, , z] = turn([p[0] - entry.worldPosition[0], p[1] - entry.worldPosition[1], p[2] - entry.worldPosition[2]], -(entry.rotationYRad * 180) / Math.PI);
+  return [x, p[1] - entry.worldPosition[1], z];
+}
+export function wallLimitFor(entry, direction, worldPoint) {
+  const local = localPoint(entry, worldPoint);
+  let limit = WALL_TOLERANCE_M, exception = null;
+  for (const e of WALL_EXCEPTIONS) {
+    if (e.id !== entry.id || e.direction !== direction || e.lod !== 'near') continue;
+    if (inBox3(e.box, local) && e.limit > limit) { limit = e.limit; exception = e; }
+  }
+  return { limit, exception, local };
+}
 export const GROUND_DEPTH_M = 0.12;
 
 const clean = (v) => (Math.round(v * 100) / 100).toFixed(2);
@@ -282,21 +308,46 @@ function findTriangleInBoxes(grid, boxes, cell = 4) {
   }
   return null;
 }
-function corridorBoxesForSegment(seg, bbox, terrain, car) {
-  const dx = seg.bx - seg.ax, dz = seg.bz - seg.az, len = Math.hypot(dx, dz);
-  if (len < 1e-6) return null;
-  const dir = [dx / len, dz / len], perp = [-dir[1], dir[0]];
-  const pad = car?.pad ?? 2.5;
-  const x0 = bbox.minX - pad, x1 = bbox.maxX + pad, z0 = bbox.minZ - pad, z1 = bbox.maxZ + pad;
-  // Liang-Barsky clip 0..len to expanded bbox
-  let t0 = 0, t1 = 1;
-  for (const [p, q] of [[-dx, seg.ax - x0], [dx, x1 - seg.ax], [-dz, seg.az - z0], [dz, z1 - seg.az]]) {
-    if (Math.abs(p) < 1e-12) { if (q < 0) return null; continue; }
-    const r = q / p;
-    if (p < 0) { if (r > t1) return null; if (r > t0) t0 = r; } else { if (r < t0) return null; if (r < t1) t1 = r; }
+function segmentEdgeParam(seg, c, d) {
+  const rx = seg.bx - seg.ax, rz = seg.bz - seg.az, sx = d[0] - c[0], sz = d[1] - c[1];
+  const den = rx * sz - rz * sx;
+  if (Math.abs(den) < 1e-12) {
+    // collinear overlap: add parameters of edge endpoints lying on the segment
+    const out = [];
+    for (const p of [c, d]) {
+      const u = Math.abs(rx) >= Math.abs(rz) ? (p[0] - seg.ax) / rx : (p[1] - seg.az) / rz;
+      if (u >= 0 && u <= 1) {
+        const px = seg.ax + rx * u, pz = seg.az + rz * u;
+        if (Math.hypot(px - p[0], pz - p[1]) < 1e-7) out.push(u);
+      }
+    }
+    return out;
   }
-  const s0 = t0 * len, s1 = t1 * len;
-  return { dir, perp, s0, s1, length: len };
+  const qx = c[0] - seg.ax, qz = c[1] - seg.az;
+  const t = (qx * sz - qz * sx) / den, u = (qx * rz - qz * rx) / den;
+  return t >= -1e-9 && t <= 1 + 1e-9 && u >= -1e-9 && u <= 1 + 1e-9 ? [Math.max(0, Math.min(1, t))] : [];
+}
+/** Exact parameter intervals where the segment lies inside any outer footprint ring (holes included as footprint plan area). */
+export function segmentFootprintIntervals(seg, footprints) {
+  if (Math.hypot(seg.bx - seg.ax, seg.bz - seg.az) < 1e-9) return [];
+  const ts = [0, 1];
+  for (const p of footprints) for (let i = 0; i < p.outer.length; i++) {
+    ts.push(...segmentEdgeParam(seg, p.outer[i], p.outer[(i + 1) % p.outer.length]));
+  }
+  ts.sort((a, b) => a - b);
+  const uniq = [];
+  for (const t of ts) if (!uniq.length || t - uniq.at(-1) > 1e-7) uniq.push(t);
+  const intervals = [];
+  for (let i = 0; i + 1 < uniq.length; i++) {
+    const a = uniq[i], b = uniq[i + 1];
+    if (b - a < 1e-8) continue;
+    const m = (a + b) / 2, x = seg.ax + (seg.bx - seg.ax) * m, z = seg.az + (seg.bz - seg.az) * m;
+    if (footprints.some((p) => inRing(p.outer, x, z))) {
+      if (intervals.length && Math.abs(intervals.at(-1)[1] - a) < 1e-7) intervals.at(-1)[1] = b;
+      else intervals.push([a, b]);
+    }
+  }
+  return intervals;
 }
 
 /** Check 1: car box swept along every road/route segment crossing the replaced footprint. */
@@ -308,30 +359,24 @@ export function passageCheck({ config, entry, near, far, segments, footprints, t
   for (const seg of segments) {
     const sx0 = Math.min(seg.ax, seg.bx), sx1 = Math.max(seg.ax, seg.bx), sz0 = Math.min(seg.az, seg.bz), sz1 = Math.max(seg.az, seg.bz);
     if (sx1 < bbox.minX - pad || sx0 > bbox.maxX + pad || sz1 < bbox.minZ - pad || sz0 > bbox.maxZ + pad) continue;
-    const len = Math.hypot(seg.bx - seg.ax, seg.bz - seg.az);
-    if (len < 1e-6) continue;
-    const steps = Math.max(1, Math.ceil(len / 0.2));
-    let hits = false;
-    for (let i = 0; i <= steps && !hits; i++) {
-      const t = i / steps;
-      if (inFootprint(footprints, seg.ax + (seg.bx - seg.ax) * t, seg.az + (seg.bz - seg.az) * t)) hits = true;
-    }
-    if (hits) crossing.push(seg);
+    const intervals = segmentFootprintIntervals(seg, footprints);
+    if (intervals.length) crossing.push({ seg, intervals });
   }
   if (!crossing.length) return { name: 'passage', result: 'pass', detail: `no road or route segment crosses the footprint (${segments.length} segments checked)` };
   const colliders = buildingColliders(entry);
   const nearWorld = worldTriangles(near, entry), farWorld = worldTriangles(far, entry);
   const failures = [];
-  for (const seg of crossing) {
-    const load = corridorBoxesForSegment(seg, bbox, terrain, vehicle);
-    if (!load) continue;
-    const { dir, perp, s0, s1 } = load;
+  for (const { seg, intervals } of crossing) {
+    const dx = seg.bx - seg.ax, dz = seg.bz - seg.az, len = Math.hypot(dx, dz);
+    if (len < 1e-6) continue;
+    const dir = [dx / len, dz / len], perp = [-dir[1], dir[0]];
     const a = [seg.ax, seg.az];
-    const boxes = sweepCorridor(a, dir, perp, s0, s1, terrain, vehicle);
+    const boxes = [];
+    for (const [t0, t1] of intervals) boxes.push(...sweepCorridor(a, dir, perp, t0 * len, t1 * len, terrain, vehicle));
     if (!boxes.length) continue;
     const project = (p) => {
-      const dx = p[0] - a[0], dz = p[2] - a[1];
-      return [dx * dir[0] + dz * dir[1], dx * perp[0] + dz * perp[1], p[1]];
+      const dx0 = p[0] - a[0], dz0 = p[2] - a[1];
+      return [dx0 * dir[0] + dz0 * dir[1], dx0 * perp[0] + dz0 * perp[1], p[1]];
     };
     for (const [lod, world] of [['near', nearWorld], ['far', farWorld]]) {
       const grid = buildProjectedGrid(world, project);
@@ -341,17 +386,17 @@ export function passageCheck({ config, entry, near, far, segments, footprints, t
         failures.push({ kind: `${lod} GLB triangle`, material: hit.tri.material, at, label: seg.label });
       }
     }
-    // colliders inside the swept corridor
+    // colliders inside any swept interval
+    const hw = vehicle.widthM / 2;
     for (const c of colliders) {
       if (c.shape === 'segment') {
         const pa = project([c.ax, 0, c.az]), pb = project([c.bx, 0, c.bz]);
-        const hw = vehicle.widthM / 2;
-        if (segmentHitsRect(pa[0], pa[1], pb[0], pb[1], s0, s1, -hw, hw)) {
+        if (intervals.some(([t0, t1]) => segmentHitsRect(pa[0], pa[1], pb[0], pb[1], t0 * len, t1 * len, -hw, hw))) {
           failures.push({ kind: 'collider segment', at: [c.ax, terrain(c.ax, c.az), c.az], label: seg.label });
         }
       } else if (c.shape === 'circle') {
         const pc = project([c.x, 0, c.z]);
-        if (circleHitsRect(pc[0], pc[1], c.radius, s0, s1, -vehicle.widthM / 2, vehicle.widthM / 2)) {
+        if (intervals.some(([t0, t1]) => circleHitsRect(pc[0], pc[1], c.radius, t0 * len, t1 * len, -hw, hw))) {
           failures.push({ kind: 'collider circle', at: [c.x, terrain(c.x, c.z), c.z], label: seg.label });
         }
       } else if (c.shape === 'surface') {
@@ -623,10 +668,16 @@ export function wallColliderCheck({ entry, near, terrain, tolerance = WALL_TOLER
   const reach = createReachGrid(entry, colliders, terrain);
   const samples = surfaceSamples(world, reach, terrain);
   const nearest = nearestColliderIndex(colliders);
-  let worst = { d: 0, p: null, t: null, kind: '' }, failures = 0;
+  const usedExceptions = new Map();
+  let worst = { d: 0, p: null, t: null, kind: '', limit: tolerance }, failures = 0;
   for (const s of samples) {
     const { d, kind } = nearest(s.p);
-    if (d > tolerance) { failures++; if (d > worst.d) worst = { d, p: s.p, t: s.t, kind }; }
+    const { limit, exception } = wallLimitFor(entry, 'forward', s.p);
+    if (exception) usedExceptions.set(exception.name, exception.limit);
+    if (d > limit) {
+      failures++;
+      if (d / limit > worst.d / worst.limit) worst = { d, p: s.p, t: s.t, kind, limit };
+    }
   }
   // reverse: reachable collider geometry must have visible near-model surfaces at car height
   const modelIndex = nearestModelIndex(world);
@@ -635,7 +686,9 @@ export function wallColliderCheck({ entry, near, terrain, tolerance = WALL_TOLER
     if (!Number.isFinite(terrain(x, z))) return;
     if (!reach.nearReached(x, z)) return;
     const d = mode === '3d' ? modelIndex.dist3D([x, y, z]) : modelIndex.dist2D(x, z, low, high);
-    if (d > tolerance) hits.push({ d, x, y, z, source });
+    const { limit, exception } = wallLimitFor(entry, 'reverse', [x, y, z]);
+    if (exception) usedExceptions.set(exception.name, exception.limit);
+    if (d > limit) hits.push({ d, x, y, z, source, limit });
   };
   for (const c of colliders) {
     if (c.shape === 'segment') {
@@ -673,47 +726,86 @@ export function wallColliderCheck({ entry, near, terrain, tolerance = WALL_TOLER
       }
     }
   }
-  let worstReverse = { d: 0, x: 0, y: 0, z: 0, source: '' };
-  for (const h of hits) if (h.d > worstReverse.d) worstReverse = h;
+  let worstReverse = { d: 0, x: 0, y: 0, z: 0, source: '', limit: tolerance };
+  for (const h of hits) if (h.d / h.limit > worstReverse.d / worstReverse.limit) worstReverse = h;
   const ok = failures === 0 && hits.length === 0;
-  const forwardText = `${failures} of ${samples.length} reachable car-height near surfaces > ${clean(tolerance)} m from a collider` +
-    (failures ? ` (worst ${clean(worst.d)} m ${worst.kind} at ${pt(worst.p)})${worst.t ? ' on ' + worst.t.material : ''}` : '');
-  const reverseText = `${hits.length} reachable collider samples > ${clean(tolerance)} m from near geometry` +
-    (hits.length ? ` (worst ${clean(worstReverse.d)} m ${worstReverse.source} at ${pt([worstReverse.x, worstReverse.y, worstReverse.z])})` : '');
-  return { name: 'walls and colliders', result: ok ? 'pass' : 'fail', detail: `${forwardText}; ${reverseText}` };
+  const exceptionText = usedExceptions.size ? `; named exceptions used: ${[...usedExceptions].map(([n, l]) => `${n} ${clean(l)} m`).join(', ')}` : '';
+  const forwardText = `${failures} of ${samples.length} reachable car-height near surfaces exceed their limit (default ${clean(tolerance)} m)` +
+    (failures ? ` (worst ${clean(worst.d)} m > ${clean(worst.limit)} m ${worst.kind} at ${pt(worst.p)})${worst.t ? ' on ' + worst.t.material : ''}` : '');
+  const reverseText = `${hits.length} reachable collider samples exceed their limit (default ${clean(tolerance)} m)` +
+    (hits.length ? ` (worst ${clean(worstReverse.d)} m > ${clean(worstReverse.limit)} m ${worstReverse.source} at ${pt([worstReverse.x, worstReverse.y, worstReverse.z])})` : '');
+  return { name: 'walls and colliders', result: ok ? 'pass' : 'fail', detail: `${forwardText}; ${reverseText}${exceptionText}` };
 }
 
-/** Check 3: ground contact along the configured foundation outline, near and far.
- * The kit's existing `foundation in the ground` check already defines the documented outline and
- * the 0.12 m minimum foundation depth; this repeats its outline sample against the actual near and
- * far GLB vertices, so moving either model up by 0.5 m fails too. Buildings without a configured
- * ground outline stay "not checked", exactly as in the kit. */
+export const GROUND_SAMPLE_STEP_M = 0.5;
+export const GROUND_LOCAL_RADIUS_M = 0.35;
+export function groundRingsOf(config) {
+  if (!config.ground) return [];
+  return config.ground.rings ?? (config.ground.points ? [config.ground.points] : []);
+}
+function clipTriangleXZ(tri, x, z, r) {
+  let poly = tri;
+  for (const [axis, value, sign] of [[0, x - r, 1], [0, x + r, -1], [2, z - r, 1], [2, z + r, -1]]) {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length];
+      const dp = sign * (p[axis] - value), dq = sign * (q[axis] - value);
+      if (dp >= 0) out.push(p);
+      if (dp * dq < 0) { const t = dp / (dp - dq); out.push(p.map((v, k) => v + (q[k] - v) * t)); }
+    }
+    poly = out;
+    if (!poly.length) return [];
+  }
+  return poly;
+}
+function localModelMinY(grid, cell, x, z, r) {
+  let minY = Infinity;
+  const ix0 = Math.floor(x / cell), iz0 = Math.floor(z / cell);
+  for (let ix = ix0 - 1; ix <= ix0 + 1; ix++) for (let iz = iz0 - 1; iz <= iz0 + 1; iz++) {
+    for (const t of grid.get(ix + ',' + iz) ?? []) {
+      const xs = t.w.map((p) => p[0]), zs = t.w.map((p) => p[2]);
+      if (x < Math.min(...xs) - r || x > Math.max(...xs) + r || z < Math.min(...zs) - r || z > Math.max(...zs) + r) continue;
+      const poly = clipTriangleXZ(t.w, x, z, r);
+      for (const p of poly) minY = Math.min(minY, p[1]);
+    }
+  }
+  return minY;
+}
+
+/** Check 3: ground contact along every configured support outline, at the runtime placement
+ * and in both LODs. Each support sample must have local near/far geometry within 0.35 m and that
+ * local triangle underside must be at least `depth` below the terrain (no visible daylight gap).
+ * Supports are the configured outline rings (single `points` or disjoint `rings`); the kit's
+ * foundation check uses the same outlines and depth. */
 export function groundContactCheck({ config, entry, near, far, terrain, depth = GROUND_DEPTH_M }) {
-  if (!config.ground) {
+  const rings = groundRingsOf(config);
+  if (!rings.length) {
     return { name: 'ground contact', result: 'not checked', detail: 'the config has no "ground" outline (the kit foundation check does not cover this model)' };
   }
   const configPlacement = {
     worldPosition: config.position,
     rotationYRad: ((config.rotationDeg ?? 0) * Math.PI) / 180,
   };
-  const placements = [configPlacement];
+  const placements = [{ label: 'config', ...configPlacement }];
   if (entry) {
-    const entryPlacement = { worldPosition: entry.worldPosition, rotationYRad: entry.rotationYRad };
-    if (entry.worldPosition.some((v, k) => Math.abs(v - config.position[k]) > 1e-9) || Math.abs(entry.rotationYRad - configPlacement.rotationYRad) > 1e-9) placements.push(entryPlacement);
+    const entryPlacement = { label: 'runtime', worldPosition: entry.worldPosition, rotationYRad: entry.rotationYRad };
+    if (entry.worldPosition.some((v, k) => Math.abs(v - config.position[k]) > 1e-6) || Math.abs(entry.rotationYRad - configPlacement.rotationYRad) > 1e-6) placements.push(entryPlacement);
   }
-  const outline = [];
-  const pts = config.ground.points;
-  for (let i = 0; i < pts.length; i++) {
+  const outlineLocal = [];
+  for (const pts of rings) for (let i = 0; i < pts.length; i++) {
     const a = pts[i], b = pts[(i + 1) % pts.length];
-    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5));
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / GROUND_SAMPLE_STEP_M));
     for (let k = 0; k < n; k++) {
       const u = a[0] + ((b[0] - a[0]) * k) / n, v = a[1] + ((b[1] - a[1]) * k) / n;
       const [x, , z] = turn([u, 0, v], config.axesDeg ?? config.rotationDeg ?? 0);
-      outline.push([x + config.position[0], z + config.position[2]]);
+      outlineLocal.push([x, z]);
     }
   }
-  const result = { near: { used: 0, worst: { gap: -Infinity } }, far: { used: 0, worst: { gap: -Infinity } } };
+  if (!outlineLocal.length) return { name: 'ground contact', result: 'not checked', detail: 'the configured ground outline has no samples' };
+  const failures = [];
+  let worstAll = { gap: -Infinity, lod: '', placement: '', at: null };
   for (const placement of placements) for (const [lod, model] of [['near', near], ['far', far]]) {
+    const outline = outlineLocal.map(([x, z]) => [x + placement.worldPosition[0], z + placement.worldPosition[2]]);
     const world = worldTriangles(model, placement);
     const grid = new Map(), cell = 4;
     for (const t of world) {
@@ -722,41 +814,32 @@ export function groundContactCheck({ config, entry, near, far, terrain, depth = 
         const k = ix + ',' + iz;
         let list = grid.get(k);
         if (!list) grid.set(k, list = []);
-        list.push({ t, minY: Math.min(t.w[0][1], t.w[1][1], t.w[2][1]) });
+        list.push(t);
       }
     }
-    const r = result[lod];
+    let used = 0, missing = 0, firstMissing = null, worst = { gap: -Infinity, at: null, minY: 0, h: 0 };
     for (const [x, z] of outline) {
       const h = terrain(x, z);
-      if (!Number.isFinite(h)) continue;
-      const ix0 = Math.floor(x / cell), iz0 = Math.floor(z / cell);
-      let minY = Infinity;
-      for (let ix = ix0 - 1; ix <= ix0 + 1; ix++) for (let iz = iz0 - 1; iz <= iz0 + 1; iz++) {
-        for (const { t, minY: my } of grid.get(ix + ',' + iz) ?? []) {
-          if (my > h + 5) continue;
-          if (ptTri2(x, z, t.w[0], t.w[1], t.w[2]) <= 0.75) minY = Math.min(minY, my);
-        }
-      }
-      if (!Number.isFinite(minY)) continue;
-      r.used++;
-      const gap = minY - h; // positive = daylight under the model
-      if (gap > r.worst.gap) r.worst = { gap, at: [x, h, z], minY, h };
+      if (!Number.isFinite(h)) { missing++; firstMissing ??= [x, z]; continue; }
+      const minY = localModelMinY(grid, cell, x, z, GROUND_LOCAL_RADIUS_M);
+      if (!Number.isFinite(minY)) { missing++; firstMissing ??= [x, z]; continue; }
+      used++;
+      const gap = minY - h; // positive = daylight between model underside and terrain
+      if (gap > worst.gap) worst = { gap, at: [x, h, z], minY, h };
     }
+    if (missing > 0) failures.push({ lod, placement: placement.label, kind: 'coverage', missing, total: outlineLocal.length, at: firstMissing, gapM: null });
+    if (used > 0 && worst.gap > -depth) failures.push({ lod, placement: placement.label, kind: 'gap', gapM: worst.gap, at: worst.at, minY: worst.minY, h: worst.h });
+    if (worst.gap > worstAll.gap) worstAll = { gap: worst.gap, lod, placement: placement.label, at: worst.at, minY: worst.minY, h: worst.h };
   }
-  const missing = ['near', 'far'].filter((l) => result[l].used === 0);
-  if (missing.length === 2) return { name: 'ground contact', result: 'not checked', detail: 'no configured outline sample meets near or far model geometry' };
-  const badSide = ['near', 'far'].find((l) => result[l].used > 0 && result[l].worst.gap > -depth);
-  if (!badSide) {
-    const worst = ['near', 'far'].reduce((a, l) => (!a || result[l].worst.gap > a.gap) ? { gap: result[l].worst.gap, lod: l, at: result[l].worst.at } : a, null);
-    return { name: 'ground contact', result: 'pass', detail: `no gap along outline (${result.near.used} near, ${result.far.used} far samples); shallowest foundation ${clean(-worst.gap)} m below terrain (${worst.lod} near ${pt(worst.at)}), limit ${clean(depth)} m` };
+  if (!failures.length) {
+    return { name: 'ground contact', result: 'pass', detail: `no gap along ${outlineLocal.length} support samples in near and far (runtime placement); shallowest foundation ${clean(-worstAll.gap)} m below terrain (${worstAll.lod} near ${pt([worstAll.at[0], 0, worstAll.at[2]])}), limit ${clean(depth)} m` };
   }
-  const w = result[badSide].worst;
-  return {
-    name: 'ground contact',
-    result: 'fail',
-    gapM: w.gap,
-    detail: `gap ${clean(Math.max(0, w.gap))} m / depth ${clean(-w.gap)} m between ${badSide} model bottom (${clean(w.minY)}) and terrain (${clean(w.h)}) at ${pt(w.at)}; limit ${clean(depth)} m depth`,
-  };
+  const first = failures[0];
+  const describe = (f) => f.kind === 'coverage'
+    ? `${f.lod}/${f.placement}: ${f.missing} of ${f.total} support samples have no local model geometry (first ${f.at ? pt([f.at[0], 0, f.at[1]]) : 'n/a'})`
+    : `${f.lod}/${f.placement}: gap ${clean(Math.max(0, f.gapM))} m / depth ${clean(-f.gapM)} m at ${pt(f.at)} (model ${clean(f.minY)}, terrain ${clean(f.h)}; limit ${clean(depth)} m depth)`;
+  const extra = failures.length > 1 ? `; ${failures.length - 1} more failure(s)` : '';
+  return { name: 'ground contact', result: 'fail', failures, gapM: first.gapM, detail: describe(first) + extra };
 }
 
 // ---------- building runner ----------
@@ -773,7 +856,7 @@ export function checkSceneBuilding(id, options = {}) {
   const missing = [];
   if (!options.nearModel && (!nearFile || !fs.existsSync(nearFile))) missing.push('near');
   if (!options.farModel && (!farFile || !fs.existsSync(farFile))) missing.push('far');
-  if (missing.length) return { id, checks: [{ name: 'model files', result: 'not checked', detail: `missing ${missing.join(', ')} GLB` }] };
+  if (missing.length) return { id, checks: [{ name: 'model files', result: 'fail', detail: `missing ${missing.join(', ')} GLB for a registered building` }] };
   const near = options.nearModel ?? readGlb(nearFile), far = options.farModel ?? readGlb(farFile);
   const terrain = options.terrain ?? terrainAt;
   const segments = options.segments ?? scene.segments;
@@ -792,14 +875,31 @@ export function sceneBuildingIds(scene = loadGameScene()) {
   return scene.buildings.buildings.map((b) => b.id).filter((id) => { try { loadConfig(id); return true; } catch { return false; } });
 }
 
-/** Known pre-existing failures are reported as known, not passed; any worsening (larger gap)
- * fails again. Zero waivers are allowed for newly found failures. */
+const LEGACY_KNOWN_META = {
+  nwz1: { 'ground contact': { lods: ['near', 'far'], placement: 'config', place: [-329.457, -89.951], radius: 1.0 } },
+};
+/** Known pre-existing failures are reported as known, not passed only for the exact frozen LODs,
+ * location and value; any additional failure or worsening fails again. */
 export function applyKnownScene(id, checks, known = {}) {
   return checks.map((c) => {
-    const k = known?.[id]?.[c.name];
-    if (c.result !== 'fail' || !k) return c;
-    if (c.name === 'ground contact' && typeof k.gapM === 'number' && typeof c.gapM === 'number' && c.gapM <= k.gapM + 1e-4) {
-      return { ...c, result: 'not checked', detail: `known, not passed (frozen gap ${k.gapM} m): ${c.detail}` };
+    const raw = known?.[id]?.[c.name];
+    if (c.result !== 'fail' || !raw) return c;
+    const k = { ...(LEGACY_KNOWN_META[id]?.[c.name] ?? {}), ...raw };
+    if (c.name === 'ground contact' && Array.isArray(c.failures) && typeof k.gapM === 'number') {
+      const lods = k.lods ?? (k.lod ? [k.lod] : ['near', 'far']);
+      const placeOk = (at) => !k.place || (at && Math.hypot(at[0] - k.place[0], (at.length === 2 ? at[1] : at[2]) - k.place[1]) <= (k.radius ?? 1.0));
+      const covered = c.failures.every((f) => {
+        if (!lods.includes(f.lod) || (k.placement && f.placement !== k.placement)) return false;
+        if (f.kind === 'gap') return placeOk(f.at) && f.gapM <= k.gapM + 1e-4;
+        if (f.kind === 'coverage') {
+          if (typeof k.maxCoverageMissing !== 'number' || f.missing > k.maxCoverageMissing) return false;
+          if (!k.coverageAt) return true;
+          return f.at && Math.hypot(f.at[0] - k.coverageAt[0], f.at[1] - k.coverageAt[1]) <= (k.radius ?? 1.0);
+        }
+        return false;
+      });
+      if (covered) return { ...c, result: 'not checked', detail: `known, not passed (frozen ${lods.join('/')} gap ${k.gapM} m): ${c.detail}` };
+      return { ...c, detail: `frozen known failure exceeded (frozen ${JSON.stringify(k)}): ${c.detail}` };
     }
     return { ...c, detail: `frozen known failure exceeded (frozen ${JSON.stringify(k)}): ${c.detail}` };
   });

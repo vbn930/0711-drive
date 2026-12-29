@@ -21,9 +21,9 @@ One tool set for every building model. A new building needs one config file, no 
 | `views` | own cameras in building axes: `eye`, `look`, `fov`, optional `times`, `neighbours`, `ground`. A standard name such as `west-10` replaces that camera |
 | `photos` | per photo: file name, size, at least 4 marked points with a start camera, or a fixed `camera`, or `fromCard` |
 | `limits` | only lower than the project limits (near 30,000 triangles, 8 draw calls, 2 MB; far 1,500 and 2) |
-| `closed`, `flatNormals`, `ground` | extra checks this model must pass: no open edges, flat faces, foundation below the terrain |
+| `closed`, `flatNormals`, `ground` | extra checks this model must pass: no open edges, flat faces, foundation below the terrain; `ground` is `{ points, bottom }` or disjoint `{ rings, bottom }` |
 | `accepted` | a reason for a wanted difference from LoD2. Nothing else can be accepted |
-| `with`, `glow`, `lamps` | other configured buildings to show, and night light |
+| `with`, `glow`, `lamps`, `lampAreas` | other configured buildings to show, night lights, and vertex-alpha lamp sections by LOD, material, place box and area cap |
 
 ## Commands
 
@@ -37,7 +37,7 @@ One tool set for every building model. A new building needs one config file, no 
 
 Results are `pass`, `fail`, `accepted` (with the reason) or `not checked`. A check that could not run is listed as not checked, never as passed. The hole check casts 3,000 rays from outside, so it can miss a small hole.
 
-`verify` also checks night glow (vertex alpha below 1 on `window_frame`, `metal_panel`, `glass_roof` must be declared with config `glow` or `lamps`, and below 25% of the model area) and near/far colour (N/E/S/W area-weighted shell colour with material mean colours and window share; thresholds 0.020 chromaticity, 0.50 brightness and 55% window share derived from approved buildings). The game-scene checks (passage, walls/colliders, ground contact against terrain and registered colliders) are run separately with `npm run tool -- check scene [<id>|all]`; see `scripts/TOOL.md`.
+`verify` also checks night glow (vertex alpha below 1 on `window_frame`, `metal_panel`, `glass_roof` must be matched by `lampAreas` entries by LOD, material, model-local place box and area cap, and stay below 25% of the model area) and near/far colour (N/E/S/W area-weighted shell colour with material mean colours and window share, with evidence required on every side; thresholds 0.020 chromaticity, 0.50 brightness and 55% window share derived from approved buildings). The game-scene checks (passage, walls/colliders with default 0.40 m and named place exceptions, ground contact against terrain and registered colliders) are run separately with `npm run tool -- check scene [<id>|all]`; see `scripts/TOOL.md`.
 
 A building on another branch: `copy <id> <branch or commit>` unpacks that commit into `.copies/` and notes it in `roots.local.json` (both ignored by Git). The copy is fixed: run `copy` again after new commits. Remove the entry once the branch is merged. The same file can name `"sculta": "<path of sculta.exe>"`. The kit waits while `0711-quiet.lock` in the temp folder protects a measurement.
 

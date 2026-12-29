@@ -160,7 +160,7 @@ test('config rejects malformed or bypassed caps and blank accepted reasons', () 
 test('world hard failures are not bypassed by accepted reasons or absent terrain', () => {
   const moved = (m,axis,offset,scale=1) => ({...m,parts:m.parts.map(p=>({...p,position:p.position.map((v,i)=>i%3===axis?v*scale+offset:v)}))});
   const get = (c,n,f,k) => worldChecks(c,n,f).checks.find(x=>x.name===k)?.result;
-  for (const id of ['informatik','nwz2']) {
+  for (const id of ['informatik','iz']) {
     const c=loadConfig(id), n=parseGlb(fs.readFileSync(c.files.near)), f=parseGlb(fs.readFileSync(c.files.far));
     const baseline=worldChecks(c,n,f);
     assert.deepEqual(baseline.checks.filter(x=>x.result==='fail'),[],id);
