@@ -158,12 +158,14 @@ describe('manifest-wide building acceptance lifecycle', () => {
         t.view(limit * SWITCH_HYSTERESIS + 1); t.state('far');
         t.view(limit + 1); t.state('far');
         t.view(limit - 1); t.state('near');
+        const firstNear = t.world.root.getObjectByName(`${entry.id}:near`);
         const nearLoads = t.requests.filter(url => url === t.nearUrl).length;
         t.view(limit + NEAR_DROP_MARGIN_M + 1); t.state('far');
         t.view(limit + NEAR_DROP_MARGIN_M + 1);
         expect(t.world.root.getObjectByName(`${entry.id}:near`)).toBeUndefined();
         t.view(limit - 1); await t.idle(); t.state('near');
-        expect(t.requests.filter(url => url === t.nearUrl).length).toBeGreaterThan(nearLoads);
+        expect(t.world.root.getObjectByName(`${entry.id}:near`)).not.toBe(firstNear);
+        expect(t.requests.filter(url => url === t.nearUrl)).toHaveLength(nearLoads);
         const mobile = entry.switchDistanceMobileM;
         t.world.setProfile('mobile'); t.world.update(...t.center); t.view(mobile + NEAR_FETCH_MARGIN_M + 10); await t.idle(); t.state('far');
         t.view(mobile - 1); await t.idle(); t.state('near');
@@ -180,7 +182,7 @@ describe('manifest-wide building acceptance lifecycle', () => {
         const farLoads = t.requests.filter(url => url === t.farUrl).length;
         t.world.update(...t.center); await t.idle(); t.state('near');
         expect(t.world.root.getObjectByName(`${entry.id}:near`)).not.toBe(old);
-        expect(t.requests.filter(url => url === t.farUrl).length).toBeGreaterThan(farLoads);
+        expect(t.requests.filter(url => url === t.farUrl)).toHaveLength(farLoads);
       } finally { await t.close(); }
     }, 90000);
     for (const mode of ['missing','invalid','invalid-near'] as const) {
