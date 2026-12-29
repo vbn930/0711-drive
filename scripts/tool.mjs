@@ -145,6 +145,7 @@ async function changed(base){
   await all();
 }
 async function regeneration(){
+  commandResult(await run('road-ground-clearance',['scripts/world/check-road-ground.mjs','--check']));
   const scripts=['experiments/v04-buildings/scripts/build-materials.mjs','scripts/buildings/build-buildings.mjs','experiments/v04-station/scripts/build-station.mjs','scripts/station/build-station.mjs','experiments/v04-iz/scripts/build.mjs','experiments/v04-iz/scripts/build-colliders.mjs','experiments/v04-mensa/scripts/build.mjs','experiments/v04-iwz1/scripts/build.mjs','experiments/v04-iwz1/scripts/colliders.mjs','experiments/v04-iwz2/scripts/build.mjs','experiments/v04-generator/scripts/make-all.mjs'];
   // Include all subsequently integrated standalone v0.4 model experiments.
   // Their build.mjs interface follows the deterministic --check convention.
@@ -183,6 +184,7 @@ const args=process.argv.slice(2);
 const json=args.includes('--json'); if(json)args.splice(args.indexOf('--json'),1);
 try{
   if(args[0]==='building'&&args[1]==='check'&&args.length===3)await building(args[2],true);
+  else if(args.join(' ')==='check world'||args.join(' ')==='world check'){await world([]);commandResult(await run('road-ground-clearance',['scripts/world/check-road-ground.mjs','--check']));}
   else if(args[0]==='world'&&args[1]==='check'&&args.length<=4)await world(args.slice(2));
   else if(args[0]==='check'&&args[1]==='changed'&&(args.length===2||args.length===4&&args[2]==='--base'))await changed(args[3]);
   else if(args.join(' ')==='check regeneration')await regeneration();

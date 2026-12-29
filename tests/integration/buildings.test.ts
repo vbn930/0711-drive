@@ -295,19 +295,36 @@ describe('wheels on the made ground', () => {
     };
     const plain = meshes(undefined);
     const made = meshes(groundPlan);
+    const area=(geometry:THREE.BufferGeometry)=>{
+      const p=geometry.getAttribute('position'),idx=geometry.getIndex()!;let sum=0;
+      for(let i=0;i<idx.count;i+=3){const [a,b,c]=[0,1,2].map(k=>idx.getX(i+k));sum+=Math.abs((p.getX(b)-p.getX(a))*(p.getZ(c)-p.getZ(a))-(p.getZ(b)-p.getZ(a))*(p.getX(c)-p.getX(a)))*.5;}
+      return sum;
+    };
+    const lots=(groundPlan.lotRings??[]).flatMap(r=>THREE.ShapeUtils.triangulateShape(r.map(([x,z])=>new THREE.Vector2(x,z)),[]).map(t=>t.map(i=>r[i])));
+    expect(lots.length).toBeGreaterThan(0);
+    type P=readonly[number,number];
+    const cross=(a:P,b:P,c:P)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+    const polyArea=(p:readonly P[])=>Math.abs(p.reduce((s,a,i)=>s+a[0]*p[(i+1)%p.length][1]-a[1]*p[(i+1)%p.length][0],0))*.5;
+    // Exact overlap of each actual emitted triangle and authored lot triangle.
+    // Unlike the old four-consecutive-vertices assertion this handles clipped
+    // indexed polygons, including narrow partial overlaps.
     for (const [name, geometry] of made) {
-      const p = geometry.getAttribute('position');
-      expect(p.count).toBeLessThanOrEqual(plain.get(name)!.getAttribute('position').count);
-      for (let i = 0; i < p.count; i += 4) {
-        const all = [0, 1, 2, 3].every((k) => groundPlan.isLot(p.getX(i + k), p.getZ(i + k)));
-        expect(all, `${name} quad ${i / 4}`).toBe(false);
+      const p=geometry.getAttribute('position'),idx=geometry.getIndex()!;let overlap=0;
+      expect(area(geometry)).toBeLessThanOrEqual(area(plain.get(name)!)+.001);
+      for(let i=0;i<idx.count;i+=3){const tri=[0,1,2].map(k=>{const v=idx.getX(i+k);return [p.getX(v),p.getZ(v)] as P;});
+        for(const lot of lots){let poly=tri;const sign=Math.sign(cross(lot[0],lot[1],lot[2]));
+          for(let e=0;e<3&&poly.length;e++){const out:P[]=[];for(let j=0;j<poly.length;j++){const a=poly[j],b=poly[(j+1)%poly.length],da=sign*cross(lot[e],lot[(e+1)%3],a),db=sign*cross(lot[e],lot[(e+1)%3],b);if(da>=0)out.push(a);if(da*db<0){const t=da/(da-db);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}}poly=out;}
+          overlap+=polyArea(poly);
+        }
       }
+      expect(overlap,`${name} exact plan overlap with lots (Float32 coordinates)`).toBeLessThan(.01);
     }
-    expect(made.get('road-shoulders:c')!.getAttribute('position').count)
-      .toBeLessThan(plain.get('road-shoulders:c')!.getAttribute('position').count);
+    expect(area(made.get('road-shoulders:c')!)).toBeLessThan(area(plain.get('road-shoulders:c')!));
     const other = { ...chunk, originX: 0 };
     for (const [name, geometry] of meshes(groundPlan, other)) {
-      expect(geometry.getAttribute('position').count).toBe(meshes(undefined, other).get(name)!.getAttribute('position').count);
+      const original=meshes(undefined,other).get(name)!;
+      expect(geometry.getAttribute('position').array).toEqual(original.getAttribute('position').array);
+      expect(geometry.getIndex()!.array).toEqual(original.getIndex()!.array);
     }
   });
 });

@@ -246,6 +246,16 @@ describe('Track C — Road Layer (S1)', () => {
     const rightEdge = collectEdgeVerts(rightAsphalt.geometry, 'min');
     expect(leftEdge.length).toBeGreaterThan(0);
     expect(rightEdge.length).toBeGreaterThan(0);
+    // Actual mesh ownership must end at the tile boundary. A neighboring
+    // stride-4 tile has no drawn road ribbon and must not receive overhangs.
+    for (const mesh of collectMeshes(leftObj)) {
+      const p=mesh.geometry.getAttribute('position');
+      for(let i=0;i<p.count;i++)expect(p.getX(i)).toBeLessThanOrEqual(0);
+    }
+    for (const mesh of collectMeshes(rightObj)) {
+      const p=mesh.geometry.getAttribute('position');
+      for(let i=0;i<p.count;i++)expect(p.getX(i)).toBeGreaterThanOrEqual(0);
+    }
 
     // Every vertex on left chunk's eastern edge must coincide with a vertex on right chunk's western edge
     for (const [lx, ly, lz] of leftEdge) {

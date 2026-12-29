@@ -32,6 +32,7 @@ function nodeTests(name,files){
  if(!n||r.code!==0&&!f)add(name,'fail',`exit ${r.code}, no corresponding assertion`);
 }
 function regen(){
+ node('road-ground-clearance',['scripts/world/check-road-ground.mjs','--check']);
  node('building-shared-materials',['experiments/v04-buildings/scripts/build-materials.mjs','--check']);
  node('building-delivery',['scripts/buildings/build-buildings.mjs','--check']);
  if(fs.existsSync('experiments/v04-iz/scripts/build-colliders.mjs'))node('iz-height-colliders',['experiments/v04-iz/scripts/build-colliders.mjs','--check']);

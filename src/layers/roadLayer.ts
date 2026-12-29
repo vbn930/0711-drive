@@ -14,6 +14,7 @@ import type {
 } from '../contracts/app.ts';
 
 import { fillJoint, roadJoints } from './roadJoints.ts';
+import { RoadDrapeSampler, roadExclusion, drapeRoadPatch, drapeRoadTriangle, flushRoadDrapeCollector, mergeRoadPatches, convexRoadPatch, patchOverlapsChunk, type RoadPatch, type RoadDrapeCollector, type RoadExclusion } from './roadDrape.ts';
 
 export const SUPPORTED_ROADS_SCHEMA = 'campus-roads/0.1';
 /**
@@ -191,12 +192,6 @@ function sampleHeightOrFallback(heights: HeightSampler, x: number, z: number): n
   return null;
 }
 
-function sampleNormalOrUp(heights: HeightSampler, x: number, z: number): [number, number, number] {
-  const s = heights.sample(x, z);
-  if (s) return s.normal;
-  return [0, 1, 0];
-}
-
 /**
  * Resample a polyline so consecutive stations are at most `maxStep` metres apart,
  * with smooth averaged perpendicular unit normals for seamless ribbon extrusion.
@@ -277,39 +272,6 @@ function resamplePolyline(road: RoadPolyline, maxStep: number): Station[] {
   return stations;
 }
 
-function pushQuad(
-  acc: MeshAccumulator,
-  p0: [number, number, number],
-  p1: [number, number, number],
-  p2: [number, number, number],
-  p3: [number, number, number],
-  n0: [number, number, number],
-  n1: [number, number, number],
-  n2: [number, number, number],
-  n3: [number, number, number],
-  u0: number,
-  v0: number,
-  u1: number,
-  v1: number,
-): void {
-  const base = acc.positions.length / 3;
-  acc.positions.push(
-    p0[0], p0[1], p0[2],
-    p1[0], p1[1], p1[2],
-    p2[0], p2[1], p2[2],
-    p3[0], p3[1], p3[2],
-  );
-  acc.normals.push(
-    n0[0], n0[1], n0[2],
-    n1[0], n1[1], n1[2],
-    n2[0], n2[1], n2[2],
-    n3[0], n3[1], n3[2],
-  );
-  acc.uvs.push(u0, v0, u1, v0, u0, v1, u1, v1);
-  // p0/p1 are left/right of one station and p2/p3 of the next; this order faces +Y.
-  acc.indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
-}
-
 function buildGeometryFromAccumulator(acc: MeshAccumulator): THREE.BufferGeometry | null {
   if (acc.indices.length === 0) return null;
   const geo = new THREE.BufferGeometry();
@@ -331,9 +293,8 @@ interface PreparedRoad {
   minZ: number;
   maxZ: number;
   ribbonCols: number;
-  /** Pre-sampled [row][col] positions & normals (cols+1 vertices per station). */
+  /** Pre-sampled [row][col] positions (cols+1 vertices per station). */
   ribbonVerts: ([number, number, number] | null)[][];
-  ribbonNorms: [number, number, number][][];
   /** Pre-sampled left & right shoulder outer vertices per station (paved roads only). */
   leftOuter: ([number, number, number] | null)[] | null;
   leftInner: ([number, number, number] | null)[] | null;
@@ -347,10 +308,6 @@ interface PreparedRoad {
     p1: [number, number, number];
     p2: [number, number, number];
     p3: [number, number, number];
-    n0: [number, number, number];
-    n1: [number, number, number];
-    n2: [number, number, number];
-    n3: [number, number, number];
   }>;
 }
 
@@ -384,7 +341,6 @@ function prepareRoad(road: RoadPolyline, heights: HeightSampler): PreparedRoad |
   maxZ += boundPad;
 
   const ribbonVerts: ([number, number, number] | null)[][] = new Array(n);
-  const ribbonNorms: [number, number, number][][] = new Array(n);
   const leftOuter: ([number, number, number] | null)[] | null = isGravel ? null : new Array(n);
   const leftInner: ([number, number, number] | null)[] | null = isGravel ? null : new Array(n);
   const rightInner: ([number, number, number] | null)[] | null = isGravel ? null : new Array(n);
@@ -393,7 +349,6 @@ function prepareRoad(road: RoadPolyline, heights: HeightSampler): PreparedRoad |
   for (let i = 0; i < n; i++) {
     const st = stations[i];
     const rowV: ([number, number, number] | null)[] = new Array(ribbonCols + 1);
-    const rowN: [number, number, number][] = new Array(ribbonCols + 1);
 
     for (let c = 0; c <= ribbonCols; c++) {
       const frac = c / ribbonCols; // 0 = -halfWidth, 1 = +halfWidth
@@ -402,10 +357,8 @@ function prepareRoad(road: RoadPolyline, heights: HeightSampler): PreparedRoad |
       const vz = st.z + st.nz * lateral;
       const ty = sampleHeightOrFallback(heights, vx, vz);
       rowV[c] = ty === null ? null : [vx, ty + surfaceLift, vz];
-      rowN[c] = sampleNormalOrUp(heights, vx, vz);
     }
     ribbonVerts[i] = rowV;
-    ribbonNorms[i] = rowN;
 
     if (!isGravel && leftOuter && leftInner && rightInner && rightOuter) {
       const samplePt = (lat: number, lift: number): [number, number, number] | null => {
@@ -474,7 +427,6 @@ function prepareRoad(road: RoadPolyline, heights: HeightSampler): PreparedRoad |
               const p1: [number, number, number] = [ax + ux0, y0R + MARKING_LIFT_M, az + uz0];
               const p2: [number, number, number] = [bx - ux1, y1L + MARKING_LIFT_M, bz - uz1];
               const p3: [number, number, number] = [bx + ux1, y1R + MARKING_LIFT_M, bz + uz1];
-              const norm = sampleNormalOrUp(heights, (ax + bx) * 0.5, (az + bz) * 0.5);
               dashes.push({
                 midX: (ax + bx) * 0.5,
                 midZ: (az + bz) * 0.5,
@@ -482,10 +434,6 @@ function prepareRoad(road: RoadPolyline, heights: HeightSampler): PreparedRoad |
                 p1,
                 p2,
                 p3,
-                n0: norm,
-                n1: norm,
-                n2: norm,
-                n3: norm,
               });
             }
           }
@@ -508,7 +456,6 @@ function prepareRoad(road: RoadPolyline, heights: HeightSampler): PreparedRoad |
     maxZ,
     ribbonCols,
     ribbonVerts,
-    ribbonNorms,
     leftOuter,
     leftInner,
     rightInner,
@@ -517,29 +464,12 @@ function prepareRoad(road: RoadPolyline, heights: HeightSampler): PreparedRoad |
   };
 }
 
-function pointInChunk(x: number, z: number, chunk: ChunkContext): boolean {
-  return (
-    x >= chunk.originX &&
-    x < chunk.originX + chunk.size &&
-    z >= chunk.originZ &&
-    z < chunk.originZ + chunk.size
-  );
-}
-
-function roadOverlapsChunk(road: PreparedRoad, chunk: ChunkContext): boolean {
-  return (
-    road.maxX >= chunk.originX &&
-    road.minX <= chunk.originX + chunk.size &&
-    road.maxZ >= chunk.originZ &&
-    road.minZ <= chunk.originZ + chunk.size
-  );
-}
-
 /** Where the ground around hand-made buildings is drawn by the terrain itself. */
 export interface MadeGroundPlan {
   covers(x: number, z: number): boolean;
   /** Car park: its aisles are part of the ground, so they get no ribbon, kerb or line. */
   isLot(x: number, z: number): boolean;
+  lotRings?: readonly (readonly (readonly [number,number])[])[];
 }
 
 /** Inside the driving surface of a paved road other than `self`. */
@@ -593,6 +523,7 @@ export function createRoadLayer(
   madeGround?: MadeGroundPlan,
 ): ChunkLayer {
   const roads: readonly RoadPolyline[] = isCampusRoadsAsset(input) ? input.roads : input;
+  const lotCuts:RoadExclusion[]=(madeGround?.lotRings??[]).flatMap(ring=>THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]).map(t=>roadExclusion(t.map(i=>[ring[i][0],ring[i][1]] as [number,number]))));
 
   const prepared: PreparedRoad[] = [];
   for (const r of roads) {
@@ -600,20 +531,84 @@ export function createRoadLayer(
     if (p) prepared.push(p);
   }
 
-  const joints = roadJoints(roads);
-  const pushTriangles = (acc: MeshAccumulator, points: [number, number, number][]) => {
-    for (let i = 0; i < points.length; i += 3) {
-      const triangle = points.slice(i, i + 3);
-      if (madeGround && triangle.every((p) => madeGround.isLot(p[0], p[2]))) continue;
-      for (const p of triangle) {
-        acc.indices.push(acc.positions.length / 3);
-        acc.positions.push(...p);
-        acc.normals.push(...sampleNormalOrUp(heights, p[0], p[2]));
-        acc.uvs.push(0, 0);
+  // Prepare joint geometry once; its actual faces are clipped by tile and
+  // terrain triangles just like ribbon shoulders and asphalt.
+  const joints = roadJoints(roads).map(joint=>fillJoint(joint,(x,z)=>heights.heightAt(x,z),{
+    surface:ROAD_SURFACE_LIFT,kerbInner:CURB_INNER_LIFT_M,kerbOuter:CURB_OUTER_LIFT_M,kerbWidth:CURB_SHOULDER_WIDTH_M,
+  }));
+  type PatchKind='asphalt'|'shoulder'|'marking'|'gravel';
+  type SourcePatch={kind:PatchKind,patch:RoadPatch};
+  type JointPatch={kind:'asphalt'|'shoulder',points:[number,number,number][]};
+  // Index original merged plan patches once, independently of view/LOD.
+  // This removes repeated source-road scans from streaming, especially roads
+  // crossing several chunks and the made-ground kerb tests.
+  const patchGrid=new Map<string,SourcePatch[]>(),jointGrid=new Map<string,JointPatch[]>();
+  function insert<T>(grid:Map<string,T[]>,points:readonly [number,number,number][],value:T){
+    const xs=points.map(p=>p[0]),zs=points.map(p=>p[2]);
+    for(let x=Math.floor(Math.min(...xs)/250);x<=Math.floor(Math.max(...xs)/250);x++)for(let z=Math.floor(Math.min(...zs)/250);z<=Math.floor(Math.max(...zs)/250);z++){
+      const key=x+','+z,list=grid.get(key)??[];list.push(value);grid.set(key,list);
+    }
+  }
+  function candidates<T>(grid:Map<string,T[]>,chunk:ChunkContext):Set<T>{
+    const out=new Set<T>();
+    for(let x=Math.floor(chunk.originX/250);x<Math.ceil((chunk.originX+chunk.size)/250);x++)for(let z=Math.floor(chunk.originZ/250);z<Math.ceil((chunk.originZ+chunk.size)/250);z++)for(const p of grid.get(x+','+z)??[])out.add(p);
+    return out;
+  }
+  const inLot=(...points:[number,number,number][])=>madeGround!==undefined&&points.every(p=>madeGround.isLot(p[0],p[2]));
+  const register=(kind:PatchKind,patch:RoadPatch)=>insert(patchGrid,patch.p,{kind,patch});
+  for(const fill of joints)for(const [kind,points] of [['asphalt',fill.asphalt],['shoulder',fill.shoulder]] as const)for(let i=0;i<points.length;i+=3){
+    const triangle=points.slice(i,i+3);if(!inLot(...triangle))insert(jointGrid,triangle,{kind,points:triangle});
+  }
+    for (const road of prepared) {
+      const isGravel = road.surface === 'gravel';
+      const targetKind:PatchKind = isGravel ? 'gravel' : 'asphalt';
+      const n = road.stations.length;
+      const segCount = road.closed ? n : n - 1;
+
+      // Preserve the exact old footprint/lot/kerb decisions at the original
+      // stations, but merge contiguous included columns and dissolve strictly
+      // collinear rows. Exact terrain clipping replaces vertex-only draping.
+      type Run={kind:PatchKind,patch:RoadPatch};
+      let active=new Map<string,Run>();
+      const flush=(r:Run)=>register(r.kind,r.patch);
+      for (let i = 0; i < segCount; i++) {
+        const iNext = (i + 1) % n,stA=road.stations[i],stB=road.stations[iNext];
+        const v0=stA.s/10,v1=(iNext===0?stA.s+Math.hypot(stB.x-stA.x,stB.z-stA.z):stB.s)/10;
+        const next=new Map<string,Run>();
+        const add=(key:string,kind:PatchKind,p:RoadPatch['p'],u0:number,u1:number)=>{
+          const patch={p,u0,u1,v0,v1};const old=active.get(key),merged=old?mergeRoadPatches(old.patch,patch):null;
+          if(old&&!merged)flush(old);
+          next.set(key,{kind,patch:merged??patch});active.delete(key);
+        };
+        const rowA=road.ribbonVerts[i],rowB=road.ribbonVerts[iNext];
+        let c=0;
+        while(c<road.ribbonCols){
+          const included=(k:number)=>{const a=rowA[k],b=rowA[k+1],d=rowB[k],e=rowB[k+1];return !!a&&!!b&&!!d&&!!e&&!inLot(a,b,d,e);};
+          if(!included(c)){c++;continue;}
+          const first=c++;while(c<road.ribbonCols&&included(c))c++;
+          const p:RoadPatch['p']=[rowA[first]!,rowA[c]!,rowB[first]!,rowB[c]!];
+          if(convexRoadPatch(p))add('ribbon:'+first+':'+c,targetKind,p,first/road.ribbonCols,c/road.ribbonCols);
+          else for(let j=first;j<c;j++)add('ribbon:'+j+':'+(j+1),targetKind,[rowA[j]!,rowA[j+1]!,rowB[j]!,rowB[j+1]!],j/road.ribbonCols,(j+1)/road.ribbonCols);
+        }
+        const kerbEnds=(a:[number,number,number],b:[number,number,number])=>{
+          const x=(a[0]+b[0])*.5,z=(a[2]+b[2])*.5;
+          return madeGround!==undefined&&madeGround.covers(x,z)&&(madeGround.isLot(x,z)||onOtherRoad(prepared,road,x,z));
+        };
+        if(!isGravel&&road.leftOuter&&road.leftInner&&road.rightInner&&road.rightOuter){
+          const loA=road.leftOuter[i],liA=road.leftInner[i],loB=road.leftOuter[iNext],liB=road.leftInner[iNext];
+          if(loA&&liA&&loB&&liB&&!kerbEnds(loA,liB))add('left','shoulder',[loA,liA,loB,liB],0,1);
+          const riA=road.rightInner[i],roA=road.rightOuter[i],riB=road.rightInner[iNext],roB=road.rightOuter[iNext];
+          if(riA&&roA&&riB&&roB&&!kerbEnds(riA,roB))add('right','shoulder',[riA,roA,riB,roB],0,1);
+        }
+        for(const run of active.values())flush(run);active=next;
+      }
+      for(const run of active.values())flush(run);
+      for(const d of road.dashes){
+        const p:RoadPatch['p']=[d.p0,d.p1,d.p2,d.p3];
+        if(inLot(d.p0))continue;
+        register('marking',{p,u0:0,v0:0,u1:1,v1:1});
       }
     }
-  };
-
   const asphaltMat = new THREE.MeshStandardMaterial({
     color: 0x3b424d,
     roughness: 0.86,
@@ -705,114 +700,18 @@ export function createRoadLayer(
     const shoulderAcc = createAccumulator();
     const markingAcc = createAccumulator();
     const gravelAcc = createAccumulator();
-    const inLot = (...points: [number, number, number][]) =>
-      madeGround !== undefined && points.every((p) => madeGround.isLot(p[0], p[2]));
+    const gravelCollector:RoadDrapeCollector=new Map();
+    const sampler=new RoadDrapeSampler(heights);
+    const exclude=lotCuts.filter(r=>r.maxX>=chunk.originX&&r.minX<=chunk.originX+chunk.size&&r.maxZ>=chunk.originZ&&r.minZ<=chunk.originZ+chunk.size);
 
-    for (const road of prepared) {
-      if (!roadOverlapsChunk(road, chunk)) continue;
-      const isGravel = road.surface === 'gravel';
-      const targetAcc = isGravel ? gravelAcc : asphaltAcc;
-      const n = road.stations.length;
-      const segCount = road.closed ? n : n - 1;
-
-      for (let i = 0; i < segCount; i++) {
-        const iNext = (i + 1) % n;
-        const stA = road.stations[i];
-        const stB = road.stations[iNext];
-        const midX = (stA.x + stB.x) * 0.5;
-        const midZ = (stA.z + stB.z) * 0.5;
-        if (!pointInChunk(midX, midZ, chunk)) continue;
-
-        const v0 = stA.s / 10;
-        const v1 = (iNext === 0 ? stA.s + Math.hypot(stB.x - stA.x, stB.z - stA.z) : stB.s) / 10;
-
-        // Main ribbon strips (multi-column across width for both gravel and paved asphalt)
-        const rowA = road.ribbonVerts[i];
-        const rowB = road.ribbonVerts[iNext];
-        const normA = road.ribbonNorms[i];
-        const normB = road.ribbonNorms[iNext];
-        for (let c = 0; c < road.ribbonCols; c++) {
-          const p0 = rowA[c];
-          const p1 = rowA[c + 1];
-          const p2 = rowB[c];
-          const p3 = rowB[c + 1];
-          if (!p0 || !p1 || !p2 || !p3 || inLot(p0, p1, p2, p3)) continue;
-          pushQuad(
-            targetAcc,
-            p0,
-            p1,
-            p2,
-            p3,
-            normA[c],
-            normA[c + 1],
-            normB[c],
-            normB[c + 1],
-            c / road.ribbonCols,
-            v0,
-            (c + 1) / road.ribbonCols,
-            v1,
-          );
-        }
-
-        // On made ground a kerb ends where it would run across another road or a car park.
-        const kerbEnds = (a: [number, number, number], b: [number, number, number]) => {
-          const x = (a[0] + b[0]) / 2;
-          const z = (a[2] + b[2]) / 2;
-          return madeGround !== undefined && madeGround.covers(x, z) &&
-            (madeGround.isLot(x, z) || onOtherRoad(prepared, road, x, z));
-        };
-
-        // Left & right curb shoulders (paved roads only)
-        if (!isGravel && road.leftOuter && road.leftInner && road.rightInner && road.rightOuter) {
-          const loA = road.leftOuter[i];
-          const liA = road.leftInner[i];
-          const loB = road.leftOuter[iNext];
-          const liB = road.leftInner[iNext];
-          if (loA && liA && loB && liB && !kerbEnds(loA, liB)) {
-            pushQuad(shoulderAcc, loA, liA, loB, liB, normA[0], normA[0], normB[0], normB[0], 0, v0, 1, v1);
-          }
-
-          const riA = road.rightInner[i];
-          const roA = road.rightOuter[i];
-          const riB = road.rightInner[iNext];
-          const roB = road.rightOuter[iNext];
-          const lastCol = road.ribbonCols;
-          if (riA && roA && riB && roB && !kerbEnds(riA, roB)) {
-            pushQuad(
-              shoulderAcc,
-              riA,
-              roA,
-              riB,
-              roB,
-              normA[lastCol],
-              normA[lastCol],
-              normB[lastCol],
-              normB[lastCol],
-              0,
-              v0,
-              1,
-              v1,
-            );
-          }
-        }
-      }
-
-      // Dashed centerlines
-      for (const d of road.dashes) {
-        if (!pointInChunk(d.midX, d.midZ, chunk) || inLot(d.p0)) continue;
-        pushQuad(markingAcc, d.p0, d.p1, d.p2, d.p3, d.n0, d.n1, d.n2, d.n3, 0, 0, 1, 1);
-      }
+    const accs={asphalt:asphaltAcc,shoulder:shoulderAcc,marking:markingAcc,gravel:gravelAcc};
+    for(const {kind,patch} of candidates(patchGrid,chunk)){
+      if(!patchOverlapsChunk(patch.p,chunk))continue;
+      drapeRoadPatch(accs[kind],patch,sampler,chunk,kind==='gravel'?gravelCollector:undefined,exclude);
     }
-
-    // Gaps on the outside of bends where two roads meet.
-    for (const joint of joints) {
-      if (!pointInChunk(joint.at[0], joint.at[1], chunk)) continue;
-      const fill = fillJoint(joint, (x, z) => heights.heightAt(x, z), {
-        surface: ROAD_SURFACE_LIFT, kerbInner: CURB_INNER_LIFT_M, kerbOuter: CURB_OUTER_LIFT_M, kerbWidth: CURB_SHOULDER_WIDTH_M,
-      });
-      pushTriangles(asphaltAcc, fill.asphalt);
-      pushTriangles(shoulderAcc, fill.shoulder);
-    }
+    flushRoadDrapeCollector(gravelAcc,gravelCollector,sampler);
+    const asphaltJointStart=asphaltAcc.indices.length/3,shoulderJointStart=shoulderAcc.indices.length/3;
+    for(const {kind,points} of candidates(jointGrid,chunk))if(patchOverlapsChunk(points,chunk))drapeRoadTriangle(accs[kind],points,sampler,chunk,exclude);
 
     const meshes: THREE.Mesh[] = [];
     const geometries: THREE.BufferGeometry[] = [];
@@ -828,6 +727,7 @@ export function createRoadLayer(
 
     const shoulderGeo = buildGeometryFromAccumulator(shoulderAcc);
     if (shoulderGeo) {
+      shoulderGeo.userData.roadJointStart=shoulderJointStart;
       const m = new THREE.Mesh(shoulderGeo, shoulderMat);
       m.name = `road-shoulders:${chunk.id}`;
       m.receiveShadow = true;
@@ -837,6 +737,7 @@ export function createRoadLayer(
 
     const asphaltGeo = buildGeometryFromAccumulator(asphaltAcc);
     if (asphaltGeo) {
+      asphaltGeo.userData.roadJointStart=asphaltJointStart;
       const m = new THREE.Mesh(asphaltGeo, asphaltMat);
       m.name = `road-asphalt:${chunk.id}`;
       m.receiveShadow = true;
@@ -883,22 +784,7 @@ export function createRoadLayer(
     id: 'roads',
 
     mount(chunk: ChunkContext): THREE.Object3D | null {
-      let hasRoad = false;
-      for (const road of prepared) {
-        if (!roadOverlapsChunk(road, chunk)) continue;
-        const n = road.stations.length;
-        const segCount = road.closed ? n : n - 1;
-        for (let i = 0; i < segCount; i++) {
-          const a = road.stations[i];
-          const b = road.stations[(i + 1) % n];
-          if (pointInChunk((a.x + b.x) * 0.5, (a.z + b.z) * 0.5, chunk)) {
-            hasRoad = true;
-            break;
-          }
-        }
-        if (hasRoad) break;
-      }
-      if (!hasRoad) return null;
+      if(![...candidates(patchGrid,chunk)].some(p=>patchOverlapsChunk(p.patch.p,chunk))&&![...candidates(jointGrid,chunk)].some(p=>patchOverlapsChunk(p.points,chunk)))return null;
 
       if (mounted.has(chunk.id)) {
         this.unmount(chunk.id);
