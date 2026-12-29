@@ -32,7 +32,9 @@ export function terrainAt(x, z) {
   const t = c.terrain, fx = (x - c.worldPosition[0]) / t.spacing, fz = (z - c.worldPosition[2]) / t.spacing;
   const ix = Math.min(t.width - 2, Math.floor(fx)), iz = Math.min(t.height - 2, Math.floor(fz)), u = fx - ix, v = fz - iz;
   const h = (i, k) => heights.readInt16LE(t.byteOffset + (k * t.width + i) * 2) * t.scale + t.offset;
-  return (h(ix, iz) * (1 - u) + h(ix + 1, iz) * u) * (1 - v) + (h(ix, iz + 1) * (1 - u) + h(ix + 1, iz + 1) * u) * v;
+  const nw = h(ix, iz), ne = h(ix + 1, iz), sw = h(ix, iz + 1), se = h(ix + 1, iz + 1);
+  // Same SW–NE diagonal as the production terrain mesh.
+  return u + v <= 1 ? nw + u * (ne - nw) + v * (sw - nw) : se + (1 - u) * (sw - se) + (1 - v) * (ne - se);
 }
 
 /** Highest surface per cell of a plan grid. `polygons` are lists of rings; a triangle is one ring of three points. */
@@ -66,16 +68,18 @@ export function heightMap(polygons, { x0, z0, nx, nz, step }) {
 export function bestShift(model, lod2, nx, nz, reach) {
   let best = null, here = null;
   for (let dz = -reach; dz <= reach; dz++) for (let dx = -reach; dx <= reach; dx++) {
-    let sum = 0, count = 0;
+    let sum = 0, count = 0, matched = 0;
     for (let k = reach; k < nz - reach; k++) for (let i = reach; i < nx - reach; i++) {
       const b = lod2[k * nx + i];
-      if (Number.isNaN(b)) continue;
+      if (!Number.isFinite(b)) continue;
       const a = model[(k + dz) * nx + i + dx];
-      sum += Number.isNaN(a) ? 4 : Math.min(4, Math.abs(a - b)); count++;
+      if (Number.isFinite(a)) matched++;
+      sum += Number.isFinite(a) ? Math.min(4, Math.abs(a - b)) : 4; count++;
     }
-    const score = { dx, dz, error: sum / count };
+    if (!count) throw new Error("No finite LoD2 roof samples");
+    const score = { dx, dz, error: sum / count, matched };
     if (!dx && !dz) here = score;
-    if (!best || score.error < best.error - 1e-9) best = score;
+    if (!best || score.error < best.error - 1e-9 || (Math.abs(score.error - best.error) <= 1e-9 && (score.matched > best.matched || (score.matched === best.matched && Math.hypot(dx, dz) < Math.hypot(best.dx, best.dz))))) best = score;
   }
   return { best, here };
 }

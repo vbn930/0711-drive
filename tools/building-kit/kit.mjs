@@ -18,20 +18,25 @@ const HELP = `node tools/building-kit/kit.mjs <command> <building or all> [optio
   --out <folder>            where results go (default output/building-kit, ignored by Git)`;
 
 function parse(argv) {
-  const words = [], options = {};
+  const words = [], options = Object.create(null);
   for (let i = 0; i < argv.length; i++) {
     if (!argv[i].startsWith('--')) { words.push(argv[i]); continue; }
     const key = argv[i].slice(2);
+    if (Object.hasOwn(options, key)) throw new Error(`Duplicate option --${key}`);
     if (key === 'grey') options.grey = true;
-    else if (['out', 'photos', 'photo-out', 'only'].includes(key) && argv[i + 1] !== undefined) options[key] = argv[++i];
+    else if (['out', 'photos', 'photo-out', 'only'].includes(key) && argv[i + 1] && !argv[i + 1].startsWith('--')) options[key] = argv[++i];
     else throw new Error(`Unknown or incomplete option --${key}\n${HELP}`);
   }
+  const allowed = { list: [], view: [], shots: ['out', 'only', 'grey'], photos: ['photos', 'photo-out', 'only', 'grey'], verify: ['out'], check: ['out', 'photos', 'photo-out'], copy: [] };
+  const command = words[0];
+  if (!Object.hasOwn(allowed, command) || words.length !== ({ list: 1, copy: 3 }[command] ?? 2)) throw new Error(HELP);
+  for (const key of Object.keys(options)) if (!allowed[command].includes(key)) throw new Error(`--${key} is not valid for ${command}`);
   return { words, options };
 }
 
 async function main() {
   const { words: [command, target, ref], options } = parse(process.argv.slice(2));
-  if (command === 'list') { for (const id of listIds()) { const c = loadConfig(id), there = fs.existsSync(c.files.near); console.log(`${id.padEnd(14)} ${c.kind.padEnd(10)} ${c.name}${there ? '' : '  (model files not found, see roots.local.json)'}`); } return 0; }
+  if (command === 'list') { for (const id of listIds()) { const c = loadConfig(id), there = fs.existsSync(c.files.near) && fs.existsSync(c.files.far); console.log(`${id.padEnd(14)} ${c.kind.padEnd(10)} ${c.name}${there ? '' : '  (model files not found, see roots.local.json)'}`); } return 0; }
   if (command === 'copy' && target && ref) {
     loadConfig(target);
     const { name, commit } = (await import('./lib/copies.mjs')).makeCopy(target, ref);
@@ -50,30 +55,50 @@ async function main() {
   const verifies = ['verify', 'check'].includes(command);
 
   // Two buildings are rebuilt and measured at a time, while the one browser page takes pictures.
+  const missingFiles = (c) => ['near', 'far'].filter(lod => !fs.existsSync(c.files[lod]));
   const background = new Map();
   if (verifies) {
-    let queue = [...configs];
+    let queue = configs.filter(c => !missingFiles(c).length);
     const jobs = new Map(configs.map((c) => { let done; const p = new Promise((r) => { done = r; }); return [c.id, { p, done }]; }));
     const work = async () => { for (let c; (c = queue.shift());) { try { await waitForQuiet(); jobs.get(c.id).done((await Promise.all([geometryChecks(c.id), commandChecks(c)])).flat()); } catch (error) { jobs.get(c.id).done([{ name: 'verify', result: 'fail', detail: error.message }]); } } };
     work(); work();
-    for (const [id, { p }] of jobs) background.set(id, p);
+    for (const [id, { p, done }] of jobs) {
+      const missing = missingFiles(configs.find(c => c.id === id));
+      if (missing.length) done([{ name: 'model files', result: 'not checked', detail: `Missing ${missing.join(', ')} GLB; see roots.local.json` }]);
+      background.set(id, p);
+    }
   }
-  const session = await startSession(), table = [];
+  const table = [];
+  // Invalidate prior reports before starting the browser: an abort is never a stale PASS.
+  if (verifies) {
+    fs.rmSync(path.join(out, 'report.md'), { force: true });
+    for (const config of configs) {
+      const folder = path.join(out, config.id);
+      fs.mkdirSync(folder, { recursive: true });
+      fs.writeFileSync(path.join(folder, 'report.md'), '# Verification incomplete: run did not finish\n');
+      fs.writeFileSync(path.join(folder, 'report.json'), JSON.stringify({ id: config.id, verdict: 'INCOMPLETE', checks: [{ name: 'verification', result: 'not checked', detail: 'run did not finish' }], pictures: [] }));
+    }
+  }
+  const session = configs.some(c => !missingFiles(c).length) ? await startSession() : null;
   try {
     for (const config of configs) {
       const start = performance.now(), folder = path.join(out, config.id), checks = [];
       let shots = [];
       try {
-        await session.open(config.id);
-        if (verifies) checks.push(...await rendererChecks(session, config));
-        if (['shots', 'check'].includes(command)) shots = await takeShots(session, config, folder, options.only, options.grey);
-        if (wantsPhotos && Object.keys(config.photos).length) checks.push(...await comparePhotos(session, config, options.photos, options['photo-out'], { grey: options.grey, only: options.only }));
-        checks.push(consoleCheck(session.problems()));
+        if (missingFiles(config).length) checks.push({ name: 'viewer', result: 'not checked', detail: `Missing ${missingFiles(config).join(', ')} GLB` });
+        else {
+          await session.open(config.id);
+          if (verifies) checks.push(...await rendererChecks(session, config));
+          if (['shots', 'check'].includes(command)) shots = await takeShots(session, config, folder, options.only, options.grey);
+          if (wantsPhotos && Object.keys(config.photos).length) checks.push(...await comparePhotos(session, config, options.photos, options['photo-out'], { grey: options.grey, only: options.only }));
+          checks.push(consoleCheck(session.problems()));
+        }
       } catch (error) { checks.push({ name: 'viewer', result: 'fail', detail: error.message }); }
       if (command === 'check' || command === 'photos') {
         if (!Object.keys(config.photos).length) checks.push({ name: 'photo comparison', result: 'not checked', detail: 'the config has no photos' });
         else if (!wantsPhotos) checks.push({ name: 'photo comparison', result: 'not checked', detail: 'no photo folder was given' });
       }
+      if (shots.length) checks.push({ name: 'visual quality', result: 'not checked', detail: 'pictures were captured, not judged' });
       if (command === 'verify') checks.push({ name: 'pictures and photos', result: 'not checked', detail: 'verify takes no pictures; use check' });
       const all = [...(verifies ? await background.get(config.id) : []), ...checks], s = summary(all);
       if (verifies) {
@@ -83,12 +108,12 @@ async function main() {
       }
       const seconds = ((performance.now() - start) / 1000).toFixed(1);
       table.push({ config, s, seconds });
-      console.log(`${config.id}: ${verifies ? s.verdict : s.failed.length ? 'FAIL' : 'done'}, ${s.passed.length} passed, ${s.failed.length} failed, ${s.accepted.length} accepted, ${s.open.length} not checked, ${shots.length} pictures, ${seconds} s`);
+      console.log(`${config.id}: ${s.verdict}, ${s.passed.length} passed, ${s.failed.length} failed, ${s.accepted.length} accepted, ${s.open.length} not checked, ${shots.length} pictures, ${seconds} s`);
       for (const c of [...s.failed, ...(command === 'photos' ? all.filter((x) => x.result !== 'fail') : s.open)]) console.log(`  ${c.result}: ${label(c)}. ${c.detail}`);
     }
-  } finally { await session.close(); }
+  } finally { await session?.close(); }
   if (verifies && configs.length > 1) fs.writeFileSync(path.join(out, 'report.md'), ['# All buildings', '', '| Building | Result | Failed | Accepted | Not checked |', '| --- | --- | --- | --- | --- |', ...table.map(({ config: c, s }) => `| [${c.name}](${c.id}/report.md) | ${s.verdict} | ${s.failed.map(label).join(', ') || 'none'} | ${s.accepted.map(label).join(', ') || 'none'} | ${s.open.map(label).join(', ') || 'none'} |`), '', 'Pictures were taken, not judged. Look at them at full size before calling a building done.', ''].join('\n'));
   if (command !== 'verify') console.log(`Results: ${command === 'photos' ? path.resolve(options['photo-out']) : out}\nThe pictures still have to be looked at, at full size.`);
-  return table.some(({ s }) => s.failed.length) ? 1 : 0;
+  return table.some(({ s }) => s.failed.length) ? 1 : table.every(({ s }) => s.passed.length === 0) || (command === 'photos' && table.every(({ s }) => !s.passed.some(c => c.name.startsWith('photo ')))) ? 2 : 0;
 }
 main().then((code) => process.exit(code), (error) => { console.error(error.message); process.exit(2); });

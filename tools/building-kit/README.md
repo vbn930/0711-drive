@@ -44,3 +44,9 @@ A building on another branch: `copy <id> <branch or commit>` unpacks that commit
 `parts/` holds the building parts of the Mensa and the Internationales Zentrum: band walls, bent bands, glass grids, columns, slab edges, sawtooth roof, rooflights, screens, stair, truss, chimney, road bridge, folded volume. Import them from `parts/index.js`; the drawing frame is in `frame.js`, the GLB writer in `glb-writer.js`. A part used by a second building belongs here, with a test. Changing a part must leave the bytes of every finished building the same: run `verify all`.
 
 Tests: `node --test tools/building-kit/test/*.test.mjs`
+
+A report is **INCOMPLETE** whenever any check is not checked, a difference is accepted rather than passed, or no check actually passed. Missing GLBs are not checked; a failed check is FAIL. A command with no executed checks exits 2; verify can exit 0 with explicitly incomplete optional checks, so inspect the report rather than exit code alone. A partial/aborted run invalidates its old report before browser startup. The visual quality of screenshots is always not checked until humans inspect them. Photo calibration checks camera geometry, not resemblance.
+
+The LoD2 gross-coverage floor (50% before the existing 97% criterion), upward base discrepancy (2 m), and far/near disparity (3 m outer bounds and 1 m horizontal centre) cannot be waived with an accepted reason. Foundation bottom is in model-local Y (plus position.y), and the terrain uses the game mesh's triangular interpolation; missing samples fail. These are geometry sanity checks, not a proof of exact foundation contact.
+
+For an explicitly installed alternative Chromium, set `BUILDING_KIT_CHROMIUM` to the executable path; to use software WebGL set `BUILDING_KIT_SOFTWARE_GL=1`. Default uses Chrome. Software results are not physical-GPU performance evidence.

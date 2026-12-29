@@ -15,29 +15,36 @@ export const ACCEPTABLE = ['LoD2 position', 'LoD2 top height', 'LoD2 footprint c
 const KEYS = ['id', 'name', 'kind', 'lod2', 'near', 'far', 'position', 'rotationDeg', 'axesDeg', 'build', 'needsSculta', 'tests', 'card', 'limits',
   'flatNormals', 'closed', 'ground', 'accepted', 'with', 'glow', 'lamps', 'views', 'photos', 'note'];
 
+const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isPoint = (v, n = 3) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
 export function validateConfig(c) {
   const errors = [], need = (ok, text) => { if (!ok) errors.push(text); };
+  if (!isRecord(c)) return ['config must be an object'];
   for (const key of Object.keys(c)) need(KEYS.includes(key), `unknown key "${key}"`);
-  need(/^[a-z0-9][a-z0-9-]*$/.test(c.id ?? ''), 'id: small letters, digits and dashes');
+  need(typeof c.id === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(c.id), 'id: small letters, digits and dashes');
   need(typeof c.name === 'string' && c.name, 'name is missing');
   need(['sculta', 'parts', 'generator'].includes(c.kind), 'kind: sculta, parts or generator');
-  need(Array.isArray(c.lod2) && c.lod2.length > 0 && c.lod2.every((x) => typeof x === 'string'), 'lod2: list of LoD2 ids');
-  for (const lod of ['near', 'far']) need(/\.glb$/.test(c[lod] ?? '') && !path.isAbsolute(c[lod]) && !c[lod].includes('..'), `${lod}: path of a GLB inside the repository`);
+  need(Array.isArray(c.lod2) && c.lod2.length > 0 && c.lod2.every((x) => typeof x === 'string' && x.length > 0 && x.trim() === x) && new Set(c.lod2).size === c.lod2.length, 'lod2: list of LoD2 ids');
+  for (const lod of ['near', 'far']) need(typeof c[lod] === 'string' && /\.glb$/.test(c[lod]) && !path.isAbsolute(c[lod]) && !c[lod].includes('..'), `${lod}: path of a GLB inside the repository`);
   need(isPoint(c.position), 'position: [x, y, z] in the game world');
   for (const key of ['rotationDeg', 'axesDeg']) need(c[key] === undefined || Number.isFinite(c[key]), `${key}: a number`);
   const command = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string');
   need(c.build === undefined || command(c.build), 'build: the command as a list of words, without --check');
   need(c.tests === undefined || (Array.isArray(c.tests) && c.tests.every(command)), 'tests: list of commands');
-  for (const [lod, limits] of Object.entries(c.limits ?? {})) {
-    for (const [key, value] of Object.entries(limits)) need(value > 0 && value <= (LIMITS[lod]?.[key] ?? -1), `limits.${lod}.${key}: must not be higher than ${LIMITS[lod]?.[key]}`);
+  need(c.limits === undefined || isRecord(c.limits), 'limits: object of near and far limits');
+  if (isRecord(c.limits)) for (const [lod, limits] of Object.entries(c.limits)) {
+    need(Object.hasOwn(LIMITS, lod) && isRecord(limits), `limits.${lod}: unknown LOD or invalid object`);
+    if (isRecord(limits)) for (const [key, value] of Object.entries(limits)) need(Object.hasOwn(LIMITS, lod) && Object.hasOwn(LIMITS[lod], key) && Number.isSafeInteger(value) && value > 0 && value <= (LIMITS[lod]?.[key] ?? -1), `limits.${lod}.${key}: must not be higher than ${LIMITS[lod]?.[key]} and must be a positive integer`);
   }
-  for (const [name, reason] of Object.entries(c.accepted ?? {})) {
+  need(c.accepted === undefined || isRecord(c.accepted), 'accepted: object of reasons');
+  if (isRecord(c.accepted)) for (const [name, reason] of Object.entries(c.accepted)) {
     need(ACCEPTABLE.includes(name), `accepted: "${name}" cannot be accepted`);
-    need(typeof reason === 'string' && reason.length >= 10, `accepted: "${name}" needs a reason`);
+    need(typeof reason === 'string' && reason.trim().length >= 10 && !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(reason), `accepted: "${name}" needs a reason`);
   }
+  need(c.flatNormals === undefined || typeof c.flatNormals === 'boolean', 'flatNormals: boolean');
+  need(c.needsSculta === undefined || typeof c.needsSculta === 'boolean', 'needsSculta: boolean');
   need(c.closed === undefined || (Array.isArray(c.closed) && c.closed.every((x) => x === 'near' || x === 'far')), 'closed: list of near and far');
-  need(c.ground === undefined || (c.ground.points?.length >= 3 && c.ground.points.every((p) => isPoint(p, 2)) && Number.isFinite(c.ground.bottom)), 'ground: { points: [[x, z], ...], bottom }');
+  need(c.ground === undefined || (Array.isArray(c.ground?.points) && c.ground.points.length >= 3 && c.ground.points.every((p) => isPoint(p, 2)) && Number.isFinite(c.ground.bottom) && Math.abs(c.ground.points.reduce((sum,p,i) => { const q = c.ground.points[(i+1)%c.ground.points.length]; return sum+p[0]*q[1]-p[1]*q[0]; },0)) > 1e-8), 'ground: { points: [[x, z], ...], bottom }');
   for (const [name, v] of Object.entries(c.views ?? {})) {
     need(/^[a-z0-9-]+$/.test(name) && isPoint(v.eye) && isPoint(v.look) && v.fov > 0 && v.fov < 120, `views.${name}: needs eye, look and fov`);
   }
@@ -80,7 +87,9 @@ export function insideGit(folder) {
   while (!fs.existsSync(dir)) dir = path.dirname(dir);
   dir = fs.realpathSync.native(dir);
   for (;;) {
-    if (fs.existsSync(path.join(dir, '.git'))) return true;
+    const marker = path.join(dir, '.git');
+    // Empty sandbox directory markers are not Git checkouts; real checkout metadata or worktree pointer is.
+    if (fs.existsSync(marker) && (fs.statSync(marker).isFile() || fs.existsSync(path.join(marker, 'HEAD')))) return true;
     const up = path.dirname(dir);
     if (up === dir) return false;
     dir = up;

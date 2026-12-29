@@ -8,15 +8,17 @@ const at = (array, i, n = 3) => Array.from({ length: n }, (_, k) => array[i * n 
 export function triangles(model) {
   const list = [], broken = [];
   model.parts.forEach((p, part) => {
-    const count = p.position.length / 3;
-    if (p.mode !== 4 || p.index.length % 3) broken.push(`${p.name}: not a triangle list`);
+    const count = p.position?.length / 3;
+    if (!Number.isInteger(count) || count <= 0 || !p.index) { broken.push(p.name + ": invalid vertex or index array"); return; }
+    if (p.mode !== 4 || !p.index.length || p.index.length % 3) broken.push(`${p.name}: not a triangle list`);
     for (let i = 0; i + 2 < p.index.length; i += 3) {
       const id = [p.index[i], p.index[i + 1], p.index[i + 2]];
-      if (id.some((k) => k >= count)) { broken.push(`${p.name} triangle ${i / 3}: index outside the vertex list`); continue; }
+      if (id.some((k) => !Number.isInteger(k) || k < 0 || k >= count)) { broken.push(`${p.name} triangle ${i / 3}: index outside the vertex list`); continue; }
       const v = id.map((k) => at(p.position, k));
       if (!v.flat().every(Number.isFinite)) { broken.push(`${p.name} triangle ${i / 3}: position is not a number`); continue; }
       const c = cross(sub(v[1], v[0]), sub(v[2], v[0])), l = Math.hypot(...c);
-      list.push({ part, id, v, area: l / 2, n: l ? c.map((x) => x / l) : [0, 0, 0], material: p.material, color: p.color ? at(p.color, id[0], p.color.length / count).map((x) => Math.round(x * 255)).join() : '' });
+      if (!Number.isFinite(l)) { broken.push(p.name + " triangle " + i / 3 + ": non-finite area"); continue; }
+      list.push({ part, id, v, area: l / 2, n: l ? c.map((x) => x / l) : [0, 0, 0], material: p.material, color: p.color && [3,4].includes(p.color.length / count) ? at(p.color, id[0], p.color.length / count).map((x) => Math.round(x * 255)).join() : '' });
     }
   });
   return { list, broken };
@@ -32,26 +34,46 @@ export function wrongNormals(model, tris, flat = false) {
     const { normal } = model.parts[t.part];
     if (!normal) { wrong.push(t); continue; }
     const stored = t.id.map((k) => at(normal, k)), sum = stored.reduce((s, n) => s + dot(t.n, n), 0);
-    if (t.area > 1e-7 && (sum <= 0 || (flat && stored.some((n) => dot(t.n, n) / Math.hypot(...n) < 0.999)))) wrong.push(t);
+    if (t.area > 1e-7 && (sum <= 0 || stored.some((n) => {
+      const length = Math.hypot(...n), alignment = dot(t.n, n);
+      // Allow unit-length rounding of normalized int8 normals, but never NaN, zero or opposed corners.
+      return !n.every(Number.isFinite) || !Number.isFinite(length) || Math.abs(length - 1) > 0.02 || alignment < 0 || (flat && alignment / length < 0.999);
+    }))) wrong.push(t);
   }
   return wrong;
 }
 
-/** Closed surface per draw call: points welded by exact position, every edge used once in each direction. */
+/** Closed surface per draw call: edge-connected components and signed volume. */
 export function closedness(tris, part) {
-  const points = new Map(), edges = new Map();
-  let volume = 0;
-  for (const t of tris) {
-    if (t.part !== part) continue;
-    const id = t.v.map((p) => { const key = p.join(); if (!points.has(key)) points.set(key, points.size); return points.get(key); });
-    volume += dot(t.v[0], cross(t.v[1], t.v[2])) / 6;
-    for (let j = 0; j < 3; j++) {
-      const a = id[j], b = id[(j + 1) % 3], key = a < b ? a * 1e7 + b : b * 1e7 + a, e = edges.get(key) ?? { count: 0, turn: 0 };
-      e.count++; e.turn += a < b ? 1 : -1; edges.set(key, e);
+  const own = tris.filter(t => t.part === part), points = new Map(), edges = new Map();
+  const parents = own.map((_,i)=>i);
+  const find = i => { while (parents[i] !== i) { parents[i] = parents[parents[i]]; i = parents[i]; } return i; };
+  own.forEach((t,i) => {
+    const id = t.v.map(p => { const key = p.join(); if (!points.has(key)) points.set(key,points.size); return points.get(key); });
+    for (let j=0;j<3;j++) {
+      const a=id[j], b=id[(j+1)%3], key=(a<b?a+','+b:b+','+a);
+      const e=edges.get(key) ?? {count:0,turn:0,triangle:i};
+      parents[find(i)] = find(e.triangle);
+      e.count++; e.turn += a<b?1:-1; edges.set(key,e);
     }
+  });
+  const components=new Map();
+  own.forEach((t,i)=>{
+    const root=find(i), c=components.get(root) ?? {origin:t.v[0],volume:0,open:0,crowded:0,unbalanced:0};
+    // Local reference avoids cancellation for small components far from origin.
+    const [a,b,d]=t.v.map(p=>sub(p,c.origin));
+    c.volume += dot(a,cross(b,d))/6;
+    components.set(root,c);
+  });
+  for (const e of edges.values()) {
+    const c=components.get(find(e.triangle));
+    c.open += Number(e.count===1); c.crowded += Number(e.count>2); c.unbalanced += Number(e.turn!==0);
   }
-  const all = [...edges.values()];
-  return { open: all.filter((e) => e.count === 1).length, crowded: all.filter((e) => e.count > 2).length, unbalanced: all.filter((e) => e.turn).length, volume: +volume.toFixed(3) };
+  const all=[...components.values()], closed=all.filter(c=>!c.open&&!c.crowded&&!c.unbalanced);
+  return {
+    open:all.reduce((s,c)=>s+c.open,0), crowded:all.reduce((s,c)=>s+c.crowded,0), unbalanced:all.reduce((s,c)=>s+c.unbalanced,0),
+    volume:all.reduce((s,c)=>s+c.volume,0), closedComponents:closed.length, inward:closed.filter(c=>!(c.volume>0)).length,
+  };
 }
 
 export function bounds(tris, map = (p) => p) {
@@ -72,9 +94,9 @@ function overlapArea(a, b) {
     });
     poly = next;
   }
-  return poly.length > 2 ? { area: Math.abs(area2(poly)), mid: [0, 1].map((k) => poly.reduce((s, p) => s + p[k], 0) / poly.length) } : { area: 0 };
+  return poly.length > 2 ? { area: Math.abs(area2(poly)), poly, mid: [0, 1].map((k) => poly.reduce((s, p) => s + p[k], 0) / poly.length) } : { area: 0 };
 }
-/** Overlapping triangles in one plane that face the same way and look different: these flicker. `buried` ones lie inside a solid and are never seen. */
+/** Potential coplanar overlap, including matching colours/duplicate faces; appearance is not guaranteed identical. `buried` ones lie inside a solid and are never seen. */
 export function flicker(tris, minArea = 0.0005, planeGap = 0.0015) {
   const found = [], planes = new Map();
   for (const t of tris) {
@@ -90,15 +112,18 @@ export function flicker(tris, minArea = 0.0005, planeGap = 0.0015) {
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length && list[j].h - list[i].h < planeGap; j++) {
         const a = list[i], b = list[j];
-        if (a.material === b.material && a.color === b.color) continue;
         if ([0, 1].some((k) => a.b[k][1] <= b.b[k][0] || b.b[k][1] <= a.b[k][0])) continue;
-        const { area, mid } = overlapArea(a.p, b.p);
-        if (area > minArea) found.push({ area, n, at: X.map((v, k) => v * mid[0] + Y[k] * mid[1] + n[k] * b.h), materials: [a.material, b.material] });
+        const { area, mid, poly } = overlapArea(a.p, b.p);
+        if (area > minArea) {
+          const to3 = p => X.map((v,k) => v*p[0]+Y[k]*p[1]+n[k]*b.h);
+          const probes = [mid, ...poly.map(p => p.map((v,k)=>mid[k]+0.85*(v-mid[k])))].map(to3);
+          found.push({ area, n, at: probes[0], probes, materials: [a.material, b.material] });
+        }
       }
     }
   }
   const flat = found.length ? flatten(tris) : null;
-  for (const f of found) f.buried = isBuried(flat, f.at, f.n);
+  for (const f of found) f.buried = f.probes.every(at => isBuried(flat, at, f.n));
   return found.sort((a, b) => a.buried - b.buried || b.area - a.area);
 }
 /** Inside a solid every line of sight away from the face meets the back of another face first. One free line is enough to be seen. */

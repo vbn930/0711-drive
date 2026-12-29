@@ -107,7 +107,7 @@ test('photo comparison refuses every folder in a Git checkout, also through a li
 });
 test('report: missing checks and pictures nobody looked at stay open points', () => {
   const list = [{ name: 'a', result: 'pass', detail: '' }, { name: 'b', result: 'not checked', detail: 'no photo' }], text = reportText({ name: 'X' }, list, [{ name: 'north-10', neighbours: true, cameraAboveGround: 2 }]);
-  assert.equal(summary(list).verdict, 'PASS, with checks missing');
+  assert.equal(summary(list).verdict, 'INCOMPLETE');
   assert.match(text, /Not checked: b/); assert.match(text, /Nobody has judged them/);
   assert.equal(summary([...list, { name: 'c', result: 'fail', detail: '' }]).verdict, 'FAIL');
 });
@@ -147,4 +147,36 @@ test('copy: unpacks a commit, notes it, drops the older copy and never follows t
     assert.ok(fs.existsSync(path.join(REPO, 'node_modules/three/package.json')));
     assert.throws(() => removeCopy('..', copies), /No copy/);
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+test('config rejects malformed or bypassed caps and blank accepted reasons', () => {
+  const good = JSON.parse(fs.readFileSync(new URL('../buildings/iz.json', import.meta.url)));
+  for (const change of [
+    { limits: { near: { triangles: '30000' } } }, { limits: { typo: {} } },
+    { limits: { near: { drawCalls: 1.5 } } }, { limits: { near: null } }, { limits: [] },
+    { accepted: { 'LoD2 outline': '          ' } }, { accepted: { 'LoD2 outline': 'wrong\nreason text' } },
+    { ground: { points: [[0,0],[1,1],[2,2]], bottom: 1 } }, { lod2: ['',''] },
+  ]) assert.ok(validateConfig({...good,...change}).length, JSON.stringify(change));
+});
+test('world hard failures are not bypassed by accepted reasons or absent terrain', () => {
+  const moved = (m,axis,offset,scale=1) => ({...m,parts:m.parts.map(p=>({...p,position:p.position.map((v,i)=>i%3===axis?v*scale+offset:v)}))});
+  const get = (c,n,f,k) => worldChecks(c,n,f).checks.find(x=>x.name===k)?.result;
+  for (const id of ['informatik','nwz2']) {
+    const c=loadConfig(id), n=parseGlb(fs.readFileSync(c.files.near)), f=parseGlb(fs.readFileSync(c.files.far));
+    const baseline=worldChecks(c,n,f);
+    assert.deepEqual(baseline.checks.filter(x=>x.result==='fail'),[],id);
+    assert.equal(get(c,n,moved(f,0,500),'far model box'),'fail');
+    assert.equal(get(c,n,moved(f,0,2),'far model box'),'fail');
+    const accepted=Object.fromEntries(['LoD2 position','LoD2 top height','LoD2 footprint covered','LoD2 outline'].map(k=>[k,'a documented intended discrepancy']));
+    assert.equal(get({...c,accepted},moved(n,0,500),moved(f,0,500),'LoD2 overlap evidence'),'fail');
+    let top=baseline.model.max[1];
+    assert.equal(get(c,moved(n,1,top*.9,.1),moved(f,1,top*.9,.1),'LoD2 bottom height'),'fail');
+    assert.equal(get({...c,ground:{points:[[0,0],[3000,0],[0,20]],bottom:-1000}},n,f,'foundation in the ground'),'fail');
+  }
+  assert.throws(()=>bestShift(new Float32Array(400).fill(NaN),new Float32Array(400).fill(NaN),20,20,6),/No finite/);
+  assert.ok(Math.abs(terrainAt(-263.75,516.25)+.69)<1e-9);
+});
+test('report never treats empty or unknown results as pass', () => {
+  assert.equal(summary([]).verdict,'INCOMPLETE');
+  assert.equal(summary([{name:'x',result:'accepted',detail:'intentional'}]).verdict,'INCOMPLETE');
+  assert.throws(()=>summary([{name:'x',result:'not_checked'}]),/Unknown check/);
 });

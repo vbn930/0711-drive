@@ -210,9 +210,10 @@ export function checkFolders(photos, out) {
 export async function comparePhotos(session, config, photos, out, { grey = false, only = '' } = {}) {
   checkFolders(photos, out);
   const checks = [], { page } = session, dir = path.join(out, config.id), attribution = await page.textContent('footer');
-  for (const [name, photo] of Object.entries(config.photos)) {
-    if (!name.includes(only)) continue;
-    const add = (result, detail) => checks.push({ name: `photo ${name}`, result, detail }), target = path.join(dir, `compare-${name}${grey ? '-grey' : ''}.jpg`);
+  const selected = Object.entries(config.photos).filter(([name]) => name.includes(only));
+  if (only && !selected.length) return [{ name: 'photo comparison', result: 'fail', detail: `No photo name contains "${only}"` }];
+  for (const [name, photo] of selected) {
+    const add = (result, detail) => checks.push({ name: `photo ${name}, camera calibration`, result, detail }), target = path.join(dir, `compare-${name}${grey ? '-grey' : ''}.jpg`);
     const source = [path.join(photos, config.id, photo.file), path.join(photos, photo.file)].find((f) => fs.existsSync(f));
     // A picture of an earlier run must not outlive a comparison that fails now.
     fs.rmSync(target, { force: true });

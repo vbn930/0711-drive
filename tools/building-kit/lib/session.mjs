@@ -48,24 +48,30 @@ export async function startServer(port = Number(process.env.BUILDING_KIT_PORT ??
 
 export async function startSession() {
   const server = await startServer();
-  await waitForQuiet();
-  const browser = await chromium.launch({ channel: 'chrome', args: ['--use-gl=angle', '--enable-webgl', '--ignore-gpu-blocklist'] });
-  let problems = [];
-  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
-  page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); });
-  page.on('pageerror', (e) => problems.push(e.message));
-  return {
-    page,
-    /** Opens a building and forgets the console messages of the one before. */
-    async open(id) {
-      problems = [];
-      await waitForQuiet();
-      await page.setViewportSize({ width: 1600, height: 900 });
-      await page.goto(`${server.url(id)}&test&bare`);
-      await page.waitForFunction(() => window.__kit?.ready || document.getElementById('status')?.textContent !== 'Loading…', null, { timeout: 60000 });
-      if (!(await page.evaluate(() => window.__kit?.ready === true))) throw new Error(`The viewer did not start for ${id}: ${[await page.textContent('#status'), ...problems].join('; ')}`);
-    },
-    problems: () => [...new Set(problems)],
-    async close() { await browser.close(); await server.close(); },
-  };
+  let browser;
+  try {
+    await waitForQuiet();
+    const executablePath = process.env.BUILDING_KIT_CHROMIUM;
+    const args = ['--use-gl=angle', '--enable-webgl', '--ignore-gpu-blocklist'];
+    if (process.env.BUILDING_KIT_SOFTWARE_GL === '1') args.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader');
+    browser = await chromium.launch({ ...(executablePath ? { executablePath } : { channel: 'chrome' }), args });
+    let problems = [];
+    const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+    page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); });
+    page.on('pageerror', (e) => problems.push(e.message));
+    return {
+      page,
+      /** Opens a building and forgets the console messages of the one before. */
+      async open(id) {
+        problems = [];
+        await waitForQuiet();
+        await page.setViewportSize({ width: 1600, height: 900 });
+        await page.goto(`${server.url(id)}&test&bare`);
+        await page.waitForFunction(() => window.__kit?.ready || document.getElementById('status')?.textContent !== 'Loading…', null, { timeout: 60000 });
+        if (!(await page.evaluate(() => window.__kit?.ready === true))) throw new Error(`The viewer did not start for ${id}: ${[await page.textContent('#status'), ...problems].join('; ')}`);
+      },
+      problems: () => [...new Set(problems)],
+      async close() { try { await browser.close(); } finally { await server.close(); } },
+    };
+  } catch (error) { try { await browser?.close(); } finally { await server.close(); } throw error; }
 }

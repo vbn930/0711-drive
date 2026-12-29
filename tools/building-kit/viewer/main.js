@@ -49,7 +49,9 @@ async function building(c) {
   node.name = c.id;
   await Promise.all(['near', 'far'].map(async (lod) => {
     const model = shared.apply((await loader.loadAsync(`/kit/model/${c.id}/${lod}.glb`)).scene);
-    model.traverse((o) => { if (o.isMesh) ownMaterial.set(o, o.material); });
+    let drawable = false;
+    model.traverseVisible((o) => { if (o.isMesh) { ownMaterial.set(o, o.material); if ((o.geometry?.attributes.position?.count ?? 0) >= 3 && (o.geometry.index?.count ?? o.geometry.attributes.position.count) >= 3 && (Array.isArray(o.material) ? o.material.some(mat => mat.visible) : o.material?.visible)) drawable = true; } });
+    if (!drawable) throw new Error(`${c.id} ${lod}: no visible drawable mesh`);
     node.userData[lod] = model;
   }));
   node.add(node.userData.near, node.userData.far);
@@ -58,7 +60,9 @@ async function building(c) {
   node.updateMatrixWorld(true);
   return node;
 }
-const shown = [config, ...config.with.map((name) => configs[name]).filter(Boolean)];
+const missingNeighbours = config.with.filter((name) => !configs[name]);
+if (missingNeighbours.length) throw new Error(`Missing companion models: ${missingNeighbours.join(', ')}`);
+const shown = [config, ...config.with.map((name) => configs[name])];
 const [node, ...others] = await Promise.all(shown.map(building));
 
 const assetBase = new URL('/world/', location.href).href;

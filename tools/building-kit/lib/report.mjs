@@ -2,8 +2,9 @@
 const cell = (s) => String(s).replaceAll('|', '/').replaceAll('\n', ' ');
 export function summary(checks) {
   const of = (result) => checks.filter((c) => c.result === result);
+  for (const c of checks) if (!['pass', 'fail', 'not checked', 'accepted', 'info'].includes(c.result)) throw new Error(`Unknown check result: ${c.result}`);
   const failed = of('fail'), open = of('not checked'), accepted = of('accepted');
-  return { failed, open, accepted, passed: of('pass'), verdict: failed.length ? 'FAIL' : open.length ? 'PASS, with checks missing' : 'PASS' };
+  return { failed, open, accepted, passed: of('pass'), verdict: failed.length ? 'FAIL' : open.length || accepted.length || !of('pass').length ? 'INCOMPLETE' : 'PASS' };
 }
 export const label = (c) => `${c.lod ? `${c.lod}: ` : ''}${c.name}`;
 export function reportText(config, checks, shots) {

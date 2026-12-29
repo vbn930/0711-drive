@@ -41,9 +41,9 @@ export async function rendererChecks(session, config) {
   const out = [];
   for (const lod of ['near', 'far']) {
     const m = await session.page.evaluate((l) => window.__kit.measure(l), lod), limit = config.limits[lod];
-    out.push({ lod, name: 'drawn by the renderer', result: m.triangles > 0 && m.triangles <= limit.triangles && m.drawCalls <= limit.drawCalls && !m.ownTextures ? 'pass' : 'fail', detail: `${m.triangles} triangles, ${m.drawCalls} draw calls, ${m.textures} shared textures (${m.textureBytes} bytes), ${m.ownTextures} own, geometry ${m.geometryBytes} bytes` });
+    out.push({ lod, name: 'drawn by the renderer', result: Number.isSafeInteger(m.triangles) && m.triangles > 0 && m.triangles <= limit.triangles && Number.isSafeInteger(m.drawCalls) && m.drawCalls > 0 && m.drawCalls <= limit.drawCalls && m.ownTextures === 0 ? 'pass' : 'fail', detail: `${m.triangles} triangles, ${m.drawCalls} draw calls, ${m.textures} shared textures (${m.textureBytes} bytes), ${m.ownTextures} own, geometry ${m.geometryBytes} bytes` });
     const s = await session.page.evaluate((l) => window.__kit.show({ view: 'north-30', time: 'day', lod: l }), lod);
-    out.push({ lod, name: 'whole scene', result: 'info', detail: `north-30 with shadows: ${s.triangles} triangles, ${s.drawCalls} draw calls` });
+    out.push({ lod, name: 'whole scene', result: Number.isSafeInteger(s.triangles) && s.triangles > 0 && Number.isSafeInteger(s.drawCalls) && s.drawCalls > 0 ? 'info' : 'fail', detail: `north-30 with shadows: ${s.triangles} triangles, ${s.drawCalls} draw calls` });
   }
   return out;
 }
