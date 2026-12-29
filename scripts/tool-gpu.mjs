@@ -29,8 +29,9 @@ export function flatten(suites, parent=[]){return suites.flatMap(s=>{const names
 export function tally(report){const tests=flatten(report.suites??[]);return tests.map(t=>{const status=t.status==='skipped'||t.expected==='skipped'?'not_checked':t.status==='expected'&&t.expected==='passed'?'pass':'fail';const result=t.results.at(-1);const errors=(result?.errors??(result?.error?[result.error]:[])).map(e=>e.message??e.stack??String(e));return {...t,status,actual:result?.status??'not run',errors};});}
 const originOk=s=>['https://github.com/vbn930/0711-drive.git','https://github.com/vbn930/0711-drive','git@github.com:vbn930/0711-drive.git','ssh://git@github.com/vbn930/0711-drive.git'].includes(s.trim());
 export function metricSummary({tag,browser,file,valid,data}){
-  const rows=Array.isArray(data)?data:Object.values(data.spots??{});
-  return {tag,browser,file,valid,initialBytes:Number.isFinite(data.playableMiB)?Math.round(data.playableMiB*1048576):data.initialBytes??null,triangles:data.triangles??Math.max(0,...rows.map(x=>x?.triangles??x?.peakTris??x?.stats?.triangles??0)),longestFrameMs:data.maxMs??data.frames?.maxMs??null};
+  const rows=Array.isArray(data)?data:Object.values(data.spots??data);
+  const profile=data.profile??(/mobile/i.test(file)?'mobile':/desktop/i.test(file)?'desktop':null);
+  return {tag,browser,file,profile,valid,initialBytes:Number.isFinite(data.playableMiB)?Math.round(data.playableMiB*1048576):data.initialBytes??null,triangles:data.triangles??(Math.max(0,...rows.map(x=>x?.triangles??x?.peakTris??x?.stats?.triangles??0))||null),longestFrameMs:data.maxMs??data.frames?.maxMs??null};
 }
 export async function gpu(argv){
   let opts;try{opts=parseGpuArgs(argv);}catch(e){console.error(e.message);return 2;}
@@ -98,19 +99,27 @@ export async function gpu(argv){
   const counts={};for(const t of report.tests){const k=t.tag+' '+t.browser;const c=counts[k]??={pass:0,fail:0,not_checked:0};c[t.status]++;}
   const metrics=report.metrics.map(metricSummary);
   report.counts=counts;report.metricSummary=metrics;const verdict=report.failures.length?'FAIL':report.invalid.some(x=>!x.reason.startsWith('not checked: existing Edge'))||!report.tests.length?'INCOMPLETE':'PASS';report.verdict=verdict;
-  const file=path.join(folder,'summary.json'),tmp=file+'.tmp';fs.writeFileSync(tmp,JSON.stringify(report,null,2),{flag:'wx'});fs.renameSync(tmp,file);
+  const file=path.join(folder,'summary.json'),tmp=file+'.tmp';
   // Always include both browsers in the condensed total and all detail in the ignored JSON.
   const aggregate={};for(const [key,c] of Object.entries(counts)){const b=key.split(' ').at(-1),d=aggregate[b]??={pass:0,fail:0,not_checked:0};for(const k of Object.keys(d))d[k]+=c[k];}
   const lines=[`${verdict}: ${report.failures.length} failures, ${report.invalid.length} invalid/not checked, ${report.pictures.length} picture bundles`];
-  for(const [k,c] of Object.entries(aggregate))lines.push(`${k}: ${c.pass} pass, ${c.fail} fail, ${c.not_checked} skip`);
-  if(!Object.keys(aggregate).length)lines.push('Browser counts: not checked');
-  for(const f of report.failures.slice(0,6))lines.push(`FAIL ${short(f.name,95)} expected ${short(f.expected,45)} actual ${short(f.detail||f.actual,180)}`);
-  if(report.failures.length>6)lines.push(`+ ${report.failures.length-6} failures in full report`);
+  for(const k of ['chrome','msedge']){const c=aggregate[k];lines.push(c?`${k}: ${c.pass} pass, ${c.fail} fail, ${c.not_checked} skip`:`${k}: 0 pass, 0 fail, not checked`);}
+  for(const f of report.failures.slice(0,4))lines.push(`FAIL ${short(f.name,95)} expected ${short(f.expected,45)} actual ${short(f.detail||f.actual,180)}`);
+  if(report.failures.length>4)lines.push(`+ ${report.failures.length-4} failures in full report`);
   for(const i of report.invalid.slice(0,2))lines.push(`INVALID ${i.tag} ${i.browser}: ${short(i.reason,150)}`);
-  const summaryMetric=(tag,b)=>{const a=metrics.filter(m=>m.tag===tag&&m.browser===b);if(!a.length)return null;return {initialBytes:Math.max(...a.map(m=>m.initialBytes??0)),triangles:Math.max(...a.map(m=>m.triangles??0)),longestFrameMs:Math.max(...a.map(m=>m.longestFrameMs??0)),valid:a.every(m=>m.valid)};};
-  for(const b of ['chrome','msedge']){const m=summaryMetric('candidate-full',b);if(m)lines.push(`${b}: start ${m.initialBytes||'not measured'}B, tris ${m.triangles||'not measured'}, max ${m.longestFrameMs||'not measured'}ms${m.valid?'':' INVALID'}`);}
+  const summaryMetric=(tag,b,profile)=>{const a=metrics.filter(m=>m.tag===tag&&m.browser===b&&m.profile===profile);if(!a.length)return null;return {initialBytes:Math.max(...a.map(m=>m.initialBytes??0)),triangles:Math.max(...a.map(m=>m.triangles??0)),longestFrameMs:Math.max(...a.map(m=>m.longestFrameMs??0)),valid:a.every(m=>m.valid)};};
+  for(const b of ['chrome','msedge'])for(const profile of ['desktop','mobile']){const m=summaryMetric('candidate-full',b,profile);if(m)lines.push(`${b}/${profile}: start ${m.initialBytes||'not measured'}B, tris ${m.triangles||'not measured'}, max ${m.longestFrameMs||'not measured'}ms${m.valid?'':' INVALID'}`);}
+  const median=a=>{const x=[...a].sort((a,b)=>a-b);return x.length?(x[Math.floor(x.length/2)]+x[Math.floor((x.length-1)/2)])/2:null;};
+  report.frameComparisons={};
+  if(opts.runs)for(const profile of ['desktop','mobile']){
+    const b=metrics.filter(m=>m.tag.startsWith('baseline-frame-')&&m.profile===profile&&m.valid&&m.longestFrameMs!==null).map(m=>m.longestFrameMs);
+    const c=metrics.filter(m=>m.tag.startsWith('candidate-frame-')&&m.profile===profile&&m.valid&&m.longestFrameMs!==null).map(m=>m.longestFrameMs);
+    report.frameComparisons[profile]={baseline:b,candidate:c,baselineMedian:median(b),candidateMedian:median(c)};
+    if(lines.length<18)lines.push(`${profile} max-frame median: ${median(b)??'not measured'} → ${median(c)??'not measured'}ms (${b.length}/${c.length} valid)`);
+  }
   lines.push('Pictures: '+path.relative(ROOT,path.join(folder,'pictures')));lines.push('Full report: '+path.relative(ROOT,file));
   const compact={verdict,counts:aggregate,failures:report.failures.length,invalid:report.invalid.length,report:path.relative(ROOT,file),pictures:path.relative(ROOT,path.join(folder,'pictures'))};
+  fs.writeFileSync(tmp,JSON.stringify(report,null,2),{flag:'wx'});fs.renameSync(tmp,file);
   console.log(opts.json?JSON.stringify(compact):lines.join('\n'));
   return verdict==='PASS'?0:verdict==='FAIL'?1:2;
 }

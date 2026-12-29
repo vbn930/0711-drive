@@ -12,7 +12,7 @@ export function formatSummary({verdict,counts,records,steps},report){
   }
   if(fail.length>7)lines.push(`FAIL: ${fail.length-7} more; see full summary`);
   if(open.length){
-    const names=open.slice(0,6).map(r=>short(r.name,65)+(r.detail.startsWith('accepted, not passed:')?' (accepted)':''));
+    const names=open.slice(0,6).map(r=>short(r.name,65)+(r.detail.startsWith('accepted, not passed:')?' (accepted)':r.detail?' ('+short(r.detail,75)+')':''));
     lines.push('NOT CHECKED: '+names.join('; ')+(open.length>6?`; +${open.length-6} more`:''));
   }
   lines.push('Full results: '+report);
