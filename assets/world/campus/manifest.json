@@ -16,7 +16,7 @@
   "© OpenStreetMap contributors (route.json only)"
  ],
  "license": "https://www.govdata.de/dl-de/by-2-0",
- "modifications": "Cropped, resampled, packed, re-projected to local coordinates and JPEG-compressed from LGL originals.",
+ "modifications": "Cropped, resampled, packed, re-projected to local coordinates and JPEG-compressed from LGL originals. Local road-corridor DGM1 source-fit corrections (<=20 cm; see scripts/world/steep-ground.json).",
  "sources": {
   "507-5398:dgm1": {
    "url": "https://opengeodata.lgl-bw.de/data/dgm/dgm1_32_507_5398_2_bw.zip",
@@ -135,7 +135,7 @@
    "c_2032_21593"
   ],
   "bytes": 1142512,
-  "sha256": "c25d12961a3a5c7fc0e6bc09ce5a6e0ae2ddbfefe00eef81054b21b9216c09ad"
+  "sha256": "eed200ef784cdffcf23026a60639318e05336448e7d5f3d4ffe6f0049ee2ab37"
  },
  "replacements": [],
  "route": "route.json",
@@ -172,7 +172,7 @@
     "minY": -46.4,
     "maxY": -21.66,
     "bytes": 20402,
-    "sha256": "39122a23c5f18953623c21eaaca243156e36ee4fd63561737d6af5fae97d2c8f"
+    "sha256": "3263df4b3bf9607c946736664cbfecdefe90bafcfd4f138917f75ea8bf6d1458"
    },
    "ortho": [
     {
@@ -235,7 +235,7 @@
     "minY": -39.72,
     "maxY": 6.42,
     "bytes": 20402,
-    "sha256": "451f693888f186942413102b98213e7ee52cc150a14671bf81b28b6a69677c1d"
+    "sha256": "98be914f8a53e9a0d93724fb4d217fbdc9b8335951986e51cb2198b3151ec3f7"
    },
    "ortho": [
     {
@@ -298,7 +298,7 @@
     "minY": -26.31,
     "maxY": 21.56,
     "bytes": 20402,
-    "sha256": "2c86b77f819ee615cdc31227f43a0c5e36253d9fc0159e28d52774fd3e8387f9"
+    "sha256": "9d2d3db22c9fc800633abbb6ed28f9403d4ec4ca9de1a7d01456c799ffad046b"
    },
    "ortho": [
     {
@@ -361,7 +361,7 @@
     "minY": -19.98,
     "maxY": 21.47,
     "bytes": 20402,
-    "sha256": "1282116a4e9faa2335646c657cba6b6dbe52c8a294ef6a3a7fc1e89d09fd7b4f"
+    "sha256": "e269f1949effc3b735404dcd4efc6ba79832f30bc9887f54a4a31d7770d4873c"
    },
    "ortho": [
     {
@@ -424,7 +424,7 @@
     "minY": -24.28,
     "maxY": 18.86,
     "bytes": 20402,
-    "sha256": "32709031f860ad0c39ac0c7baac5b5af0f0314bfca4b0a0742f5121d8d12d6be"
+    "sha256": "90d503888f693e009dee17d4cff6e3074b9d11c12ab84c52ccec69e1744db381"
    },
    "ortho": [
     {
@@ -487,7 +487,7 @@
     "minY": -29.27,
     "maxY": 12.78,
     "bytes": 20402,
-    "sha256": "9f67bb9b729bd321234447c2cbc19a34cd4f4aeb16892ea1cb6d42b152d2bbd6"
+    "sha256": "3f0e70662ef64e25e5a73d67ac6c3b2aca5e05bbb75428e825628925d20f6032"
    },
    "ortho": [
     {
@@ -550,7 +550,7 @@
     "minY": -32.43,
     "maxY": -3.8,
     "bytes": 20402,
-    "sha256": "a7b1296adf8c53320932d64f1e842b6c95d041bb3b3f8dff1f7da715893b13f6"
+    "sha256": "8faacc4ce2f5b08335164966536340cbbf80b1703eb7d834ea7b311b81f1e324"
    },
    "ortho": [
     {
@@ -613,7 +613,7 @@
     "minY": -45.5,
     "maxY": -13.46,
     "bytes": 20402,
-    "sha256": "b1e12c1090f2ebd6a7a645c7c4e83c8ffb8a132fc07ecdf36f92bbb387039ed1"
+    "sha256": "e85c21c6fb86f092de8a607822f8ffc759c3064549942e0d02925a0d022a7f65"
    },
    "ortho": [
     {
@@ -676,7 +676,7 @@
     "minY": -27.74,
     "maxY": 19.03,
     "bytes": 20402,
-    "sha256": "05ff7801d5e06a961dd93a52c0cfdbe07fe8fa1a51c93cc13d9d917c449ec62c"
+    "sha256": "1bdc1bbfc4188f6b7be80d3bc40587a75a6354a2ad9500e906a942adc1fcf4a4"
    },
    "ortho": [
     {
@@ -739,7 +739,7 @@
     "minY": 6.42,
     "maxY": 21.65,
     "bytes": 20402,
-    "sha256": "7fef87991b840d1cb54434a1a49edf8cab54402a5703177fa420cf28769c51a8"
+    "sha256": "18ba88637de6bf8a6ba817ac7dc4ef84a59a3d3de3cc5a7e7996f2b28908c251"
    },
    "ortho": [
     {
@@ -928,7 +928,7 @@
     "minY": -3.8,
     "maxY": 16.17,
     "bytes": 20402,
-    "sha256": "2738d2b62fe44bf8073b75665fd420cfc41130c252a931ff7b46eed4f5278cf2"
+    "sha256": "04093f5cbe8eab14fef1b9a2848a947983c2965a511261830f17c0dddd6ca24d"
    },
    "ortho": [
     {
@@ -1054,7 +1054,7 @@
     "minY": -43.18,
     "maxY": -4.3,
     "bytes": 20402,
-    "sha256": "4f8259f0ce6a73c126cd10e4213466134cbc4d1cfeaa6362654e66efee0b3e83"
+    "sha256": "0c435d4dbba35694ad8d51dfa3cb881bcf6b24a293d7018f04ff082eeaa08dda"
    },
    "ortho": [
     {
@@ -1117,7 +1117,7 @@
     "minY": -15.42,
     "maxY": 16.86,
     "bytes": 20402,
-    "sha256": "f3c6b249f5c70051879f0ab86a999e71a68881a52db07a223d10ce78fefc48de"
+    "sha256": "11198a553f918959c9190c17bf6402d9576774ec70d5686096db33c6ad431824"
    },
    "ortho": [
     {
@@ -1180,7 +1180,7 @@
     "minY": 2.51,
     "maxY": 15.93,
     "bytes": 20402,
-    "sha256": "d47cfbc23b02fc344afd970b07ed25386b5177cbe2bf28bb7db480dfb40a28ea"
+    "sha256": "6efec5cdec9c99ab7468d406c033830d705d932dd9e99204ab4fe1647490cb9a"
    },
    "ortho": [
     {
@@ -1243,7 +1243,7 @@
     "minY": 0.27,
     "maxY": 15.15,
     "bytes": 20402,
-    "sha256": "0fc92e5d281414ef34a670a798b6d39d209744e42f5e23d99fe15a1571a7b4c9"
+    "sha256": "2f18baf70e1683269e4b6d2047a3e0704dbd0b54254f414b51de83cf92eab0ac"
    },
    "ortho": [
     {
@@ -1369,7 +1369,7 @@
     "minY": 6.67,
     "maxY": 14.07,
     "bytes": 20402,
-    "sha256": "3c7f69ccbc7aff492c200c6fe4cbe65d03508ceb72a2fe74aca834cbb72b0d78"
+    "sha256": "5cd9c113f74ffb25c5d86dbf7602933c3435c5d7cdc5cf7fcd61bfd25ad1a4d9"
    },
    "ortho": [
     {
@@ -1495,7 +1495,7 @@
     "minY": -41.22,
     "maxY": -13.88,
     "bytes": 20402,
-    "sha256": "1671cef6ecdee470271ecc9393fb23312b70367bf6995c233f97c6a70f75b79f"
+    "sha256": "1bcae087b44291285c386a67d428b6a91d54fc7c9c0773f95c5d15d9fb59db68"
    },
    "ortho": [
     {
@@ -1558,7 +1558,7 @@
     "minY": -36.26,
     "maxY": 8.49,
     "bytes": 20402,
-    "sha256": "752bf0976d24ccd9c7b0435ae7b841caecfbc26fa17e476f8d21a7dd51988dfd"
+    "sha256": "f6878c77fefb81bab9e339cc2464147aad554bd9c33fcf63c4f224314aaff89f"
    },
    "ortho": [
     {
@@ -1621,7 +1621,7 @@
     "minY": -26.81,
     "maxY": 7.9,
     "bytes": 20402,
-    "sha256": "bbcbbf2d2999d568138378f245867fe9bf8433ec8f8e7966fe013ab3ec760252"
+    "sha256": "ab9a5e08c0f5dd739e04b4ae55a977b82f67180bad9fce573c07795625c36eae"
    },
    "ortho": [
     {
@@ -1684,7 +1684,7 @@
     "minY": -20.7,
     "maxY": 7.39,
     "bytes": 20402,
-    "sha256": "ac15e1b6d2f88561f93f690ba3731b340bcff30e9deb9b1e1059d06953e3d937"
+    "sha256": "98359b46883a797f7d131e071f5a3f4292437ba8c6bbe7905b726cbbc9549d5a"
    },
    "ortho": [
     {
@@ -1747,7 +1747,7 @@
     "minY": -6.08,
     "maxY": 8.38,
     "bytes": 20402,
-    "sha256": "9703a7490365fd2e09afa2c68e64a28167e9069bed9e269a688c1cda959632f4"
+    "sha256": "5946b2d79122753ddf2edf0745c8e3a8ede7b69815528b7106eefa9cbf9a30b1"
    },
    "ortho": [
     {
@@ -1873,7 +1873,7 @@
     "minY": 0.51,
     "maxY": 11.62,
     "bytes": 20402,
-    "sha256": "e95c7f482168910c02366d90aeee0c54d80daddddf9c906145134fbfe2fb2c1e"
+    "sha256": "77b02ffc35c038fce16584711baca84a1d2a4ee819afaab189b9832b1f7e8970"
    },
    "ortho": [
     {
@@ -1936,7 +1936,7 @@
     "minY": -36.93,
     "maxY": -21.44,
     "bytes": 20402,
-    "sha256": "aee4cae39385cc1aade7e739dc46cf802fc6021fa3d5f3320a8857c3e0332b95"
+    "sha256": "629fd28f6718818a6563ed312e4d3e56cd715206af78db87d25ad16e9c068e3f"
    },
    "ortho": [
     {
@@ -1999,7 +1999,7 @@
     "minY": -36.22,
     "maxY": -6.9,
     "bytes": 20402,
-    "sha256": "38687b43274f2342fdb84af689d8e89d5a22ec5882f59768b72b857a49c029c9"
+    "sha256": "5232bfb30ef21d60608ab3130c9b19cd4a506b7ebf759a31f55c0fcfc7c26d75"
    },
    "ortho": [
     {
@@ -2062,7 +2062,7 @@
     "minY": -27.06,
     "maxY": 4.88,
     "bytes": 20402,
-    "sha256": "bbfacf1eb2c259b6bc07b00e4543f73752c9d4f00a8a845e5be886db6710924a"
+    "sha256": "6898368e02922135cbc96be863363aa1cdf72dfb0392f822225342a848da24a2"
    },
    "ortho": [
     {
@@ -2321,7 +2321,7 @@
     "minY": -33.19,
     "maxY": 5.98,
     "bytes": 20402,
-    "sha256": "ce23ad22042ca2235f9d38c045fe644e78f85e38624e21b9a0be50204e28fe4b"
+    "sha256": "b7c90e1d8950808d9e8ea5db3de9e4beecae5fc7f55400ad353eacbcefd131bd"
    },
    "ortho": [
     {
@@ -2384,7 +2384,7 @@
     "minY": -28.43,
     "maxY": -2.65,
     "bytes": 20402,
-    "sha256": "d4ddbf65c4f338ad95696828209569644c16a7fe388a151fd97cdd220a5a75e9"
+    "sha256": "4c7495dfa3e8cbfacdbb12bae65af803366a21d83440839456168440f63c9167"
    },
    "ortho": [
     {
@@ -2447,7 +2447,7 @@
     "minY": -24.69,
     "maxY": 6.32,
     "bytes": 20402,
-    "sha256": "7f39e818b0c1e031101d93f276a299d07090aae5ba1166451169f9f25d606a40"
+    "sha256": "09224ab0632cc793c28fcfa468b4a4348374dbfd0f04f249ad0d970b6ad4887a"
    },
    "ortho": [
     {
@@ -2636,7 +2636,7 @@
     "minY": 1.92,
     "maxY": 9.05,
     "bytes": 20402,
-    "sha256": "4fb6f97f36353744b7cf64ac5abc4cedb6fc912ee7af6a9201af89408d9ba31f"
+    "sha256": "9f5750d0a0b078c44373aab651c9a1bd3554c031f12adc3bdd34a2458df3fb9c"
    },
    "ortho": [
     {
@@ -2699,7 +2699,7 @@
     "minY": -10.52,
     "maxY": 8.06,
     "bytes": 20402,
-    "sha256": "25c062c7a3c5a90450827d49e7bf7e78ecd765620c64bafbae4e97b2fbe186bb"
+    "sha256": "6d0d55e865592cf733bf9ea5e6f8f5e49463f4f691be6902b81804a79ccce5d3"
    },
    "ortho": [
     {
@@ -2825,7 +2825,7 @@
     "minY": -11.11,
     "maxY": 8.88,
     "bytes": 20402,
-    "sha256": "4861cbb5105fb46aa1fc57071241ffe23cd5bfb15b24595503890dbf0b163890"
+    "sha256": "e42799c8d673cc5fcc15577997c93c1adf7a2d8e2635cb0393f136bb1645baaf"
    },
    "ortho": [
     {
@@ -2951,7 +2951,7 @@
     "minY": -1.51,
     "maxY": 7.82,
     "bytes": 20402,
-    "sha256": "6d1e81a18728f9dadfc0bbba218786db11fbf31a5469cb2c2ee8873143e26823"
+    "sha256": "4c329fd0b578d328e78921e871e26ca85d79358bcaee85239ec8eeeab2f97546"
    },
    "ortho": [
     {
@@ -3014,7 +3014,7 @@
     "minY": 0.13,
     "maxY": 10.21,
     "bytes": 20402,
-    "sha256": "f08fdf05697e01c4a059c6587b178b8752196bd7af89c9cfd17df8a04c53f5df"
+    "sha256": "b44250ac89fd532b84a2a9f923c7fd63390251472fafdaec624ced80b036e4a7"
    },
    "ortho": [
     {
@@ -3077,7 +3077,7 @@
     "minY": -4.89,
     "maxY": 11.2,
     "bytes": 20402,
-    "sha256": "b242aada7281407038fcde4cad5e3ff21280181239f48102705177e2ecb36edd"
+    "sha256": "a61cd8398dbc8d0f378ded7fe449adc5bb5867b831852122b82b79eb12cb1cb5"
    },
    "ortho": [
     {
@@ -3140,7 +3140,7 @@
     "minY": -14.41,
     "maxY": 4.35,
     "bytes": 20402,
-    "sha256": "5590ef0247959c7d33fb5d7d80628dc4135fe08ee6fc37bd216db38b7615b2a9"
+    "sha256": "24ba81fcfd14e2d43292b597dd32bc8834c0f811719608e073d6a0c43665e402"
    },
    "ortho": [
     {
@@ -3203,7 +3203,7 @@
     "minY": -37.18,
     "maxY": 4.4,
     "bytes": 20402,
-    "sha256": "1fd42621bf1193f43c5210c396194b77b260f19cd3a97834d92d59f7581127b2"
+    "sha256": "a6cf6f6d5084facbc6ba80d700023dff641c34ac6df82a1ac9956b4a3f7b886b"
    },
    "ortho": [
     {
@@ -3329,7 +3329,7 @@
     "minY": -4.58,
     "maxY": 16.93,
     "bytes": 20402,
-    "sha256": "8a3feaf5d95a58f283068f5a01647cbfba4e8c1fcc5c2346d79b57d5a5c4e99d"
+    "sha256": "cc6e731cbdef4031e475867b6357525d2dc74ae307464af0f48c4a5efd3cf6e1"
    },
    "ortho": [
     {
@@ -3392,7 +3392,7 @@
     "minY": -4.08,
     "maxY": 16.93,
     "bytes": 20402,
-    "sha256": "5c621bbdfc7e836d3bde6746e48ade1db927b2f65e5215a62079712c5ad70ee5"
+    "sha256": "5489a4b1c0282f1f700577bb9b973cb84e15f73d6b5b76a001f4c9ec2b61d724"
    },
    "ortho": [
     {
@@ -3455,7 +3455,7 @@
     "minY": -2.06,
     "maxY": 9.24,
     "bytes": 20402,
-    "sha256": "6506fddda188b8e12c8a26508ecfedca5abdd156d42f222556a849a71e4fe062"
+    "sha256": "1f7f447a19394b85bdbe4eaf195a74ddfa3cc243136b4f30d864675239c03bbf"
    },
    "ortho": [
     {
@@ -3518,7 +3518,7 @@
     "minY": -4.93,
     "maxY": 9.56,
     "bytes": 20402,
-    "sha256": "69b9caf36fdd71a931b6ab412d0fcfaaee548a2f94567a8891924d0a5480a230"
+    "sha256": "da62bab9f5dba8f7e828a4154ccaa67008eaa0e6341ec3280650601a4432cd59"
    },
    "ortho": [
     {

@@ -152,11 +152,12 @@ export function parseCampusRoadsAsset(raw: unknown): CampusRoadsAsset {
         !Number.isFinite(b.nx) ||
         !Number.isFinite(b.nz) ||
         !Number.isFinite(b.width) ||
-        b.width <= 0
+        b.width <= 0 ||
+        (b.kind !== undefined && b.kind !== 'unmodeled-tunnel')
       ) {
         throw new Error(`Invalid edge barrier at edgeBarriers[${i}]`);
       }
-      edgeBarriers.push({ x: b.x, z: b.z, nx: b.nx, nz: b.nz, width: b.width });
+      edgeBarriers.push({ x: b.x, z: b.z, nx: b.nx, nz: b.nz, width: b.width, ...(b.kind ? {kind: b.kind as 'unmodeled-tunnel'} : {}) });
     }
   }
 

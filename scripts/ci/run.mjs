@@ -33,6 +33,7 @@ function nodeTests(name,files){
 }
 function regen(){
  node('road-ground-clearance',['scripts/world/check-road-ground.mjs','--check']);
+ node('steep-road-source-fit-scope',['scripts/world/check-steep-roads.mjs','--check-repair']);
  nodeTests('road-footprint-regressions',['scripts/world/road-footprint.test.mjs']);
  node('building-shared-materials',['experiments/v04-buildings/scripts/build-materials.mjs','--check']);
  node('building-delivery',['scripts/buildings/build-buildings.mjs','--check']);

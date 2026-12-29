@@ -524,11 +524,13 @@ function classifyWay(tags, inWoodland) {
 }
 
 export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DEFAULT_OUTPUT_PATH, write = true } = {}) {
+  const STEEP_GROUND = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'scripts', 'world', 'steep-ground.json'), 'utf8'));
   const sourceMeta = JSON.parse(fs.readFileSync(SOURCE_JSON_PATH, 'utf8'));
   const resolvedOsmPath = resolveOsmXmlPath(osmXmlPath);
   const rawXmlBuffer = fs.readFileSync(resolvedOsmPath);
   const actualSha = crypto.createHash('sha256').update(rawXmlBuffer).digest('hex').toUpperCase();
   const expectedSha = String(sourceMeta.rawXmlSha256).toUpperCase();
+  if (actualSha !== STEEP_GROUND.osmSha256.toUpperCase()) throw new Error('STEEPROADS closure metadata requires the pinned OSM source');
   if (actualSha !== expectedSha) {
     throw new Error(`OSM XML SHA-256 mismatch: expected ${expectedSha}, got ${actualSha}`);
   }
@@ -608,6 +610,7 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
   // Extract roads, parking areas, and edge barriers
   const roads = [];
   const rawBarriers = [];
+  const portalBarriers = [];
   const parkingAreas = [];
   const skippedBridges = [];
 
@@ -693,8 +696,26 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
       }
       if (totalLen < 1.0) continue;
 
+      const rounded = outPts.map(([x, z]) => [round1(x), round1(z)]);
+      // The pinned OSM subterranean tunnel is intentionally absent from the
+      // modeled terrain. Close only its two source-confirmed surface approaches
+      // before steep bare-earth portal walls. This is a gameplay-boundary cut,
+      // not a claim about the tunnel deck's physical elevation.
+      const closure = STEEP_GROUND.closures.find(c => c.wayId === String(wid));
+      if (closure) {
+        const ri = roads.length, idx = closure.endpoint === 'start' ? 0 : rounded.length - 1;
+        const adjacent = closure.endpoint === 'start' ? 1 : idx - 1;
+        const tunnel = ways.get(closure.tunnelWayId) ?? ways.get(Number(closure.tunnelWayId));
+        const portalRef = closure.endpoint === 'start' ? w.refs[0] : w.refs.at(-1);
+        if (ri !== closure.road || JSON.stringify(rounded[idx]) !== JSON.stringify(closure.original) || !tunnel?.refs.includes(portalRef) || tunnel.tags.tunnel !== 'yes' || !(Number(tunnel.tags.layer) < 0)) {
+          throw new Error(`STEEPROADS pinned tunnel endpoint mismatch on OSM way ${wid}`);
+        }
+        const dx = rounded[idx][0] - rounded[adjacent][0], dz = rounded[idx][1] - rounded[adjacent][1], len = Math.hypot(dx, dz);
+        rounded[idx] = closure.inset;
+        portalBarriers.push({x: closure.inset[0], z: closure.inset[1], nx: dx/len, nz: dz/len, width: round2(cls.halfWidth*2 + 1.3), kind: 'unmodeled-tunnel'});
+      }
       roads.push({
-        points: outPts.map(([x, z]) => [round1(x), round1(z)]),
+        points: rounded,
         halfWidth: cls.halfWidth,
         closed: isClosed,
         name: t.name || '',
@@ -734,6 +755,8 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
     }
   }
 
+  if (portalBarriers.length !== STEEP_GROUND.closures.length) throw new Error("STEEPROADS missing pinned portal closures");
+  edgeBarriers.push(...portalBarriers);
   const output = {
     schema: ROADS_SCHEMA,
     attribution: '© OpenStreetMap contributors',
@@ -772,14 +795,16 @@ if (isMain) {
   let osmXmlPath;
   let campusDir = CAMPUS_DIR;
   let outputPath = DEFAULT_OUTPUT_PATH;
+  const check = process.argv.includes('--check');
   for (let i = 2; i < process.argv.length; i++) {
     if (process.argv[i] === '--osm' && process.argv[i + 1]) osmXmlPath = process.argv[++i];
     else if (process.argv[i] === '--campus' && process.argv[i + 1]) campusDir = path.resolve(process.argv[++i]);
     else if (process.argv[i] === '--out' && process.argv[i + 1]) outputPath = path.resolve(process.argv[++i]);
   }
-  const { stats } = buildRoads({ osmXmlPath, campusDir, outputPath, write: true });
+  const { stats, json } = buildRoads({ osmXmlPath, campusDir, outputPath, write: !check });
+  if (check && fs.readFileSync(outputPath, 'utf8') !== json) throw new Error('Roads differ from deterministic regeneration');
   console.log(
-    `Built ${path.relative(ROOT_DIR, outputPath)} (${(stats.bytes / 1024).toFixed(1)} KiB): ` +
+    `${check ? 'Checked' : 'Built'} ${path.relative(ROOT_DIR, outputPath)} (${(stats.bytes / 1024).toFixed(1)} KiB): ` +
       `${stats.roadCount} roads (paved=${stats.pavedCount}, gravel=${stats.gravelCount}), ` +
       `${stats.parkingAreaCount} parking areas, ${stats.edgeBarrierCount} edge barriers, ` +
       `skippedBridges=${JSON.stringify(stats.skippedBridges)}`,

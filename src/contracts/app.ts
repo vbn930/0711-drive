@@ -123,10 +123,11 @@ export interface RoadPolyline {
 export interface RoadEdgeBarrier {
   x: number;
   z: number;
-  /** Outward unit normal pointing toward the world edge. */
+  /** Outward unit normal toward the world edge or omitted underground portal. */
   nx: number;
   nz: number;
   width: number;
+  kind?: 'unmodeled-tunnel';
 }
 
 export interface CampusRoadsAsset {
