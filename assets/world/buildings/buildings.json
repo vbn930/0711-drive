@@ -2255,8 +2255,8 @@
   },
   {
    "file": "models/mensa.glb.gz",
-   "bytes": 353839,
-   "sha256": "be5cf8bd66fc8bb594b72c0105b9250e5f482a16c80bf4f20db9dd2f0d0de075",
+   "bytes": 353805,
+   "sha256": "2fb3d55771be8b9b710eb9a0aa470564c1c82b3dda4b167e05944ed7d764b7bb",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
