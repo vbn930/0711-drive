@@ -10,7 +10,7 @@ import type { ChunkContext, ChunkLayer, QualityProfile } from '../contracts/app.
 import type { HeightSampler } from '../contracts/world.ts';
 import { canvasMeasure, drawFace, FONT_FAMILY, packFaces, type Packing, type Region } from './atlas.ts';
 import { layoutSign, type SignLayout } from './layout.ts';
-import { SIGNS_SCHEMA, type SignRecord, type SignsAsset, type ParodySignRecord } from './types.ts';
+import { SIGNS_SCHEMA, type SignRecord, type SignsAsset, type ParodySignRecord, type CampusSignRecord } from './types.ts';
 import { isParody, validParody, makeParodyMeshGeometry, parodySolid } from './parodyGeometry.ts';
 
 /** Atlas size and texel density: sharp at a few metres, a plain panel far off through mipmaps. */
@@ -242,6 +242,14 @@ async function loadFonts(base: string): Promise<FontFace[]> {
   }));
 }
 
+/** Split committed signs into atlas entries and valid parody meshes; a valid replacement hides its old sign. */
+export function partitionCampusSigns(all: readonly CampusSignRecord[], heights: HeightSampler): { signs: SignRecord[]; parodies: ParodySignRecord[] } {
+  const parodies = all.filter(isParody).filter((s) => validParody(s, heights));
+  const replacements = new Set(parodies.map((s) => s.parody.replaceSignId).filter(Boolean));
+  const signs = all.filter((s): s is SignRecord => !isParody(s) && !replacements.has(s.id));
+  return { signs, parodies };
+}
+
 /** Loads the data and fonts, typesets every sign into the atlas and returns the layer. */
 export async function createSignsLayer(
   assetBase: string,
@@ -253,9 +261,7 @@ export async function createSignsLayer(
   const [response, fonts] = await Promise.all([fetch(`${base}signs.json`), loadFonts(base)]);
   if (!response.ok) throw new Error(`Campus sign data failed to load (${response.status})`);
   const { signs:all } = parseSignsAsset(await response.json());
-  const parodies=all.filter(isParody).filter(s=>validParody(s,heights));
-  const replacements=new Set(parodies.map(s=>s.parody.replaceSignId).filter(Boolean));
-  const signs=all.filter((s):s is SignRecord=>!isParody(s)&&!replacements.has(s.id));
+  const { signs, parodies } = partitionCampusSigns(all, heights);
 
   const spec = ATLAS[profile];
   const canvas = document.createElement('canvas');

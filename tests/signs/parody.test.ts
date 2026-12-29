@@ -7,7 +7,9 @@ import {buildParodies} from '../../scripts/signs/parody.mjs';
 // @ts-expect-error offline SVG mesh compiler
 import {compileParodySvg,buildParodyGeometry,PARODY_CAPS} from '../../scripts/signs/parody-mesh.mjs';
 import {isParody,makeParodyMeshGeometry,parodySolid,validParody} from '../../src/signs/parodyGeometry.ts';
-import {createSignsLayerFromParts,parseSignsAsset} from '../../src/signs/signsLayer.ts';
+import {createSignsLayerFromParts,parseSignsAsset,partitionCampusSigns} from '../../src/signs/signsLayer.ts';
+// @ts-expect-error plain Node ESM
+import {checkPlacement} from '../../scripts/world-placement/check.mjs';
 import {createGame,heights} from '../integration/realWorld.ts';
 import {isPoseClear} from '../../src/physics/index.ts';
 
@@ -58,4 +60,47 @@ it('actual layer untextured, nonemissive, one active LOD, distant loose sign hid
  layer.dispose();
  const missing=createSignsLayerFromParts([],new THREE.MeshStandardMaterial(),0,110,[],'mobile');
  expect(missing.staticColliders).toEqual([]);expect(missing.staticFootprints).toEqual([]);missing.dispose();
+});
+it('valid HLRZ replaces NB-23; missing or broken HLRZ keeps it, never both',()=>{
+ const all=parseSignsAsset(raw).signs;
+ const hlrs=all.find(s=>s.id==='parody-hlrs')!;
+ const state=list=>{const {signs,parodies}=partitionCampusSigns(list,heights);const ids=r=>r.map(s=>s.id);
+  const keep=ids(signs).includes('NB-23'),show=ids(parodies).includes('parody-hlrs');
+  expect(keep&&show).toBe(false);expect(keep||show).toBe(true);return {keep,show};};
+ expect(state(all).keep).toBe(false);expect(state(all).show).toBe(true);
+ expect(state(all.filter(s=>s.id!=='parody-hlrs')).keep).toBe(true);
+ expect(state(all.filter(s=>s.id!=='parody-hlrs')).show).toBe(false);
+ const broken={...hlrs,parody:{...hlrs.parody,near:{...hlrs.parody.near,position:hlrs.parody.near.position.slice(1)}}};
+ const b=state(all.map(s=>s.id==='parody-hlrs'?broken:s));
+ expect(b.keep).toBe(true);expect(b.show).toBe(false);
+});
+it('every enabled parody sign passes checkPlacement and fails road, wall, high and low',()=>{
+ const buildings=JSON.parse(fs.readFileSync('assets/world/buildings/buildings.json','utf8')).buildings;
+ const signs=parseSignsAsset(raw).signs;
+ const roads=JSON.parse(fs.readFileSync('assets/world/roads.json','utf8')).roads;
+ const col=JSON.parse(fs.readFileSync('assets/world/colliders.json','utf8'));
+ const run=(o,e)=>checkPlacement({root:process.cwd(),type:'sign',original:o,effective:e,buildings,signs}) as {check:string;status:string;detail:string}[];
+ const roadPoint=(x,z)=>{let best=null;for(const r of roads)for(let i=1;i<r.points.length;i++){
+  const a=r.points[i-1],b=r.points[i],dx=b[0]-a[0],dz=b[1]-a[1],den=dx*dx+dz*dz;
+  const t=den?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/den)):0;
+  const q=[a[0]+t*dx,a[1]+t*dz],d=Math.hypot(q[0]-x,q[1]-z);if(!best||d<best.d)best={d,q};}
+  return best.q;};
+ const wallPoint=(x,z)=>{let best=null;
+  for(const [,rings] of col.footprints){const ring=rings[0],pts=[];for(let i=0;i<ring.length;i+=2)pts.push([ring[i],ring[i+1]]);
+   let cx=0,cz=0;for(const p of pts){cx+=p[0];cz+=p[1];}cx/=pts.length;cz/=pts.length;
+   for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],dx=b[0]-a[0],dz=b[1]-a[1],den=dx*dx+dz*dz;
+    const t=den?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/den)):0;
+    const q=[a[0]+t*dx,a[1]+t*dz],d=Math.hypot(q[0]-x,q[1]-z);if(!best||d<best.d){
+     const l=Math.hypot(cx-q[0],cz-q[1])||1;best={d,q:[q[0]+(cx-q[0])/l*.05,q[1]+(cz-q[1])/l*.05]};}}}
+  return best.q;};
+ expect(records.length).toBeGreaterThan(0);
+ for(const s of records){
+  expect(run(s,s).filter(c=>c.status==='fail'),s.id).toEqual([]);
+  const rd=roadPoint(s.x,s.z);
+  expect(run(s,{...s,x:rd[0],z:rd[1]}).some(c=>c.check==='roads'&&c.status==='fail'),s.id+' road').toBe(true);
+  const wp=wallPoint(s.x,s.z);
+  expect(run(s,{...s,x:wp[0],z:wp[1]}).some(c=>c.check==='lod2'&&c.status==='fail'),s.id+' wall').toBe(true);
+  expect(run(s,{...s,parody:{...s.parody,baseY:s.parody.baseY+1}}).some(c=>c.check==='terrain'&&c.status==='fail'),s.id+' high').toBe(true);
+  expect(run(s,{...s,parody:{...s.parody,baseY:s.parody.baseY-1}}).some(c=>c.check==='terrain'&&c.status==='fail'),s.id+' low').toBe(true);
+ }
 });

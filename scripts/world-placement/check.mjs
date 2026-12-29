@@ -92,10 +92,15 @@ const signKinds=['navy_building_board','white_number_panel','white_guide_post','
 function signShapes(s){
   if(!vec([s?.x,s?.z,s?.yaw,s?.width,s?.height,s?.totalHeight],6)||s.width<=0||s.height<=0||s.totalHeight<=0||!signKinds.includes(s.type)||!['posts','facade','overpass'].includes(s.mount)||(s.elevation!==undefined&&(!finite(s.elevation)||s.elevation<0))||(s.plates!==undefined&&(!Array.isArray(s.plates)||!s.plates.every(p=>finite(p?.yaw)))))throw Error('invalid sign pose, dimensions, mount or plate yaw');
   if(s.type==='parody_mesh'){
-    const f=s.parody?.footprint;
-    if(!Array.isArray(f)||!validRing(f))throw Error('invalid exact parody solid footprint');
-    const c=Math.cos(s.yaw),sn=Math.sin(s.yaw);
-    return [polygon([f.map(([x,z])=>[s.x+c*x+sn*z,s.z-sn*x+c*z])])];
+    const p=s.parody;
+    if(!p||!p.near||!Array.isArray(p.near.position)||!p.near.position.every(finite))throw Error('invalid parody geometry');
+    if(s.mount==='posts'){
+      const f=p.footprint;
+      if(!Array.isArray(f)||!validRing(f))throw Error('invalid exact parody solid footprint');
+      const c=Math.cos(s.yaw),sn=Math.sin(s.yaw);
+      return [polygon([f.map(([x,z])=>[s.x+c*x+sn*z,s.z-sn*x+c*z])])];
+    }
+    return [];
   }
   // Conservative board envelope from layout.ts face width and yaw; .12m covers rear posts/slab depth, not an exact post collider.
   const w=(s.type==='bus_sbahn_sign'?Math.max(.6,s.width):s.width)/2;
@@ -143,6 +148,150 @@ function terrainSamples(shapes,anchor){
 const obstacle=(key,shapes,reason='')=>({key,shapes,reason});
 const anchor=(type,e)=>type==='building'?[e.worldPosition[0],e.worldPosition[2]]:[e.x,e.z];
 const summary=items=>items.length?items.slice(0,10).join(', ')+(items.length>10?' … ('+items.length+' total)':''):'none';
+const WALL_GAP_MAX=.15, WALL_LINE_TOL=.05, PASSAGE_MIN_Y=4.5;
+function flatRing3(ring){
+  if(!Array.isArray(ring)||ring.length<9||ring.length%3)throw Error('invalid wall ring');
+  const pts=[];
+  for(let i=0;i<ring.length;i+=3){const p=[ring[i],ring[i+1],ring[i+2]];if(!p.every(finite))throw Error('invalid wall point');pts.push(p);}
+  return pts;
+}
+function inWallFace(poly,u,y){
+  let inside=false;
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+    const [ui,yi]=poly[i],[uj,yj]=poly[j];
+    if(pointSeg([u,y],[ui,yi],[uj,yj])<=1e-6)return true;
+    if((yi>y)!==(yj>y)&&u<(uj-ui)*(y-yi)/(yj-yi)+ui)inside=!inside;
+  }
+  return inside;
+}
+function wallFacesNear(root,read,x,z){
+  const manifest=read('assets/world/campus/manifest.json');
+  if(!Array.isArray(manifest?.chunks))throw Error('campus manifest chunks missing');
+  const size=finite(manifest.chunkSize)&&manifest.chunkSize>0?manifest.chunkSize:250;
+  const tiles=manifest.chunks.filter(c=>{
+    if(!c||!c.buildings||!(c.buildings.count>0)||!vec(c.worldPosition,3))return false;
+    const dx=Math.max(c.worldPosition[0]-x,0,x-(c.worldPosition[0]+size));
+    const dz=Math.max(c.worldPosition[2]-z,0,z-(c.worldPosition[2]+size));
+    return dx<=2&&dz<=2;
+  });
+  if(!tiles.length)throw Error('wall data unavailable near sign');
+  const faces=[];let buildingsRead=0;
+  for(const c of tiles){
+    const file=c.buildings.file;
+    if(typeof file!=='string'||!/^chunks\/[A-Za-z0-9_-]+\/buildings\.json$/.test(file)||file.split('/').includes('..'))throw Error('invalid chunk buildings path');
+    const data=read('assets/world/campus/'+file);
+    if(!Array.isArray(data?.buildings))throw Error('invalid chunk buildings data');
+    const [ox,oy=0,oz]=c.worldPosition;
+    for(const b of data.buildings){
+      buildingsRead++;
+      if(!b||typeof b.id!=='string'||!Array.isArray(b.surfaces))throw Error('invalid building wall data');
+      const grounds=[],facesHere=[];
+      for(const s of b.surfaces){
+        if(s?.kind!=='ground'||!Array.isArray(s.rings))continue;
+        for(const ring of s.rings){
+          if(!Array.isArray(ring)||ring.length<9||ring.length%3)continue;
+          const pts=[];
+          for(let i=0;i+2<ring.length;i+=3){const px=ring[i],pz=ring[i+2];if(!finite(px)||!finite(pz))throw Error('invalid ground ring');pts.push([ox+px,oz+pz]);}
+          if(validRing(pts))grounds.push(pts);
+        }
+      }
+      for(const s of b.surfaces){
+        if(s?.kind!=='wall'||!Array.isArray(s.rings))continue;
+        for(const ring of s.rings){
+          const pts=flatRing3(ring).map(([px,py,pz])=>[ox+px,oy+py,oz+pz]);
+          if(pts.length<3)continue;
+          let a=pts[0],bb=pts[0],best=0;
+          for(let i=0;i<pts.length;i++)for(let k=i+1;k<pts.length;k++){
+            const d=Math.hypot(pts[i][0]-pts[k][0],pts[i][2]-pts[k][2]);
+            if(d>best){best=d;a=pts[i];bb=pts[k];}
+          }
+          if(best<1e-4)continue;
+          const tx=(bb[0]-a[0])/best,tz=(bb[2]-a[2])/best;
+          if(pts.some(p=>Math.abs((p[0]-a[0])*tz-(p[2]-a[2])*tx)>WALL_LINE_TOL))continue;
+          let nx=-tz,nz=tx;
+          const mx=pts.reduce((sum,p)=>sum+p[0],0)/pts.length,mz=pts.reduce((sum,p)=>sum+p[2],0)/pts.length;
+          const inside=(px,pz)=>grounds.some(g=>inRing([px,pz],g));
+          if(grounds.length){
+            if(inside(mx+nx*.3,mz+nz*.3)){nx=-nx;nz=-nz;}
+            else if(inside(mx-nx*.3,mz-nz*.3)){}
+            else if(grounds.length&&grounds[0].length){
+              const ring=grounds[0];const cx=ring.reduce((sum,p)=>sum+p[0],0)/ring.length,cz=ring.reduce((sum,p)=>sum+p[1],0)/ring.length;
+              if((cx-mx)*nx+(cz-mz)*nz>0){nx=-nx;nz=-nz;}
+            }
+          }else{
+            const all=[];for(const s2 of b.surfaces)if(s2?.kind==='wall'&&Array.isArray(s2.rings))for(const r2 of s2.rings){try{for(const p of flatRing3(r2))all.push([ox+p[0],oz+p[2]]);}catch(e){}}
+            if(!all.length)throw Error('wall orientation data missing');
+            const cx=all.reduce((sum,p)=>sum+p[0],0)/all.length,cz=all.reduce((sum,p)=>sum+p[1],0)/all.length;
+            if(Math.hypot(cx-mx,cz-mz)<1e-3)throw Error('wall orientation data missing');
+            if((cx-mx)*nx+(cz-mz)*nz>0){nx=-nx;nz=-nz;}
+          }
+          facesHere.push({buildingId:b.id,ox:a[0],oz:a[2],nx,nz,tx,tz,poly:pts.map(p=>[(p[0]-a[0])*tx+(p[2]-a[2])*tz,p[1]])});
+        }
+      }
+      faces.push(...facesHere);
+    }
+  }
+  if(!buildingsRead)throw Error('wall data unavailable near sign');
+  return faces;
+}
+function checkFacadeWall(root,read,s){
+  const faces=wallFacesNear(root,read,s.x,s.z);
+  let backZ,yMin=null,yMax=null;
+  if(s.type==='parody_mesh'){
+    const pos=s.parody?.near?.position;
+    if(!Array.isArray(pos)||!pos.length||pos.length%3||!pos.every(finite))throw Error('parody wall geometry missing');
+    let minZ=Infinity,minY=Infinity,maxY=-Infinity;
+    for(let i=0;i<pos.length;i+=3){minZ=Math.min(minZ,pos[i+2]);minY=Math.min(minY,pos[i+1]);maxY=Math.max(maxY,pos[i+1]);}
+    if(![minZ,minY,maxY,s.parody.baseY].every(finite))throw Error('parody wall geometry invalid');
+    backZ=minZ;yMin=s.parody.baseY+minY;yMax=s.parody.baseY+maxY;
+  }else{
+    backZ=-.015;
+    yMin=null;yMax=null;
+  }
+  const h=terrainAccessor(root,read),groundY=h([s.x,s.z]);
+  if(groundY===null)throw Error('terrain height unavailable for wall sign lower edge');
+  if(yMin===null){const elev=s.elevation??3;yMin=groundY+elev;yMax=yMin+s.height;}
+  if(!faces.length)return {status:'fail',detail:'No vertical wall face was found behind the sign.'};
+  const c=Math.cos(s.yaw),sn=Math.sin(s.yaw),rx=c,rz=-sn;
+  const nW=Math.max(9,Math.ceil(s.width/.25)+1);
+  const ys=[yMin+1e-4,(yMin+yMax)/2,yMax-1e-4].filter((y,i,a)=>a.indexOf(y)===i);
+  const matched=new Set();let gmin=Infinity,gmax=-Infinity,failure=null;
+  const planX=lx=>s.x+c*lx+sn*backZ,planZ=lx=>s.z-sn*lx+c*backZ;
+  for(let i=0;i<nW&&!failure;i++){
+    const lx=-s.width/2+s.width*i/(nW-1),px=planX(lx),pz=planZ(lx);
+    for(const y of ys){
+      let hit=null,best=null,wrong=null;
+      for(const f of faces){
+        const u=(px-f.ox)*f.tx+(pz-f.oz)*f.tz;
+        if(!inWallFace(f.poly,u,y))continue;
+        const gap=(px-f.ox)*f.nx+(pz-f.oz)*f.nz,facing=sn*f.nx+c*f.nz;
+        if(facing<=.5){if(Math.abs(gap)<=1&&(!wrong||Math.abs(gap)<Math.abs(wrong.gap)))wrong={gap};continue;}
+        if(!best||Math.abs(gap)<Math.abs(best.gap))best={f,gap};
+      }
+      if(best&&best.gap>=-1e-6&&best.gap<=WALL_GAP_MAX+1e-6)hit=best;
+      if(!hit){
+        failure=best?(best.gap<-1e-6?'Sign back is inside the wall (gap '+best.gap.toFixed(3)+' m)':'Sign back gap '+best.gap.toFixed(3)+' m exceeds '+WALL_GAP_MAX+' m'):wrong?'Sign back faces the wall from the wrong side':'Wall does not cover the whole sign width and height';
+        break;
+      }
+      matched.add(hit.f.buildingId);gmin=Math.min(gmin,hit.gap);gmax=Math.max(gmax,hit.gap);
+    }
+  }
+  if(failure)return {status:'fail',detail:failure+' at '+s.width+' m width.'};
+  if(yMin<=groundY+1e-4)return {status:'fail',detail:'Sign lower edge '+yMin.toFixed(3)+' m is not above ground '+groundY.toFixed(3)+' m.'};
+  const col=read('assets/world/colliders.json');
+  if(!Array.isArray(col?.corridors))throw Error('passage data unavailable');
+  for(const corridor of col.corridors){
+    if(!corridor||!matched.has(corridor.buildingId))continue;
+    if(!(finite(corridor.halfWidthM)&&corridor.halfWidthM>0)||!Array.isArray(corridor.centerline)||corridor.centerline.length<2||!corridor.centerline.every(p=>vec(p,2)))throw Error('invalid passage data');
+    let over=false;
+    for(let i=0;i<nW&&!over;i++){
+      const lx=-s.width/2+s.width*i/(nW-1),p=[planX(lx),planZ(lx)];
+      for(let k=1;k<corridor.centerline.length;k++)if(pointSeg(p,corridor.centerline[k-1],corridor.centerline[k])<=corridor.halfWidthM+1e-6){over=true;break;}
+    }
+    if(over&&yMin-groundY<PASSAGE_MIN_Y-1e-6)return {status:'fail',detail:'Sign is in front of passage '+corridor.buildingId+' below '+PASSAGE_MIN_Y+' m above ground (lower edge '+(yMin-groundY).toFixed(3)+' m).'};
+  }
+  return {status:'pass',detail:'Wall contact gap '+gmin.toFixed(3)+'..'+gmax.toFixed(3)+' m along width; lower edge '+yMin.toFixed(3)+' m above ground '+groundY.toFixed(3)+' m; no passage conflict below '+PASSAGE_MIN_Y+' m.'};
+}
 export function checkPlacement({root,type,original,effective,buildings,signs}){
   const out=[], result=(check,status,detail)=>out.push({check,status,detail});
   const read=relative=>JSON.parse(fs.readFileSync(path.join(root,relative),'utf8'));
@@ -186,7 +335,7 @@ export function checkPlacement({root,type,original,effective,buildings,signs}){
     const oldY=oldPts.map(h),newY=newPts.map(h);
     if(newY.some(y=>y===null)){result('terrain','fail','Effective anchor or footprint edge sample lies outside manifest DGM coverage.');return;}
     if(type==='sign'){
-      if(effective.type==='parody_mesh'){
+      if(effective.type==='parody_mesh'&&effective.mount==='posts'){
         const lo=Math.min(...newY),hi=Math.max(...newY),delta=effective.parody.baseY-lo;
         result('terrain',Math.abs(delta)<=.08&&hi-lo<.15?'pass':'fail','Parody solid base above minimum DGM '+delta.toFixed(3)+'m, footprint terrain range '+(hi-lo).toFixed(3)+'m.');return;
       }
@@ -196,6 +345,10 @@ export function checkPlacement({root,type,original,effective,buildings,signs}){
     const deltas=newY.map((y,i)=>dy-(y-oldY[i]));
     const min=Math.min(...deltas),max=Math.max(...deltas);
     result('terrain',min< -MAX_GROUND_CHANGE-EPS||max>MAX_GROUND_CHANGE+EPS?'fail':'pass','Relative to baseline, '+min.toFixed(3)+'..'+max.toFixed(3)+'m change in model Y minus DGM Y over '+deltas.length+' samples; positive=float risk, negative=buried risk; threshold ±'+MAX_GROUND_CHANGE+'m. Absolute mesh-ground contact not certified.');
+  });
+  if(type==='sign'&&effective.mount==='facade')tryCheck('wall',()=>{
+    const w=checkFacadeWall(root,read,effective);
+    result('wall',w.status,w.detail);
   });
   const special=type==='sign'&&effective.mount!=='posts';
   const beforeBound=before.map(bounds),afterBound=after.map(bounds);
