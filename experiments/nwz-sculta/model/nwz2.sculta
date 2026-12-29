@@ -67,8 +67,8 @@ _ends = [bx(a, b, S0 - 0.05, S0 - 0.01, SLAB + 0.05, PAR) for (a, b) in [(1.25, 
 _pentb = [extrude2d(_penthouse, ROOF + 0.06, PENT)]
 _upper = [extrude2d(_upperplan, PENT + 0.06, UP), bx(10.75, 22.2, 8.75, 46.45, UP + 0.06, 55.3)]
 _parapet = [bx(0.03, 0.33, S0 + 0.03, -8.25, ROOF + 0.01, PAR), bx(0.03, 0.33, 62.65, N0 - 0.03, ROOF + 0.01, PAR), bx(W - 0.33, W - 0.03, S0 + 0.03, -17.75, ROOF + 0.01, PAR), bx(W - 0.33, W - 0.03, 72.05, N0 - 0.03, ROOF + 0.01, PAR), bx(0.34, 8.87, S0 + 0.03, S0 + 0.33, ROOF + 0.06, PAR), bx(14.83, W - 0.34, S0 + 0.03, S0 + 0.33, ROOF + 0.06, PAR), bx(0.34, 8.57, N0 - 0.33, N0 - 0.03, ROOF + 0.06, PAR), bx(14.53, W - 0.34, N0 - 0.33, N0 - 0.03, ROOF + 0.06, PAR)]
-# Keep the covered drive open down to the actual terrain; do not model a raised slab across the drive.
-_podium = bx(0, W, -17.3, N0, BASE, POD) | cut(bx(-1, 8, -13.2, -8.3, BASE - 0.1, 3.4))
+# The glass face is at the collider (x=8). Set its concrete backing 2 cm deeper to avoid overlapping faces.
+_podium = bx(0, W, -17.3, N0, BASE, POD) | cut(bx(-1, 8.02, -13.2, -8.3, BASE - 0.1, 3.4))
 _podiums = bx(0, W, S0, -17.32, BASE, POD - 0.02)
 _panels = union(_bands + _core + _endn + _ends + _pentb + _upper + _parapet + [_podium, _podiums] + _blank)
 
