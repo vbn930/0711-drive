@@ -95,6 +95,6 @@ const all = Object.values(files), library = {
   totalBytes: all.reduce((s, f) => s + f.bytes, 0), totalGpuBytes: all.reduce((s, f) => s + f.gpuBytes, 0), materials,
 };
 const text = JSON.stringify(library, null, 1) + '\n', lib = new URL('library.json', dir);
-if (check) { if (fs.readFileSync(lib, 'utf8') !== text) { same = false; console.log('DIFFERS library.json'); } console.log(same ? 'materials: identical to the committed files' : 'materials: NOT identical'); } else fs.writeFileSync(lib, text);
+if (check) { if (fs.readFileSync(lib, 'utf8').replaceAll('\r\n', '\n') !== text) { same = false; console.log('DIFFERS library.json'); } console.log(same ? 'materials: identical to the committed files' : 'materials: NOT identical'); } else fs.writeFileSync(lib, text);
 console.log(`${all.length} textures, ${library.totalBytes} bytes on disk, ${(library.totalGpuBytes / 1048576).toFixed(1)} MiB on the GPU with mipmaps`);
 process.exit(same ? 0 : 1);
