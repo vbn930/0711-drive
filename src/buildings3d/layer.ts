@@ -267,11 +267,11 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
           o.userData.ownMaterial = true;
         }
       });
-      // A successful HTTP/GLTF parse is not sufficient: an empty export must
-      // not hide the visible far model or the original LoD2 body.
+      // Reject empty exports and wholly collapsed components. A mesh with some
+      // zero-area triangles can still be valid (committed assets contain them).
       model.updateMatrixWorld(true);
-      if (!meshes.some(hasDrawableTriangle)) {
-        throw new Error(`No drawable mesh in ${url}`);
+      if (meshes.length === 0 || !meshes.every(hasDrawableTriangle)) {
+        throw new Error(`No drawable mesh in one or more components of ${url}`);
       }
       signal.throwIfAborted();
       progress();

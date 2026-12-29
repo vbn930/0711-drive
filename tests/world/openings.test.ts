@@ -123,6 +123,20 @@ describe('ground openings', () => {
     expect(freed).toBe(2);
     expect(mesh('c_2031_21597')?.geometry).toBe(other);
 
+    // Additional hole wholly in the east chunk: do not recreate the unchanged west mesh.
+    const west = mesh('c_2030_21596').geometry;
+    const extra = [-220,-120,-215,-120,-215,-115,-220,-115];
+    make.mockClear();
+    streamer.setGroundOpenings([...openings.map((ring) => [...ring]), extra]);
+    expect(make).toHaveBeenCalledTimes(1);
+    expect(mesh('c_2030_21596').geometry).toBe(west);
+    const east = mesh('c_2031_21596').geometry;
+    make.mockClear();
+    streamer.setGroundOpenings([...openings, extra]);
+    expect(make).not.toHaveBeenCalled();
+    expect(mesh('c_2031_21596').geometry).toBe(east);
+
+
     // Far: coarse ground. Near again: fine ground. The opening stays through both.
     streamer.update(-185, 150);
     expect(open()).toBe(true);

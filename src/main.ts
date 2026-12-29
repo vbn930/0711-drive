@@ -360,10 +360,10 @@ class DriveApp {
       }
     };
 
-    const snapView = () => {
+    const snapView = (arrived = false) => {
       carRig.updateFromState(sim.currState);
       cam.update(sim.currState, 0.016, true, runtime.heights, runtime.occluders());
-      runtime.updateView(cam.camera.position.x, cam.camera.position.z);
+      runtime.updateView(cam.camera.position.x, cam.camera.position.z, arrived);
       sim.cameraSnapRequested = false;
       updateHUD(sim.currState);
     };
@@ -418,7 +418,7 @@ class DriveApp {
           input.clearAndRequireFreshPress();
           touch.clear();
           runtime.update(pose.x, pose.z);
-          snapView();
+          snapView(true);
           tracker.reset(pose.x, pose.z, performance.now());
         },
       },
@@ -476,7 +476,7 @@ class DriveApp {
 
     await runtime.ensureLoaded(sim.currState.x, sim.currState.z);
     if (stale()) return;
-    snapView();
+    snapView(true);
     const spawnState = sim.currState;
     sunLight.position.set(spawnState.x + 55, spawnState.y + 92, spawnState.z + 38);
     sunLight.target.position.set(spawnState.x, spawnState.y, spawnState.z);

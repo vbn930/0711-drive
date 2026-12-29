@@ -20,7 +20,7 @@ function eastOf(b: BuildingEntry, d: number): [number, number] {
   return toWorldXZ(b, Math.max(...outline.map((p) => p[0])) + d, -40);
 }
 
-function nonIndexedGlb(positions: number[]): Uint8Array {
+function nonIndexedGlb(positions: number[], mixed = false): Uint8Array {
   const floats = new Float32Array(positions);
   const bin = new Uint8Array(floats.buffer);
   const binPadded = bin.length + (4 - (bin.length % 4)) % 4;
@@ -34,8 +34,8 @@ function nonIndexedGlb(positions: number[]): Uint8Array {
   const gltf = {
     asset: { version: '2.0' },
     scene: 0,
-    scenes: [{ nodes: [0] }],
-    nodes: [{ mesh: 0 }],
+    scenes: [{ nodes: mixed ? [0, 1] : [0] }],
+    nodes: [{ mesh: 0 }, ...(mixed ? [{ mesh: 0, scale: [0, 0, 0] }] : [])],
     materials: [{ name: 'render' }],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
     buffers: [{ byteLength: bin.length }],
@@ -154,6 +154,17 @@ describe('building layer', () => {
     expect(t.visible()).toEqual(['informatik:near']);
     expect(t.shown).toHaveLength(1);
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('keeps LoD2 when a parsed GLB contains both drawable and fully collapsed meshes', async () => {
+    const t = setup({ override: () => nonIndexedGlb([0,0,0, 1,0,0, 0,1,0], true) });
+    try {
+      t.view(400);
+      await t.idle();
+      expect(t.shown).toEqual([]);
+      expect(t.layer.shownLevels()).toEqual({ informatik: null });
+      expect(warn).toHaveBeenCalled();
+    } finally { t.layer.dispose(); t.materials.dispose(); }
   });
 
   it('switches with hysteresis, so standing at the limit does not flicker', async () => {

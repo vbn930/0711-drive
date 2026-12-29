@@ -1264,10 +1264,10 @@ export class ChunkStreamer {
   }
 
   /** Avoid remeshing chunks whose bounds cannot intersect a station opening. */
-  private openingsFor(meta: ChunkManifest): readonly GroundOpening[] {
+  private openingsFor(meta: ChunkManifest, openings = this.openings): readonly GroundOpening[] {
     const [ox, , oz] = meta.worldPosition;
     const size = this.manifest.chunkSize;
-    return this.openings.filter((ring) => {
+    return openings.filter((ring) => {
       let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
       for (let i = 0; i < ring.length; i += 2) {
         minX = Math.min(minX, ring[i]);
@@ -1293,12 +1293,18 @@ export class ChunkStreamer {
    * with them, so the caller must show what fills an opening in the same frame.
    */
   setGroundOpenings(openings: readonly GroundOpening[]): void {
+    const previous = this.openings;
     this.openings = openings;
     if (this.disposed) return;
     for (const rec of this.loaded.values()) {
       const before = rec.terrainMesh.geometry;
       const local = this.openingsFor(rec.meta);
       if (!before.userData.cut && local.length === 0) continue;
+      const oldLocal = this.openingsFor(rec.meta, previous);
+      // A different station part can change elsewhere. Keep this chunk's
+      // geometry (and GPU buffers) when its ordered local rings are identical.
+      if (local.length === oldLocal.length && local.every((ring, i) =>
+        ring.length === oldLocal[i].length && ring.every((v, j) => v === oldLocal[i][j]))) continue;
       const after = this.makeTerrain(rec.meta, rec.terrainHeights, rec.terrainStride, local);
       if (!after.userData.cut && !before.userData.cut) {
         after.dispose();

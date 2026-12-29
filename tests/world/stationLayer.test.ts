@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import rawBuildings from '../../assets/world/buildings/buildings.json';
 import raw from '../../assets/world/station/station.json';
@@ -19,12 +20,13 @@ const WEST = { id: 'c_2030_21596', originX: -500, originZ: -250, size: 250, stri
 const EAST = { id: 'c_2031_21596', originX: -250, originZ: -250, size: 250, stride: 1 as const };
 const LIMIT = plaza.switchDistanceM!.desktop;
 const FAR_AWAY: [number, number] = [2000, 2000];
-async function collapsedGlb(file: string): Promise<ArrayBuffer> {
+async function collapsedGlb(file: string, partially = false): Promise<ArrayBuffer> {
   const buf = new Uint8Array(await unpack(new Response(new Uint8Array(fs.readFileSync(path.join(DIR,file))))));
   const view = new DataView(buf.buffer);
   const oldLength = view.getUint32(12,true);
   const gltf = JSON.parse(new TextDecoder().decode(buf.subarray(20,20+oldLength)));
-  for (const n of gltf.nodes) { delete n.matrix; n.scale = [0,0,0]; }
+  const nodes = partially ? [gltf.nodes.find((n: { mesh?: number }) => n.mesh !== undefined)] : gltf.nodes;
+  for (const n of nodes) { delete n.matrix; n.scale = [0,0,0]; }
   const json = new TextEncoder().encode(JSON.stringify(gltf));
   const paddedLength = json.length + (4-json.length%4)%4;
   const tail = buf.subarray(20+oldLength);
@@ -207,6 +209,28 @@ describe('station layer', () => {
     geometry.dispose(); mesh.material.dispose();
   });
 
+  it('accepts each component of every shipped building and station GLB', async () => {
+    const files = [
+      ...data.parts.flatMap((p) => [p.near, ...(p.far ? [p.far] : [])].map((file) => path.join(DIR, file))),
+      ...parseBuildingsData(rawBuildings).buildings.flatMap((b) =>
+        [b.detailedGlb, b.distantGlb].map((file) => path.resolve('assets/world/buildings', file))),
+    ];
+    expect(files).toHaveLength(10);
+    for (const file of files) {
+      const buffer = await unpack(new Response(new Uint8Array(fs.readFileSync(file))));
+      const { scene } = await new GLTFLoader().parseAsync(buffer, '');
+      scene.updateMatrixWorld(true);
+      let count = 0;
+      scene.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        count++;
+        expect(hasDrawableTriangle(o), `${file}: ${o.name}`).toBe(true);
+        o.geometry.dispose();
+      });
+      expect(count).toBeGreaterThan(0);
+    }
+  });
+
   it('keeps ground closed if every mesh of a parsed model collapses to zero area', async () => {
     const t = setup(collapsedGlb);
     t.layer.mount(WEST);
@@ -218,17 +242,78 @@ describe('station layer', () => {
     expect(warn).toHaveBeenCalled();
   });
 
+  it('keeps ground closed when a single mesh of an otherwise drawable station model collapses', async () => {
+    const t = setup((file) => collapsedGlb(file, true));
+    try {
+      t.layer.mount(WEST);
+      t.layer.updateView(...north(5));
+      await t.idle();
+      expect(t.layer.shownLevels()).toEqual({ plaza: null, stops: null });
+      expect(t.openings).toEqual([]);
+      expect(warn).toHaveBeenCalled();
+    } finally { t.layer.dispose(); t.materials.dispose(); }
+  });
+
   it('does not prefetch at a fast-travel destination until the car leaves its arrival radius', async () => {
     const t = setup();
     t.layer.updateView(...FAR_AWAY);
     t.layer.mount(WEST); t.layer.mount(EAST);
     await t.layer.ensureLoaded(...north(LIMIT-30));
     const before = [...t.requests];
-    t.layer.updateView(...north(LIMIT-30));
+    t.layer.updateView(...north(LIMIT-30), true);
     expect(t.requests).toEqual(before);
     t.layer.updateView(...north(LIMIT-9));
     await t.idle();
     expect(t.requests.length).toBeGreaterThan(before.length);
+  });
+
+  it('suppresses prefetch at the actual arrival even when the clear pose moved more than 20 m', async () => {
+    const t = setup();
+    try {
+      t.layer.updateView(...FAR_AWAY);
+      t.layer.mount(WEST);
+      await t.layer.ensureLoaded(...north(LIMIT + 30));
+      expect(t.requests).not.toContain(plaza.near);
+      // The second clear-pose search can land 25 m away from the pin.
+      t.layer.updateView(...north(LIMIT + 5), true);
+      await t.idle();
+      expect(t.requests).not.toContain(plaza.near);
+      t.layer.updateView(...north(LIMIT - 16));
+      await t.idle();
+      expect(t.requests).toContain(plaza.near);
+    } finally { t.layer.dispose(); t.materials.dispose(); }
+  });
+
+  it('does not suppress prefetch if a loaded destination was cancelled and later approached by driving', async () => {
+    const t = setup();
+    try {
+      t.layer.updateView(...FAR_AWAY);
+      t.layer.mount(WEST);
+      await t.layer.ensureLoaded(...north(LIMIT + 30));
+      expect(t.requests).not.toContain(plaza.near);
+      t.layer.updateView(...FAR_AWAY);
+      t.layer.updateView(...north(LIMIT + 75));
+      t.layer.updateView(...north(LIMIT + 49));
+      await t.idle();
+      expect(t.requests).toContain(plaza.near);
+    } finally { t.layer.dispose(); t.materials.dispose(); }
+  });
+
+  it('does not enlarge the prefetch range at the old camera while another destination is loading', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const t = setup((file) => file === stops.near ? gate : undefined);
+    t.layer.updateView(...north(LIMIT + 30));
+    t.layer.mount(WEST);
+    // Pin near stops but outside the plaza's near-prefetch range.
+    const destination = t.layer.ensureLoaded(-100, 30);
+    try {
+      await vi.waitFor(() => expect(t.layer.shownLevels().plaza).toBe('far'));
+      expect(t.requests).toContain(stops.near);
+      expect(t.layer.pending).toBeGreaterThan(0);
+      t.layer.updateView(...north(LIMIT + 30));
+      expect(t.requests).not.toContain(plaza.near);
+    } finally { release(); await destination; t.layer.dispose(); t.materials.dispose(); }
   });
 
   it('loads the LOD required by each of two concurrent arrivals', async () => {
@@ -243,7 +328,7 @@ describe('station layer', () => {
       expect(t.requests).toContain(plaza.near);
       expect(t.requests).toContain(plaza.far);
       await farArrival;
-      t.layer.updateView(...north(LIMIT + 30));
+      t.layer.updateView(...north(LIMIT + 30), true);
       expect(t.layer.shownLevels().plaza).toBe('far');
     } finally {
       releaseNear();
@@ -345,7 +430,7 @@ describe('station layer', () => {
     t.layer.mount(EAST);
     await t.layer.ensureLoaded(...north(5));
     expect(t.openings).toEqual([]);
-    t.layer.updateView(...north(5));
+    t.layer.updateView(...north(5), true);
     expect(t.layer.shownLevels()).toEqual({ plaza: 'near', stops: 'near' });
     expect(t.openings).toEqual([plaza.openings.length + stops.openings.length]);
     // Nothing more is downloaded until the car drives off.

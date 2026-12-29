@@ -69,8 +69,8 @@ export interface PreparableWorldRuntime extends WorldRuntime {
    * the layers are added; the caller sets lights, sky and fog.
    */
   setLight(light: LightPreset): void;
-  /** Call once per frame with the camera position, after it moved. */
-  updateView(x: number, z: number): void;
+  /** Call once per frame with the camera position; mark actual spawn/teleport. */
+  updateView(x: number, z: number, arrived?: boolean): void;
   /** Made ground around the hand-made buildings, or null when there is none. */
   readonly groundPlan: GroundPlan | null;
   /** From now on what blocks the car follows what is drawn: LoD2 body or model. */
@@ -243,9 +243,9 @@ export async function createWorldRuntimeWithExtras(
       }
     },
 
-    updateView(x: number, z: number): void {
+    updateView(x: number, z: number, arrived = false): void {
       buildingLayer?.updateView(x, z);
-      stationLayer?.updateView(x, z);
+      stationLayer?.updateView(x, z, arrived);
     },
 
     bindBuildingColliders(world): void {
