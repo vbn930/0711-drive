@@ -10,7 +10,13 @@ async function countLinks(page:Page){
   await page.addInitScript(()=>{
     const real=WebGL2RenderingContext.prototype.linkProgram;
     (window as any).__weatherLinks=0;
+    (window as any).__madeGroundShaders=[];
     WebGL2RenderingContext.prototype.linkProgram=function(program){(window as any).__weatherLinks++;return real.call(this,program);};
+    const source=WebGL2RenderingContext.prototype.shaderSource;
+    WebGL2RenderingContext.prototype.shaderSource=function(shader,code){
+      if(code.includes('float weatherPavement'))(window as any).__madeGroundShaders.push(code.includes('groundLampCuts[sector]')&&code.includes('vGroundLampPosition'));
+      return source.call(this,shader,code);
+    };
   });
   return ()=>page.evaluate(()=>Number((window as any).__weatherLinks));
 }
@@ -40,6 +46,9 @@ test('weather/time: real campus 15 states, no late shader links or external requ
   await open(page);
   const initialBytes=(await stats(page)).transferBytes;
   const bootLinks=await links();
+  const bootMadeGround=await page.evaluate(()=>(window as any).__madeGroundShaders as boolean[]);
+  expect(bootMadeGround.length, 'actual made-ground shader compiled at boot').toBeGreaterThan(0);
+  expect(bootMadeGround.every(Boolean), 'all made-ground shaders contain both made-ground and lamp code').toBe(true);
   await page.keyboard.press('Escape');
   await expect(page.locator('#pause-overlay')).toBeVisible();
   await page.locator('select[data-environment="time"]').selectOption('dusk');
@@ -66,6 +75,7 @@ test('weather/time: real campus 15 states, no late shader links or external requ
     }
   }
   expect(await links()).toBe(initial);
+  expect(await page.evaluate(()=>(window as any).__madeGroundShaders.every(Boolean))).toBe(true);
   await hook(page,g=>g.setWeatherMode('live'));
   await page.waitForFunction(()=>(window as any).__VAIHINGEN_TEST__.getEnvironment().reading.status==='off');
   expect(await links()).toBe(initial);
@@ -89,13 +99,21 @@ test.describe('phone',()=>{
       report.push({kind,drawCalls:s.drawCalls,triangles:s.triangles,textureBytes:s.worldTextureBytes});
       await renderedShot(page,'weather-phone-'+kind);
     }
+    // Actual system media preference, same scene and material programs.
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const reduced=await setWeather(page,'snow');
+    expect(reduced.triangles-clear.triangles).toBeGreaterThan(0);
+    expect(reduced.triangles-clear.triangles).toBeLessThanOrEqual((report[1].triangles-clear.triangles)*.3);
+    expect(reduced.drawCalls-clear.drawCalls).toBeLessThanOrEqual(1);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    expect((await setWeather(page,'snow')).triangles).toBe(report[1].triangles);
     await page.locator('.touch-btn[data-control="pause"]').tap();
     await expect(page.locator('#pause-overlay')).toBeVisible();
     await page.locator('select[data-environment="time"]').selectOption('night');
     await settle(page);
     expect((await hook(page,g=>g.getEnvironment())).solar.phase).toBe('night');
     expect(await links()).toBe(initial);
-    fs.writeFileSync(path.join(OUT_DIR,'weather-mobile.json'),JSON.stringify({initialBytes,clear:{drawCalls:clear.drawCalls,triangles:clear.triangles,textureBytes:clear.worldTextureBytes},initialLinks:initial,finalLinks:await links(),report},null,2));
+    fs.writeFileSync(path.join(OUT_DIR,'weather-mobile.json'),JSON.stringify({initialBytes,clear:{drawCalls:clear.drawCalls,triangles:clear.triangles,textureBytes:clear.worldTextureBytes},initialLinks:initial,finalLinks:await links(),report,reduced:{triangles:reduced.triangles,drawCalls:reduced.drawCalls}},null,2));
     expect(initialBytes,'phone transfer to playable').toBeLessThanOrEqual(5*MiB);
     for(const s of [{kind:'clear',drawCalls:clear.drawCalls,triangles:clear.triangles,textureBytes:clear.worldTextureBytes},...report]){
       expect.soft(s.drawCalls,s.kind+' phone draw calls').toBeLessThanOrEqual(120);

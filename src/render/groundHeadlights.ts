@@ -9,8 +9,8 @@ export function createGroundHeadlights() {
   const pose = {value:new THREE.Vector4()};
   const strength = {value:0};
   const cuts = {value:new Float32Array(8).fill(24)};
-  const decorated = new WeakSet<THREE.MeshStandardMaterial>();
-  function decorate(material: THREE.MeshStandardMaterial) {
+  const decorated = new WeakSet<THREE.Material>();
+  function decorate(material: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial) {
     if (decorated.has(material)) return;
     decorated.add(material);
     const previous = material.onBeforeCompile;
@@ -51,7 +51,7 @@ export function createGroundHeadlights() {
     const x=car.x+fx*halfLength,z=car.z+fz*halfLength;
     pose.value.set(x,z,fx,fz);
     cuts.value.fill(24);
-    world.headlightOcclusion?.(x,car.y+.55,z,fx,fz,cuts.value);
+    world.headlightOcclusion?.(x,car.y+.55*Math.cos(car.groundPitch)+halfLength*Math.sin(car.groundPitch),z,fx,fz,cuts.value);
   }
   return {decorate,update};
 }

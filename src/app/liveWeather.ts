@@ -64,7 +64,42 @@ export function parseWeatherResponse(payload: unknown, nowMs: number): Forecast 
   return { ...weather, code, sourceTimeMs };
 }
 
-export type WeatherFetch = (url: string, init: RequestInit) => Promise<Pick<Response, 'ok' | 'json'>>;
+export const WEATHER_MAX_RESPONSE_BYTES = 64 * 1024;
+export type WeatherFetch = (url: string, init: RequestInit) => Promise<Pick<Response, 'ok' | 'body' | 'headers'>>;
+
+/** Limit decoded response bytes before parsing, regardless of the advertised
+ * Content-Length (possibly absent, incorrect or compressed on the wire). */
+async function readWeatherJson(response: Awaited<ReturnType<WeatherFetch>>, signal: AbortSignal): Promise<unknown> {
+  const body = response.body;
+  const declared = response.headers.get('content-length');
+  if (!body) throw new Error('Empty forecast body');
+  if ((declared !== null && Number(declared) > WEATHER_MAX_RESPONSE_BYTES) || signal.aborted) {
+    void body.cancel().catch(() => {});
+    throw new Error('Forecast body rejected');
+  }
+  const reader = body.getReader();
+  const cancel = () => { void reader.cancel().catch(() => {}); };
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    const bytes = new Uint8Array(WEATHER_MAX_RESPONSE_BYTES);
+    let used = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (signal.aborted) throw new Error('Forecast aborted');
+      if (done) break;
+      if (value.byteLength > bytes.length - used) {
+        cancel();
+        throw new Error('Forecast body exceeds 64 KiB');
+      }
+      bytes.set(value, used);
+      used += value.byteLength;
+    }
+    return JSON.parse(new TextDecoder().decode(bytes.subarray(0, used)));
+  } finally {
+    signal.removeEventListener('abort', cancel);
+    reader.releaseLock();
+  }
+}
 export interface LiveWeatherOptions {
   fetchImpl?: WeatherFetch;
   now?: () => number;
@@ -143,7 +178,7 @@ export function createLiveWeatherClient(options: LiveWeatherOptions = {}): LiveW
           referrerPolicy: 'no-referrer', cache: 'no-store', mode: 'cors',
         });
         if (active !== token || !result.ok) return;
-        const json: unknown = await result.json();
+        const json: unknown = await readWeatherJson(result, token.controller.signal);
         if (active !== token || !canFetch || disposed || token.controller.signal.aborted) return;
         const receipt = clock();
         if (!receipt || !consistent(receipt.wall, receipt.mono, token.startWall, token.startMono)) return;

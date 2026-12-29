@@ -207,7 +207,8 @@ class DriveApp {
     ]);
     if (stale()) return;
     const props = createPropsLayer(worldMap, runtime.heights, campusRoads.edgeBarriers);
-    runtime.addLayer(createRoadLayer(campusRoads, runtime.heights, runtime.groundPlan ?? undefined,groundHeadlights.decorate));
+    const roadLayer = createRoadLayer(campusRoads, runtime.heights, runtime.groundPlan ?? undefined,groundHeadlights.decorate);
+    runtime.addLayer(roadLayer);
     runtime.addLayer(vegetation.layer);
     stagedLayers.delete(vegetation.layer);
     runtime.addLayer(props.layer);
@@ -614,6 +615,7 @@ class DriveApp {
       extraMaterials: [
         ...runtime.sharedMaterials().map((material) => ({ material })),
         ...runtime.buildingMaterials(),
+        ...roadLayer.warmupMaterials,
         ...props.warmupMaterials,
         ...(signs?.warmupMaterials ?? []),
         ...(streetFurniture?.warmupMaterials ?? []),

@@ -124,3 +124,34 @@ describe('weather effects',()=>{
  });
 
 });
+
+describe('reduced motion preference', () => {
+  it('matches OS preference, reduces both desktop and phone count/velocity, keeps weather visible and reacts to a change',()=>{
+    let listener:((event:{matches:boolean})=>void)|undefined;
+    const remove=vi.fn();
+    vi.stubGlobal('window',{matchMedia:vi.fn(()=>({matches:true,addEventListener:(_name:string,fn:typeof listener)=>{listener=fn;},removeEventListener:remove}))});
+    const scene=create(),fx=createWeatherEffects(scene),rain=mesh(scene,'weather-rain'),snow=mesh(scene,'weather-snow'),mobile=mesh(scene,'weather-mixed');
+    try{
+      const normalScene=create(),normal=createWeatherEffects(normalScene,{reducedMotion:false});
+      try{
+        for(const kind of ['rain','snow'] as const){
+          const p=kind==='rain'?rain:snow, n=mesh(normalScene,'weather-'+kind);
+          fx.set({kind,intensity:1});normal.set({kind,intensity:1});settle(fx);settle(normal);
+          expect(p.visible).toBe(true);expect(p.material.uniforms.strength.value).toBe(1);
+          expect(p.geometry.instanceCount).toBe(Math.floor(n.geometry.instanceCount*.25));
+          p.material.uniforms.phase.value.y=n.material.uniforms.phase.value.y=.5;
+          const start=p.material.uniforms.phase.value.y, normStart=n.material.uniforms.phase.value.y;
+          fx.update(.01,pos,30);normal.update(.01,pos,30);
+          expect(p.material.uniforms.phase.value.y-start).toBeCloseTo((n.material.uniforms.phase.value.y-normStart)*.3,5);
+          expect(p.material.uniforms.speed.value).toBe(6);
+          fx.setProfile('mobile');fx.update(0,pos,30);
+          expect(mobile.visible).toBe(true);expect(mobile.geometry.instanceCount).toBe(250);
+          expect(mobile.material.uniforms.speed.value).toBe(6);
+          fx.setProfile('desktop');
+        }
+      }finally{normal.dispose();}
+      listener!({matches:false});fx.update(0,pos,30);expect(snow.geometry.instanceCount).toBe(1400);
+      expect(snow.material.uniforms.speed.value).toBe(30);
+    }finally{fx.dispose();expect(remove).toHaveBeenCalled();vi.unstubAllGlobals();}
+  });
+});

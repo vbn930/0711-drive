@@ -139,6 +139,7 @@ export interface SharedMaterialOptions {
   maxAnisotropy: number;
   loadImage?: LoadImage;
   requestTimeoutMs?: number;
+  decorateGroundMaterial?: (material: THREE.MeshStandardMaterial) => void;
 }
 
 export function createSharedMaterials(options: SharedMaterialOptions): SharedMaterialSet {
@@ -191,6 +192,7 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
       material.depthWrite = false;
     }
     addNightLight(name, material);
+    if (name === 'asphalt' || name === 'paving') options.decorateGroundMaterial?.(material);
     materials.set(name, material);
   }
 
@@ -367,7 +369,8 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
   const warmup: BuildingMaterialWarmup[] = [...materials].filter(([name]) => !GROUND_MATERIALS.includes(name as GroundMaterial))
     .map(([, material]) => ({ material, colorAlpha: true }));
   // Pavements of the station are models with a ground material, and take shadows.
-  if (materials.has('paving')) warmup.push({ material: get('paving'), colorAlpha: true, receiveShadow: true });
+  for (const name of ['paving', 'asphalt']) if (materials.has(name))
+    warmup.push({ material: get(name), colorAlpha: true, receiveShadow: true });
   const placeholder = new THREE.Texture();
   const firstRoof = [...materials.keys()].find((name) => name.startsWith('roof_') || name === 'render');
   const keep: THREE.Material[] = [];
@@ -379,6 +382,7 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
   if (hasGround) {
     const material = new THREE.MeshStandardMaterial({ map: placeholder, roughness: 0.94, metalness: 0 });
     addGround(material, placeholder, 250);
+    options.decorateGroundMaterial?.(material);
     warmup.push({ material, receiveShadow: true });
     keep.push(material);
   }

@@ -178,8 +178,9 @@ export async function createWorldRuntimeWithExtras(
     managedReplacements: buildings?.buildings,
     correctBuildings: station ? (chunk, list) => correctLod2Roofs(station.lod2Fixes, chunk, list) : undefined,
     onChunkBuilt: (chunk) => {
-      options.decorateGroundMaterial?.(chunk.terrainMaterial);
       buildingLayer?.chunkBuilt(chunk);
+      // Made-ground installs its patch first; decorate the final terrain material.
+      options.decorateGroundMaterial?.(chunk.terrainMaterial);
     },
   });
   if (buildings && buildingsUrl) {
@@ -189,6 +190,7 @@ export async function createWorldRuntimeWithExtras(
       profile: options.profile,
       maxAnisotropy: options.maxAnisotropy,
       loadImage,
+      decorateGroundMaterial: options.decorateGroundMaterial,
     });
     buildingLayer = createBuildingLayer({
       data: buildings,

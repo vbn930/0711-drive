@@ -8,6 +8,8 @@ export interface WeatherEffectsOptions {
   transitionSeconds?: number;
   quality?: number;
   seed?: number;
+  /** Override system preference in a deterministic test/demo. */
+  reducedMotion?: boolean;
   /** Optional allocation-free callback, called about 10 Hz. It may read a
    *  precomputed roof/bridge lookup grid; do not raycast per particle. */
   isSheltered?: (camera: CameraPosition) => boolean;
@@ -229,11 +231,18 @@ export function createWeatherEffects(scene: THREE.Scene, options: WeatherEffects
   let rainValue = 0, snowValue = 0, haze = 0, shelterTimer = 0, shelter = 1, shelterTarget = 1;
   let light = 1;
   let i=3;
+  const motionQuery = options.reducedMotion === undefined && typeof window !== 'undefined'
+    ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : undefined;
+  let reducedMotion = options.reducedMotion ?? motionQuery?.matches ?? false;
   const assignCounts = () => {
-    rain.geometry.instanceCount = Math.min(RAIN_COUNTS[i],2000-Math.ceil(SNOW_COUNTS[i]*snowValue));
-    snow.geometry.instanceCount=Math.min(SNOW_COUNTS[i],2000-rain.geometry.instanceCount);
-    mobile.geometry.instanceCount=MOBILE_COUNTS[i];
+    const scale = reducedMotion ? .25 : 1;
+    const cap = Math.floor(2000 * scale);
+    rain.geometry.instanceCount = Math.min(Math.floor(RAIN_COUNTS[i] * scale),cap-Math.ceil(Math.floor(SNOW_COUNTS[i]*scale)*snowValue));
+    snow.geometry.instanceCount=Math.min(Math.floor(SNOW_COUNTS[i]*scale),cap-rain.geometry.instanceCount);
+    mobile.geometry.instanceCount=Math.floor(MOBILE_COUNTS[i]*scale);
   };
+  const applyMotionPreference = (event: MediaQueryListEvent) => { reducedMotion = event.matches; assignCounts(); };
+  motionQuery?.addEventListener?.('change', applyMotionPreference);
   const applyQuality = (level: number) => {
     i = Number.isFinite(level) ? Math.max(0,Math.min(3,Math.round(level))) : 3;
     assignCounts();
@@ -296,13 +305,15 @@ export function createWeatherEffects(scene: THREE.Scene, options: WeatherEffects
       appearance.overcast=clamp(1-(1-cloudValue)*(1-.98*rainValue)*(1-.95*snowValue)*(1-.2*haze));
       appearance.wet=rainValue;appearance.snow=snowValue;appearance.haze=haze;
       assignCounts();
-      updateParticle(rain,rainValue*shelter,step,cameraPosition,false,speed);
-      updateParticle(snow,snowValue*shelter,step,cameraPosition,true,speed);
+      const particleStep = step * (reducedMotion ? .3 : 1);
+      const particleSpeed = speed * (reducedMotion ? .2 : 1);
+      updateParticle(rain,rainValue*shelter,particleStep,cameraPosition,false,particleSpeed);
+      updateParticle(snow,snowValue*shelter,particleStep,cameraPosition,true,particleSpeed);
       const total=rainValue+snowValue,u=mobile.uniforms;
       u.rainShare.value=total>EPS?rainValue/total:1;
       u.strength.value=clamp(total)*shelter;
       u.cameraWorld.value.set(cameraPosition.x,cameraPosition.y,cameraPosition.z);
-      u.light.value=light;u.speed.value=speed;u.fogNear.value=fog.near;u.fogFar.value=fog.far;
+      u.light.value=light;u.speed.value=particleSpeed;u.fogNear.value=fog.near;u.fogFar.value=fog.far;
       mobile.mesh.visible=profile==='mobile'&&u.strength.value>EPS;
     },
     setQuality(level) { if (!disposed) applyQuality(level); },
@@ -332,6 +343,7 @@ export function createWeatherEffects(scene: THREE.Scene, options: WeatherEffects
     },
     dispose() {
       if(disposed)return;disposed=true;
+      motionQuery?.removeEventListener?.('change', applyMotionPreference);
       rain.mesh.removeFromParent();snow.mesh.removeFromParent();mobile.mesh.removeFromParent();
       rain.geometry.dispose();rain.material.dispose();snow.geometry.dispose();snow.material.dispose();mobile.geometry.dispose();mobile.material.dispose();
       if(scene.fog===fog){if(originalFog){fog.near=baseNear;fog.far=baseFar;}else scene.fog=null;}

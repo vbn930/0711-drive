@@ -29,6 +29,10 @@ class Grid<T> {
     }
   }
 
+  cellAt(ix: number, iz: number): readonly T[] | undefined {
+    return this.cells.get((ix + 32768) * 65536 + (iz + 32768));
+  }
+
   /** May yield the same item twice when it spans several cells. */
   visit(minX: number, minZ: number, maxX: number, maxZ: number, fn: (item: T) => void): void {
     for (let ix = Math.floor(minX / CELL_M); ix <= Math.floor(maxX / CELL_M); ix++) {
@@ -292,44 +296,144 @@ export function createCollisionWorld(heights: HeightSampler): CollisionWorld {
     return { x: rx, z: rz, normalX: nx, normalZ: nz, blocker: 'cliff' };
   }
 
-  const lampSeen = new Set<StaticCollider>();
-  /** Clip segment against each angular wedge, conservatively using nearest
-   * intersection of the entire wedge rather than a single sample ray. */
-  function headlightOcclusion(x:number,y:number,z:number,fx:number,fz:number,out:Float32Array) {
-    out.fill(24);lampSeen.clear();
-    const segment=(ax:number,az:number,bx:number,bz:number)=>{
-      const af=(ax-x)*fx+(az-z)*fz, bf=(bx-x)*fx+(bz-z)*fz;
-      const ar=-(ax-x)*fz+(az-z)*fx, br=-(bx-x)*fz+(bz-z)*fx;
-      if(Math.max(af,bf)<0||Math.min(af,bf)>24)return;
-      for(let i=0;i<out.length;i++){
-        const lo=-.4+.8*i/out.length,hi=-.4+.8*(i+1)/out.length;
-        let t0=0,t1=1;
-        const clip=(a:number,b:number)=>{
-          if(a<0&&b<0)return false;
-          if(a<0)t0=Math.max(t0,a/(a-b));else if(b<0)t1=Math.min(t1,a/(a-b));
-          return t0<=t1;
-        };
-        if(!clip(af,bf)||!clip(ar-lo*af,br-lo*bf)||!clip(hi*af-ar,hi*bf-br))continue;
-        out[i]=Math.min(out[i],Math.max(0,Math.min(af+(bf-af)*t0,af+(bf-af)*t1)-.15));
+  // Static lamp lookup data is created at registration, never in the frame loop.
+  // Stamps avoid a clear/repopulate Set and its per-frame allocations. 2-D
+  // colliders retain their existing solid-wall interpretation: the compact
+  // source contains no top elevation. Their base follows the sampled ground.
+  interface LampItem {
+    stamp: number; minX: number; minZ: number; maxX: number; maxZ: number;
+    baseA: number; baseB: number; surfaceWall: boolean;
+  }
+  const lampItems = new WeakMap<StaticCollider, LampItem>();
+  let lampStamp = 0;
+  let lampX = 0, lampY = 0, lampZ = 0, lampFx = 0, lampFz = 1;
+  let lampOut: Float32Array;
+  const reach = 24, spread = .4;
+  let t0 = 0, t1 = 1;
+  function clipLamp(a: number, b: number): boolean {
+    if (a < 0 && b < 0) return false;
+    if (a < 0) t0 = Math.max(t0, a / (a - b));
+    else if (b < 0) t1 = Math.min(t1, a / (a - b));
+    return t0 <= t1;
+  }
+  /** Reject axis-aligned box if any of the four beam half-planes has no
+   * intersection. This conservative broad phase cannot omit a real hit. */
+  function boxInLamp(minX: number, minZ: number, maxX: number, maxZ: number): boolean {
+    const cx = (minX + maxX) * .5 - lampX, cz = (minZ + maxZ) * .5 - lampZ;
+    const hx = (maxX - minX) * .5, hz = (maxZ - minZ) * .5;
+    const f = cx * lampFx + cz * lampFz;
+    const span = hx * Math.abs(lampFx) + hz * Math.abs(lampFz);
+    if (f + span < 0 || f - span > reach) return false;
+    const leftX = spread * lampFx - lampFz, leftZ = spread * lampFz + lampFx;
+    if (cx * leftX + cz * leftZ + hx * Math.abs(leftX) + hz * Math.abs(leftZ) < 0) return false;
+    const rightX = spread * lampFx + lampFz, rightZ = spread * lampFz - lampFx;
+    return cx * rightX + cz * rightZ + hx * Math.abs(rightX) + hz * Math.abs(rightZ) >= 0;
+  }
+  function lampSegment(ax: number, az: number, bx: number, bz: number) {
+    const af=(ax-lampX)*lampFx+(az-lampZ)*lampFz, bf=(bx-lampX)*lampFx+(bz-lampZ)*lampFz;
+    const ar=-(ax-lampX)*lampFz+(az-lampZ)*lampFx, br=-(bx-lampX)*lampFz+(bz-lampZ)*lampFx;
+    if(Math.max(af,bf)<0||Math.min(af,bf)>reach)return;
+    // Clip once against the full wedge, then only visit sectors that the
+    // clipped segment can cross (including boundary-touching neighbours).
+    t0=0;t1=1;
+    if(!clipLamp(af,bf)||!clipLamp(ar+spread*af,br+spread*bf)||!clipLamp(spread*af-ar,spread*bf-br))return;
+    const f0=af+(bf-af)*t0, f1=af+(bf-af)*t1;
+    const s0=f0>EPS?(ar+(br-ar)*t0)/f0: -spread;
+    const s1=f1>EPS?(ar+(br-ar)*t1)/f1: spread;
+    const n=lampOut.length;
+    const first=f0<=EPS||f1<=EPS?0:Math.max(0,Math.floor((Math.min(s0,s1)+spread)*n/(2*spread)-EPS));
+    const last=f0<=EPS||f1<=EPS?n-1:Math.min(n-1,Math.floor((Math.max(s0,s1)+spread)*n/(2*spread)+EPS));
+    for(let i=first;i<=last;i++){
+      const lo=-.4+.8*i/n,hi=-.4+.8*(i+1)/n;
+      t0=0;t1=1;
+      if(!clipLamp(af,bf)||!clipLamp(ar-lo*af,br-lo*bf)||!clipLamp(hi*af-ar,hi*bf-br))continue;
+      lampOut[i]=Math.min(lampOut[i],Math.max(0,Math.min(af+(bf-af)*t0,af+(bf-af)*t1)-.15));
+    }
+  }
+  function lampSurface(c: SurfaceCollider) {
+    // Exact cross-section of a tall, non-drivable triangle by the horizontal
+    // plane through the lamp. Only the section itself can intercept a sector.
+    let ax=0, az=0, bx=0, bz=0, count=0;
+    const v=c.vertices;
+    for(let i=0;i<3;i++){
+      const a=v[i],b=v[(i+1)%3];
+      const da=a[1]-lampY,db=b[1]-lampY;
+      if (da===0) {
+        if(count===0){ax=a[0];az=a[2];count=1;}
+        else if(a[0]!==ax||a[2]!==az){bx=a[0];bz=a[2];count=2;}
       }
-    };
-    colliders.visit(x-24,z-24,x+24,z+24,c=>{
-      if(isOff(c)||lampSeen.has(c))return;
-      lampSeen.add(c);
-      if(c.shape==='segment')segment(c.ax,c.az,c.bx,c.bz);
-      else if(c.shape==='circle'){
-        const a=c.x-c.radius,b=c.x+c.radius,d=c.z-c.radius,e=c.z+c.radius;
-        segment(a,d,b,d);segment(b,d,b,e);segment(b,e,a,e);segment(a,e,a,d);
-      }else{
-        // Ignore overhead decks, retaining walls whose vertical span crosses
-        // the light height. Conservative footprint for tilted wall triangles.
-        if(c.vertices.every(v=>v[1]>y+.8)||c.vertices.every(v=>v[1]<y-.6))return;
-        for(let i=0;i<c.vertices.length;i++){
-          const a=c.vertices[i],b=c.vertices[(i+1)%c.vertices.length];
-          segment(a[0],a[2],b[0],b[2]);
+      if((da<0&&db>0)||(da>0&&db<0)){
+        const t=da/(da-db),x=a[0]+(b[0]-a[0])*t,z=a[2]+(b[2]-a[2])*t;
+        if(count===0){ax=x;az=z;count=1;}
+        else {bx=x;bz=z;count=2;}
+      }
+    }
+    if(count===2)lampSegment(ax,az,bx,bz);
+    else if(count===1)lampSegment(ax,az,ax,az);
+  }
+  /** Conservative ground-light cutoffs without per-frame closures, arrays,
+   * iterator objects or temporary sets. Query only cells/items in the wedge. */
+  function headlightOcclusion(x:number,y:number,z:number,fx:number,fz:number,out:Float32Array) {
+    out.fill(reach);
+    lampX=x; lampY=y; lampZ=z; lampFx=fx; lampFz=fz; lampOut=out; lampStamp++;
+    const ex=x+reach*fx, ez=z+reach*fz, rx=reach*spread*fz, rz=reach*spread*fx;
+    const minX=Math.min(x,ex-rx,ex+rx), maxX=Math.max(x,ex-rx,ex+rx);
+    const minZ=Math.min(z,ez-rz,ez+rz), maxZ=Math.max(z,ez-rz,ez+rz);
+    // Preserve the legacy candidate domain (24 m square of grid cells).
+    // The wedge may protrude by <2 m from that square at oblique headings;
+    // do not introduce new optical blockers solely from a wider grid query.
+    const oldMinX=Math.floor((x-reach)/CELL_M),oldMaxX=Math.floor((x+reach)/CELL_M);
+    const oldMinZ=Math.floor((z-reach)/CELL_M),oldMaxZ=Math.floor((z+reach)/CELL_M);
+    for(let ix=Math.floor(minX/CELL_M);ix<=Math.floor(maxX/CELL_M);ix++){
+      for(let iz=Math.floor(minZ/CELL_M);iz<=Math.floor(maxZ/CELL_M);iz++){
+        if(!boxInLamp(ix*CELL_M,iz*CELL_M,(ix+1)*CELL_M,(iz+1)*CELL_M))continue;
+        const cell=colliders.cellAt(ix,iz);
+        if(!cell)continue;
+        for(let i=0;i<cell.length;i++){
+          const c=cell[i],item=lampItems.get(c)!;
+          if(item.stamp===lampStamp)continue;
+          item.stamp=lampStamp;
+          if(isOff(c)||Math.floor(item.minX/CELL_M)>oldMaxX||Math.floor(item.maxX/CELL_M)<oldMinX||
+             Math.floor(item.minZ/CELL_M)>oldMaxZ||Math.floor(item.maxZ/CELL_M)<oldMinZ||
+             !boxInLamp(item.minX,item.minZ,item.maxX,item.maxZ))continue;
+          if(c.shape==='segment'){
+            // Legacy 2-D solids have no roof height. Clip their inferred
+            // ground-based bottom edge instead of inventing an upper bound.
+            const da=item.baseA-y,db=item.baseB-y;
+            if(da>0&&db>0)continue;
+            if(da>0||db>0){
+              const t=da/(da-db),ix=c.ax+(c.bx-c.ax)*t,iz=c.az+(c.bz-c.az)*t;
+              if(da>0)lampSegment(ix,iz,c.bx,c.bz);else lampSegment(c.ax,c.az,ix,iz);
+            }else lampSegment(c.ax,c.az,c.bx,c.bz);
+          }else if(c.shape==='circle'){
+            const a=item.minX,b=item.maxX,d=item.minZ,e=item.maxZ;
+            lampSegment(a,d,b,d);lampSegment(b,d,b,e);lampSegment(b,e,a,e);lampSegment(a,e,a,d);
+          }else if(item.surfaceWall)lampSurface(c);
         }
       }
-    });
+    }
+  }
+  function registerLamp(c:StaticCollider,minX:number,minZ:number,maxX:number,maxZ:number):void {
+    let baseA=-Infinity,baseB=-Infinity,surfaceWall=false;
+    if(c.shape==='segment'){
+      baseA=heights.heightAt?.(c.ax,c.az)??-Infinity;
+      baseB=heights.heightAt?.(c.bx,c.bz)??-Infinity;
+      // Missing ground at an outside-map endpoint: retain the conservative
+      // legacy full segment, rather than interpolating an infinite height.
+      if(!Number.isFinite(baseA)||!Number.isFinite(baseB))baseA=baseB=-Infinity;
+    }else if(c.shape==='surface'){
+      const [a,b,d]=c.vertices;
+      const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+      const vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
+      const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+      const rise=Math.max(a[1],b[1],d[1])-Math.min(a[1],b[1],d[1]);
+      // Ramp grades that the car can climb are not walls. The existing
+      // physical body begins 0.3m above ground; low risers and curbs are
+      // not light barriers even if their normals are vertical.
+      surfaceWall=rise>=.3&&Math.hypot(nx,nz)>BLOCKING.maxClimbGrade*Math.abs(ny);
+    }
+    lampItems.set(c,{stamp:0,minX,minZ,maxX,maxZ,baseA,baseB,surfaceWall});
+    colliders.insert(c,minX,minZ,maxX,maxZ);
   }
   return {
     heights,
@@ -338,12 +442,12 @@ export function createCollisionWorld(heights: HeightSampler): CollisionWorld {
     add(list: readonly StaticCollider[]): void {
       for (const c of list) {
         if (c.shape === 'circle') {
-          colliders.insert(c, c.x - c.radius, c.z - c.radius, c.x + c.radius, c.z + c.radius);
+          registerLamp(c, c.x - c.radius, c.z - c.radius, c.x + c.radius, c.z + c.radius);
         } else if (c.shape === 'surface') {
           const xs=c.vertices.map(v=>v[0]), zs=c.vertices.map(v=>v[2]);
-          colliders.insert(c, Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs));
+          registerLamp(c, Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs));
         } else {
-          colliders.insert(c, Math.min(c.ax, c.bx), Math.min(c.az, c.bz), Math.max(c.ax, c.bx), Math.max(c.az, c.bz));
+          registerLamp(c, Math.min(c.ax, c.bx), Math.min(c.az, c.bz), Math.max(c.ax, c.bx), Math.max(c.az, c.bz));
         }
       }
     },

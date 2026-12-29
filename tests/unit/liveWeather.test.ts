@@ -11,8 +11,8 @@ function payload(time = START, code: unknown = 63) {
     current_units:{time:'unixtime',interval:'seconds',weather_code:'wmo code'},
     current:{time:time/1000,interval:900,weather_code:code}};
 }
-function reply(body:unknown,ok=true) {return {ok,json:async()=>body};}
-const flush=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
+function reply(body:unknown,ok=true) {return new Response(JSON.stringify(body),{status:ok?200:500});}
+const flush=async()=>{for(let i=0;i<24;i++)await Promise.resolve();};
 function setup(fetchImpl = vi.fn(async (_url:string,_init:RequestInit)=>reply(payload()))) {
   let wall=START, mono=0;
   const client=createLiveWeatherClient({fetchImpl,now:()=>wall,monotonicNow:()=>mono});
@@ -72,7 +72,7 @@ describe('Open-Meteo live forecast',()=>{
       t.fetchImpl.mockResolvedValueOnce(reply({},false));t.advance(WEATHER_POLL_MS);t.client.tick(gate);await flush();expect(t.client.snapshot().kind).toBe('rain');
       t.fetchImpl.mockResolvedValueOnce(reply(payload(START,999)));t.advance(WEATHER_POLL_MS);t.client.tick(gate);await flush();
       expect(t.client.snapshot()).toMatchObject({status:'stale',lastUpdatedMs:START,ageMs:WEATHER_STALE_MS});
-      t.fetchImpl.mockResolvedValueOnce({ok:true,json:async()=>{throw new SyntaxError('bad json');}});t.advance(WEATHER_POLL_MS);t.client.tick(gate);await flush();expect(t.client.snapshot().kind).toBe('rain');
+      t.fetchImpl.mockResolvedValueOnce(new Response('{bad json'));t.advance(WEATHER_POLL_MS);t.client.tick(gate);await flush();expect(t.client.snapshot().kind).toBe('rain');
       t.fetchImpl.mockRejectedValueOnce(new Error('offline'));t.advance(WEATHER_POLL_MS);t.client.tick(gate);await flush();expect(t.client.snapshot().kind).toBe('rain');
       t.advance(WEATHER_EXPIRE_MS-4*WEATHER_POLL_MS-1);expect(t.client.snapshot().status).toBe('stale');
       t.advance(1);expect(t.client.snapshot()).toMatchObject({status:'fallback',kind:'clear',lastUpdatedMs:null});
@@ -101,7 +101,7 @@ describe('Open-Meteo live forecast',()=>{
   });
   it('times out a hung JSON body and aborts in-flight on hide, disable and disposal without accepting late results',async()=>{
     vi.useFakeTimers();
-    const fetchImpl=vi.fn(async (_url:string,_init:RequestInit)=>({ok:true,json:()=>new Promise<unknown>(()=>{})}));
+    const fetchImpl=vi.fn(async (_url:string,_init:RequestInit)=>new Response(new ReadableStream({pull:()=>new Promise<void>(()=>{})})));
     const t=setup(fetchImpl);try{
       t.client.tick(gate);await flush();await vi.advanceTimersByTimeAsync(WEATHER_TIMEOUT_MS);
       expect(fetchImpl.mock.calls[0][1].signal!.aborted).toBe(true);
@@ -131,5 +131,38 @@ describe('Open-Meteo live forecast',()=>{
       t.setWall(START);t.advance(WEATHER_POLL_MS);t.client.tick(gate);await flush();expect(t.fetchImpl).toHaveBeenCalledTimes(2);
       t.setMono(-1);expect(t.client.tick(gate).status).toBe('fallback');expect(t.fetchImpl).toHaveBeenCalledTimes(2);
     } finally {t.client.dispose();}
+  });
+});
+
+describe('forecast byte limit',()=>{
+  const limit=64*1024;
+  function oversized(header:boolean, size=limit+1){
+    const prefix=JSON.stringify({...payload(),pad:''}).slice(0,-2),suffix='"}';
+    const bytes=new TextEncoder().encode(prefix+'x'.repeat(size-prefix.length-suffix.length)+suffix);
+    let offset=0, reads=0, canceled=false;
+    // Deliberately offer another chunk after the oversize threshold so the
+    // new client must cancel immediately, not parse the whole stream first.
+    const stream=new ReadableStream<Uint8Array>({
+      pull(controller){
+        reads++;
+        if(offset<bytes.length){const end=Math.min(offset+16384,bytes.length);controller.enqueue(bytes.subarray(offset,end));offset=end;}
+        else controller.close();
+      },cancel(){canceled=true;},
+    },{highWaterMark:0});
+    return {response:new Response(stream,{headers:header?{'Content-Length':String(size)}:{}}),state:()=>({reads,canceled})};
+  }
+  for(const header of [true,false])it(`rejects a valid oversized JSON forecast ${header?'with':'without'} Content-Length without reading the whole response`,async()=>{
+    const response=oversized(header);
+    const t=setup(vi.fn(async()=>response.response));try{
+      t.client.tick(gate);await flush();
+      expect(t.client.snapshot().status).toBe('fallback');
+      expect(response.state()).toEqual({reads:header?0:5,canceled:true});
+    }finally{t.client.dispose();}
+  });
+  it('accepts a response exactly at the 64 KiB limit',async()=>{
+    const r=oversized(false,limit);const t=setup(vi.fn(async()=>r.response));try{
+      t.client.tick(gate);await flush();expect(t.client.snapshot()).toMatchObject({status:'live',kind:'rain'});
+      expect(r.state()).toEqual({reads:5,canceled:false});
+    }finally{t.client.dispose();}
   });
 });
