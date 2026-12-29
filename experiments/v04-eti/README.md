@@ -1,0 +1,37 @@
+# ETI I / II — Pfaffenwaldring 47 (research complex)
+
+An independently authored exterior candidate for the building kit. **Not a surveyed building, not a game-runtime replacement.** The separate lecture-hall LoD2 object `DEBW_5221000QyG2` remains untouched. No source photo, logos, artwork, baked photos, new textures, or private files are embedded or redistributed.
+
+## Reproduce
+
+```sh
+node experiments/v04-eti/scripts/build.mjs --grey
+node experiments/v04-eti/scripts/build.mjs
+node experiments/v04-eti/scripts/build.mjs --check
+node --test experiments/v04-eti/scripts/model.test.mjs
+node tools/building-kit/kit.mjs check eti
+```
+
+The optional grey build writes to ignored `output/eti-grey`. The two final GLBs use existing IWZ ribbon/window, frame, slab-edge and shared palette/GLB helpers without changing them except registering the existing shared `glass_roof` material in the kit palette and writing alpha blend only for entries with opacity. This reuses the already-shared glass image (no new images); all opaque writer output is unchanged. All existing GLB files in the repository are unchanged; no production manifest or collider changes.
+
+## Geometry evidence and source
+
+- Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert). The committed `assets/world/campus/chunks/c_2030_21597/buildings.json` object `DEBW_5221000Qxmf` has 109 wall surfaces and one flat roof/ground polygon with an internal courtyard. The model reads exactly the outer and inner plan rings at build time (82 outer vertices, 25 courtyard vertices; no rectangular envelope filling the hole). Origin `[-322,0,-310]`, rotation `-3.868°`, rounded to a micrometre in the local coordinates. The LoD2 source bottom is -1.67 m and top 18.87 m (20.54 m height). A -2.0 m model foundation extends 0.33 m below the source to bury the edge in actual DGM terrain; the roof remains at 18.87 m. Source OBB approximately 130 × 117 m. The single LoD2 body cannot establish survey-grade individual ETI I/II footprints or roof heights. The exact combined outline and open courtyard are preserved; roof plants, skylights, service superstructures, individual façade offsets and overpass openings are not reconstructed from ambiguous orthophoto pixels.
+- [P1 university overview](https://www.uni-stuttgart.de/universitaet/unser-campus/img/vaihingen-gebaeudeansicht/Pfaffenwaldring47_01.jpg) and [P2 university entrance](https://www.uni-stuttgart.de/universitaet/unser-campus/img/vaihingen-hauseingaenge/Pfaffenwaldring47_03.jpg) directly show ETI I's concrete slab belts, dark window and blind fields, slender metal rails/rods, blank concrete core at the junction, low glazed pitched vestibule and exposed beam-post pergola.
+- [P3 university library historic photo, ETI I](https://www.ub.uni-stuttgart.de/ubs/campus/stationen/vaihingen/nord/bild/imagec1.jpg), also linked from [the historical campus guide](https://www.ub.uni-stuttgart.de/ubs/campus/stationen/vaihingen/nord/info_zu_station_c2.html), confirms the forecourt/frame and slab/window rhythm. The guide dates ETI I occupation to 1983 and distinguishes the separate hall group.
+- [P4 university library historic photo, ETI II](https://www.ub.uni-stuttgart.de/ubs/campus/stationen/vaihingen/nord/bild/imagec2.jpg) from [the ETI II historical guide](https://www.ub.uni-stuttgart.de/ubs/campus/stationen/vaihingen/nord/info_station_c2.html) shows finely ribbed silver cladding, three upper modular window groups with partial basement/lower glazing, blank end bays and light metal guardrail balconies. Guide: reinforced-concrete skeleton with aluminium façade, finished/occupied 1997; connects to ETI I south at two positions. [INT directions](https://www.int.uni-stuttgart.de/en/institute/contact/) distinguish both buildings and entrance approach.
+- Reference photos were viewed only; their redistribution rights were not established. No source photos are in this repository.
+
+## Photo landmark checklist
+
+1. **Combined outline and courtyard (near/far):** exact original footprint rings and height, intentional exclusion of QyG2. Actual GLB roof-map sampling checks over 1,000 open courtyard cells and over 2,900 untouched separate lecture-hall cells per LOD.
+2. **ETI I concrete frame, three protruding slab levels, dark window/blind ribbons (near/far):** approximate 4.1 m upper storey rhythm, concrete #b2b0a7, glass #384954 and blinds #767b7a as requested reference-derived colour estimates. Near uses individual sashes and external slats on the forecourt spans, thin metal rail rods; far preserves band y levels and key three slab belts at the forecourt while eliminating detailed rails. Actual sash counts and façade seam dimensions not surveyed.
+3. **Blank L-junction core (near/far):** unfenestrated raw-concrete end core, plain small staircase/service protrusions; no fabricated door labels or roof equipment. The division of LoD2 wall spans between ETI I/II is a zone assignment inferred from the guide, source footprint and orthophoto, not a measured boundary.
+4. **Glazed vestibule and open beam-post pergola (near):** pitched glass panels, restrained glazing frames, concrete beams on isolated 28 cm posts, clear bays. Located at the south-facing notch beside the south/west wings from the forecourt visual evidence. Length, offset, roof pitch, post count and ground elevation sampling are estimates, not site-measured placements. The vestibule uses the existing semi-transparent shared `glass_roof` material (opacity 0.5, BLEND in the raw GLB), not physically refractive architectural glass or playable interior. The far LOD intentionally drops these low details. Verified clear pedestrian bay below beams in the exported near GLB; legal/real access and actual road collisions are not claimed.
+5. **ETI II silver modular cladding and three upper + selected lower ribbon strips (near/far):** near uses shared ribbed panel material #a0a3a6 between windows; far uses silver-grey vertex tint and the same three upper band heights plus selected lower windows in two draws. Exact facade sections, roof articulation, lower glazing extent and external balconies cannot be established from the available photos. Unseen courtyard faces have simple continuous window strips rather than guessed sash details. Three nearly-collinear facade segments are merged for trims only (source footprint remains exact).
+
+## Verification
+
+- Near: 20,140 triangles, 6 material draws, 1,262,432 bytes; far: 1,480 triangles, 2 draws, 100,520 bytes. Zero embedded pictures/textures; all shared materials.
+- Numeric kit checks pass without acceptance exemptions: 28 mesh checks and 8 world checks, zero failures. LoD2 roof alignment best shift 0 m, 28,232/28,232 matched roof cells (100%); mean roof difference 0.00 m; minimum foundation burial 0.28 m.
+- Six local test cases cover deterministic GLBs and budgets, closedness/normals/coplanar overlap, exact source footprint and position, open courtyard/lecture hall exclusion, actual exported storey bands/slabs/blank core, and a clear pergola bay. No runtime registration or vehicle collider generation. Byte-identical `--check` and all six tests also pass with CRLF scripts, shared helper files, source JSON and kit config, after which LF bytes are restored. The raw GLB material alpha mode and opacity are tested. Rendered views are an approximation; actual GPU/mobile performance, measured coordinates, inaccessible interior/exterior faces and transit passage reconstruction are not checked.
