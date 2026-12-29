@@ -244,6 +244,65 @@ describe('ETI I/II colliders and open spaces', () => {
     }
   });
 
+  it('stops sideways driving at both tunnel side walls while the lengthwise pass-through stays free', () => {
+    const route = JSON.parse(fs.readFileSync(path.resolve('assets/world/campus/route.json'), 'utf8'));
+    const pass = route.passThrough.find((p: { buildingId: string }) => p.buildingId === 'DEBW_5221000Qxmf');
+    const line = pass.centerline as [number, number][];
+    const { world } = createGame();
+    const sample = (from: [number, number], to: [number, number]) => {
+      const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 0.5);
+      return Array.from({ length: steps + 1 }, (_, i) => [
+        from[0] + ((to[0] - from[0]) * i) / steps,
+        from[1] + ((to[1] - from[1]) * i) / steps,
+      ] as [number, number]);
+    };
+    const routeForward = line.slice(1).reduce((pts, point) => [...pts, ...sample(pts[pts.length - 1], point).slice(1)], [line[0]]);
+    const drive = (pts: [number, number][]) => {
+      let prev = pts[0];
+      for (const next of pts.slice(1)) {
+        expect(world.resolveCircle(prev[0], prev[1], next[0], next[1], 1.0), `${prev}->${next}`).toBeNull();
+        prev = next;
+      }
+    };
+    drive(routeForward);
+    drive([...routeForward].reverse());
+
+    const corridor = eti.colliders.corridor!;
+    const xs = corridor.centerline.map((p) => p[0]);
+    const x0 = Math.min(...xs) - corridor.halfWidthM - 0.10;
+    const x1 = Math.max(...xs) + corridor.halfWidthM + 0.08;
+    const centerAt = (z: number) => {
+      for (let i = 1; i < corridor.centerline.length; i++) {
+        const a = corridor.centerline[i - 1], b = corridor.centerline[i];
+        if (z >= a[1] && z <= b[1]) return a[0] + ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]);
+      }
+      throw new Error(`z ${z} outside tunnel`);
+    };
+    for (const z of [31, 37, 42]) for (const dir of [-1, 1]) {
+      const startX = centerAt(z);
+      let current = startX;
+      let contact: { x: number; z: number } | null = null;
+      for (let step = 0; step < 32; step++) {
+        const next = current + dir * 0.25;
+        const [fromX, fromZ] = toWorldXZ(eti, current, z);
+        const [toX, toZ] = toWorldXZ(eti, next, z);
+        const hit = world.resolveCircle(fromX, fromZ, toX, toZ, 1.0);
+        if (hit) {
+          const [mx, mz] = toModelXZ(eti, hit.x, hit.z);
+          contact = { x: mx, z: mz };
+          break;
+        }
+        current = next;
+      }
+      expect(contact, `z ${z} dir ${dir}`).not.toBeNull();
+      const expected = (dir < 0 ? x0 : x1) - dir * 1.0;
+      expect(Math.abs(contact!.x - expected), `z ${z} dir ${dir} stopped at ${contact!.x}`).toBeLessThan(0.06);
+      expect(Math.abs(contact!.z - z)).toBeLessThan(0.05);
+      if (dir < 0) expect(contact!.x).toBeGreaterThan(x0 + 0.9);
+      else expect(contact!.x).toBeLessThan(x1 - 0.9);
+    }
+  });
+
   it('carves the route east-wing passage through both delivered GLBs up to 4 m clearance', () => {
     const route = JSON.parse(fs.readFileSync(path.resolve('assets/world/campus/route.json'), 'utf8'));
     const pass = route.passThrough.find((p: { buildingId: string }) => p.buildingId === 'DEBW_5221000Qxmf');

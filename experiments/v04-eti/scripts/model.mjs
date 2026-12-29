@@ -243,6 +243,14 @@ export function carColliders(nearTriangles) {
   }
   // Keep the existing covered campus passage through the east wing (route.json passThrough).
   const corridor={centerline:passage.centerline.map(([x,z])=>[x,z]),halfWidthM:passage.halfWidthM};
+  // Thin collider strips along both visible tunnel side walls, extending away
+  // from the corridor so the pass-through cut keeps them and lengthwise
+  // driving stays clear. The strip edge on the tunnel side is the wall plane.
+  const s22=spans().find(s=>s.ri===0&&s.i===22), s28=spans().find(s=>s.ri===0&&s.i===28);
+  for(const [x,away] of [[passage.x0,-1],[passage.x1,1]]){
+    const zN=edgePoint(s22,x,0)[2], zS=edgePoint(s28,x,0)[2], w=.04;
+    outlines.push([[x,zN],[x,zS],[x+away*w,zS],[x+away*w,zN]].map(p=>p.map(round6)));
+  }
   return {outlines,holes,circles,corridor};
 }
 
