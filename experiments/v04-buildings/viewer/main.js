@@ -13,9 +13,11 @@ import { createSharedMaterials } from './shared-materials.js';
 import { aerialRoof, madeGroundMaterial } from './ground.js';
 import { createHouseTreatment } from './houses.js';
 import { createStation } from '../../v04-station/viewer/station.js';
+import { fixLod2 } from '../../v04-station/lib/lod2-fix.mjs';
 import { STATION_VIEWS } from '../../v04-station/viewer/views.js';
 
 const params = new URLSearchParams(location.search), test = params.has('test');
+const profile = params.get('profile') === 'mobile' ? 'mobile' : 'desktop'; // the game's two quality profiles
 const RAD = Math.PI / 180, V = (...a) => new THREE.Vector3(...a);
 const HOME = 'c_2031_21596';
 // Placement in the game world: position of the model origin and rotation about Y.
@@ -31,10 +33,10 @@ const TIMES = {
 };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: test });
-renderer.setPixelRatio(test ? 1 : Math.min(devicePixelRatio || 1, QUALITY.desktop.dprCap));
+renderer.setPixelRatio(test ? 1 : Math.min(devicePixelRatio || 1, QUALITY[profile].dprCap));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = QUALITY[profile].shadows;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.info.autoReset = false;
 document.body.prepend(renderer.domElement);
@@ -44,7 +46,7 @@ const camera = new THREE.PerspectiveCamera(58, 1, 0.25, 750); // as in the game
 const controls = new OrbitControls(camera, renderer.domElement);
 function makeScene() {
   const scene = new THREE.Scene(), hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight();
-  scene.background = new THREE.Color(); scene.fog = new THREE.Fog(0, QUALITY.desktop.fogNearM, QUALITY.desktop.fogFarM);
+  scene.background = new THREE.Color(); scene.fog = new THREE.Fog(0, QUALITY[profile].fogNearM, QUALITY[profile].fogFarM);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
   Object.assign(sun.shadow.camera, { near: 10, far: 700, left: -150, right: 150, top: 150, bottom: -150 });
   scene.add(hemi, sun, sun.target); scene.userData = { hemi, sun };
@@ -67,16 +69,20 @@ function building(name) {
 
 // ---------- campus: the game's own world with the LoD2 bodies of both buildings hidden ----------
 const assetBase = new URL('/world/', location.href).href;
+const tileOrigin = id => { const [, ix, iy] = id.split('_').map(Number); return [ix * 250 - 508000, 0, 5399000 - (iy + 1) * 250]; };
 const fetchImpl = async (url, init) => {
   const response = await fetch(url, init);
+  const chunk = String(url).match(/chunks\/([^/]+)\/buildings\.json/)?.[1];
+  if (chunk && response.ok) return new Response(JSON.stringify(fixLod2(await response.json(), chunk, tileOrigin(chunk))), { headers: { 'content-type': 'application/json' } });
   if (!String(url).endsWith('campus/manifest.json')) return response;
   const manifest = await response.json();
   manifest.replacements = Object.entries(PLACE).map(([id, p]) => ({ id, hideLod2Ids: p.hide, worldPosition: p.position, rotationYRad: p.rotation, detailedGlb: '', distantGlb: '', switchDistanceM: 150 }));
   return new Response(JSON.stringify(manifest), { headers: { 'content-type': 'application/json' } });
 };
-const world = await createWorldRuntimeWithExtras({ assetBase, manifestRel: 'campus/manifest.json', profile: 'desktop', maxAnisotropy: anisotropy }, { fetchImpl });
-const vegetation = await createVegetation(assetBase, world.heights, 'desktop');
-world.addLayer(createRoadLayer(await loadCampusRoads(assetBase), world.heights));
+const world = await createWorldRuntimeWithExtras({ assetBase, manifestRel: 'campus/manifest.json', profile, maxAnisotropy: anisotropy }, { fetchImpl });
+const vegetation = await createVegetation(assetBase, world.heights, profile);
+const roads = await loadCampusRoads(assetBase);
+world.addLayer(createRoadLayer(roads, world.heights));
 world.addLayer(vegetation.layer);
 scenes.campus.add(world.root);
 const campus = {};
@@ -86,7 +92,7 @@ for (const [name, p] of Object.entries(PLACE)) {
 }
 const centre = V(-160, 5, -133);
 await world.ensureLoaded(centre.x, centre.z);
-const station = await createStation({ loader, shared, world });
+const station = await createStation({ loader, shared, world, roads: roads.roads });
 scenes.campus.add(station.root);
 
 const json = async url => (await fetch(url)).json();
@@ -185,7 +191,7 @@ function apply(change = {}) {
 }
 function build() {
   const groups = [['Scene', 'mode', { row: 'Side by side', campus: 'On campus', station: 'S-Bahn station' }], ['Time', 'time', { day: 'Day', sunset: 'Sunset', night: 'Night' }], ['View', 'view', Object.fromEntries(Object.entries(VIEWS[state.mode]).map(([k, v]) => [k, v[0]]))], ['Models', 'lod', { near: 'Near', far: 'Far' }]];
-  groups.push(['Houses', 'houses', { now: 'As in the game', lighter: 'Lighter, lit windows' }]);
+  groups.push(['Houses', 'houses', { lighter: 'Lighter, lit windows', now: 'As in the game' }]);
   if (state.mode === 'station') groups.push(['Opening', 'openings', { on: 'Cut', off: 'Game today' }], ['Collision lines', 'colliders', { off: 'Off', on: 'On' }]);
   if (state.mode !== 'row') groups.push(['Ground', 'ground', { aerial: 'A: aerial image', made: 'B: made materials' }], ['Roof', 'roof', { aerial: 'A: aerial image', made: 'B: made materials' }], ['Trees', 'trees', { on: 'On', off: 'Off' }]);
   bar.replaceChildren(...groups.map(([title, key, options]) => {

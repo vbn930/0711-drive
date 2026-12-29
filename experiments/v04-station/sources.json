@@ -11,6 +11,15 @@
    "licence": "Datenlizenz Deutschland – Namensnennung – Version 2.0",
    "credit": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
    "use": "Position, size, ground height"
+  },
+  {
+   "source": "LGL Baden-Württemberg, DOM1 (surface model, 1 m grid)",
+   "licence": "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+   "credit": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
+   "url": "https://opengeodata.lgl-bw.de/data/dom1/dom1_32_507_5398_2_bw.zip",
+   "sha256": "f4cd42267cba5912814091ea1b28f014f1a353b32ee560942fd5f7c41c269856",
+   "state": "2023-02-10",
+   "use": "Roof heights and steps in lib/lod2-fix.mjs. The file is not in the repository."
   }
  ],
  "font": {

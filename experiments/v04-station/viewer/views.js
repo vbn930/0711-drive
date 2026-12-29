@@ -22,6 +22,8 @@ Object.assign(V, {
   'exit-b-10': ['Exit B 10 m', ...exit(EXITS.b, 10, -2), 60], 'exit-b-30': ['Exit B 30 m', ...exit(EXITS.b, 28, -6), 45],
   'stop-south-10': ['Stop, south side 10 m', ...by(mid, front, 10, 2), 65], 'stop-south-30': ['Stop, south side 30 m', ...by(mid, front, 14, -26), 50],
   'stop-west-10': ['Stop, west shelter 10 m', ...by(west.at, [0.504, 0.864], 10, -4), 65], 'stop-west-30': ['Stop, west shelter 30 m', ...by(west.at, [0.504, 0.864], 12, -27), 50],
+  // the west shelter from its four sides
+  ...Object.fromEntries([['front', [0.504, 0.864]], ['back', [-0.504, -0.864]], ['left', [-0.864, 0.504]], ['right', [0.864, -0.504]]].map(([n, d]) => [`stop-west-${n}`, [`Stop, west shelter ${n}`, ...by(west.at, d, 9, 0, 4), 65]])),
   'loop-1': ['Loop, position 1', ...by(loop[0].at, [-0.738, 0.675], 10, -4, 6.5), 62], 'loop-2': ['Loop, position 2', ...by(loop[1].at, [0.7, -0.7], 10, 0, 6), 62], 'loop-3': ['Loop, position 3', ...by(loop[2].at, [0.968, -0.25], 10, 4, 6), 62], 'loop-30': ['Loop from 30 m', [-90, -140, 2], [-108, 6, -182], 58],
 });
 export const STATION_VIEWS = V;
