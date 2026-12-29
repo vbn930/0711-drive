@@ -2201,26 +2201,26 @@
   },
   {
    "file": "models/iwz1-far.glb.gz",
-   "bytes": 23870,
-   "sha256": "def60960e26f50d66c0639d275f484f28aacfdda07e72829c9524061fa1b5911",
+   "bytes": 23942,
+   "sha256": "2ea0fdf90a7b9975fb18353b6ff98baaa60734993c8986f454a9b5e16bb5282c",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/iwz1.glb.gz",
-   "bytes": 272757,
-   "sha256": "446e42129017e4df66c725026a739f09ade83ff715ae7457cd0ab0746ec212fd",
+   "bytes": 291594,
+   "sha256": "95f14fb964848b48515db3ffa6573d3ad9517ab41790d0b9381da936f4002dc6",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/iwz2-far.glb.gz",
-   "bytes": 12001,
-   "sha256": "16cd1a7310432a1e99067aa9b99414c56b66102236155ba00fe779e8404839be",
+   "bytes": 15754,
+   "sha256": "0e225faa0e7eebf5d4076460bb1d44b3a2632e7a5e70cf9ec4c9ccb9a0c0db44",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/iwz2.glb.gz",
-   "bytes": 247072,
-   "sha256": "7b4b37924d299c0d327ea239bfba67b733cc1228afeca110886c2d23232b840a",
+   "bytes": 224282,
+   "sha256": "68f76aa3f9f9542a4ec2ddd2654ca8e0db924cac48f51a088e4ce5a5758d6116",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
