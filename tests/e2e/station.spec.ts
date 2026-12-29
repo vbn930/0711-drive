@@ -209,6 +209,16 @@ async function measure(page: Page, profile: keyof typeof LIMITS) {
     const angle = (i * Math.PI) / 4;
     poses.push([PLAZA.x + 26 * Math.sin(angle), PLAZA.z + 26 * Math.cos(angle), angle + Math.PI]);
   }
+  // Along the loop in both directions: tiles stay loaded behind a car, so this is heavier than single jumps.
+  const loop = (await hook(page, (g) => g.getRoadLoop())).filter(([x, z]) => x > -480 && x < 160 && z > -330 && z < 200);
+  for (const line of [loop, [...loop].reverse()]) {
+    let last = line[0];
+    for (const p of line.slice(1)) {
+      if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 15) continue;
+      poses.push([p[0], p[1], Math.atan2(p[0] - last[0], p[1] - last[1])]);
+      last = p;
+    }
+  }
   const peak = { drawCalls: 0, triangles: 0, textureMiB: 0 };
   for (const [x, z, heading] of poses) {
     await teleport(page, x, z, heading);
