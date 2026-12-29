@@ -133,14 +133,13 @@ export const PLACEMENTS = {
   'DC-04': { kind: 'facade', numbers: pwr('38-40'), road: RING, accuracy: 40, elevation: 3.5 },
   'DC-07': { kind: 'facade', numbers: pwr('60'), road: RING, accuracy: 15, elevation: 2.8 },
   'DC-08': building(alm('30A'), ALM, { accuracy: 15 }),
-  // Over the south end of the Pfaffenwaldring colonnade under the Mensa (OSM way 356963670).
-  'DC-09': { kind: 'overpass', at: [-453.2, -249.5], road: RING, accuracy: 8, elevation: 4.3 },
   'DC-10': entrance(pwr('55'), RING, { accuracy: 8, pick: 'near:-326,-138' }),
   'DC-11': { kind: 'facade', numbers: pwr('55'), road: RING, accuracy: 10, elevation: 6.2, at: [-326, -138] },
 };
 
-/** Signs with readable words that still have no honest position (or are a logo). */
+/** Signs with readable words that have no honest position, are a logo, or belong to a building model. */
 export const UNPLACED = {
   'BS-01': 'only the S-Bahn symbol was read; it is a logo',
   'DC-06': 'the research record names no building, so it cannot be placed without the detector position',
+  'DC-09': 'the lettering on the north glass of the Mensa; the hand-made building model carries it',
 };
