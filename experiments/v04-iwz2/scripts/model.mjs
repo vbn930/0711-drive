@@ -1,5 +1,6 @@
 import {MeshCollector} from '../../../tools/building-kit/parts/mesh-builder.js';
-import {box,makeFrame,paint,face,plate,toXZ} from '../../../tools/building-kit/parts/frame.js';
+import {box,beam,makeFrame,paint,face,plate,toXZ} from '../../../tools/building-kit/parts/frame.js';
+import {SHARED_MATERIALS,hexToLinearRgb} from '../../../tools/building-kit/parts/shared-palette.js';
 import {slabEdge} from '../../../tools/building-kit/parts/index.js';
 import {packToGlb} from '../../../tools/building-kit/parts/glb-writer.js';
 import {createIwzFacade,floorBands,ribbonBand} from '../../../tools/building-kit/parts/iwz-facade.js';
@@ -28,8 +29,8 @@ export const halls=[
 ];
 const F=makeFrame(0,0,0);
 const wall=paint('concrete_precast','#a6a49e'),roof=paint('concrete_precast','#77746c'),grey=paint('concrete_precast','#b6b6b6');
-const glass=paint('glass','#343a3b',.66),frame=paint('window_frame','#46494b'),slab=paint('concrete','#b7b2a1'),farGlass=paint('far_windows','#454c49',.48),blind=paint('window_frame','#777c78',.25),darkRibbon=paint('concrete_precast','#65767a');
-const {windowStrip,towerGlass,southernBalcony,southernPipes}=createIwzFacade({grade,glass,frame,blind,railColor:'#b9bdc0',pipeColor:'#b0b4b7'});
+const glass=paint('glass','#343a3b',.66),frame=paint('window_frame','#46494b'),slab=paint('concrete_precast','#b7b2a1'),farGlass=paint('far_windows','#454c49',.48),blind=paint('window_frame','#777c78',.25),darkRibbon=paint('concrete_precast','#65767a');
+const {windowStrip,towerGlass,southernBalcony}=createIwzFacade({grade,glass,frame,blind,railColor:'#b9bdc0',pipeColor:'#b0b4b7'});
 const coords=(a,b)=>[...new Set(rectangles.flatMap(r=>[r[a],r[b]]))].sort((a,b)=>a-b);
 export function coreGrid(){
  const xs=coords(1,2),zs=coords(3,4),ys=[bottom,...new Set(rectangles.map(r=>r[5]))].sort((a,b)=>a-b);
@@ -53,6 +54,97 @@ export function classification(s){
 export const levels=s=>classification(s)==='ribbon'?floorBands(s,grade,4):[];
 const hasHall=s=>s.axis===0&&(Math.abs(s.line+3.20)<.001||Math.abs(s.line-12.55)<.001)&&Math.min(s.a[0],s.b[0])< -3.1;
 export const bands=s=>levels(s).map(([a,b])=>ribbonBand(a,b)).filter(([lo,hi])=>lo>s.base&&hi<s.roof&&(!hasHall(s)||lo>14.68));
+// P1 central fascia front heights / adjacent front-edge pitches at native
+// resolution: 35/257, 42/315, 55/393 = .136, .133, .140. On a
+// 4.5925m model wing storey this is .61-.64m. The visible underside
+// depth is perspective-dependent (~.65-1.29m); keep the long return
+// close to the existing 1.24m, at 1.30m. These are photo proportions,
+// not surveyed slab dimensions. No structural footprint is moved.
+export const beltParams={thickness:.62,longDepth:1.30,shortDepth:1.12};
+export function observedMetal(s){
+ // P2 shows a deep southeast court: central spine east face (tall south
+ // stair core on the left of the photo), east wing south face (east
+ // stair core on its right). P1/P3 confirm the hardware motif, not
+ // another precise cardinal elevation. North/west and occluded spans
+ // remain plain, rather than inventing further pipe/rail positions.
+ return s.base===bottom&&((s.axis===0&&s.line===-16.21&&s.roof===24.37)||
+                         (s.axis===1&&s.line===12.85&&s.roof===28.37));
+}
+const spanMargin=s=>Math.min(.40,s.length*.07);
+function belt(mesh,s,f,top){
+ const margin=spanMargin(s);
+ slabEdge(mesh,f,{u0:margin,u1:s.length-margin,d0:.02,d1:s.length>=10?beltParams.longDepth:beltParams.shortDepth,top,thickness:beltParams.thickness,paint:slab});
+}
+function roofBelt(mesh,s,f){
+ if(s.roof-s.base>4)belt(mesh,s,f,s.roof-.02);
+}
+const q=v=>Math.round(Math.max(0,Math.min(1,v))*255)/255;
+export const materialMean=(p)=>hexToLinearRgb(SHARED_MATERIALS[p.material].meanColour).map((v,i)=>v*q(p.color[i]));
+function samplePaint(material,mean,alpha=1){
+ const base=hexToLinearRgb(SHARED_MATERIALS[material].meanColour);
+ return {material,color:[...mean.map((v,i)=>Math.min(1,v/base[i])),alpha]};
+}
+// Analytic visible-area mean of the same window/blind/frame rectangles
+// emitted by the *unchanged* shared near helper, including wall gaps.
+// Partition rectangles on their edges (no arbitrary pixel sampling);
+// for each cell choose the outermost component, as seen normal to the
+// wall. The far non-emissive precast strip matches effective linear
+// mean albedo as input, then use measured material response correction
+// for the existing lighting/texture shader. No new emitting surface.
+function areaMean(draw,u0,u1,y0,y1){
+ const rectangles=[];
+ const collector={addWallBox(material,ox,oz,tx,tz,nx,nz,a,b,d0,d1,c,d,color){
+   const x0=Math.max(a,u0),x1=Math.min(b,u1),z0=Math.max(c,y0),z1=Math.min(d,y1);
+   if(x1>x0&&z1>z0)rectangles.push({x0,x1,z0,z1,depth:d1,mean:materialMean({material,color})});
+ }};
+ draw(collector);
+ const xs=[...new Set([u0,u1,...rectangles.flatMap(r=>[r.x0,r.x1])])].sort((a,b)=>a-b);
+ const ys=[...new Set([y0,y1,...rectangles.flatMap(r=>[r.z0,r.z1])])].sort((a,b)=>a-b);
+ const sum=[0,0,0],total=(u1-u0)*(y1-y0),base=materialMean(wall);
+ for(let i=0;i<xs.length-1;i++)for(let j=0;j<ys.length-1;j++){
+  const x=(xs[i]+xs[i+1])/2,y=(ys[j]+ys[j+1])/2,area=(xs[i+1]-xs[i])*(ys[j+1]-ys[j]);
+  const r=rectangles.filter(r=>x>r.x0&&x<r.x1&&y>r.z0&&y<r.z1).sort((a,b)=>b.depth-a.depth)[0];
+  const rgb=r?.mean??base;for(let k=0;k<3;k++)sum[k]+=rgb[k]*area/total;
+ }
+ return sum;
+}
+export function facadeSide(s){
+ const f=outwardFrame(s);
+ return Math.abs(f.nz)>Math.abs(f.nx)?(f.nz>0?'south':'north'):(f.nx>0?'east':'west');
+}
+// Daylight response correction derived from matched same-camera SwiftShader
+// previews using the actual game shared materials. Concrete and glass have
+// different environment/specular response (equal texture-mean albedo alone
+// made the far bands nearly black). Initial fit ratios are in linear display RGB, then interpolated
+// by side between two measured render levels to match actual representative window regions. Keep correction
+// here in IWZ II only; no shared default/material changes.
+const ribbonResponse={north:[1.87,1.97,2.09],south:[1.85,1.93,2.00],east:[1.66,1.76,1.88],west:[2.05,2.15,2.28]};
+const towerResponse={north:[.32,.40,.36],south:[.60,.73,.79],east:[.51,.64,.69],west:[.74,.86,.92]};
+const correct=(mean,table,s)=>mean.map((v,i)=>v*table[facadeSide(s)][i]);
+export function ribbonPalette(s,lo,hi){
+ const margin=spanMargin(s),f=outwardFrame(s);
+ const near=areaMean(m=>windowStrip(m,f,margin,s.length-margin,lo,hi,{pitch:2.55,blinds:true,slatted:true}),0,s.length,lo,hi);
+ return {near,far:samplePaint('concrete_precast',correct(near,ribbonResponse,s)),before:materialMean(darkRibbon)};
+}
+export function towerPalette(s){
+ const f=outwardFrame(s),width=s.length*.26,u=(s.length-width)/2,y0=Math.max(grade+.3,s.base+.15),y1=s.roof-1.6;
+ const near=areaMean(m=>towerGlass(m,s,f),u,u+width,y0,y1);
+ return {near,far:samplePaint('far_windows',correct(near,towerResponse,s),farGlass.color[3]),before:materialMean(farGlass),u,width,y0,y1};
+}
+function observedPipes(mesh,f,s,y0,y1){
+ const p=paint('metal_panel','#b0b4b7'),front=1.33;
+ // P1 shows paired silver rods near the end and in the central field.
+ // P2 corroborates pairs; approximate count/positions, not a survey.
+ const n=Math.max(3,Math.round((s.length-1.8)/6.7)+1);
+ for(let k=0;k<n;k++){
+  const u=.9+(s.length-1.8)*k/(n-1);
+  for(const off of [-.11,.11]){
+   beam(mesh,f,p,[u+off,front,y0],[u+off,front,y1],.046);
+   beam(mesh,f,p,[u+off,front,y0+.11],[u+off,.8,y0-.34],.034);
+  }
+ }
+}
+
 function core(mesh,clay,far){
  const g=coreGrid(),{xs,zs,ys,nx,nz,height}=g,faces=[];
  for(let iz=0;iz<nz;iz++)for(let ix=0;ix<nx;ix++){
@@ -70,23 +162,24 @@ function core(mesh,clay,far){
  if(far&&!clay)farWalls(mesh,faces,g);
  return facadeSpans(faces);
 }
+export const visualSpans=()=>core(new MeshCollector(),false,false);
 function nearFacade(mesh,spans){
  for(const s of spans){
   const kind=classification(s),f=outwardFrame(s);
   if(kind==='tower'){towerGlass(mesh,s,f);continue;}
   if(kind!=='ribbon')continue;
-  const margin=Math.min(.40,s.length*.07);
-  const longFace=s.length>=10;
+  const margin=spanMargin(s);
+  const metal=observedMetal(s);
   const facadeBands=bands(s);
   // Photo-derived horizontal rhythm; detailed window pitch/blinds are estimates.
   for(const [a,b] of levels(s)){
    const [lo,hi]=ribbonBand(a,b);
    if(!facadeBands.some(p=>p[0]===lo&&p[1]===hi))continue;
    windowStrip(mesh,f,margin,s.length-margin,lo,hi,{pitch:2.55,blinds:true,slatted:true});
-   if(a>grade+.1){slabEdge(mesh,f,{u0:margin,u1:s.length-margin,d0:.02,d1:longFace?1.24:1.04,top:a+.18,thickness:.44,paint:slab});if(longFace)southernBalcony(mesh,f,s.length,a,margin);}
+   if(a>grade+.1){belt(mesh,s,f,a+.18);if(metal)southernBalcony(mesh,f,s.length,a,margin);}
   }
-  if(s.roof-s.base>4)slabEdge(mesh,f,{u0:margin,u1:s.length-margin,d0:.02,d1:longFace?1.24:1.04,top:s.roof-.02,thickness:.44,paint:slab});
-  if(longFace && facadeBands.length){
+  roofBelt(mesh,s,f);
+  if(metal && facadeBands.length){
    // Keep the rods and their angled feet at least 2.5 m above the sloped terrain
    // along the whole facade, not at the constant grade datum.
    let ground=-Infinity;
@@ -95,7 +188,7 @@ function nearFacade(mesh,spans){
     if(Number.isFinite(h))ground=Math.max(ground,h);
    }
    const y0=Math.max(grade+2,facadeBands[0][0],ground+2.5+.34+.05);
-   southernPipes(mesh,f,s.length,y0,s.roof-.5,{front:1.33});
+   observedPipes(mesh,f,s,y0,s.roof-.5);
   }
  }
  // The documented east automatic glass entry; location along east wing estimated.
@@ -115,8 +208,15 @@ function farWalls(mesh,faces,g){
   const f=outwardFrame(s);
   s.bands=bands(s);s.cuts=[s.base,...s.bands.flat(),s.roof].sort((a,b)=>a-b);
   if(classification(s)==='tower'){
-   const width=s.length*.26,u=(s.length-width)/2,y0=Math.max(grade+.3,s.base+.15),y1=s.roof-1.6;
-   if(y1-y0>.5)box(mesh,f,farGlass,[u,u+width],[.016,.055],[y0,y1]);
+   const {far,u,width,y0,y1}=towerPalette(s);
+   if(y1-y0>.5)box(mesh,f,far,[u,u+width],[.016,.055],[y0,y1]);
+  }
+  if(classification(s)==='ribbon'){
+   for(const [a,b] of levels(s)){
+    const [lo,hi]=ribbonBand(a,b);
+    if(a>grade+.1&&s.bands.some(p=>p[0]===lo&&p[1]===hi))belt(mesh,s,f,a+.18);
+   }
+   roofBelt(mesh,s,f);
   }
   for(const p of [s.a,s.b]){
    const k=pointKey(p);if(!endpointCuts.has(k))endpointCuts.set(k,new Set());
@@ -131,7 +231,8 @@ function farWalls(mesh,faces,g){
   const side=(p,a,b)=>[...(endpointCuts.get(pointKey(p))??[])].filter(y=>between(y,a,b)).sort((x,y)=>(x-y)*Math.sign(b-a));
   for(let i=0;i<cuts.length-1;i++){
    const low=cuts[i],high=cuts[i+1];if(high-low<1e-8)continue;
-   const shade=s.bands.some(([a,b])=>(low+high)/2>a&&(low+high)/2<b)?darkRibbon:wall;
+   const band=s.bands.find(([a,b])=>(low+high)/2>a&&(low+high)/2<b);
+   const shade=band?ribbonPalette(s,...band).far:wall;
    const A=s.a,B=s.b,corner=(p,y)=>[p[0],p[1],y];
    const loop=[corner(A,low),...side(A,low,high).map(y=>corner(A,y)),corner(A,high),...(i===cuts.length-2?cells.map(t=>corner(xy(t),high)):[]),corner(B,high),...side(B,high,low).map(y=>corner(B,y)),corner(B,low),...(i===0?[...cells].reverse().map(t=>corner(xy(t),low)):[])];
    if(loop.length===4)face(mesh,F,shade,loop);
@@ -140,7 +241,7 @@ function farWalls(mesh,faces,g){
  }
 }
 function lectureHall(mesh,hall,clay,far){
- if(clay||far){plate(mesh,F,clay?grey:wall,hall.ring,bottom,hall.top);return;}
+ if(clay||far){plate(mesh,F,clay?grey:wall,hall.ring,bottom,hall.top,clay?grey:roof);return;}
  // Two slightly differently tinted precast seams. Single structural prism with
  // a narrow band of separate attached solids rather than double surfaces.
  plate(mesh,F,wall,hall.ring,bottom,hall.top,roof);
