@@ -1,6 +1,6 @@
 {
   "id": "zve",
-  "name": "Zentrum für Virtuelles Engineering",
+  "name": "Zentrum f\u00fcr Virtuelles Engineering",
   "kind": "parts",
   "lod2": [
     "DEBW_52230000Bkv"
@@ -468,7 +468,35 @@
       ],
       "fov": 60,
       "neighbours": false
+    },
+    "southeast-approach": {
+      "eye": [
+        52,
+        16,
+        44
+      ],
+      "look": [
+        1,
+        8,
+        3
+      ],
+      "fov": 58,
+      "neighbours": false
+    },
+    "east-roof-gap": {
+      "eye": [
+        57,
+        73,
+        25
+      ],
+      "look": [
+        0,
+        9,
+        0
+      ],
+      "fov": 60,
+      "neighbours": false
     }
   },
-  "note": "LGL dl-de/by-2-0 modified. Exact ZVE outline and source-aligned folded roof envelope; façade dimensions approximate. Standalone experimental model, no runtime registration."
+  "note": "LGL dl-de/by-2-0 modified. Exact ZVE outline; photograph-informed separate stepped volumes depart from sloping LoD2 roof proxy. Fa\u00e7ade dimensions approximate. Standalone experimental model, no runtime registration."
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {generate,lod2Id,origin,bottom,foundation,groundAt,main,wing,rows,wingRows,entrance} from './model.mjs';
+import {generate,lod2Id,origin,bottom,foundation,groundAt,main,wing,rows,wingRows,entrance,tower,middle,gapPoint,colorAt,accents,louverSpan} from './model.mjs';
 import {loadConfig} from '../../../tools/building-kit/lib/config.mjs';
 import {parseGlb} from '../../../tools/building-kit/lib/glb.mjs';
 import {meshChecks,worldChecks} from '../../../tools/building-kit/lib/verify.mjs';
@@ -107,4 +107,57 @@ test('near approach ramp reaches the actual curved glazing and descends continuo
  let last=landing;
  for(let d=1.52;d<4.49;d+=.18){let y=read(d);assert.ok(y<=last+.002&&last-y<.12);last=y;}
  const [ex,ez]=at(4.49);assert.ok(Math.abs(read(4.49)-groundAt(ex,ez))<.06);
+});
+test('non-lamp window_frame and metal_panel vertices all have alpha 1 in actual exported GLBs',()=>{
+ for(const lod of ['near','far']){
+  const parts=models[lod].parts.filter(p=>['window_frame','metal_panel'].includes(p.material));
+  assert.ok(parts.some(p=>p.material==='window_frame'));
+  for(const p of parts){
+   const count=p.position.length/3,channels=p.color.length/count;
+   assert.equal(channels,4,p.material+' must carry vertex alpha');
+   for(let i=3;i<p.color.length;i+=4)assert.equal(p.color[i],1,lod+' '+p.material+' non-lamp alpha');
+  }
+ }
+});
+test('three distinct physical volumes: near/far gap roof and vertical rounded tower end',()=>{
+ for(const l of ['near','far']){
+  const topAt=(x,z)=>{let hit=rays(tris[l],[x,30,z],[0,-1,0])[0];assert.ok(hit);return 30-hit.d;};
+  assert.ok(Math.abs(topAt(gapPoint[0],gapPoint[2])-9.1)<.015,l+' gap is open above low wing roof');
+  const cx=middle.reduce((s,p)=>s+p[0],0)/middle.length,cz=middle.reduce((s,p)=>s+p[2],0)/middle.length;
+  assert.ok(Math.abs(topAt(cx,cz)-17.1)<.015,l+' middle block roof');
+  const a=tower.at(-5),b=tower.at(-4);
+  const a14=wall(l,a,b,.5,14),a195=wall(l,a,b,.5,19.5);
+  assert.ok(a14&&a195&&a14.t.material==='window_frame'&&a195.t.material==='window_frame',l+' vertical tower face');
+  assert.ok(Math.abs(a14.d-a195.d)<.015,l+' facade is vertical, not a ramp');
+ }
+});
+test('grouped color runs and far shell tint match near',()=>{
+ // Real exported near/far shells use the SAME material, and white vertex
+ // RGB values on the central roof are identical.
+ const rgb=(p,i)=>p.color.slice(i*4,i*4+3).join(',');
+ const cols=l=>{
+  const p=models[l].parts.find(p=>p.material==='window_frame');
+  return new Set(Array.from({length:p.position.length/3},(_,i)=>rgb(p,i)));
+ };
+ const n=cols('near'),f=cols('far');assert.ok([...f].every(c=>n.has(c)),'far shell/accents share exact near palette');
+ for(const r of [1,3])assert.ok([11,12,13,14,15,16].every(i=>colorAt(r,i)===accents[2]),'amber run');
+ assert.ok([13,14,15,16].every(i=>colorAt(2,i)===accents[0]),'blue run');
+ assert.ok([0,5,10].every(i=>[0,1,2,3].every(r=>colorAt(r,i)===accents[1])),'neutral west/north');
+});
+test('broad entrance ribbon reaches ground and joins the horizontal parapet',()=>{
+ const y0=entrance.landing+.035,h=9.1-.14;
+ // Points along the centre of the broad diagonal and into the contiguous
+ // horizontal part. Both LODs must retain an actual solid white band.
+ for(const l of ['near','far'])for(const [t,y] of [[.54,y0+.3],[.66,y0+(h-y0)*.5],[.79,h-.78],[.92,h-.50]]){
+  const hit=wall(l,entrance.a,entrance.b,t,y);
+  assert.ok(hit&&hit.t.material==='window_frame'&&hit.d<1.38,l+' missing broad fascia at '+t+','+y);
+ }
+});
+test('dark louver screen is physically recessed into the open gap',()=>{
+ const [a,b]=louverSpan,L=Math.hypot(b[0]-a[0],b[2]-a[2]),nx=-(b[2]-a[2])/L,nz=(b[0]-a[0])/L,x=a[0]+(b[0]-a[0])*.78,z=a[2]+(b[2]-a[2])*.78;
+ for(const l of ['near','far']){
+  const hit=rays(tris[l],[x+nx*1.6,12.4,z+nz*1.6],[-nx,0,-nz],3)[0];
+  assert.ok(hit&&[l==='near'?'glass':'far_windows','metal_panel'].includes(hit.t.material),l+' dark screen missing');
+  assert.ok(hit.d>2.12&&hit.d<2.58,l+' louver screen should be recessed, not stuck to wall');
+ }
 });

@@ -38,35 +38,72 @@ export const main=simplify(mainRaw,.13,.35);
 const wingOutline=simplify(outerWing,.12,.25);
 const seamA=wingOutline[0],seamB=wingOutline.at(-1),seamL=dist(seamA,seamB);
 const distance=p=>((p[0]-seamA[0])*(seamA[2]-seamB[2])+(p[2]-seamA[2])*(seamB[0]-seamA[0]))/seamL;
-export const wingPlateau=9.1,joinDistance=11.2;
-const profile=[[0,21.99],[4.3,17.1],[6.5,17.1],[joinDistance,wingPlateau]];
-const wingHeight=p=>{
- const d=Math.max(0,distance(p));
- for(let k=1;k<profile.length;k++)if(d<=profile[k][0]){
-  const [a,y]=profile[k-1],[b,z]=profile[k];return y+(z-y)*(d-a)/(b-a);
+// The LoD2 has one continuous sloping proxy on the east. Photos show
+// three distinct volumes, so use the source perimeter only, then build
+// a tall rounded tower, a genuine open-roof gap, and a separate middle block
+// on a flat low wing. All dimensions other than the source outline are estimates.
+export const wingPlateau=9.1,middleTop=17.1,towerTop=21.99;
+export const towerEnd=2.15,middleStart=6.0,middleEnd=9.75;
+export const wing=wingOutline.map(p=>[p[0],wingPlateau,p[2]]);
+const round=p=>p.map(x=>+x.toFixed(5));
+function crossAt(d){
+ const out=[];
+ for(let i=0;i<wing.length-1;i++){
+  const a=wing[i],b=wing[i+1],da=distance(a),db=distance(b);
+  if((d-da)*(d-db)<0){const t=(d-da)/(db-da);out.push(round([a[0]+(b[0]-a[0])*t,wingPlateau,a[2]+(b[2]-a[2])*t]));}
  }
- return wingPlateau;
-};
-// The published form has a higher flat middle tier and a low flat wing.
-// Split each outer edge at these fold lines, with shared cap boundaries.
-export const wing=wingOutline.flatMap((p,i)=>{
- const next=wingOutline[i+1],a=distance(p),b=next?distance(next):a;
- const v=[p[0],wingHeight(p),p[2]],cuts=profile.slice(1).filter(([d])=>(a-d)*(b-d)<0).map(([d,y])=>({t:(d-a)/(b-a),y})).sort((a,b)=>a.t-b.t);
- return [v,...cuts.map(({t,y})=>[p[0]+(next[0]-p[0])*t,y,p[2]+(next[2]-p[2])*t])];
+ if(out.length!==2)throw Error('ZVE partition no longer intersects two sides');
+ return out;
+}
+const [southTower,northTower]=crossAt(towerEnd),[southMiddleA,northMiddleA]=crossAt(middleStart),[southMiddleB,northMiddleB]=crossAt(middleEnd);
+const outward=[(seamA[2]-seamB[2])/seamL,(seamB[0]-seamA[0])/seamL];
+// Rounded east end: follow a convex arc beyond the chord, almost vertical
+// sides from the low roof to the upper parapet. The arc is wholly within
+// the source polygon, no continuous shed roof down to the wing.
+// Cubic east arc joins the observed source perimeter tangents, without
+// a 90° corner at the south tower end. Sampled closed polygon (not a curve texture).
+const tangent=(a,b)=>{const l=dist(a,b);return [(b[0]-a[0])/l,(b[2]-a[2])/l];};
+const st=tangent(main.at(-2),last),nt=tangent(main[1],first);
+const cp1=[last[0]+st[0]*5.6,last[2]+st[1]*5.6],cp2=[first[0]+nt[0]*5.6,first[2]+nt[1]*5.6];
+const eastArc=Array.from({length:7},(_,i)=>{
+ const t=(i+1)/8,q=1-t;
+ return round([q**3*last[0]+3*q*q*t*cp1[0]+3*q*t*t*cp2[0]+t**3*first[0],towerTop,q**3*last[2]+3*q*q*t*cp1[1]+3*q*t*t*cp2[1]+t**3*first[2]]);
 });
-const wingCaps=[...profile.slice(1).map(([d],i)=>wing.filter(p=>distance(p)>=profile[i][0]-1e-6&&distance(p)<=d+1e-6)),wing.filter(p=>distance(p)>=joinDistance-1e-6)];
+const towerOutline=[...main,...eastArc];
+const middleOutline=[southMiddleA,southMiddleB,northMiddleB,...wing.filter(p=>distance(p)>middleStart&&distance(p)<middleEnd&&p[2]<0),northMiddleA].map(([x,,z])=>[x,middleTop,z]);
+// The high and middle components overlap the low shell by 0.13m, but their
+// outward walls are slightly inset so no coplanar exterior wall seam. Their
+// closed bottoms are fully buried inside the low body.
+const inset=(poly,amount)=>{
+ const cx=poly.reduce((n,p)=>n+p[0],0)/poly.length,cz=poly.reduce((n,p)=>n+p[2],0)/poly.length;
+ return poly.map(([x,y,z])=>{const d=Math.hypot(x-cx,z-cz);return round([x+(cx-x)*amount/d,y,z+(cz-z)*amount/d]);});
+};
+const seamAxis=[(seamB[0]-seamA[0])/seamL,(seamB[2]-seamA[2])/seamL];
+const shortMiddle=middleOutline.map(([x,y,z])=>{
+ const along=(x-southMiddleA[0])*seamAxis[0]+(z-southMiddleA[2])*seamAxis[1];
+ return [x-along*.28*seamAxis[0],y,z-along*.28*seamAxis[1]];
+});
+export const tower=inset(towerOutline,.055),middle=inset(shortMiddle,.18);
+export const gapPoint=round([(southTower[0]+northTower[0])/2+outward[0]*2.8,wingPlateau,(southTower[2]+northTower[2])/2+outward[1]*2.8]);
 export const rows=[[2.45,4.70],[6.35,8.48],[10.23,12.38],[14.12,16.33]];
 export const wingRows=[[2.42,4.45],[5.72,7.88]];
-const white=paint('window_frame','#e6e7e4',0),whiteFar=paint('concrete_precast','#e6e7e4');
+const white=paint('window_frame','#e6e7e4',1),whiteFar=white;
 const dark=paint('glass','#536b75',.20),darkFar=paint('far_windows','#536b75',.20);
-const metal=paint('metal_panel','#a6a9a7'),trim=paint('window_frame','#9ca3a2',0);
+const metal=paint('metal_panel','#a6a9a7'),trim=paint('window_frame','#9ca3a2',1);
 const concrete=paint('concrete_precast','#a5a39b'),grey=paint('concrete_precast','#b6b6b6');
-const accents=['#57a8bb','#a6a9a7','#c3a45e'];
-const colorAt=(row,edge,k)=>accents[((row*7+edge*3+k*5)%11<4?0:(row+edge+k)%3)];
-const nearAccent=(row,i,k)=>paint('window_frame',colorAt(row,i,k),0);
-const farAccent=(row,i,k)=>paint('concrete_precast',colorAt(row,i,k));
-const mainRoof=main,wingRoof=wing; // exact source-aligned folded upper envelope; not a claim of roof survey.
-const ring=[...mainRoof,...wingRoof.slice(1,-1)];
+export const accents=['#57a8bb','#a6a9a7','#c3a45e'];
+// South visible long runs; west neutral. North unobserved, deliberately
+// neutral. No per-pane hash or random color scatter.
+export function colorAt(row,edge){
+ const southern=edge>=11;
+ if(!southern)return accents[1];
+ if(row===1||row===3)return accents[2];
+ if(row===2&&edge>=13)return accents[0];
+ return accents[1];
+}
+const nearAccent=(row,i)=>paint('window_frame',colorAt(row,i),1);
+const farAccent=nearAccent;
+const mainRoof=main,wingRoof=wing,ring=[...mainRoof,...wingRoof.slice(1,-1)];
 if(signedAreaXZ(ring.map(plan))>=0)throw Error('ring orientation changed');
 
 function cap(mesh,p,poly,up,height){
@@ -76,23 +113,30 @@ function cap(mesh,p,poly,up,height){
   if(!up)q.reverse();face(mesh,F,p,q);
  }
 }
+function closedVolume(mesh,p,poly,base,roof){
+ cap(mesh,p,poly,false,()=>base);
+ roof();
+ for(let i=0;i<poly.length;i++){
+  const a=poly[i],b=poly[(i+1)%poly.length];
+  face(mesh,F,p,[[a[0],a[2],base],[b[0],b[2],base],[b[0],b[2],b[1]],[a[0],a[2],a[1]]]);
+ }
+}
 function core(mesh,p){
- cap(mesh,p,ring,false,()=>bottom);
- // A flat central roof under the sloped peripheral cap matches the
- // architectural mass more closely than extending the LoD2 plane across it.
- const cx=mainRoof.reduce((a,b)=>a+b[0],0)/mainRoof.length,cz=mainRoof.reduce((a,b)=>a+b[2],0)/mainRoof.length;
- const inner=mainRoof.map(([x,y,z])=>[cx+(x-cx)*.58,20.1,cz+(z-cz)*.58]);
- for(let i=0;i<mainRoof.length;i++){
-  const j=(i+1)%mainRoof.length,a=mainRoof[i],b=mainRoof[j],c=inner[j],d=inner[i];
-  const q=[a,b,c,d].map(([x,y,z])=>[x,z,y]);
-  face(mesh,F,p,q.slice(0,3));face(mesh,F,p,[q[0],q[2],q[3]]);
- }
- cap(mesh,p,inner,true,v=>v[1]);
- for(const r of wingCaps)cap(mesh,p,r,true,v=>v[1]);
- for(let i=0;i<ring.length;i++){
-  const a=ring[i],b=ring[(i+1)%ring.length];
-  face(mesh,F,p,[[a[0],a[2],bottom],[b[0],b[2],bottom],[b[0],b[2],b[1]],[a[0],a[2],a[1]]]);
- }
+ const baseRing=ring.map(([x,,z])=>[x,wingPlateau,z]);
+ closedVolume(mesh,p,baseRing,bottom,()=>cap(mesh,p,baseRing,true,v=>v[1]));
+ // Almost vertical rounded tower: the original curved west façade keeps
+ // the source perimeter heights; the new east face rises steeply to crest.
+ closedVolume(mesh,p,tower,wingPlateau-.13,()=>{
+  const cx=tower.reduce((a,b)=>a+b[0],0)/tower.length,cz=tower.reduce((a,b)=>a+b[2],0)/tower.length;
+  const inner=tower.map(([x,y,z])=>[cx+(x-cx)*.58,20.1,cz+(z-cz)*.58]);
+  for(let i=0;i<tower.length;i++){
+   const j=(i+1)%tower.length,a=tower[i],b=tower[j],c=inner[j],d=inner[i];
+   const q=[a,b,c,d].map(([x,y,z])=>[x,z,y]);
+   face(mesh,F,p,q.slice(0,3));face(mesh,F,p,[q[0],q[2],q[3]]);
+  }
+  cap(mesh,p,inner,true,v=>v[1]);
+ });
+ closedVolume(mesh,p,middle,wingPlateau-.13,()=>cap(mesh,p,middle,true,v=>v[1]));
 }
 function edge(a,b){
  return {f:makeFrame(a[0],a[2],Math.atan2(b[2]-a[2],b[0]-a[0])),L:dist(a,b)};
@@ -108,8 +152,8 @@ function plinth(mesh){
   prismAlongD(mesh,f,concrete,[[end,bottom+.025],[L-end,bottom+.025],[L-end,Math.min(b[1]-.12,tops[i+1])],[end,Math.min(a[1]-.12,tops[i])]],.012,.075);
  }
 }
-// Panels are shallow closed sawtooth wedges; coloured side returns alternate
-// within every floor, not globally across a storey. White slabs project past
+// Panels are shallow closed sawtooth wedges; coloured side returns group
+// in long runs on visible south floors, not randomly. White slabs project past
 // the tilted panes and retain the curved ribbon silhouette.
 function mainFacade(mesh,far){
  for(let i=0;i<main.length-1;i++){
@@ -119,24 +163,34 @@ function mainFacade(mesh,far){
    const [lo,hi]=rows[r];const low=Math.max(lo,ge+.66);
    if(hi-low<.26||L<.17)continue;
    const gap=.035;
+   // Last south-east edge: glass ribbon narrows before curving into the
+   // blank east end, rather than wrapping around the high tower.
+   const taper=i===main.length-2,end=taper?L*.77:L;
+   if(end<.17)continue;
    if(far){
     // One closed glass band per curved segment; a coloured return on longer
     // modules keeps the characteristic mixed palette at distant LOD.
-    box(mesh,f,darkFar,[gap,L-gap],[.018,.067],[low,hi]);
-    if(L>2.7&&((i+r)%3===0))box(mesh,f,farAccent(r,i,0),[L*.72,L-gap],[.08,.12],[low,hi]);
+    const yBottom=u=>low+(taper?(hi-low)*.44*(u/end):0),yTop=u=>hi-(taper?(hi-low)*.43*(u/end):0);
+    if(taper)prismAlongD(mesh,f,darkFar,[[gap,yBottom(gap)],[end-gap,yBottom(end-gap)],[end-gap,yTop(end-gap)],[gap,yTop(gap)]],.018,.067);
+    else box(mesh,f,darkFar,[gap,end-gap],[.018,.067],[low,hi]);
+    if(!taper&&end>1.3&&colorAt(r,i)!==accents[1]){
+     const a=end*.68,b=end-gap;
+     if(taper)prismAlongD(mesh,f,farAccent(r,i),[[a,yBottom(a)],[b,yBottom(b)],[b,yTop(b)],[a,yTop(a)]],.08,.12);
+     else box(mesh,f,farAccent(r,i),[a,b],[.08,.12],[low,hi]);
+    }
     continue;
    }
-   const n=Math.max(1,Math.round(L/1.48));
+   const n=Math.max(1,Math.round(end/1.48));
    for(let k=0;k<n;k++){
-    const u=L*k/n+gap,v=L*(k+1)/n-gap;if(v-u<.085)continue;
-    const lead=.038,tip=.28;
-    plate(mesh,f,dark,[[u,lead],[v,tip],[v,tip+.045],[u,lead+.045]],low,hi);
+    const u=end*k/n+gap,v=end*(k+1)/n-gap;if(v-u<.085)continue;
+    const lead=.038,tip=.28,t=(u+v)/(2*end),loY=low+(taper?(hi-low)*.44*t:0),hiY=hi-(taper?(hi-low)*.43*t:0);
+    plate(mesh,f,dark,[[u,lead],[v,tip],[v,tip+.045],[u,lead+.045]],loY,hiY);
     // Inclined deep vertical panel ending at the next pane; deliberately
     // leave a joint so closed solids never have duplicate coincident faces.
-    if(v-u>.22)box(mesh,f,nearAccent(r,i,k),[v-Math.min(.25,(v-u)*.25),v-.012],[tip+.055,.54],[low+.018,hi-.018]);
-    box(mesh,f,trim,[u-.018,u+.021],[lead+.06,lead+.12],[low+.025,hi-.025]);
+    if(v-u>.22)box(mesh,f,nearAccent(r,i,k),[v-Math.min(.42,(v-u)*.32),v-.012],[tip+.055,.54],[loY+.018,hiY-.018]);
+    box(mesh,f,trim,[u-.018,u+.021],[lead+.06,lead+.12],[loY+.025,hiY-.025]);
    }
-   for(const y of [low-.16,hi+.15])box(mesh,f,white,[gap,L-gap],[.012,.61],[y-.09,y+.09]);
+   if(!taper)for(const y of [low-.16,hi+.15])box(mesh,f,white,[gap,end-gap],[.012,.61],[y-.09,y+.09]);
   }
  }
 }
@@ -163,10 +217,14 @@ function wingFacade(mesh,far){
    if(L>.28)box(mesh,f,white,[.14,L-.14],[.10,.38],[hi+.025,hi+.24]);
   }
   if(tall&&capY>entryY+2.8){
-   // Folded white diagonal shell alongside recessed foyer glazing.
-   const h=Math.min(capY,entryY+4.5),w=Math.min(1.1,L*.17);
-   prismAlongD(mesh,f,far?whiteFar:white,[[L*.49,entryY+.08],[L*.49+w,entryY+.08],[L-.06,h],[L-w-.06,h]],.22,.58);
-   if(!far)box(mesh,f,white,[.10,L-.10],[.10,1.12],[h+.25,h+.46]);
+   // One broad contiguous shape: rises diagonally from just above local
+   // ground, then turns into the horizontal white parapet of the wing.
+   const h=wingPlateau-.14,y0=entryY+.035;
+   const band=[[L*.44,y0],[L*.64,y0],[L*.86,h-1.10],[L-.035,h-1.10],[L-.035,h],[L*.75,h],[L*.44,y0+1.24]];
+   prismAlongD(mesh,f,white,band,.23,.69);
+   // Continuous canopy / top reveal, joining the same fascia with a narrow
+   // construction joint rather than a disconnected thin brace.
+   if(!far)box(mesh,f,white,[.075,L*.73],[.10,1.12],[h-.98,h-.055]);
   }
  }
 }
@@ -198,23 +256,40 @@ function approach(mesh){
   for(const [d,h] of [[1.50,landing],[3.00,(landing+start)/2],[4.47,start]])beam(mesh,f,metal,[u+side,d,h],[u+side,d,h+.91],.044);
  }
 }
-function louvers(mesh,far){
- // Dark triangular louver panel inset visually behind white folded flanks
- // of the middle-height mass. Exact louver number and depth are estimates.
- const i=wing.findIndex((a,k)=>k<wing.length-1&&a[1]>16&&a[1]<18&&wing[k+1][1]<10&&a[2]>0);
- if(i<0)return;
- const a=wing[i],b=wing[i+1],{f,L}=edge(a,b),y=10.05,high=a[1]-.35,tip=L*(a[1]-y)/(a[1]-b[1])-.15;
- const p=far?darkFar:dark;
- prismAlongD(mesh,f,p,[[.16,y],[tip,y],[.16,high]],.015,.095);
- if(!far)for(let h=y+.27;h<high-.10;h+=.46){
-  const u=tip+( .16-tip)*(h-y)/(high-y);
-  if(u>.39)box(mesh,f,metal,[.20,u-.06],[.12,.24],[h,h+.06]);
+function middleFacade(mesh,far){
+ // Middle tier gets an upper dark ribbon at its exposed rounded-short faces.
+ // No long glass curtain guessed on the unseen side.
+ for(const i of [0,1]){
+  const a=middle[i],b=middle[(i+1)%middle.length],{f,L}=edge(a,b);
+  if(L<1)continue;
+  const end=i===1?Math.min(7.5,L*.68):L;
+  box(mesh,f,far?darkFar:dark,[.08,end-.08],[.02,.08],[14.12,15.92]);
+  if(!far)for(let u=1.1;u<end-.3;u+=1.3)box(mesh,f,trim,[u-.032,u+.032],[.10,.15],[14.14,15.90]);
  }
+}
+export const louverSpan=[southTower,southMiddleA];
+function louvers(mesh,far){
+ // A real recess: screen at the south gap, 0.85 m inside the exterior
+ // line between tower and middle block, not pasted on a solid white ramp.
+ const a=southTower,b=southMiddleA,{f,L}=edge(a,b),y=wingPlateau+.55,high=middleTop-.35;
+ const p=far?darkFar:dark,tip=L-.15,lo=.16;
+ prismAlongD(mesh,f,p,[[lo,y],[tip,y],[tip,high]],-.93,-.75);
+ if(!far)for(let h=y+.27;h<high-.15;h+=.46){
+  const u=lo+(tip-lo)*(h-y)/(high-y);
+  if(tip-u>.26)box(mesh,f,metal,[u+.06,tip-.04],[-.72,-.56],[h,h+.06]);
+ }
+}
+function liftedShell(mesh){
+ // South end low white shell folds up over the existing grassy slope:
+ // a shallow wedge with sloping top edge, not extra terrain.
+ const a=main[main.length-2],b=main.at(-1),{f,L}=edge(a,b);
+ const y0=Math.max(groundAt(a[0],a[2]),groundAt(b[0],b[2]))+.3;
+ if(L>2)prismAlongD(mesh,f,white,[[.15,y0],[L-.15,y0],[L-.15,y0+3.0],[.15,y0+.65]],.68,.93);
 }
 export function generate(lod,{clay=false}={}){
  if(!['near','far'].includes(lod))throw Error('unknown LOD');
  const mesh=new MeshCollector(),far=lod==='far';
  core(mesh,clay?grey:far?whiteFar:white);
- if(!clay){if(!far)plinth(mesh);mainFacade(mesh,far);wingFacade(mesh,far);louvers(mesh,far);if(!far)approach(mesh);}
+ if(!clay){if(!far)plinth(mesh);mainFacade(mesh,far);wingFacade(mesh,far);middleFacade(mesh,far);louvers(mesh,far);if(!far){approach(mesh);liftedShell(mesh);}}
  return packToGlb('Virtual engineering research building '+lod,mesh.finalize());
 }
