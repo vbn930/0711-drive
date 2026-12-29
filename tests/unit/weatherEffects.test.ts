@@ -90,4 +90,16 @@ describe('weather effects',()=>{
   fx.dispose();fx.dispose();fx.update(1,pos);fx.setQuality(3);fx.set({kind:'snow',intensity:1});
   expect(scene.children).toHaveLength(0);expect(scene.fog).toBeNull();for(const d of [rg,rm,sg,sm])expect(d).toHaveBeenCalledOnce();
  });
+ it('shares all height-aware shelter mask flags including ETI passage',()=>{
+  const scene=create(),fx=createWeatherEffects(scene);
+  const u=mesh(scene,'weather-rain').material.uniforms.coverModes.value as THREE.Vector4;
+  expect(mesh(scene,'weather-snow').material.uniforms.coverModes.value).toBe(u);
+  expect(mesh(scene,'weather-mixed').material.uniforms.coverModes.value).toBe(u);
+  fx.setCoverActive(1|2|8|16);expect(u.toArray()).toEqual([1,2,1,1]);
+  fx.setCoverActive(4);expect(u.toArray()).toEqual([0,1,0,0]);
+  fx.setCoverActive(16);expect(u.toArray()).toEqual([0,0,0,1]);
+  fx.setCoverActive(0);expect(u.toArray()).toEqual([0,0,0,0]);
+  fx.dispose();
+ });
+
 });

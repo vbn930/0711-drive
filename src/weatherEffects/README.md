@@ -19,7 +19,7 @@ and cannot issue forecast requests. Weather never changes simulation physics.
   paving and roof/material uniforms supply wet darkening, roughness and selective
   snow tint without a pass, reflection render, or added geometry.
 - The vertex shader tests particle centers against actual Mensa passage/deck,
-  station near/far roof rings and service stair, and IZ bridge spans. Coordinates
+  station near/far roof rings and service stair, IZ bridge spans, and the newly merged ETI near/far passage lining (cover bit 16). Coordinates
   and heights come from model geometry; a compact world-space region lookup is
   only active while the associated model is shown. It does not pretend that a
   building's entire footprint is dry. Long streaks crossing a roof are an
@@ -35,7 +35,7 @@ speed, allocation and mobile count. `tests/unit/liveTime.test.ts` compares four
 independent sunrise/sunset dates. `tests/unit/liveWeather.test.ts` tests WMO
 codes, input values, clock anomalies, polling and stale/expiry boundaries.
 `tests/e2e/weather.spec.ts` runs the real campus states, captures screenshots,
-checks WebGL program links and phone draw/triangle increments and blocks
+checks WebGL program links, shared lamp glow, absolute phone/startup budgets, phone draw/triangle increments, offline fallback, and blocks
 external requests. The synthetic demo remains a module-level diagnostic only.
 
 No real-GPU timing or phone FPS claim follows from a software renderer test.

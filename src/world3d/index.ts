@@ -311,7 +311,8 @@ export async function createWorldRuntimeWithExtras(
       const plaza = stationLayer?.shownLevel('plaza');
       return (buildingLayer?.shownLevel('mensa') ? 1 : 0) |
         (plaza === 'near' ? 2 : plaza === 'far' ? 4 : 0) |
-        (buildingLayer?.shownLevel('iz') ? 8 : 0);
+        (buildingLayer?.shownLevel('iz') ? 8 : 0) |
+        (buildingLayer?.shownLevel('eti') ? 16 : 0);
     },
 
     setLight(light: LightPreset): void {

@@ -120,3 +120,35 @@ test('weather/time: offline startup uses default weather, no forecast request',a
   await settle(page);
   expect((await stats(page)).drawCalls).toBeGreaterThan(0);
 });
+
+test('weather/time: new ETI near passage enables exact sheltered roof during rain and snow',async({page})=>{
+  test.setTimeout(90_000);
+  const links=await countLinks(page);
+  await open(page);
+  await hook(page,g=>g.setQualityMode('high'));
+  const initial=await links();
+  // Actual ETI route centre, checked against delivered collision groups and
+  // roof lining. Chase camera is also inside the covered polygon.
+  await teleport(page,-263.694986778,-266.968836197,-.067509335);
+  await settle(page);
+  await page.waitForFunction(()=>(window as any).__VAIHINGEN_TEST__.getBuildingLevels().eti==='near');
+  const current=await hook(page,g=>g.getState());
+  expect(Math.hypot(current.x+263.694986778,current.z+266.968836197)).toBeLessThan(2);
+  const camera=await hook(page,g=>g.getCamera());
+  const dx=camera.x+322,dz=camera.z+310;
+  const localX=dx*.997722110+dz*.067458068,localZ=-dx*.067458068+dz*.997722110;
+  expect(localX).toBeGreaterThan(57.426448);
+  expect(localX).toBeLessThan(64.723235);
+  expect(localZ).toBeGreaterThan(28.796891174);
+  expect(localZ).toBeLessThan(44.514494075);
+  expect(camera.y).toBeLessThan(9.48);
+  for(const kind of ['rain','snow'] as const){
+    const s=await setWeather(page,kind);
+    const e=await hook(page,g=>g.getEnvironment());
+    expect(e.weatherCoverMask & 16).toBe(16);
+    expect(s.drawCalls).toBeGreaterThan(0);
+    await shot(page,'weather-eti-passage-'+kind);
+  }
+  expect(await links()).toBe(initial);
+  fs.writeFileSync(path.join(OUT_DIR,'weather-eti-passage.json'),JSON.stringify({camera,localX,localZ,initialLinks:initial,finalLinks:await links(),mask:(await hook(page,g=>g.getEnvironment())).weatherCoverMask},null,2));
+});

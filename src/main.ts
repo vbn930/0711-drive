@@ -649,7 +649,7 @@ class DriveApp {
       },
       getRenderStats: renderStats,
       setTimeOfDay,
-      getEnvironment: () => ({ ...environment, solar, reading, appearance: { ...weather.appearance() }, streetFurnitureGlow: getStreetFurnitureNightGlow() }),
+      getEnvironment: () => ({ ...environment, solar, reading, appearance: { ...weather.appearance() }, streetFurnitureGlow: getStreetFurnitureNightGlow(), weatherCoverMask: runtime.weatherCoverMask() }),
       setSolarMode: (mode: SolarMode) => {
         if (TIME_MODES.includes(mode)) setEnvironment({ ...environment, time: mode }, false);
       },

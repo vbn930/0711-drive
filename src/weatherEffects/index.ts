@@ -18,7 +18,7 @@ export interface WeatherEffects {
   update(dt: number, cameraPosition: CameraPosition, speedMps?:number): void;
   setProfile(profile:'desktop'|'mobile'):void;
   appearance():WeatherAppearance;
-  /** Bits: Mensa=1, station near=2/far=4, IZ=8. */
+  /** Bits: Mensa=1, station near=2/far=4, IZ=8, ETI passage=16. */
   setCoverActive(mask:number):void;
   setQuality(level: number): void;
   /** Unmodified quality-controller distances, not already weathered values. */
@@ -41,7 +41,8 @@ const wrap = (n: number, period: number) => ((n % period) + period) % period;
 
 const vertexShader = /* glsl */ `
   attribute vec4 seed;
-  uniform vec3 cameraWorld, phase, phaseRain, phaseSnow, coverModes;
+  uniform vec3 cameraWorld, phase, phaseRain, phaseSnow;
+  uniform vec4 coverModes;
   uniform float strength, sizeY, sizeX, speed, mixed, rainShare;
   uniform float isSnow;
   uniform vec3 volume;
@@ -67,6 +68,13 @@ const vertexShader = /* glsl */ `
         if(h>0.&&p.y<h-.02)return true;
       }
       if(near&&p.y<3.98){vec2 a=vec2(-6.858589,7.617234),b=vec2(-4.653403,9.132817),c=vec2(-6.9,14.3),d=vec2(-7.8,12.2);if(side(a,b,q)&&side(b,c,q)&&side(c,d,q)&&side(d,a,q))return true;}
+    }
+    // ETI passage lining, common to near/far. Its exact source local polygon
+    // and y9.50 soffit come from the delivered ETI model, not an all-building AABB.
+    if(coverModes.w>.5&&p.y<9.48){
+      vec2 d=p.xz-vec2(-322.,-310.);vec2 q=vec2(dot(d,vec2(.997722110,.067458068)),dot(d,vec2(-.067458068,.997722110)));
+      vec2 a=vec2(57.426448,28.691313),b=vec2(64.723235,28.796891),c=vec2(64.723235,44.524433),e=vec2(57.426448,44.514494);
+      if(side(a,b,q)&&side(b,c,q)&&side(c,e,q)&&side(e,a,q))return true;
     }
     return false;
   }
@@ -147,7 +155,7 @@ function createParticleMesh(kind:'rain'|'snow'|'mixed', seed: number, fog: THREE
   geometry.instanceCount = count;
   const uniforms = {
     cameraWorld: { value: new THREE.Vector3() }, phase: { value: new THREE.Vector3() },
-    phaseRain:{value:new THREE.Vector3()},phaseSnow:{value:new THREE.Vector3()},coverModes:{value:new THREE.Vector3()},
+    phaseRain:{value:new THREE.Vector3()},phaseSnow:{value:new THREE.Vector3()},coverModes:{value:new THREE.Vector4()},
     volume: { value: new THREE.Vector3(WIDTH,HEIGHT,WIDTH) },
     strength: { value: 0 }, sizeX: { value: snow ? .16 : .047 }, sizeY: { value: snow ? .16 : 1.0 },
     mixed:{value:mixed?1:0},rainShare:{value:1},speed:{value:0},
@@ -179,7 +187,7 @@ export function createWeatherEffects(scene: THREE.Scene, options: WeatherEffects
   const mobile = createParticleMesh('mixed', (options.seed ?? 9457) ^ 0x7d27be01, fog);
   mobile.uniforms.phaseRain.value=rain.uniforms.phase.value;
   mobile.uniforms.phaseSnow.value=snow.uniforms.phase.value;
-  const coverModes=new THREE.Vector3();
+  const coverModes=new THREE.Vector4();
   for(const p of [rain,snow,mobile])p.uniforms.coverModes.value=coverModes;
   scene.add(rain.mesh, snow.mesh,mobile.mesh);
   let profile:'desktop'|'mobile'='desktop';
@@ -261,7 +269,7 @@ export function createWeatherEffects(scene: THREE.Scene, options: WeatherEffects
     setProfile(next) {if(!disposed)profile=next;},
     appearance(){return appearance;},
     setCoverActive(mask) {
-      if(!disposed){coverModes.set(mask&1?1:0,mask&2?2:mask&4?1:0,mask&8?1:0);}
+      if(!disposed){coverModes.set(mask&1?1:0,mask&2?2:mask&4?1:0,mask&8?1:0,mask&16?1:0);}
     },
     setFogBase(near,far) {
       if(disposed || !Number.isFinite(near)||!Number.isFinite(far)||near<0||far<=near)return;
