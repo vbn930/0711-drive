@@ -18,12 +18,13 @@ and cannot issue forecast requests. Weather never changes simulation physics.
 - Cloud cover tints sky and fog, dims sunlight and shadows; existing asphalt,
   paving and roof/material uniforms supply wet darkening, roughness and selective
   snow tint without a pass, reflection render, or added geometry.
-- The vertex shader tests particle centers against actual Mensa passage/deck,
+- The vertex shader tests particle centers and billboard corner/long-axis endpoints against actual Mensa passage/deck,
   station near/far roof rings and service stair, IZ bridge spans, and the newly merged ETI near/far passage lining (cover bit 16). Coordinates
   and heights come from model geometry; a compact world-space region lookup is
   only active while the associated model is shown. It does not pretend that a
-  building's entire footprint is dry. Long streaks crossing a roof are an
-  approximation (the center is tested).
+  building's entire footprint is dry. A billboard whose sampled corners or long-axis
+  endpoints intersect the covered volume is suppressed as a whole; this conservative
+  edge rule removes visible rain tips crossing a soffit, with no extra geometry/pass.
 - The three static reflected sky textures and all particle shader variants are
   prepared during loading. Later time/weather changes exchange cached maps and
   update uniform values; no PMREM regeneration on a known sky transition.

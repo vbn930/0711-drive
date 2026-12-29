@@ -78,6 +78,22 @@ const vertexShader = /* glsl */ `
     }
     return false;
   }
+  // The billboard vertices are displaced in view space, so transform their
+  // half extents into world space using the orthonormal view basis. If the
+  // quad even partly enters a covered span, suppress the entire particle.
+  // This is conservative at roof edges, but prevents long rain tips below
+  // a soffit even when the particle's center remains above it.
+  vec3 worldOffset(vec2 v){
+    return vec3(dot(viewMatrix[0].xy,v),dot(viewMatrix[1].xy,v),dot(viewMatrix[2].xy,v));
+  }
+  bool shelteredQuad(vec3 p,vec2 halfX,vec2 halfY){
+    if(!any(greaterThan(coverModes,vec4(.5))))return false;
+    if(shelteredParticle(p))return true;
+    vec3 x=worldOffset(halfX),y=worldOffset(halfY);
+    return shelteredParticle(p-y)||shelteredParticle(p+y)||
+      shelteredParticle(p-x-y)||shelteredParticle(p+x-y)||
+      shelteredParticle(p-x+y)||shelteredParticle(p+x+y);
+  }
   void main() {
     float allocation=fract(dot(seed.xyz,vec3(19.51,73.17,37.41)));
     float snowKind=mixed>.5?step(rainShare,allocation):isSnow;
@@ -94,7 +110,6 @@ const vertexShader = /* glsl */ `
     float coverage = smoothstep(seed.w*.6, seed.w*.6 + .4, strength);
     float blendFade=mixed>.5 && rainShare>.001&&rainShare<.999?smoothstep(0.,.07,abs(allocation-rainShare)):1.;
     vAlpha = strength * fade * coverage * blendFade;
-    vAlpha *= shelteredParticle(p)?0.:1.;
     vSnow=snowKind;
     vec4 center = viewMatrix * vec4(p,1.0);
     // Camera-facing thin streak or soft flake. Rain's long axis is projected
@@ -108,7 +123,9 @@ const vertexShader = /* glsl */ `
     float variation = mix(.70,1.30,seed.w);
     float w=mixed>.5?mix(.047,.16,snowKind):sizeX;
     float h=(mixed>.5?mix(1.0,.16,snowKind):sizeY) + (1.-snowKind)*min(speed,40.)*.033;
-    center.xy += variation * (horizontal * position.x * w + vertical * position.y * h);
+    vec2 halfX=horizontal*(w*.5*variation),halfY=vertical*(h*.5*variation);
+    if(vAlpha>.002&&shelteredQuad(p,halfX,halfY))vAlpha=0.;
+    center.xy += position.x * 2. * halfX + position.y * 2. * halfY;
     vDepth = -center.z;
     vUV = uv;
     gl_Position = projectionMatrix * center;

@@ -102,4 +102,17 @@ describe('weather effects',()=>{
   fx.dispose();
  });
 
+ it('shelter test includes actual view-space billboard corners and endpoints, not just centers',()=>{
+  const scene=create(),fx=createWeatherEffects(scene);
+  for(const name of ['weather-rain','weather-snow','weather-mixed']){
+   const shader=mesh(scene,name).material.vertexShader;
+   expect(shader).toContain('worldOffset(halfX)');
+   expect(shader).toContain('worldOffset(halfY)');
+   for(const sample of ['p-y','p+y','p-x-y','p+x-y','p-x+y','p+x+y'])
+    expect(shader).toContain('shelteredParticle('+sample+')');
+   expect(shader).toContain('shelteredQuad(p,halfX,halfY)');
+  }
+  fx.dispose();
+ });
+
 });
