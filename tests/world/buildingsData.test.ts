@@ -52,6 +52,7 @@ describe('buildings.json', () => {
     ['no switch distance', (d: any) => (d.buildings[0].switchDistanceM = 0)],
     ['no name for the credits', (d: any) => delete d.buildings[0].creditName],
     ['a bad budget spot', (d: any) => (d.buildings[0].budgetSpots = [{ name: 'x', x: 1, z: 2 }])],
+    ['a bad start flag', (d: any) => (d.buildings[0].fetchAfterStart = 'yes')],
     ['no colliders', (d: any) => (d.buildings[0].colliders.outlines = [])],
     ['an unknown ground material', (d: any) => (d.ground[0].zones[0].material = 'lava')],
   ])('refuses %s', (_name, edit) => {

@@ -90,6 +90,7 @@
    "distantGlb": "models/mensa-far.glb.gz",
    "switchDistanceM": 150,
    "switchDistanceMobileM": 60,
+   "fetchAfterStart": true,
    "roofMinY": 7,
    "colliders": {
     "outlines": [

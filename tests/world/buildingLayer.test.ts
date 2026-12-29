@@ -111,7 +111,8 @@ function setup(options: {
   const dataUrl = `${BASE}buildings.json`;
   const materials = createSharedMaterials({ data, dataUrl, profile: 'desktop', maxAnisotropy: 1, loadImage });
   const layer = createBuildingLayer({
-    data, dataUrl, materials, profile: 'desktop', maxAnisotropy: 1, chunkSize: 250, fetchImpl, loadImage,
+    data: { ...data, buildings: data.buildings.map((b) => (b.id === entry.id ? entry : b)) },
+    dataUrl, materials, profile: 'desktop', maxAnisotropy: 1, chunkSize: 250, fetchImpl, loadImage,
     onShown: (id, on) => shown.push([id, on]),
     now: () => time,
     nextFrame: (callback) => void setTimeout(callback, 0),
@@ -386,5 +387,36 @@ describe('building layer', () => {
     t.layer.unmount(building.chunk);
     expect(t.shown).toEqual([[building.id, true], [building.id, false]]);
   });
+  });
+
+  describe('a building kept out of the first download', () => {
+    const held = { ...informatik, fetchAfterStart: true };
+    const far = informatik.switchDistanceM + 80;
+
+    it('is not fetched or waited for at the start, and comes once the car has driven off', async () => {
+      const t = setup({ building: held });
+      await t.layer.ensureLoaded(...eastOf(held, far));
+      t.view(far - 15);
+      await t.idle();
+      expect(t.requests).toEqual([]);
+      expect(t.layer.shownLevels()).toEqual({ informatik: null });
+      t.view(far - 25);
+      await t.idle();
+      expect(t.visible()).toEqual(['informatik:far']);
+      // Back at the start it stays.
+      t.view(far);
+      await t.idle();
+      expect(t.visible()).toEqual(['informatik:far']);
+    });
+
+    it('is fetched for fast travel from the start, and at a start right beside it', async () => {
+      const travel = setup({ building: held });
+      await travel.layer.ensureLoaded(...eastOf(held, far));
+      await travel.layer.ensureLoaded(...eastOf(held, 20));
+      expect(travel.requests).toEqual([held.distantGlb, held.detailedGlb]);
+      const beside = setup({ building: held });
+      await beside.layer.ensureLoaded(...eastOf(held, 20));
+      expect(beside.requests).toEqual([held.distantGlb, held.detailedGlb]);
+    });
   });
 });

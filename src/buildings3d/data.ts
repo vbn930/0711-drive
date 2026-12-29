@@ -17,6 +17,8 @@ export interface BuildingEntry extends BuildingReplacementRef {
   roofMinY: number;
   /** Model frame: metres, x east, z south, before `rotationYRad`. */
   colliders: { outlines: Vec2[][]; circles: Vec3[] };
+  /** Not part of the first download: LoD2 stands until the car has left the start, unless that is close by. */
+  fetchAfterStart?: boolean;
   /** Name in the game credits; scripts/check-world-licenses.mjs looks for it there. */
   creditName: string;
   /** Extra places where the browser test measures the budget with this building near. */
@@ -82,6 +84,7 @@ export function parseBuildingsData(raw: unknown): BuildingsData {
     need(Array.isArray(b.hideLod2Ids) && b.hideLod2Ids.every(text), `${at}: hideLod2Ids`);
     need(positive(b.switchDistanceM) && positive(b.switchDistanceMobileM), `${at}: switch distances`);
     need(Number.isFinite(b.roofMinY), `${at}: roofMinY`);
+    need(b.fetchAfterStart === undefined || typeof b.fetchAfterStart === 'boolean', `${at}: fetchAfterStart`);
     need(text(b.creditName), `${at}: creditName`);
     need((b.budgetSpots ?? []).every((s) => text(s.name) && finite([s.x, s.z, s.heading], 3)), `${at}: budgetSpots`);
     need((b.trim ?? []).every((t) => text(t.lod2Id) && finite(t.boxMin, 3) && finite(t.boxMax, 3)), `${at}: trim`);
