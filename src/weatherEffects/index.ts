@@ -86,8 +86,20 @@ const vertexShader = /* glsl */ `
   vec3 worldOffset(vec2 v){
     return vec3(dot(viewMatrix[0].xy,v),dot(viewMatrix[1].xy,v),dot(viewMatrix[2].xy,v));
   }
+  // Broad phase in the view-centred particle volume. Its horizontal half
+  // extent is 9 m (<=12.73 m after rotation); longest possible billboard
+  // half-length is 1.51 m. Expand cover bounds by >=16 m horizontally and
+  // >=10 m vertically. This avoids extra corner tests on ordinary roads.
+  bool potentialCover(){
+    vec3 p=cameraWorld;
+    if(coverModes.x>.5&&p.y<15.5){vec2 d=p.xz-vec2(-417.,-271.);vec2 q=vec2(dot(d,vec2(.997624544,.068885908)),dot(d,vec2(-.068885908,.997624544)));if(rect(q,vec2(-69.5,-36.1),vec2(1.,47.2)))return true;}
+    if(coverModes.z>.5&&p.y<16.){vec2 d=p.xz-vec2(-510.864057,-63.182240);vec2 q=vec2(dot(d,vec2(-.111956236,-.993713138)),dot(d,vec2(.993713138,-.111956236)));if(rect(q,vec2(-16.,-17.125),vec2(52.238412,17.125)))return true;}
+    if(coverModes.y>.5&&p.y<22.&&length(p.xz-vec2(-251.85,-207.35))<34.)return true;
+    if(coverModes.w>.5&&p.y<21.){vec2 d=p.xz-vec2(-322.,-310.);vec2 q=vec2(dot(d,vec2(.997722110,.067458068)),dot(d,vec2(-.067458068,.997722110)));if(rect(q,vec2(41.,12.),vec2(81.,61.)))return true;}
+    return false;
+  }
   bool shelteredQuad(vec3 p,vec2 halfX,vec2 halfY){
-    if(!any(greaterThan(coverModes,vec4(.5))))return false;
+    if(!potentialCover())return false;
     if(shelteredParticle(p))return true;
     vec3 x=worldOffset(halfX),y=worldOffset(halfY);
     return shelteredParticle(p-y)||shelteredParticle(p+y)||

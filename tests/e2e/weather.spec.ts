@@ -124,11 +124,16 @@ test('weather/time: offline startup uses default weather, no forecast request',a
 
 async function checkPassagePixels(page:Page){
   const frames:string[]=[];
-  for(let i=0;i<5;i++){
-    const png=await page.screenshot();
-    frames.push('data:image/png;base64,'+png.toString('base64'));
-    await page.waitForTimeout(140);
-  }
+  const cdp=await page.context().newCDPSession(page);
+  try{
+    // Same lossless rendered framebuffer but avoids Playwright's repeated
+    // font/layout screenshot setup for this temporal diagnostic.
+    for(let i=0;i<5;i++){
+      const {data}=await cdp.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+      frames.push('data:image/png;base64,'+data);
+      await page.waitForTimeout(140);
+    }
+  }finally{await cdp.detach();}
   return page.evaluate(async images=>{
     const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true})!;
     const regions=[[335,72,610,75],[1035,170,215,380],[20,220,275,330]];
@@ -151,7 +156,7 @@ async function checkPassagePixels(page:Page){
   },frames);
 }
 test('weather/time: new ETI near passage enables exact sheltered roof during rain and snow',async({page})=>{
-  test.setTimeout(90_000);
+  test.setTimeout(180_000); // ten lossless captures under SwiftShader; not a frame-time budget
   const links=await countLinks(page);
   await open(page);
   await hook(page,g=>g.setQualityMode('high'));
