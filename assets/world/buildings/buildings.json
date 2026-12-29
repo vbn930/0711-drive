@@ -2032,8 +2032,8 @@
   },
   {
    "file": "models/informatik.glb.gz",
-   "bytes": 378882,
-   "sha256": "cd108fb3ef8771c67b8e2286121097d2a9370916991f0fb28d6529180d460d6e",
+   "bytes": 377071,
+   "sha256": "a8f3acdba50ff95ccc75a16bd797ff8b05cc6e726d253a331f2839b9bdfc48ea",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
@@ -2050,14 +2050,14 @@
   },
   {
    "file": "models/library-far.glb.gz",
-   "bytes": 17430,
-   "sha256": "862bbce8dc02eb50215e10bde14cefe9eefe5a76ede80e9d33856e3edf40f68a",
+   "bytes": 18883,
+   "sha256": "b3c6ba785c1ad3290fa87c71a2d922ee5c7002c3a3ab26081c743ce539dd6d19",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/library.glb.gz",
-   "bytes": 188393,
-   "sha256": "12e9d933fdf5eb5911b5065ef8e41ee0445feda533c167f5a7b01318d938971f",
+   "bytes": 183077,
+   "sha256": "4df89ae86a024d7f4dfcda2c30a424b0db7786c3340da1a5fda1f008b2e9072f",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
@@ -2092,8 +2092,8 @@
   },
   {
    "file": "models/nwz2.glb.gz",
-   "bytes": 370853,
-   "sha256": "a64a7be1666ac8f903197814e84ab489669bd780ab8ea9b3c8950f4e4ff09621",
+   "bytes": 371121,
+   "sha256": "ea8366eec206bfc5f28cbcbf0103ee45e25e895e1f310f2b20c3437e9c1d1813",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   }
  ]
