@@ -28,3 +28,16 @@ The comparison takes the architect's 1500 x 1000 east/north photo as `2.jpg` and
 - Added `foldedVolume` in this experiment for a continuous roof and soffit between skewed sections. Mensa's `projectingBand` extrudes a narrow profile and could not close the full roof or cover the varying depth. `roadBridge` assumes a vehicle opening with support columns and was unsuitable for the footbridge.
 - The GLBs use shared materials and contain no embedded textures. `glb/iz.json` supplies simple collision outlines in model-local game-aligned coordinates. Add the listed world position when integrating them. Gameplay activation, distance switching and collision hookup remain outside this experiment.
 - The far model retains both concrete slabs and the turned upper storey, glass bands, IZ lettering, stair profile and the bridge deck. It drops the individual mullions, columns, rails and truss.
+
+### Game collision integration
+
+The static 2D experiment collision proposal is not sufficient for the stair,
+rising terrain and pedestrian bridge. `node experiments/v04-iz/scripts/build-colliders.mjs`
+generates `glb/game-colliders.json` from the unchanged near GLB and the actual
+DGM1 cell vertices; `--check` compares the generated source without writes.
+The lower storey uses its plan outline. The 1,405 selected surface triangles
+are clipped in physics to the car-height band relative to actual terrain;
+six explicitly bounded solid interior volumes prevent spawning inside walls.
+The far GLB omits some column/rail/truss geometry: farCollisionSafe is false.
+Use the coherent LoD2 fallback inside the interaction range while near is unavailable.
+The bridge and stair extend the interaction bounds. No roof or GLB change is made.

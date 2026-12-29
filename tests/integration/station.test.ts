@@ -31,6 +31,7 @@ const inPit = (x: number, z: number) => station.footprints.some((f) => inRing(f.
 /** Distance to the nearest wall or post of the station. */
 const clearance = (x: number, z: number) => Math.min(...solid.colliders.map((c) => {
   if (c.shape === 'circle') return Math.hypot(x - c.x, z - c.z) - c.radius;
+  if (c.shape !== 'segment') throw new Error('Station must use only planar colliders');
   const dx = c.bx - c.ax;
   const dz = c.bz - c.az;
   const t = Math.max(0, Math.min(1, ((x - c.ax) * dx + (z - c.az) * dz) / (dx * dx + dz * dz)));

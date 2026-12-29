@@ -72,11 +72,11 @@ _se = [wb(a, b, -0.13, -0.02, FOOT, (SS if a < 1 else SN) - J) for (a, b) in [(0
 def plinth(z) = union([nb(0.02, 13.19, -0.13, -0.02, FOOT, z), nb(15.19, 28.28, -0.13, -0.02, FOOT, z), nb(13.19, 15.19, -0.13, -0.02, FOOT, z - 0.15)])
 # horizontal bands and roof edge in elements of two modules [P: joints]
 def bands(z0, z1) = [nb(0 if k == 0 else 1.15 + 2 * k - 2 + 0.005, 1.15 + 2 * k if k < 14 else nn, -0.13, 0.015, z0, z1) for k in range(15)]
-def bandw(z0, z1) = [wb(0.054 if k == 0 else 1.26 + 2 * k - 2 + 0.005, 1.26 + 2 * k if k < 16 else nw - 0.054, -0.13, 0.015, z0, z1) for k in range(17)]
+def bandw(z0, z1) = [wb(0.058 if k == 0 else 1.26 + 2 * k - 2 + 0.005, 1.26 + 2 * k if k < 16 else nw - 0.058, -0.13, 0.015, z0, z1) for k in range(17)]
 _bn = bands(G1, A0) + bands(A1, B0) + bands(B1, 15.52) + bands(15.532, TOP)
 _bw = bandw(G1, A0) + bandw(A1, B0) + bandw(B1, 15.52) + bandw(15.532, TOP)
 # metal door leaves and frame
-def doors(z0, zt) = nb(13.19, 15.19, -0.12, -0.02, z0, zt + 0.08) | vcolor(color=(0.9, 0.9, 0.9))
+def doors(z0, zt) = nb(13.19, 15.19, -0.115, -0.02, z0, zt + 0.08) | vcolor(color=(0.9, 0.9, 0.9))
 # roof edge: two parallel rims [D orthophoto]
 def rim(o, i, z0, z1) = extrude2d(rect2d(W - 2*o, L - 2*o, at=(W/2, L/2)), z0, z1, holes=[rect2d(W - 2*i, L - 2*i, at=(W/2, L/2))])
 _rims = [rim(0.13, 0.36, 15.1, TOP - 0.004), rim(0.50, 0.82, 15.1, 15.78)]
@@ -84,8 +84,8 @@ metal = union([union(_pn), union(_pw), pgn(SN), union(_pgw), union(_sw), plinth(
 
 # ---------- frames, vent flaps, dark core behind the joints ----------
 def fr(m) = m | vcolor(color=(0.42, 0.45, 0.46))
-def fn(l, z0, z1) = union([nb(p[0] - 0.002, p[0] + 0.018, -0.12, -0.035, z0, z1) for p in l] + [nb(p[1] - 0.018, p[1] + 0.002, -0.12, -0.035, z0, z1) for p in l])
-def fw(l, z0, z1) = union([wb(p[0] - 0.002, p[0] + 0.018, -0.12, -0.035, z0, z1) for p in l] + [wb(p[1] - 0.018, p[1] + 0.002, -0.12, -0.035, z0, z1) for p in l])
+def fn(l, z0, z1) = union([nb(p[0] - 0.002, p[0] + 0.018, -0.12, -0.035, z0 - 0.005, z1 + 0.005) for p in l] + [nb(p[1] - 0.018, p[1] + 0.002, -0.12, -0.035, z0 - 0.005, z1 + 0.005) for p in l])
+def fw(l, z0, z1) = union([wb(p[0] - 0.002, p[0] + 0.018, -0.12, -0.035, z0 - 0.005, z1 + 0.005) for p in l] + [wb(p[1] - 0.018, p[1] + 0.002, -0.12, -0.035, z0 - 0.005, z1 + 0.005) for p in l])
 # one flap per panel; about a quarter stand open and show as dark slots [P; which ones are open is assumed]
 def opened(k) = (k * 0.5545497 + 0.31) % 1 < 0.27
 def flap(m, k) = m | vcolor(color=(0.13, 0.14, 0.15) if opened(k) else (0.76, 0.76, 0.78))
@@ -106,7 +106,7 @@ frame = union([fr(fn(n0, B0, B1)), fr(fn(n1, A0, A1)), fr(fw(w0, B0, B1)), fr(fw
 
 # ---------- roof [D orthophoto: planted, gravel strip east of each cover] ----------
 green = bx(0.83, W - 0.83, 0.83, L - 0.83, 15.06, 15.42) | mat("roof_green", color=(1, 1, 1)) | vcolor(color=(1, 1, 1))
-gravel = union([bx(x0, x1, y0, y1, 15.1, 15.46) for (x0, x1, y0, y1) in [(32.7, 36.1, 45.4, 68.3), (62.1, 66.7, 45.6, 67.8), (25.7, 28.9, 11.8, 34.4), (59.4, 62.4, 11.9, 34.3)]]) | mat("roof_gravel", color=(1, 1, 1)) | vcolor(color=(1, 1, 1))
+gravel = union([bx(x0, x1, y0, y1, 15.1, 15.46) for (x0, x1, y0, y1) in [(32.7, 36.1, 45.4, 68.3), (62.1, 66.7, 45.6, 67.805), (25.7, 28.9, 11.8, 34.4), (59.4, 62.4, 11.895, 34.3)]]) | mat("roof_gravel", color=(1, 1, 1)) | vcolor(color=(1, 1, 1))
 
 # free-standing concrete slab beside each entrance [P]
 stele = union([bx(W - 12.55 * M, W - 12.2 * M, L + 2.6, L + 2.95, 4.7, 7.35), bx(15.75 * M, 16.1 * M, -2.95, -2.6, 3.8, 6.5)]) | mat("concrete", color=(1, 1, 1)) | vcolor(color=(1, 1, 1))

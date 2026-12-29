@@ -6,6 +6,9 @@ import {
   type Contact,
   type HeightSampler,
   type StaticCollider,
+  type SurfaceCollider,
+  type SegmentCollider,
+  type CircleCollider,
 } from '../contracts/world.ts';
 
 const CELL_M = 8;
@@ -57,7 +60,7 @@ function pointSegmentDistance(x: number, z: number, ax: number, az: number, bx: 
 
 /** Corrected centre for one collider, or null when the circle does not touch it. */
 function pushOut(
-  c: StaticCollider,
+  c: SegmentCollider | CircleCollider,
   fromX: number,
   fromZ: number,
   x: number,
@@ -124,6 +127,47 @@ function pushOut(
   return { x: near.qx + nx * radius, z: near.qz + nz * radius, normalX: nx, normalZ: nz, blocker };
 }
 
+// Clip the actual surface by the vertical band swept by the car body, using
+// DGM at its centre, rather than flattening every bridge and stair to ground.
+function surfacePush(c: SurfaceCollider, fromX: number, fromZ: number, x: number, z: number, radius: number, ground: number): Push | null {
+  const low = ground + 0.3, high = ground + 1.7;
+  if (c.vertices.every(v => v[1] < low) || c.vertices.every(v => v[1] > high)) return null;
+  type P = [number, number, number];
+  const clip = (poly: P[], level: number, sign: number): P[] => {
+    const out: P[] = [];
+    for (let i=0;i<poly.length;i++) {
+      const a=poly[i], b=poly[(i+1)%poly.length], da=(a[1]-level)*sign, db=(b[1]-level)*sign;
+      if (da>=0) out.push(a);
+      if (da*db<0) {
+        const f=da/(da-db);
+        out.push([a[0]+(b[0]-a[0])*f,level,a[2]+(b[2]-a[2])*f]);
+      }
+    }
+    return out;
+  };
+  const poly=clip(clip(c.vertices,low,1),high,-1);
+  if (!poly.length) return null;
+  const blocker: BlockerId = `${c.kind}:${c.sourceId}`;
+  if(poly.length===1){
+    const p=poly[0];return pushOut({...c,shape:'circle',x:p[0],z:p[2],radius:0},fromX,fromZ,x,z,radius);
+  }
+  let inside=false,bestNear: ReturnType<typeof pointSegmentDistance>|null=null;
+  let best: Push|null=null,depth=0;
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+    const a=poly[j], b=poly[i];
+    if(a[2]>z!==b[2]>z&&x<a[0]+(b[0]-a[0])*(z-a[2])/(b[2]-a[2]))inside=!inside;
+    const edge=pointSegmentDistance(x,z,a[0],a[2],b[0],b[2]);
+    if(!bestNear||edge.distance<bestNear.distance)bestNear=edge;
+    const hit=pushOut({...c,shape:'segment',ax:a[0],az:a[2],bx:b[0],bz:b[2]},fromX,fromZ,x,z,radius);
+    if(hit){const d=Math.hypot(hit.x-x,hit.z-z);if(d>depth){depth=d;best=hit;}}
+  }
+  if(inside&&bestNear){
+    const dx=bestNear.qx-x,dz=bestNear.qz-z,d=Math.hypot(dx,dz);
+    if(d>EPS)return {x:bestNear.qx+dx/d*radius,z:bestNear.qz+dz/d*radius,normalX:dx/d,normalZ:dz/d,blocker};
+  }
+  return best;
+}
+
 function inRings(rings: readonly number[][], x: number, z: number): boolean {
   let inside = false;
   for (const ring of rings) {
@@ -158,6 +202,7 @@ export function createCollisionWorld(heights: HeightSampler): CollisionWorld {
   function deepestPush(fromX: number, fromZ: number, x: number, z: number, radius: number): Push | null {
     let best: Push | null = null;
     let bestDepth = 0;
+    let bodyGround: number | null | undefined;
     colliders.visit(
       Math.min(fromX, x) - radius,
       Math.min(fromZ, z) - radius,
@@ -165,7 +210,10 @@ export function createCollisionWorld(heights: HeightSampler): CollisionWorld {
       Math.max(fromZ, z) + radius,
       (c) => {
         if (isOff(c)) return;
-        const push = pushOut(c, fromX, fromZ, x, z, radius);
+        if (c.shape === 'surface' && bodyGround === undefined) bodyGround = heights.heightAt(x,z);
+        const push = c.shape === 'surface'
+          ? (bodyGround == null ? null : surfacePush(c, fromX, fromZ, x, z, radius, bodyGround))
+          : pushOut(c, fromX, fromZ, x, z, radius);
         if (!push) return;
         const depth = Math.hypot(push.x - x, push.z - z);
         if (depth > bestDepth) {
@@ -251,6 +299,9 @@ export function createCollisionWorld(heights: HeightSampler): CollisionWorld {
       for (const c of list) {
         if (c.shape === 'circle') {
           colliders.insert(c, c.x - c.radius, c.z - c.radius, c.x + c.radius, c.z + c.radius);
+        } else if (c.shape === 'surface') {
+          const xs=c.vertices.map(v=>v[0]), zs=c.vertices.map(v=>v[2]);
+          colliders.insert(c, Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs));
         } else {
           colliders.insert(c, Math.min(c.ax, c.bx), Math.min(c.az, c.bz), Math.max(c.ax, c.bx), Math.max(c.az, c.bz));
         }
@@ -313,7 +364,7 @@ export function createCollisionWorld(heights: HeightSampler): CollisionWorld {
       if (deepestPush(x, z, x, z, radius)) return false;
       let inside = false;
       footprints.visit(x, z, x, z, (f) => {
-        if (!inside && !isOff(f) && inRings(f.rings, x, z) && !inCorridor(f, x, z)) inside = true;
+        if (!inside && !isOff(f) && (f.minY === undefined || sample.terrainY+1.7 >= f.minY) && (f.maxY === undefined || sample.terrainY+0.3 <= f.maxY) && inRings(f.rings, x, z) && !inCorridor(f, x, z)) inside = true;
       });
       return !inside;
     },

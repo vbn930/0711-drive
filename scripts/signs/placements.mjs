@@ -134,7 +134,6 @@ export const PLACEMENTS = {
   'DC-07': { kind: 'facade', numbers: pwr('60'), road: RING, accuracy: 15, elevation: 2.8 },
   'DC-08': building(alm('30A'), ALM, { accuracy: 15 }),
   'DC-10': entrance(pwr('55'), RING, { accuracy: 8, pick: 'near:-326,-138' }),
-  'DC-11': { kind: 'facade', numbers: pwr('55'), road: RING, accuracy: 10, elevation: 6.2, at: [-326, -138] },
 };
 
 /** Signs with readable words that have no honest position, are a logo, or belong to a building model. */
@@ -142,4 +141,5 @@ export const UNPLACED = {
   'BS-01': 'only the S-Bahn symbol was read; it is a logo',
   'DC-06': 'the research record names no building, so it cannot be placed without the detector position',
   'DC-09': 'the lettering on the north glass of the Mensa; the hand-made building model carries it',
+  'DC-11': 'the Universitätsbibliothek facade lettering; the hand-made library model carries it',
 };

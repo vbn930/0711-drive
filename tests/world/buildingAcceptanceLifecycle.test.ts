@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import raw from '../../assets/world/buildings/buildings.json';
 import expectations from './building-acceptance-expectations.json';
-import { lod2Group, modelGroup, parseBuildingsData, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
+import { buildingInteractionPoints, lod2Group, modelGroup, parseBuildingsData, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
 import { NEAR_DROP_MARGIN_M, NEAR_FETCH_MARGIN_M, SWITCH_HYSTERESIS } from '../../src/buildings3d/layer.ts';
 import { createCollisionWorld } from '../../src/physics/index.ts';
 import { createWorldRuntimeWithExtras, type FetchLike, type PilotManifest } from '../../src/world3d/index.ts';
@@ -16,10 +16,16 @@ const assetMounts = { campus: 'assets/world/campus', derived: 'assets/world', te
 const modelUrl = (file: string) => new URL(`derived/buildings/${file}`, BASE).href;
 const delay = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 function viewAt(b: BuildingEntry, d: number): [number, number] {
-  const points = b.colliders.outlines.flat();
+  const points = buildingInteractionPoints(b);
   const x = Math.max(...points.map(p => p[0]));
   const zs = points.map(p => p[1]);
-  return toWorldXZ(b, x + d, (Math.min(...zs) + Math.max(...zs)) / 2);
+  // For a far-safe multi-body outline, use a real extreme outline vertex.
+  // The outward horizontal ray is exactly d metres from both the union and AABB;
+  // the empty middle of a compound footprint is not an actual distance fixture.
+  const z = b.farCollisionSafe === true && b.colliders.outlines.length > 1 &&
+    !b.colliders.circles.length && !b.colliders.surfaces?.length && !b.colliders.volumes?.length
+    ? points.find(p => p[0] === x)![1] : (Math.min(...zs) + Math.max(...zs)) / 2;
+  return toWorldXZ(b, x + d, z);
 }
 function visible(o: THREE.Object3D): boolean {
   for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
@@ -158,12 +164,14 @@ describe('manifest-wide building acceptance lifecycle', () => {
         t.view(limit * SWITCH_HYSTERESIS + 1); t.state('far');
         t.view(limit + 1); t.state('far');
         t.view(limit - 1); t.state('near');
+        const firstNear = t.world.root.getObjectByName(`${entry.id}:near`);
         const nearLoads = t.requests.filter(url => url === t.nearUrl).length;
         t.view(limit + NEAR_DROP_MARGIN_M + 1); t.state('far');
         t.view(limit + NEAR_DROP_MARGIN_M + 1);
         expect(t.world.root.getObjectByName(`${entry.id}:near`)).toBeUndefined();
         t.view(limit - 1); await t.idle(); t.state('near');
-        expect(t.requests.filter(url => url === t.nearUrl).length).toBeGreaterThan(nearLoads);
+        expect(t.world.root.getObjectByName(`${entry.id}:near`)).not.toBe(firstNear);
+        expect(t.requests.filter(url => url === t.nearUrl)).toHaveLength(nearLoads);
         const mobile = entry.switchDistanceMobileM;
         t.world.setProfile('mobile'); t.world.update(...t.center); t.view(mobile + NEAR_FETCH_MARGIN_M + 10); await t.idle(); t.state('far');
         t.view(mobile - 1); await t.idle(); t.state('near');
@@ -180,7 +188,7 @@ describe('manifest-wide building acceptance lifecycle', () => {
         const farLoads = t.requests.filter(url => url === t.farUrl).length;
         t.world.update(...t.center); await t.idle(); t.state('near');
         expect(t.world.root.getObjectByName(`${entry.id}:near`)).not.toBe(old);
-        expect(t.requests.filter(url => url === t.farUrl).length).toBeGreaterThan(farLoads);
+        expect(t.requests.filter(url => url === t.farUrl)).toHaveLength(farLoads);
       } finally { await t.close(); }
     }, 90000);
     for (const mode of ['missing','invalid','invalid-near'] as const) {
