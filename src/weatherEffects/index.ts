@@ -32,9 +32,10 @@ export interface WeatherEffects {
 }
 
 const RAIN_COUNTS = [400, 650, 950, 1400] as const;
-const SNOW_COUNTS = [200, 300, 450, 600] as const;
+const SNOW_COUNTS = [350, 600, 900, 1400] as const;
 const EPS = 0.001;
 const WIDTH = 18, HEIGHT = 16;
+const SNOW_WIDTH = 22, SNOW_HEIGHT = 10;
 const MOBILE_COUNTS=[250,400,700,1000] as const;
 const clamp = (n: number) => Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
 const wrap = (n: number, period: number) => ((n % period) + period) % period;
@@ -45,7 +46,7 @@ const vertexShader = /* glsl */ `
   uniform vec4 coverModes;
   uniform float strength, sizeY, sizeX, speed, mixed, rainShare;
   uniform float isSnow;
-  uniform vec3 volume;
+  uniform vec3 volume, volumeSnow;
   varying vec2 vUV;
   varying float vAlpha, vDepth, vSnow;
   bool rect(vec2 p,vec2 a,vec2 b){return all(greaterThanEqual(p,a))&&all(lessThanEqual(p,b));}
@@ -87,7 +88,8 @@ const vertexShader = /* glsl */ `
     return vec3(dot(viewMatrix[0].xy,v),dot(viewMatrix[1].xy,v),dot(viewMatrix[2].xy,v));
   }
   // Broad phase in the view-centred particle volume. Its horizontal half
-  // extent is 9 m (<=12.73 m after rotation); longest possible billboard
+  // extent is 9 m for rain (<=12.73 m after rotation), 11 m for snow
+  // (<=15.56 m); longest possible rain billboard
   // half-length is 1.51 m. Expand cover bounds by >=16 m horizontally and
   // >=10 m vertically. This avoids extra corner tests on ordinary roads.
   bool potentialCover(){
@@ -112,13 +114,14 @@ const vertexShader = /* glsl */ `
     vec3 movement=mixed>.5?mix(phaseRain,phaseSnow,snowKind):phase;
     // Translation of camera does not translate the particles: it changes only
     // which representative of the fixed world-periodic field fits in the box.
-    vec3 p = mod(seed.xyz * volume + movement - cameraWorld + volume * 0.5, volume)
-           - volume * 0.5 + cameraWorld;
+    vec3 extent=mix(volume,volumeSnow,snowKind);
+    vec3 p = mod(seed.xyz * extent + movement - cameraWorld + extent * 0.5, extent)
+           - extent * 0.5 + cameraWorld;
     vec3 local = p - cameraWorld;
-    float rim = max(max(abs(local.x) / (volume.x*.5), abs(local.z)/(volume.z*.5)), abs(local.y)/(volume.y*.5));
+    float rim = max(max(abs(local.x) / (extent.x*.5), abs(local.z)/(extent.z*.5)), abs(local.y)/(extent.y*.5));
     float fade = 1.0 - smoothstep(.72, .98, rim);
     float dist = length(local);
-    fade *= smoothstep(.8, 2.4, dist);
+    fade *= smoothstep(mix(.8,1.3,snowKind), mix(2.4,2.7,snowKind), dist);
     float coverage = smoothstep(seed.w*.6, seed.w*.6 + .4, strength);
     float blendFade=mixed>.5 && rainShare>.001&&rainShare<.999?smoothstep(0.,.07,abs(allocation-rainShare)):1.;
     vAlpha = strength * fade * coverage * blendFade;
@@ -133,8 +136,8 @@ const vertexShader = /* glsl */ `
     vec2 vertical = mix(projected, vec2(0.,1.), snowKind);
     vec2 horizontal = vec2(vertical.y, -vertical.x);
     float variation = mix(.70,1.30,seed.w);
-    float w=mixed>.5?mix(.047,.16,snowKind):sizeX;
-    float h=(mixed>.5?mix(1.0,.16,snowKind):sizeY) + (1.-snowKind)*min(speed,40.)*.033;
+    float w=mixed>.5?mix(.047,.085,snowKind):sizeX;
+    float h=(mixed>.5?mix(1.0,.085,snowKind):sizeY) + (1.-snowKind)*min(speed,40.)*.033;
     vec2 halfX=horizontal*(w*.5*variation),halfY=vertical*(h*.5*variation);
     if(vAlpha>.002&&shelteredQuad(p,halfX,halfY))vAlpha=0.;
     center.xy += position.x * 2. * halfX + position.y * 2. * halfY;
@@ -152,7 +155,7 @@ const fragmentShader = /* glsl */ `
     float x = abs(vUV.x*2.0-1.0);
     float y = abs(vUV.y*2.0-1.0);
     float streak = (1.0-smoothstep(.15,1.0,x)) * (1.0-smoothstep(.48,1.0,y));
-    float flake = 1.0 - smoothstep(.18,1.0,length(vUV*2.0-1.0));
+    float flake = 1.0 - smoothstep(.35,1.0,length(vUV*2.0-1.0));
     float fog = smoothstep(fogNear, max(fogNear+.01,fogFar), vDepth);
     float alpha = vAlpha * mix(streak*.86, flake*.95, vSnow) * (1.0-fog);
     if(alpha < .002) discard;
@@ -186,7 +189,8 @@ function createParticleMesh(kind:'rain'|'snow'|'mixed', seed: number, fog: THREE
     cameraWorld: { value: new THREE.Vector3() }, phase: { value: new THREE.Vector3() },
     phaseRain:{value:new THREE.Vector3()},phaseSnow:{value:new THREE.Vector3()},coverModes:{value:new THREE.Vector4()},
     volume: { value: new THREE.Vector3(WIDTH,HEIGHT,WIDTH) },
-    strength: { value: 0 }, sizeX: { value: snow ? .16 : .047 }, sizeY: { value: snow ? .16 : 1.0 },
+    volumeSnow: { value: new THREE.Vector3(SNOW_WIDTH,SNOW_HEIGHT,SNOW_WIDTH) },
+    strength: { value: 0 }, sizeX: { value: snow ? .085 : .047 }, sizeY: { value: snow ? .085 : 1.0 },
     mixed:{value:mixed?1:0},rainShare:{value:1},speed:{value:0},
     isSnow: { value: snow ? 1 : 0 }, light: { value: 1.0 },
     fogColor: { value: fog.color }, fogNear: { value: fog.near }, fogFar: { value: fog.far },
@@ -224,18 +228,24 @@ export function createWeatherEffects(scene: THREE.Scene, options: WeatherEffects
   let disposed = false, rainTarget = 0, snowTarget = 0, fogTarget = 0, cloudTarget=0, cloudValue=0;
   let rainValue = 0, snowValue = 0, haze = 0, shelterTimer = 0, shelter = 1, shelterTarget = 1;
   let light = 1;
+  let i=3;
+  const assignCounts = () => {
+    rain.geometry.instanceCount = Math.min(RAIN_COUNTS[i],2000-Math.ceil(SNOW_COUNTS[i]*snowValue));
+    snow.geometry.instanceCount=Math.min(SNOW_COUNTS[i],2000-rain.geometry.instanceCount);
+    mobile.geometry.instanceCount=MOBILE_COUNTS[i];
+  };
   const applyQuality = (level: number) => {
-    const i = Number.isFinite(level) ? Math.max(0,Math.min(3,Math.round(level))) : 3;
-    rain.geometry.instanceCount = RAIN_COUNTS[i]; snow.geometry.instanceCount = SNOW_COUNTS[i]; mobile.geometry.instanceCount=MOBILE_COUNTS[i];
+    i = Number.isFinite(level) ? Math.max(0,Math.min(3,Math.round(level))) : 3;
+    assignCounts();
   };
   applyQuality(options.quality ?? 3);
   function updateParticle(p: typeof rain, strength: number, dt: number, pos: CameraPosition, snowing: boolean, speed:number) {
     const u = p.uniforms, phase = u.phase.value;
     // Each axis phase is bounded modulo its volume period: no large time/float
     // drift and no phase jump when the phase wraps.
-    phase.x = wrap(phase.x + dt*(snowing ? .65 : 2.1), WIDTH);
-    phase.y = wrap(phase.y - dt*(snowing ? 1.25 : 16), HEIGHT);
-    phase.z = wrap(phase.z + dt*(snowing ? .25 : .55), WIDTH);
+    phase.x = wrap(phase.x + dt*(snowing ? .65 : 2.1), snowing?SNOW_WIDTH:WIDTH);
+    phase.y = wrap(phase.y - dt*(snowing ? 1.25 : 16), snowing?SNOW_HEIGHT:HEIGHT);
+    phase.z = wrap(phase.z + dt*(snowing ? .25 : .55), snowing?SNOW_WIDTH:WIDTH);
     u.cameraWorld.value.set(pos.x,pos.y,pos.z);
     u.strength.value = strength;
     u.light.value = light;
@@ -250,7 +260,7 @@ export function createWeatherEffects(scene: THREE.Scene, options: WeatherEffects
     fog.far = baseFar + (end-baseFar)*haze;
     const begin = Math.min(baseNear,5);
     fog.near = Math.max(0,Math.min(fog.far-.01, baseNear+(begin-baseNear)*haze));
-    if (background && backgroundBase) background.copy(backgroundBase).lerp(fog.color, haze*.88);
+    if (background && backgroundBase) background.copy(backgroundBase).lerp(fog.color, haze);
   }
   const api: WeatherEffects = {
     set(state) {
@@ -285,6 +295,7 @@ export function createWeatherEffects(scene: THREE.Scene, options: WeatherEffects
       const speed=Number.isFinite(speedMps)?Math.min(40,Math.abs(speedMps)):0;
       appearance.overcast=clamp(1-(1-cloudValue)*(1-.98*rainValue)*(1-.95*snowValue)*(1-.2*haze));
       appearance.wet=rainValue;appearance.snow=snowValue;appearance.haze=haze;
+      assignCounts();
       updateParticle(rain,rainValue*shelter,step,cameraPosition,false,speed);
       updateParticle(snow,snowValue*shelter,step,cameraPosition,true,speed);
       const total=rainValue+snowValue,u=mobile.uniforms;

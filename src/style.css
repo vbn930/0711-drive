@@ -762,3 +762,12 @@ body,
   font-size: 11px;
   line-height: 1.4;
 }
+
+/* Short landscape: keep the weather controls above the sticky action row. */
+@media (max-height: 360px) {
+  .has-touch-controls .modal-card { padding: 8px 14px; }
+  .has-touch-controls .modal-actions { margin-top: 5px; gap: 6px; }
+  .has-touch-controls .modal-sub { margin-bottom: 5px; }
+  .has-touch-controls .quality-control { gap: 3px; margin-bottom: 2px; }
+  .has-touch-controls .modal-body { scrollbar-width: thin; }
+}

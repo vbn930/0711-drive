@@ -40,7 +40,7 @@ export function saveEnvironment(settings: EnvironmentSettings, storage: Environm
 
 /** Manual presets have deterministic artistic strengths (not measured weather). */
 export function manualCondition(mode: Exclude<WeatherMode, 'live'>): WeatherCondition {
-  const values: Record<Exclude<WeatherMode, 'live'>, number> = { clear: 0, cloudy: 0.8, fog: 0.85, rain: 1, snow: 1 };
+  const values: Record<Exclude<WeatherMode, 'live'>, number> = { clear: 0, cloudy: 0.8, fog: 1, rain: 1, snow: 1 };
   return { kind: mode, intensity: values[mode] };
 }
 export function describeEnvironment(settings: EnvironmentSettings, solar: SolarState, weather: WeatherState): { time: string; weather: string } {

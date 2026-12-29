@@ -591,6 +591,7 @@ export function createRoadLayer(
   input: readonly RoadPolyline[] | CampusRoadsAsset,
   heights: HeightSampler,
   madeGround?: MadeGroundPlan,
+  decorateGroundMaterial?: (material: THREE.MeshStandardMaterial)=>void,
 ): ChunkLayer {
   const roads: readonly RoadPolyline[] = isCampusRoadsAsset(input) ? input.roads : input;
 
@@ -648,6 +649,7 @@ export function createRoadLayer(
     polygonOffsetUnits: -2,
   });
 
+  for(const material of [asphaltMat,shoulderMat,gravelMat])decorateGroundMaterial?.(material);
   const roadWeatherMaterials = [asphaltMat, shoulderMat, gravelMat].map(material => ({
     material, color: material.color.clone(), roughness: material.roughness,
   }));

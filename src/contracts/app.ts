@@ -75,6 +75,7 @@ export interface WorldRuntime {
 }
 
 export interface WorldRuntimeOptions {
+  decorateGroundMaterial?: (material: THREE.MeshStandardMaterial)=>void;
   /** e.g. new URL('world/', document.baseURI).href */
   assetBase: string;
   profile: QualityProfile;

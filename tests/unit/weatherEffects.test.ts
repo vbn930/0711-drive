@@ -34,6 +34,7 @@ describe('weather effects',()=>{
   settle(fx);expect(scene.fog).toBe(fog);expect(fog.far).toBe(42);expect(fog.near).toBe(5);
   const delta=(a:THREE.Color,b:THREE.Color)=>Math.hypot(a.r-b.r,a.g-b.g,a.b-b.b);
   expect(delta(bg,fog.color)).toBeLessThan(delta(original,fog.color));
+  expect(bg.equals(fog.color)).toBe(true);
   fx.setFogBase(70,160);expect(fog.far).toBe(42);
   const night=new THREE.Color(0x0c1424);fog.color.set(0x101a2c);fx.setBackgroundBase(night);
   fx.set({kind:'cloudy',intensity:1});settle(fx);expect(fog.far).toBeLessThan(160);expect(fog.far).toBeGreaterThan(100);
@@ -46,7 +47,13 @@ describe('weather effects',()=>{
   for(let i=0;i<4;i++){fx.setQuality(i);const total=(r.geometry.instanceCount+s.geometry.instanceCount)*2;expect(total).toBeGreaterThan(last);expect(total).toBeLessThanOrEqual(4000);last=total;}
   for(const p of [r,s]){expect(p.geometry.index!.count).toBe(6);expect(p.material.depthWrite).toBe(false);expect(p.material.forceSinglePass).toBe(true);}
   fx.set({kind:'rain',intensity:2});settle(fx);fx.set({kind:'snow',intensity:1});settle(fx,.5);
-  expect([r,s].filter(p=>p.visible)).toHaveLength(2);fx.dispose();
+  expect([r,s].filter(p=>p.visible)).toHaveLength(2);
+  for(let i=0;i<480;i++){fx.update(1/60,pos);expect((r.geometry.instanceCount+s.geometry.instanceCount)*2).toBeLessThanOrEqual(4000);}
+  expect(s.geometry.instanceCount).toBe(1400);
+  expect(s.material.uniforms.sizeX.value).toBeLessThan(.10);
+  fx.setProfile('mobile');fx.update(0,pos);
+  expect(mesh(scene,'weather-mixed').geometry.instanceCount*2).toBe(2000);
+  expect([r,s,mesh(scene,'weather-mixed')].filter(p=>p.visible)).toHaveLength(1);fx.dispose();
  });
  it('steady-state update reuses mesh, uniforms, typed seed buffers and phases even with a fast-moving camera',()=>{
   const scene=create(),fx=createWeatherEffects(scene),r=mesh(scene,'weather-rain'),s=mesh(scene,'weather-snow');

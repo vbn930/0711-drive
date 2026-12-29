@@ -292,8 +292,48 @@ export function createCollisionWorld(heights: HeightSampler): CollisionWorld {
     return { x: rx, z: rz, normalX: nx, normalZ: nz, blocker: 'cliff' };
   }
 
+  const lampSeen = new Set<StaticCollider>();
+  /** Clip segment against each angular wedge, conservatively using nearest
+   * intersection of the entire wedge rather than a single sample ray. */
+  function headlightOcclusion(x:number,y:number,z:number,fx:number,fz:number,out:Float32Array) {
+    out.fill(24);lampSeen.clear();
+    const segment=(ax:number,az:number,bx:number,bz:number)=>{
+      const af=(ax-x)*fx+(az-z)*fz, bf=(bx-x)*fx+(bz-z)*fz;
+      const ar=-(ax-x)*fz+(az-z)*fx, br=-(bx-x)*fz+(bz-z)*fx;
+      if(Math.max(af,bf)<0||Math.min(af,bf)>24)return;
+      for(let i=0;i<out.length;i++){
+        const lo=-.4+.8*i/out.length,hi=-.4+.8*(i+1)/out.length;
+        let t0=0,t1=1;
+        const clip=(a:number,b:number)=>{
+          if(a<0&&b<0)return false;
+          if(a<0)t0=Math.max(t0,a/(a-b));else if(b<0)t1=Math.min(t1,a/(a-b));
+          return t0<=t1;
+        };
+        if(!clip(af,bf)||!clip(ar-lo*af,br-lo*bf)||!clip(hi*af-ar,hi*bf-br))continue;
+        out[i]=Math.min(out[i],Math.max(0,Math.min(af+(bf-af)*t0,af+(bf-af)*t1)-.15));
+      }
+    };
+    colliders.visit(x-24,z-24,x+24,z+24,c=>{
+      if(isOff(c)||lampSeen.has(c))return;
+      lampSeen.add(c);
+      if(c.shape==='segment')segment(c.ax,c.az,c.bx,c.bz);
+      else if(c.shape==='circle'){
+        const a=c.x-c.radius,b=c.x+c.radius,d=c.z-c.radius,e=c.z+c.radius;
+        segment(a,d,b,d);segment(b,d,b,e);segment(b,e,a,e);segment(a,e,a,d);
+      }else{
+        // Ignore overhead decks, retaining walls whose vertical span crosses
+        // the light height. Conservative footprint for tilted wall triangles.
+        if(c.vertices.every(v=>v[1]>y+.8)||c.vertices.every(v=>v[1]<y-.6))return;
+        for(let i=0;i<c.vertices.length;i++){
+          const a=c.vertices[i],b=c.vertices[(i+1)%c.vertices.length];
+          segment(a[0],a[2],b[0],b[2]);
+        }
+      }
+    });
+  }
   return {
     heights,
+    headlightOcclusion,
 
     add(list: readonly StaticCollider[]): void {
       for (const c of list) {

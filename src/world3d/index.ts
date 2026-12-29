@@ -177,7 +177,10 @@ export async function createWorldRuntimeWithExtras(
       createChunkOrthoTexture(url, profile, maxAnisotropy, signal, imageIO),
     managedReplacements: buildings?.buildings,
     correctBuildings: station ? (chunk, list) => correctLod2Roofs(station.lod2Fixes, chunk, list) : undefined,
-    onChunkBuilt: (chunk) => buildingLayer?.chunkBuilt(chunk),
+    onChunkBuilt: (chunk) => {
+      options.decorateGroundMaterial?.(chunk.terrainMaterial);
+      buildingLayer?.chunkBuilt(chunk);
+    },
   });
   if (buildings && buildingsUrl) {
     buildingMaterials = createSharedMaterials({

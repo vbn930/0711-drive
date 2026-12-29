@@ -15,6 +15,7 @@ import { initialEnvironment, isEnvironmentTestMode, manualCondition, mountWeathe
   TIME_MODES, WEATHER_MODES, type EnvironmentSettings, type WeatherMode } from './ui/weatherControls.ts';
 import { QUALITY, mergeControls, type ChunkLayer, type FastTravelId } from './contracts/app.ts';
 import { toWorldMap } from './geo/coords.ts';
+import { createGroundHeadlights } from './render/groundHeadlights.ts';
 import { createWorldRuntime, createGpuPreparer, type PreparableWorldRuntime } from './world3d/index.ts';
 import { createPropsLayer, createRoadLayer, createVegetation, loadCampusRoads } from './layers/index.ts';
 import { createSignsLayer } from './signs/signsLayer.ts';
@@ -161,8 +162,10 @@ class DriveApp {
       : String(gl.getParameter(gl.RENDERER));
 
     const assetBase = new URL('world/', document.baseURI).href;
+    const groundHeadlights=createGroundHeadlights();
     const runtime: PreparableWorldRuntime = await createWorldRuntime({
       assetBase,
+      decorateGroundMaterial:groundHeadlights.decorate,
       manifestRel: 'campus/manifest.json',
       buildingsRel: 'derived/buildings/buildings.json',
       stationRel: 'derived/station/station.json',
@@ -204,7 +207,7 @@ class DriveApp {
     ]);
     if (stale()) return;
     const props = createPropsLayer(worldMap, runtime.heights, campusRoads.edgeBarriers);
-    runtime.addLayer(createRoadLayer(campusRoads, runtime.heights, runtime.groundPlan ?? undefined));
+    runtime.addLayer(createRoadLayer(campusRoads, runtime.heights, runtime.groundPlan ?? undefined,groundHeadlights.decorate));
     runtime.addLayer(vegetation.layer);
     stagedLayers.delete(vegetation.layer);
     runtime.addLayer(props.layer);
@@ -732,6 +735,7 @@ class DriveApp {
       updateTime(now);
       updateLiveWeather(now);
       carRig.setHeadlights(solar.headlights);
+      groundHeadlights.update(renderState,fleet.halfLength,solar.headlights,collision);
       // Keep the shadow frustum centred on the player vehicle, with a cached
       // Stuttgart sun direction; manual day retains the original offset.
       placeSun(renderState);
