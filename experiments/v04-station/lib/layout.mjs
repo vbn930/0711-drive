@@ -2,8 +2,10 @@
 // Used by the model builder, the comparison page and the opening test. Sources and estimates: README.md.
 export const PLAZA = { x: -251.85, z: -207.35, ground: 5.05, floor: 1.53, rim: 14.35 };
 
-// (a, b) is the plaza's own grid: a along the bottom line of the stairs to the east-north-east, b up the stairs.
-export const ab = (a, b) => [a * 0.875 - b * 0.484, -a * 0.484 - b * 0.875];
+// (a, b) is the plaza's own grid: a to the east-north-east, b up the stairs; b = 0 lies 3.6 m south of the plaza centre, at the foot
+// of the stairs. Direction and offset were measured by crossing the lines of sight of eight 360-degree photos.
+export const AXIS_A = [0.917, -0.399], AXIS_B = [-0.399, -0.917], GRID_B0 = 3.6;
+export const ab = (a, b) => [0, 1].map(j => a * AXIS_A[j] + (b - GRID_B0) * AXIS_B[j]);
 /** Point on a circle round the plaza centre: azimuth in degrees clockwise from north. */
 export const polar = (az, r) => { const t = az * Math.PI / 180; return [r * Math.sin(t), -r * Math.cos(t)]; };
 const world = ([x, z]) => [PLAZA.x + x, PLAZA.z + z];
@@ -33,7 +35,8 @@ const chain = (id, points, closed = false) => points.slice(closed ? 0 : 1).map((
 const arc = (from, to, r, step = 7.5) => { const n = Math.ceil((to - from) / step); return Array.from({ length: n + 1 }, (_, i) => world(polar(from + (to - from) * i / n, r))); };
 export const TOWERS = [{ x: -11.15, z: -13.15 }, { x: 0.85, z: -17.15 }];
 const pillar = [-13.9, 14.1], flue = polar(92.8, 14.75);
-const RIM = arc(18, 285, 14.5), STAIR_HEADS = [world(polar(285, 14.5)), world(ab(-10.4, 10.2)), world(ab(-4.3, 10.6)), world(ab(-4.3, 9.4)), world(ab(1.9, 9.4)), world(ab(1.9, 10.6)), world(ab(6.2, 10.6)), world(ab(10.4, 10.2)), world(polar(18, 14.5))];
+const RIM = arc(36, 285, 14.5);
+const STAIR_HEADS = [world(polar(285, 14.5)), ...[[-10.6, 11.1], [-4.8, 11.1], [-4.8, 13.6], [-2.1, 14.65], [0.55, 14.95], [3.3, 14.65], [5.85, 13.6], [5.85, 12.5], [6.2, 11.1], [10.6, 11.1]].map(p => world(ab(...p))), world(polar(36, 14.5))];
 /** What a car must not pass. Stair heads have no railing, so they carry an invisible line one car radius outside the top step. */
 export const COLLIDERS = [
   ...chain('sbahn-plaza-rim', RIM),
@@ -57,6 +60,7 @@ const south = (s, off) => [-173.6 + WALL[0] * s + -0.479 * off, -33.5 + WALL[1] 
 const west = (s, off) => [-244 + WEST[0] * s + 0.504 * off, -20 + WEST[1] * s + 0.864 * off];
 const LOOP1 = [0.675, 0.738], LOOP3 = [0.25, 0.968];
 /** Every separate object: model name, position (height comes from the terrain), rotation. Equal models are drawn instanced. */
+const across = ([x, z], rotation, k) => [x + k * Math.sin(rotation), z + k * Math.cos(rotation)]; // moves a marking sideways
 export const PLACED = [
   { model: 'exit-a', at: [EXITS.a.x, EXITS.a.z], rotation: turn(EXITS.a.dir), y: EXITS.a.ground },
   { model: 'exit-b', at: [EXITS.b.x, EXITS.b.z], rotation: turn(EXITS.b.dir), y: EXITS.b.ground },
@@ -71,14 +75,14 @@ export const PLACED = [
   { model: 'display', at: south(0.4, 2.7), rotation: turn(WALL) },
   { model: 'display', at: west(9.2, 1.2), rotation: turn(WEST) },
   { model: 'vitrine', at: west(6.2, 0.2), rotation: turn(WEST) },
-  { model: 'bus-marking', at: south(3.6, 7.1), rotation: turn(WALL) },
-  { model: 'bus-marking', at: south(16.2, 7.1), rotation: turn(WALL) },
-  { model: 'bus-marking', at: [-228.3, -22.3], rotation: turn(WEST) + Math.PI },
-  { model: 'bus-marking', at: [-241.3, -15], rotation: turn(WEST) + Math.PI },
-  { model: 'bus-marking', at: [-115, -203.5], rotation: turn(LOOP1) + Math.PI },
-  { model: 'bus-marking', at: [-105.5, -193.5], rotation: turn(LOOP1) + Math.PI },
-  { model: 'bus-marking', at: [-99.25, -167], rotation: turn(LOOP3) },
-  { model: 'bus-marking', at: [-95.5, -153.5], rotation: turn(LOOP3) },
+  { model: 'bus-marking', at: across(south(3.6, 7.1), turn(WALL), -2.5), rotation: turn(WALL) },
+  { model: 'bus-marking', at: across(south(16.2, 7.1), turn(WALL), -2.25), rotation: turn(WALL) },
+  { model: 'bus-marking', at: across([-228.3, -22.3], turn(WEST) + Math.PI, -2.5), rotation: turn(WEST) + Math.PI },
+  { model: 'bus-marking', at: across([-241.3, -15], turn(WEST) + Math.PI, -5), rotation: turn(WEST) + Math.PI },
+  { model: 'bus-marking', at: across([-115, -203.5], turn(LOOP1) + Math.PI, -2.75), rotation: turn(LOOP1) + Math.PI },
+  { model: 'bus-marking', at: across([-105.5, -193.5], turn(LOOP1) + Math.PI, -0.75), rotation: turn(LOOP1) + Math.PI },
+  { model: 'bus-marking', at: across([-99.25, -167], turn(LOOP3), -2), rotation: turn(LOOP3) },
+  { model: 'bus-marking', at: across([-95.5, -153.5], turn(LOOP3), -2.25), rotation: turn(LOOP3) },
 ];
 export const BARRIERS = [
   { points: [[-140.4, -51.6], [-173.6, -33.5], [-169.2, -26.5], [-184, -17.1], [-182.5, -13.2], [-195.1, -3.2]] },
@@ -92,7 +96,7 @@ const post = (id, x, z, radius) => ({ shape: 'circle', kind: 'prop', sourceId: i
 const onModel = ({ at, rotation: r }, points) => points.map(([x, z]) => [at[0] + x * Math.cos(r) + z * Math.sin(r), at[1] - x * Math.sin(r) + z * Math.cos(r)]);
 const SHAPES = { shelter: [[2.3, 0.75], [2.3, -0.8], [-2.3, -0.8], [-2.3, 0.75]], 'shelter-west': [[-2.3, -0.85], [2.3, -0.85]], vitrine: [[-0.95, 0], [0.95, 0]] };
 COLLIDERS.push(
-  ...[4.4, 296.9, 319.4, 341.9].map((az, i) => post(`sbahn-column-${i + 1}`, ...world(polar(az, 14.2)), 0.15)), // the other columns stand behind the rim line
+  ...[4.4, 26.9, 296.9, 319.4, 341.9].map((az, i) => post(`sbahn-column-${i + 1}`, ...world(polar(az, 14.2)), 0.15)), // the other columns stand behind the rim line
   ...chain('sbahn-hedge', arc(221, 272, 15.05)),
   ...chain('sbahn-flight-west', [[-20.6, 13.4], [-17.2, 16.4]].map(world)), ...chain('sbahn-flight-south', [[-10.9, 22.6], [-13.7, 19.05]].map(world)),
   ...Object.entries(EXITS).map(([k, e]) => post(`sbahn-exit-${k}-sign`, ...exitPoint(e, -0.35, e.width / 2 + 0.75), 0.12)),
@@ -100,3 +104,5 @@ COLLIDERS.push(
   ...BARRIERS.flatMap((b, i) => chain(`noise-barrier-${i + 1}`, b.points)), ...chain('loop-wall', LOOP_WALL),
   ...PLACED.flatMap((o, i) => SHAPES[o.model] ? chain(`${o.model}-${i}`, onModel(o, SHAPES[o.model])) : ['stop-post', 'display'].includes(o.model) ? [post(`${o.model}-${i}`, ...o.at, 0.12)] : []),
 );
+/** Pavement under the stops on Universitätsstraße: [first corner, second corner] along and across the kerb, with its frame. */
+export const PAVEMENTS = [{ at: south, from: [-3, 0.12], to: [20, 7.35] }, { at: west, from: [-6, -1.6], to: [12, 6.1] }];

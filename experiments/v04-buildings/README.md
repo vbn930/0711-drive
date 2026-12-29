@@ -65,6 +65,9 @@ Colours are sRGB averages of the finished texture.
 | grass | ground: lawn | #697351 | 4 | 1 | 0 | 0 |
 | far_windows | distant models only: drawn window rhythms | #818a88 | - | 0.4 | 0.3 | 0.6 |
 
+Night glow: on `window_frame`, `metal_panel` and `glass_roof` a vertex alpha below 1 makes the surface glow in its own colour.
+It is off by day and needs no light source. Informatik and NWZ II have alpha 1 there and do not change.
+
 On glass, the alpha value of a vertex is the brightness of that window at night. It is not transparency.
 
 ## Position

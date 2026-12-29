@@ -17,6 +17,7 @@ function skyTexture({ zenith, horizon, trees, ground }) {
   return texture;
 }
 
+const GLOWING = ['window_frame', 'metal_panel', 'glass_roof'];
 export async function createSharedMaterials(renderer, { anisotropy = 4, mobile = false } = {}) {
   const library = await (await fetch(`${base}library.json`)).json();
   const loader = new THREE.TextureLoader(), materials = new Map(), textures = [], files = new Map();
@@ -37,6 +38,12 @@ export async function createSharedMaterials(renderer, { anisotropy = 4, mobile =
       m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.a;'); };
       m.customProgramCacheKey = () => 'shared-glass';
     }
+    if (GLOWING.includes(name)) {
+      // Vertex alpha below 1 makes a part glow in its own colour when the windows are on: signs, lamps, lit undersides.
+      m.emissive.set(0xffffff); m.emissiveIntensity = 0;
+      m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor.rgb * (1. - vColor.a);'); };
+      m.customProgramCacheKey = () => 'shared-glow';
+    }
     materials.set(name, m);
   }));
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -50,6 +57,7 @@ export async function createSharedMaterials(renderer, { anisotropy = 4, mobile =
       for (const [name, m] of materials) {
         if (library.materials[name].envMapIntensity > 0) { m.envMap = environment.texture; m.envMapIntensity = library.materials[name].envMapIntensity * preset.reflections; m.needsUpdate = true; }
         if (name === 'glass') m.emissiveIntensity = preset.windows;
+        if (GLOWING.includes(name)) m.emissiveIntensity = preset.windows * 1.6;
         if (name === 'far_windows') m.emissiveIntensity = preset.windows * 0.8;
       }
     },

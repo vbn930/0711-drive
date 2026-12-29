@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BARRIER_ORIGIN, COLLIDERS, LOOP_WALL_ORIGIN, OPENINGS, PLACED, PLAZA } from '../lib/layout.mjs';
 import { cutOpenings } from '../lib/opening.mjs';
 
-const NAMES = ['plaza', 'plaza-far', 'exit-a', 'exit-b', 'shelter', 'shelter-west', 'stop-post', 'display', 'vitrine', 'bus-marking', 'barrier', 'loop-wall'];
+const NAMES = ['plaza', 'plaza-far', 'exit-a', 'exit-b', 'shelter', 'shelter-west', 'stop-post', 'display', 'vitrine', 'bus-marking', 'barrier', 'pavement', 'loop-wall'];
 const GROUND = /_terrain$|^road-(gravel|shoulders|asphalt|markings):/;
 
 export async function createStation({ loader, shared, world }) {
@@ -15,14 +15,19 @@ export async function createStation({ loader, shared, world }) {
   root.name = 'sbahn-station';
   near.position.set(PLAZA.x, 0, PLAZA.z); far.position.copy(near.position);
   root.add(near, far, rest);
-  for (const [name, [x, z]] of [['barrier', BARRIER_ORIGIN], ['loop-wall', LOOP_WALL_ORIGIN]]) { const m = models[name].clone(); m.position.set(x, 0, z); rest.add(m); }
+  for (const [name, [x, z]] of [['barrier', BARRIER_ORIGIN], ['pavement', BARRIER_ORIGIN], ['loop-wall', LOOP_WALL_ORIGIN]]) { const m = models[name].clone(); m.position.set(x, 0, z); rest.add(m); }
   // Every other object is drawn instanced: one draw call per material, however many stops there are.
   const up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
   for (const name of new Set(PLACED.map(p => p.model))) {
     const places = PLACED.filter(p => p.model === name).map(p => {
       const y = p.y ?? world.heights.heightAt(p.at[0], p.at[1]);
       if (y === null) throw new Error(`${name} stands outside the campus`);
-      return new THREE.Matrix4().compose(new THREE.Vector3(p.at[0], y, p.at[1]), new THREE.Quaternion().setFromAxisAngle(up, p.rotation), one);
+      const turn = new THREE.Quaternion().setFromAxisAngle(up, p.rotation);
+      if (name === 'bus-marking') { // paint follows the slope of the road
+        const h = (dx, dz) => world.heights.heightAt(p.at[0] + dx, p.at[1] + dz) ?? y;
+        turn.premultiply(new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(h(-1.2, 0) - h(1.2, 0), 2.4, h(0, -1.2) - h(0, 1.2)).normalize()));
+      }
+      return new THREE.Matrix4().compose(new THREE.Vector3(p.at[0], y, p.at[1]), turn, one);
     });
     models[name].updateMatrixWorld(true);
     models[name].traverse(o => {

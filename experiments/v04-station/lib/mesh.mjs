@@ -8,7 +8,7 @@ const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }
 
 export class Mesh {
   constructor(library) { this.library = library; this.parts = new Map(); this.frame = p => p; }
-  /** Material plus finished colour; the tint that turns the texture's mean colour into it. light = brightness at night (glass only). */
+  /** Material plus finished colour; the tint that turns the texture's mean colour into it. light = brightness at night, 0 to 1. */
   paint(material, colour, light = 0) {
     const spec = this.library[material]; if (!spec) throw new Error(`no shared material ${material}`);
     const mean = rgb(spec.meanColour), want = colour ? rgb(colour) : null;
@@ -115,4 +115,5 @@ export class Mesh {
     return Buffer.concat([head, text, tail, ...chunks]);
   }
 }
-const material = p => p.material === 'glass' ? p.light : 1;
+/** Vertex alpha: brightness at night on glass; everywhere else 1 minus the glow. */
+const material = p => p.material === 'glass' ? p.light : 1 - p.light;

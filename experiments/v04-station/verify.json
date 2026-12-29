@@ -1,46 +1,35 @@
 {
  "models": {
   "plaza-far": {
-   "triangles": 1486,
+   "triangles": 1499,
    "drawCalls": 2,
-   "geometryBytes": 81436,
+   "geometryBytes": 82858,
    "sharedTextures": 2,
    "sharedTextureBytes": 699051,
    "ownTextureBytes": 0,
-   "fileBytes": 84084,
-   "copies": 1,
-   "withinBudget": true
-  },
-  "plaza": {
-   "triangles": 15076,
-   "drawCalls": 8,
-   "geometryBytes": 796280,
-   "sharedTextures": 7,
-   "sharedTextureBytes": 7689557,
-   "ownTextureBytes": 0,
-   "fileBytes": 805852,
+   "fileBytes": 85496,
    "copies": 1,
    "withinBudget": true
   },
   "exit-a": {
-   "triangles": 828,
-   "drawCalls": 6,
-   "geometryBytes": 35488,
-   "sharedTextures": 6,
-   "sharedTextureBytes": 6291456,
+   "triangles": 818,
+   "drawCalls": 7,
+   "geometryBytes": 34868,
+   "sharedTextures": 7,
+   "sharedTextureBytes": 7689557,
    "ownTextureBytes": 0,
-   "fileBytes": 42664,
+   "fileBytes": 43152,
    "copies": 1,
    "withinBudget": true
   },
   "exit-b": {
-   "triangles": 1048,
-   "drawCalls": 6,
-   "geometryBytes": 47616,
-   "sharedTextures": 6,
-   "sharedTextureBytes": 6291456,
+   "triangles": 1118,
+   "drawCalls": 7,
+   "geometryBytes": 51956,
+   "sharedTextures": 7,
+   "sharedTextureBytes": 7689557,
    "ownTextureBytes": 0,
-   "fileBytes": 54792,
+   "fileBytes": 60280,
    "copies": 1,
    "withinBudget": true
   },
@@ -53,6 +42,17 @@
    "ownTextureBytes": 0,
    "fileBytes": 37464,
    "copies": 2,
+   "withinBudget": true
+  },
+  "plaza": {
+   "triangles": 15568,
+   "drawCalls": 8,
+   "geometryBytes": 848680,
+   "sharedTextures": 7,
+   "sharedTextureBytes": 7689557,
+   "ownTextureBytes": 0,
+   "fileBytes": 858264,
+   "copies": 1,
    "withinBudget": true
   },
   "shelter-west": {
@@ -121,6 +121,17 @@
    "copies": 1,
    "withinBudget": true
   },
+  "pavement": {
+   "triangles": 490,
+   "drawCalls": 1,
+   "geometryBytes": 38024,
+   "sharedTextures": 1,
+   "sharedTextureBytes": 1398101,
+   "ownTextureBytes": 0,
+   "fileBytes": 39512,
+   "copies": 1,
+   "withinBudget": true
+  },
   "loop-wall": {
    "triangles": 288,
    "drawCalls": 2,
@@ -134,10 +145,10 @@
   }
  },
  "zFightingPercent": {
-  "30 m": 0.002,
-  "60 m": 0.01,
-  "100 m": 0.04,
-  "150 m": 0.089
+  "30 m": 0.022,
+  "60 m": 0.07,
+  "100 m": 0.136,
+  "150 m": 0.202
  },
  "scene": {
   "without station, with shadow pass": {
@@ -145,12 +156,12 @@
    "triangles": 206705
   },
   "near, with shadow pass": {
-   "drawCalls": 109,
-   "triangles": 245832
+   "drawCalls": 112,
+   "triangles": 247366
   },
   "far, with shadow pass": {
-   "drawCalls": 89,
-   "triangles": 162024
+   "drawCalls": 92,
+   "triangles": 162568
   }
  },
  "opening": {
@@ -170,52 +181,52 @@
   }
  },
  "cut": {
-  "milliseconds": 68.60000000020955,
+  "milliseconds": 22.700000000186265,
   "meshes": {
    "c_2031_21596_terrain": {
-    "milliseconds": 25.8,
+    "milliseconds": 10,
     "trianglesCut": 207,
     "triangles": 20951,
     "before": 20800
    },
    "c_2030_21596_terrain": {
-    "milliseconds": 20.1,
+    "milliseconds": 6.1,
     "trianglesCut": 175,
     "triangles": 20960,
     "before": 20800
    },
    "road-shoulders:c_2031_21596": {
-    "milliseconds": 5.6,
+    "milliseconds": 1.8,
     "trianglesCut": 0,
     "triangles": 3816,
     "before": 3816
    },
    "road-asphalt:c_2031_21596": {
-    "milliseconds": 12.5,
+    "milliseconds": 3.5,
     "trianglesCut": 0,
     "triangles": 9368,
     "before": 9368
    },
    "road-markings:c_2031_21596": {
-    "milliseconds": 0.8,
+    "milliseconds": 0.3,
     "trianglesCut": 0,
     "triangles": 598,
     "before": 598
    },
    "road-shoulders:c_2030_21596": {
-    "milliseconds": 1.2,
+    "milliseconds": 0.3,
     "trianglesCut": 0,
     "triangles": 1280,
     "before": 1280
    },
    "road-asphalt:c_2030_21596": {
-    "milliseconds": 2.4,
+    "milliseconds": 0.7,
     "trianglesCut": 0,
     "triangles": 3276,
     "before": 3276
    },
    "road-markings:c_2030_21596": {
-    "milliseconds": 0.2,
+    "milliseconds": 0,
     "trianglesCut": 0,
     "triangles": 302,
     "before": 302
@@ -237,8 +248,8 @@
   "downloadBytes": 1012072
  },
  "colliders": {
-  "segments": 89,
-  "circles": 17,
+  "segments": 90,
+  "circles": 18,
   "groundShapes": 5,
   "barrierLines": 2
  },
