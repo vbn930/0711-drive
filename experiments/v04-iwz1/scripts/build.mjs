@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {generate} from './model.mjs';
-import {collisionData} from './colliders.mjs';
+import {collisionData,canonicalColliderText} from './colliders.mjs';
 const finalDir=fileURLToPath(new URL('../glb/',import.meta.url));
 const args=process.argv.slice(2);
 if(args.some(a=>!['--check','--grey'].includes(a))||args.includes('--check')&&args.includes('--grey'))throw Error('Usage: build.mjs [--check | --grey]');
@@ -17,6 +17,6 @@ for(const lod of ['near','far']){
 
 if(!clay){
  const file=fileURLToPath(new URL('../colliders.json',import.meta.url)),text=JSON.stringify(collisionData(),null,2)+'\n';
- if(check){if(!fs.existsSync(file)||fs.readFileSync(file,'utf8')!==text){console.error('colliders.json differs');process.exitCode=1;}else console.log('colliders.json identical');}
+ if(check){if(!fs.existsSync(file)||canonicalColliderText(fs.readFileSync(file,'utf8'))!==text){console.error('colliders.json differs');process.exitCode=1;}else console.log('colliders.json identical');}
  else {fs.writeFileSync(file,text);console.log('colliders.json generated');}
 }

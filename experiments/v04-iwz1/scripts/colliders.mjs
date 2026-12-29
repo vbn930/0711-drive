@@ -6,6 +6,7 @@ import {turn} from '../../../tools/building-kit/lib/views.js';
 
 const root=fileURLToPath(new URL('../../../',import.meta.url));
 const file=fileURLToPath(new URL('../colliders.json',import.meta.url));
+export const canonicalColliderText=text=>text.replace(/\r\n/g,'\n');
 // Use the runtime DGM decoder/sampler rather than the kit's older bilinear
 // terrainAt, so the generated collision report is identical with or without
 // the optional KITREVIEW patch.
@@ -73,6 +74,6 @@ export function collisionData(){
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  const bytes=JSON.stringify(collisionData(),null,2)+'\n';
- if(process.argv.includes('--check')){if(!fs.existsSync(file)||fs.readFileSync(file,'utf8')!==bytes){console.error('colliders.json differs');process.exitCode=1;}else console.log('colliders.json identical');}
+ if(process.argv.includes('--check')){if(!fs.existsSync(file)||canonicalColliderText(fs.readFileSync(file,'utf8'))!==bytes){console.error('colliders.json differs');process.exitCode=1;}else console.log('colliders.json identical');}
  else {fs.writeFileSync(file,bytes);console.log('colliders.json generated');}
 }

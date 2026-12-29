@@ -56,7 +56,7 @@ export const specialOutlines=[glazedStairOutline,...towerFinOutlines];
 export const bottom=1.35;
 const F=makeFrame(0,0,0);
 const wall=paint('concrete_precast','#b9b5ad'), roof=paint('concrete_precast','#79756d'), grey=paint('concrete_precast','#b6b6b6');
-const glass=paint('glass','#3d4442',.66), frame=paint('window_frame','#a5abb0'), slab=paint('concrete','#b2aea6'), farGlass=paint('far_windows','#454c49',.48), blind=paint('window_frame','#77746d',.25), darkRibbon=paint('concrete_precast','#4c5050');
+const glass=paint('glass','#3d4442',.66), frame=paint('window_frame','#a5abb0'), slab=paint('concrete','#b2aea6'), farGlass=paint('far_windows','#454c49',.48), blind=paint('window_frame','#77746d',.25), darkRibbon=paint('concrete_precast','#687b7e');
 
 const coords=(rects,a,b)=>[...new Set(rects.flatMap(r=>[r[a],r[b]]))].sort((a,b)=>a-b);
 export function coreGrid(rects=rectangles){
@@ -224,11 +224,46 @@ function nearFacade(mesh,faces){
  * add a box per band. Joined perimeter vertices include all neighboring
  * band/roof endpoints; no T-junctions or extra material slots. */
 function paintFarWalls(mesh,faces,g){
- const spans=facadeSpans(faces);
+ // Reference the *unchanged* near facade's classification and floor datum.
+ // The simplified east tower and wing share a far side plane: split at the
+ // existing core grid seam, so its concrete shoulder cannot inherit ribbons.
+ const nearSpans=facadeSpans(core(new MeshCollector(),rectangles,true,false));
+ const farSpans=facadeSpans(faces);
+ const spans=farSpans.flatMap(s=>{
+  if(s.axis!==0||Math.abs(s.line+22.6)>.01&&Math.abs(s.line+6.5)>.01||Math.min(s.a[0],s.b[0])>=32.8||Math.max(s.a[0],s.b[0])<=32.8||s.roof!==24.9)return [s];
+  const mid=[32.8,s.line];
+  return [{...s,b:mid,length:Math.abs(s.a[0]-32.8)},{...s,a:mid,length:Math.abs(s.b[0]-32.8)}];
+ });
+ const direction=s=>Math.sign(s.b[s.axis]-s.a[s.axis]);
+ const extent=s=>[Math.min(s.a[s.axis],s.b[s.axis]),Math.max(s.a[s.axis],s.b[s.axis])];
+ const classify=s=>{
+  if(s.length<5.2||s.roof<13||s.roof-s.base<3||s.roof>=30&&s.line>=75.19&&s.axis===0)return 'plain';
+  if(outerStair(s))return 'tower';
+  if(s.roof>=30&&s.length<20)return s.axis===0&&(s.line>=77||s.line<=-28)?'tower':'plain';
+  return s.length<7?'plain':'ribbon';
+ };
+ const match=s=>{
+  const [lo,hi]=extent(s);
+  return nearSpans.map(n=>{
+   const [a,b]=extent(n),overlap=Math.max(0,Math.min(hi,b)-Math.max(lo,a));
+   const compatible=s.axis===n.axis&&direction(s)===direction(n)&&Math.abs(s.line-n.line)<=1.1&&Math.abs(s.roof-n.roof)<=1.2&&Math.abs(s.base-n.base)<.2;
+   return {n,score:compatible?overlap-Math.abs(s.roof-n.roof)*.1-Math.abs(s.line-n.line)*.1:-Infinity,overlap};
+  }).filter(x=>x.overlap>1&&x.score>0).sort((a,b)=>b.score-a.score)[0]?.n;
+ };
  const pointKey=p=>p.join(',');
  const endpointCuts=new Map();
  for(const s of spans){
-  const bands= s.length>=6&&s.roof>=12&&s.roof<30 ? floorLevels(s).map(([a,b])=>[a+(b-a)*.22,b-(b-a)*.18]).filter(([a,b])=>a>s.base&&b<s.roof) : [];
+  const n=match(s),kind=n?classify(n):'plain';
+  const bands=kind==='ribbon'?floorLevels(n).map(([a,b])=>[a+(b-a)*.19,b-(b-a)*.12]).filter(([a,b])=>a>s.base&&b<s.roof):[];
+  // A single closed vertical strip in the second shared material, with
+  // near-matching span and height. No stripes on the tower's concrete walls.
+  if(kind==='tower'){
+   const [a,b]=extent(n),width=(b-a)*.26,mid=(a+b)/2;
+   const f=outwardFrame(s),u0=(mid-width/2-s.b[s.axis])*-direction(s),u1=(mid+width/2-s.b[s.axis])*-direction(s);
+   const lo=Math.max(.025,Math.min(u0,u1)),hi=Math.min(s.length-.025,Math.max(u0,u1));
+   const y0=Math.max(grade+.3,s.base+.15,n.base+.15),y1=Math.min(s.roof-.2,n.roof-1.6);
+   if(hi-lo>.2&&y1-y0>.5)box(mesh,f,farGlass,[lo,hi],[.016,.055],[y0,y1]);
+  }
   s.bands=bands;s.cuts=[s.base,...bands.flat(),s.roof].sort((a,b)=>a-b);
   for(const p of [s.a,s.b]){
    const k=pointKey(p);if(!endpointCuts.has(k))endpointCuts.set(k,new Set());

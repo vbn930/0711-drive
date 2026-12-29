@@ -10,3 +10,5 @@ assets/world/** text eol=lf
 *.gz binary
 *.i16 binary
 *.ttf binary
+
+experiments/**/*.json text eol=lf

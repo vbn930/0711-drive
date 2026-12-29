@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {generate,coreGrid,rectangles,bottom,hallOutline} from './model.mjs';
-import {collisionData,modelOutlines,coreTileOutlines,inside,world,terrainAt} from './colliders.mjs';
+import {collisionData,canonicalColliderText,modelOutlines,coreTileOutlines,inside,world,terrainAt} from './colliders.mjs';
 import {loadConfig} from '../../../tools/building-kit/lib/config.mjs';
 import {parseGlb} from '../../../tools/building-kit/lib/glb.mjs';
 import {meshChecks,worldChecks} from '../../../tools/building-kit/lib/verify.mjs';
@@ -51,4 +51,10 @@ test('all modeled ground footprint tile edge samples are buried >12cm in game te
   const a=rings[i][k],b=rings[i][(k+1)%rings[i].length],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.5),y0=i===rings.length-1?4.35:i>=coreTileOutlines().length?bottom+.05:bottom;
   for(let t=0;t<=n;t++){const p=a.map((v,j)=>v+(b[j]-v)*t/n),y=terrainAt(...world(...p));assert.ok(Number.isFinite(y)&&y-y0>.12,p.join(','));}
  }
+});
+
+test('collider regeneration tolerates CRLF, but not changed numeric values',()=>{
+ const lf=JSON.stringify(collisionData(),null,2)+'\n';
+ assert.equal(canonicalColliderText(lf.replace(/\n/g,'\r\n')),lf);
+ assert.notEqual(canonicalColliderText(lf.replace('216.07','216.08')),lf);
 });

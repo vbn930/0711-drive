@@ -12,7 +12,7 @@ node --test experiments/v04-iwz1/scripts/model.test.mjs
 node tools/building-kit/kit.mjs check iwz1
 ```
 
-The build produces the two GLBs and candidate collider JSON. `--check` rebuilds in memory, compares all three without writes. `--grey` generates only initial clay masses under gitignored `output/iwz1-grey/`, never overwrites finished GLBs. Common parts used: frame/box/plate/beam/prismAlongD, slabEdge, existing MeshCollector and GLB writer. Core is a rectangular height-field union with shared edge subdivisions: only outer surfaces, no coincident interior tile faces. Hall is a simplified footprint prism. Near façades use closed shared glass/frame/slab pieces; far uses much fewer height-field cuts plus sparse ribbon and tower glazing. No new dependency or public runtime registration.
+The build produces the two GLBs and candidate collider JSON. `--check` rebuilds in memory, compares all three without writes, ignoring CRLF versus LF only for the generated collider JSON. `--grey` generates only initial clay masses under gitignored `output/iwz1-grey/`, never overwrites finished GLBs. Common parts used: frame/box/plate/beam/prismAlongD, slabEdge, existing MeshCollector and GLB writer. Core is a rectangular height-field union with shared edge subdivisions: only outer surfaces, no coincident interior tile faces. Hall is a simplified footprint prism. Near façades use closed shared glass/frame/slab pieces; far uses much fewer height-field cuts plus sparse ribbon and tower glazing. No new dependency or public runtime registration.
 
 Axes and local origin [-216.07,0,-330.78], rotation −3.868° around Y (building card estimated campus axes). LGL dl-de/by-2-0 modified, repository five parts `DEBW_5221000Qxic`, `DEBW_5221000Qxtn`, `DEBW_5221000QyCg`, `DEBW_5221000QyM7`, `DEBW_5221000Qybu`. Source data attribution retained in viewer. OSM relation 1524004; existing fallback collider records are copied geometrically (coordinates transformed) for comparison, not changed in production.
 
@@ -26,7 +26,7 @@ Axes and local origin [-216.07,0,-330.78], rotation −3.868° around Y (buildin
 
 ## South facade refinement
 
-P1-informed approximations: faceted glazed stair enclosure with horizontal metal divisions, three clipped tall concrete panels with recessed narrow glazing and seam lines, dark ribbons with varied blinds, deeper balcony slab edges with railings and pipes, and a relocated adjacent-wing entrance canopy. Far ribbons are painted on the closed core surface with shared edge subdivisions, rather than added box strips. The model approximates the photo, not measured window counts or a literal survey.
+P1-informed approximations: faceted glazed stair enclosure with horizontal metal divisions, three clipped tall concrete panels with recessed narrow glazing and seam lines, dark ribbons with varied blinds, deeper balcony slab edges with railings and pipes, and a relocated adjacent-wing entrance canopy. Far ribbons are painted on the closed core surface with shared edge subdivisions, using the near facade classification and identical floor bands. Stair/service towers retain only a single glass strip, not horizontal glazing. The shared concrete material is tinted cooler for distant ribbons; true glass reflectance cannot be identical without a third draw. The model approximates the photo, not measured window counts or a literal survey.
 
 ## Placement and collisions
 
