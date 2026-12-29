@@ -54,6 +54,14 @@ test('IWZ I byte identity after facade helper extraction, including far geometry
   assert.deepEqual(Buffer.from(iwz1(lod)),fs.readFileSync(f));
  }
 });
+test('silver rods and rails stay clear of car height outside the colliders',()=>{
+ const rings=modelOutlines();let count=0,low=[];
+ for(const p of models.near.parts){if(p.material!=='metal_panel')continue;for(let i=0;i<p.position.length;i+=3){
+  const x=p.position[i],y=p.position[i+1],z=p.position[i+2];if(inside([x,z],rings))continue;count++;
+  const ground=terrainAt(...world(x,z));if(y-ground<2.5)low.push([x,y,z,y-ground]);
+ }}
+ assert.ok(count>0);assert.deepEqual(low.slice(0,5),[]);
+});
 test('collider regeneration handles CRLF but rejects numeric change',()=>{
  const lf=JSON.stringify(collisionData(),null,2)+'\n';assert.equal(canonicalColliderText(lf.replace(/\n/g,'\r\n')),lf);assert.notEqual(canonicalColliderText(lf.replace('-148','-149')),lf);
 });

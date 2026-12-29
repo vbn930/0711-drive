@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BODY_DISC_RADIUS } from '../../src/contracts/drive.ts';
 import { GRAVEL_SURFACE_LIFT, ROAD_SURFACE_LIFT } from '../../src/contracts/world.ts';
 import { toModelXZ, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
 import { createRoadLayer } from '../../src/layers/index.ts';
-import { isPoseClear } from '../../src/physics/index.ts';
+import { discOffsets, isPoseClear } from '../../src/physics/index.ts';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { THROTTLE, buildings, campusRoads, createGame, groundPlan, heights } from './realWorld.ts';
@@ -40,6 +41,34 @@ function inside(outline: readonly (readonly [number, number])[], x: number, z: n
     if (zi > z !== zj > z && x < xi + ((xj - xi) * (z - zi)) / (zj - zi)) hit = !hit;
   }
   return hit;
+}
+
+/** Whether any body disc of a pose touches or sits inside one of the world-space colliders. */
+function touchesColliders(
+  pose: { x: number; z: number; heading: number },
+  outlines: readonly (readonly [number, number])[][],
+  circles: readonly (readonly [number, number, number])[],
+): boolean {
+  for (const offset of discOffsets(2.2)) {
+    const cx = pose.x + Math.sin(pose.heading) * offset;
+    const cz = pose.z + Math.cos(pose.heading) * offset;
+    for (const ring of outlines) {
+      if (inside(ring, cx, cz)) return true;
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i];
+        const b = ring[(i + 1) % ring.length];
+        const dx = b[0] - a[0];
+        const dz = b[1] - a[1];
+        const length2 = dx * dx + dz * dz;
+        const t = length2 > 0 ? Math.max(0, Math.min(1, ((cx - a[0]) * dx + (cz - a[1]) * dz) / length2)) : 0;
+        if (Math.hypot(cx - a[0] - dx * t, cz - a[1] - dz * t) <= BODY_DISC_RADIUS) return true;
+      }
+    }
+    for (const [x, z, radius] of circles) {
+      if (Math.hypot(cx - x, cz - z) <= BODY_DISC_RADIUS + radius) return true;
+    }
+  }
+  return false;
 }
 
 /** Drives straight from a model-frame point and returns the model-frame path. */
@@ -117,6 +146,39 @@ describe('driving around the two buildings', () => {
         }
       }
     }
+  });
+
+  it('leaves the open ground around IWZ I and IWZ II free of invisible barriers', () => {
+    const before = createGame(undefined, false).world;
+    const after = createGame().world;
+    const pair = [get('iwz1'), get('iwz2')];
+    // Both buildings consist of several collider outlines; none is a single main body.
+    const outlines = pair.flatMap((b) =>
+      b.colliders.outlines.map((ring) => ring.map(([x, z]) => toWorldXZ(b, x, z))));
+    const circles = pair.flatMap((b) =>
+      b.colliders.circles.map(([x, z, radius]) => {
+        const [wx, wz] = toWorldXZ(b, x, z);
+        return [wx, wz, radius] as const;
+      }));
+    let blocked = 0;
+    for (const b of pair) {
+      const points = b.colliders.outlines.flatMap((ring) => ring.map(([x, z]) => toWorldXZ(b, x, z)));
+      const minX = Math.min(...points.map(([x]) => x)) - 15;
+      const maxX = Math.max(...points.map(([x]) => x)) + 15;
+      const minZ = Math.min(...points.map(([, z]) => z)) - 15;
+      const maxZ = Math.max(...points.map(([, z]) => z)) + 15;
+      for (let x = Math.ceil(minX / 2.5) * 2.5; x <= maxX; x += 2.5) {
+        for (let z = Math.ceil(minZ / 2.5) * 2.5; z <= maxZ; z += 2.5) {
+          const pose = { x, z, heading: b.rotationYRad };
+          if (!isPoseClear(before, pose, 2.2) || isPoseClear(after, pose, 2.2)) continue;
+          blocked++;
+          if (!touchesColliders(pose, outlines, circles)) {
+            throw new Error(`${b.id}: world point ${x.toFixed(2)},${z.toFixed(2)} is blocked by nothing visible`);
+          }
+        }
+      }
+    }
+    expect(blocked).toBeGreaterThan(0);
   });
 
   it('stops the car at the bollards and sign pillar in front of the south door', () => {

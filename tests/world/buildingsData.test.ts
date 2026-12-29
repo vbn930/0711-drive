@@ -42,6 +42,13 @@ describe('buildings.json', () => {
     }
   });
 
+  it('uses intact UTF-8 licence attribution text on the file and every building', () => {
+    for (const text of [data.attribution, ...data.buildings.map((b) => b.attribution ?? '')]) {
+      expect(text).toContain('Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)');
+      expect(text).not.toMatch(/ver\?ndert|\uFFFD/);
+    }
+  });
+
   it('hides buildings that exist in the chunk the model is mounted with', () => {
     for (const b of data.buildings) {
       const ids = lod2(b.chunk).buildings.map((x) => x.id);

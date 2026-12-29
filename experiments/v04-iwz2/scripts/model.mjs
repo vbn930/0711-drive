@@ -1,9 +1,11 @@
 import {MeshCollector} from '../../../tools/building-kit/parts/mesh-builder.js';
-import {box,makeFrame,paint,face,plate} from '../../../tools/building-kit/parts/frame.js';
+import {box,makeFrame,paint,face,plate,toXZ} from '../../../tools/building-kit/parts/frame.js';
 import {slabEdge} from '../../../tools/building-kit/parts/index.js';
 import {packToGlb} from '../../../tools/building-kit/parts/glb-writer.js';
 import {createIwzFacade,floorBands,ribbonBand} from '../../../tools/building-kit/parts/iwz-facade.js';
 import {facadeSpans} from '../../v04-iwz1/scripts/model.mjs';
+import {terrainAt} from '../../v04-iwz1/scripts/colliders.mjs';
+import {turn} from '../../../tools/building-kit/lib/views.js';
 
 // Seven footprint masses of Qc0B, local rotation aligned to the shared PWR 7/9 grid.
 // Source roof planes simplified, heights in the existing game datum.
@@ -84,8 +86,17 @@ function nearFacade(mesh,spans){
    if(a>grade+.1){slabEdge(mesh,f,{u0:margin,u1:s.length-margin,d0:.02,d1:longFace?1.24:1.04,top:a+.18,thickness:.44,paint:slab});if(longFace)southernBalcony(mesh,f,s.length,a,margin);}
   }
   if(s.roof-s.base>4)slabEdge(mesh,f,{u0:margin,u1:s.length-margin,d0:.02,d1:longFace?1.24:1.04,top:s.roof-.02,thickness:.44,paint:slab});
-  if(longFace && facadeBands.length)
-   southernPipes(mesh,f,s.length,Math.max(grade+2,facadeBands[0][0]),s.roof-.5,{front:1.33});
+  if(longFace && facadeBands.length){
+   // Keep the rods and their angled feet at least 2.5 m above the sloped terrain
+   // along the whole facade, not at the constant grade datum.
+   let ground=-Infinity;
+   for(let u=0;u<=s.length;u+=.25)for(let d=.65;d<=1.45;d+=.1){
+    const [x,z]=toXZ(f,u,d),[wx,,wz]=turn([x,0,z],rotationDeg),h=terrainAt(wx+origin[0],wz+origin[2]);
+    if(Number.isFinite(h))ground=Math.max(ground,h);
+   }
+   const y0=Math.max(grade+2,facadeBands[0][0],ground+2.5+.34+.05);
+   southernPipes(mesh,f,s.length,y0,s.roof-.5,{front:1.33});
+  }
  }
  // The documented east automatic glass entry; location along east wing estimated.
  // Outer east stair side, offset from the central glazed strip.

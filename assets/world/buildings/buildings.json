@@ -183,7 +183,7 @@
     "circles": []
    },
    "source": "experiments/v04-iwz1/glb",
-   "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten ver?ndert)",
+   "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
    "creditName": "IWZ I"
   },
   {
@@ -221,7 +221,7 @@
     "circles": []
    },
    "source": "experiments/v04-iwz2/glb",
-   "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten ver?ndert)",
+   "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
    "creditName": "IWZ II"
   }
  ],
@@ -570,8 +570,8 @@
   },
   {
    "file": "models/iwz2.glb.gz",
-   "bytes": 247045,
-   "sha256": "b9aecd1865ec6896ce01c5c325fd8d1acf4758be5423796d60fcd6237116cd46",
+   "bytes": 247072,
+   "sha256": "7b4b37924d299c0d327ea239bfba67b733cc1228afeca110886c2d23232b840a",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
