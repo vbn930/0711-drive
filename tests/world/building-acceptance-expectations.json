@@ -1777,5 +1777,150 @@
         }
       }
     }
+  },
+  "zve": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 10000,
+        "maxTriangles": 30000,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          -1.36,
+          -1.34
+        ],
+        "topY": [
+          21.98,
+          22.0
+        ],
+        "planBounds": {
+          "x": [
+            -26.09,
+            26.45
+          ],
+          "z": [
+            -21.12,
+            24.17
+          ],
+          "toleranceM": 0.65
+        }
+      },
+      "far": {
+        "minValidTriangles": 1300,
+        "maxTriangles": 1500,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          -1.36,
+          -1.34
+        ],
+        "topY": [
+          21.98,
+          22.0
+        ],
+        "planBounds": {
+          "x": [
+            -26.09,
+            26.45
+          ],
+          "z": [
+            -21.12,
+            24.17
+          ],
+          "toleranceM": 0.15
+        }
+      },
+      "colliderBounds": {
+        "x": [
+          -26.09,
+          26.45
+        ],
+        "z": [
+          -21.12,
+          24.17
+        ],
+        "toleranceM": 0.13
+      },
+      "wallProbes": [
+        {
+          "from": [
+            -32,
+            2.4,
+            3.41
+          ],
+          "to": [
+            -22,
+            2.4,
+            3.41
+          ],
+          "expectedBoundary": [
+            -26.03,
+            3.41
+          ],
+          "maxErrorM": 0.7
+        },
+        {
+          "from": [
+            -27.346883140054224,
+            0.2,
+            14.778106208957691
+          ],
+          "to": [
+            -19.443116859945775,
+            0.2,
+            8.651893791042308
+          ],
+          "expectedBoundary": [
+            -23.395,
+            11.715
+          ],
+          "maxErrorM": 0.13
+        }
+      ],
+      "routes": [
+        {
+          "name": "west exterior clear strip",
+          "start": [
+            -35,
+            -10
+          ],
+          "end": [
+            -35,
+            20
+          ],
+          "halfWidthM": 1.5,
+          "groundY": [
+            0,
+            2.1
+          ],
+          "minClearanceM": 5
+        }
+      ],
+      "basis": "LGL LoD2 DEBW_52230000Bkv source ground ring and DGM1: local x -26.09..26.45, z -21.12..24.17; retained model outline chord tolerance 0.13m, near facade projection up to 0.61m. Vertical crest Y21.99, source-ground-buried foundation Y-1.35. Model projections are height-filtered real GLB surfaces, not expanded obstacle polygons."
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": -932,
+          "z": 461.54,
+          "heading": 3.141592653589793
+        },
+        "far": {
+          "x": -1081.2,
+          "z": 526,
+          "heading": 2.1885051678377447
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": -932,
+          "z": 461.54,
+          "heading": 3.141592653589793
+        },
+        "far": {
+          "x": -1019,
+          "z": 495.97,
+          "heading": 2.288616382062515
+        }
+      }
+    }
   }
 }

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {generate} from './model.mjs';
@@ -11,3 +12,6 @@ for(const lod of ['near','far']){
  if(check){if(!fs.existsSync(out)||!fs.readFileSync(out).equals(bytes)){console.error(name+': differs');process.exitCode=1;}else console.log(name+': identical '+bytes.length+' bytes');}
  else {fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(out,bytes); console.log(name+': '+bytes.length+' bytes'+(clay?' grey mass only':''));}
 }
+
+// The delivered runtime collision source is a deterministic derivative of the actual near GLB.
+if(!clay&&!process.exitCode)execFileSync(process.execPath,[fileURLToPath(new URL('./build-colliders.mjs',import.meta.url)),...(check?['--check']:[])],{stdio:'inherit'});
