@@ -10,6 +10,7 @@ import { QUALITY, mergeControls, type FastTravelId } from './contracts/app.ts';
 import { toWorldMap } from './geo/coords.ts';
 import { createWorldRuntime, createGpuPreparer, type PreparableWorldRuntime } from './world3d/index.ts';
 import { createPropsLayer, createRoadLayer, createVegetation, loadCampusRoads } from './layers/index.ts';
+import { createSignsLayer } from './signs/signsLayer.ts';
 import { createCollisionWorld, createRoadInfo, isPoseClear, withRoadSurface } from './physics/index.ts';
 import { KeyboardInputManager } from './sim/input.ts';
 import { GameSimulation } from './sim/simulation.ts';
@@ -162,12 +163,14 @@ class DriveApp {
     }
     this.disposers.push(() => runtime.dispose());
 
-    const [vegetation, campusRoads] = await Promise.all([
+    const [vegetation, campusRoads, signs] = await Promise.all([
       createVegetation(assetBase, runtime.heights, profile),
       loadCampusRoads(assetBase),
+      createSignsLayer(assetBase, runtime.heights, profile, renderer.capabilities.getMaxAnisotropy()),
     ]);
     if (stale()) {
       vegetation.layer.dispose();
+      signs.dispose();
       return;
     }
     const props = createPropsLayer(worldMap, runtime.heights, campusRoads.edgeBarriers);
@@ -175,6 +178,7 @@ class DriveApp {
     runtime.addLayer(createRoadLayer(campusRoads, runtime.heights));
     runtime.addLayer(vegetation.layer);
     runtime.addLayer(props.layer);
+    runtime.addLayer(signs);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xbcd8ee);
@@ -448,11 +452,15 @@ class DriveApp {
       extraMaterials: [
         ...runtime.sharedMaterials().map((material) => ({ material })),
         ...props.warmupMaterials,
+        ...signs.warmupMaterials,
       ],
     });
     if (stale()) return;
 
-    const renderStats = (): RenderStats => collectRenderStats(renderer, runtime, profile);
+    const renderStats = (): RenderStats => {
+      const stats = collectRenderStats(renderer, runtime, profile);
+      return { ...stats, worldTextureBytes: stats.worldTextureBytes + signs.textureBytes };
+    };
     let firstFrame: (() => void) | undefined;
     const ready = new Promise<void>((resolve) => { firstFrame = resolve; });
     this.installTestHook({
@@ -509,6 +517,7 @@ class DriveApp {
 
       carRig.updateFromState(renderState);
       runtime.update(renderState.x, renderState.z);
+      signs.update(renderState.x, renderState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
 
       // Keep the sun shadow frustum centred on the player vehicle.
       sunLight.position.set(renderState.x + 55, renderState.y + 92, renderState.z + 38);
