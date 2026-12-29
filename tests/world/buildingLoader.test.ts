@@ -79,9 +79,12 @@ describe('hand-made building loading compatibility', () => {
       await vi.waitFor(() => expect(layer.pending).toBe(0), {timeout: 1000});
       expect(layer.shownLevels()).toEqual({informatik: 'far'});
       expect(shown).toEqual([['informatik', true]]);
+      const accepted = root.children[0].children[0];
+      expect(accepted.name).toBe('informatik:far');
       completeFirst(new Response(modelBytes()));
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(root.children[0].children.map((o) => o.name)).toEqual(['informatik:far']);
+      expect(root.children[0].children[0]).toBe(accepted);
       expect(layer.pending).toBe(0);
     } finally {
       layer.dispose();

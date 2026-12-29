@@ -143,9 +143,17 @@ describe('NWZ II model geometry at the covered drive', () => {
       }
     }
     ray.set(new THREE.Vector3(-1, 1, 10.75), new THREE.Vector3(1, 0, 0));
-    const hit = ray.intersectObjects(meshes, false)[0];
+    const hits = ray.intersectObjects(meshes, false);
+    const hit = hits[0];
     expect(hit, 'the recess must still have a back wall').toBeDefined();
     expect(hit.point.x, 'visible wall matches the collider at x = 8').toBeCloseTo(8, 5);
+    if (_lod === 'near') {
+      const glass = hits.find(h => h.object.name === 'glass');
+      const backing = hits.find(h => h.object.name === 'concrete_precast');
+      expect(glass?.point.x).toBeCloseTo(8, 5);
+      expect(backing?.point.x).toBeCloseTo(8.02, 5);
+      expect(backing!.point.x-glass!.point.x).toBeGreaterThan(0.01);
+    }
   });
 });
 
