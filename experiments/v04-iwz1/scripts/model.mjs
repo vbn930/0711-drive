@@ -3,6 +3,7 @@ import {box,makeFrame,paint,face,plate,prismAlongD,beam} from '../../../tools/bu
 import {slabEdge} from '../../../tools/building-kit/parts/index.js';
 import {createIwzFacade,floorBands,ribbonBand,concreteFins} from '../../../tools/building-kit/parts/iwz-facade.js';
 import {packToGlb} from '../../../tools/building-kit/parts/glb-writer.js';
+import {SHARED_MATERIALS,hexToLinearRgb} from '../../../tools/building-kit/parts/shared-palette.js';
 
 export const origin=[-216.07,0,-330.78], rotationDeg=-3.868;
 export const lod2Ids=['DEBW_5221000Qxic','DEBW_5221000Qxtn','DEBW_5221000QyCg','DEBW_5221000QyM7','DEBW_5221000Qybu'];
@@ -57,7 +58,20 @@ export const specialOutlines=[glazedStairOutline,...towerFinOutlines];
 export const bottom=1.35;
 const F=makeFrame(0,0,0);
 const wall=paint('concrete_precast','#b9b5ad'), roof=paint('concrete_precast','#79756d'), grey=paint('concrete_precast','#b6b6b6');
-const glass=paint('glass','#3d4442',.66), frame=paint('window_frame','#a5abb0'), slab=paint('concrete','#b2aea6'), farGlass=paint('far_windows','#404346',.48), blind=paint('window_frame','#77746d',.25), darkRibbon=paint('concrete_precast','#62686d');
+const glass=paint('glass','#3d4442',.66), frame=paint('window_frame','#a5abb0'), slab=paint('concrete','#b2aea6'), farGlass=paint('far_windows','#485762',.48), blind=paint('window_frame','#77746d',.25);
+// IWZ I-specific finish, not a change to the shared material palette.
+// P1's apparent pale fascia is much taller than the legacy structural-edge strip.
+// The front/underside stand out against the original unchanged dark glass and blinds.
+// Existing far core used dark but over-bright ribbons. Compensate its
+// precast texture using an explicit local linear-light ratio, below the
+// generic paint floor if necessary; this cannot affect another building.
+const farRibbonTarget=hexToLinearRgb('#465158'), farBase=hexToLinearRgb(SHARED_MATERIALS.concrete_precast.meanColour);
+const darkRibbon={material:'concrete_precast',color:[...farRibbonTarget.map((x,i)=>x/farBase[i]),1]};
+const obliqueRibbon=paint('concrete_precast','#565c60');
+// At far distance the gap averages the pale slab face and its shadowed
+// underside; keeping the gap paint a little darker avoids a white stripe jump.
+const farSlab=paint('concrete_precast','#c4c0b8'), farPlainBand=paint('concrete_precast','#a8a39a');
+const photoSlab=paint('concrete_precast','#d0ccc4'), silverRail=paint('metal_panel','#bcc3c5'), silverRod=paint('metal_panel','#b4bdc1');
 
 const coords=(rects,a,b)=>[...new Set(rects.flatMap(r=>[r[a],r[b]]))].sort((a,b)=>a-b);
 export function coreGrid(rects=rectangles){
@@ -132,7 +146,50 @@ function floorLevels(s){
 }
 // Closed glass panels and mullion solids rather than double-sided open planes.
 const outerStair=s=>s.roof>=24 && s.axis===1 && Math.abs(s.line)>=37.55 && s.length>=6 && s.length<=23;
-const {windowStrip,towerGlass,southernBalcony,southernPipes}=createIwzFacade({grade,glass,frame,blind});
+const {windowStrip,towerGlass}=createIwzFacade({grade,glass,frame,blind});
+
+// P1/P6 south façade (white entrance canopy and stair turret); P4 shows the
+// same tall south end tower from its east side and both adjoining long wings.
+// Classify only the exposed ribbon spans actually visible there, never the blind
+// tower ends, north annex or unphotographed north/west wings. A low side block
+// occludes the lower storeys of two spans, so trim starts above s.base.
+export function photoWing(s){
+ if(s.axis===0&&Math.abs(s.line-72.5)<.2&&s.length>12)return 'P1 south';
+ if(s.axis===1&&Math.abs(s.line-11.2)<.01&&Math.min(s.a[1],s.b[1])>=43.6-.01&&Math.max(s.a[1],s.b[1])<=72.4+.01&&s.length>=7)return 'P4 east court';
+ if(s.axis===0&&Math.abs(s.line-43.6)<.01&&Math.min(s.a[0],s.b[0])>=11.2-.01&&s.length>=7)return 'P4 cross wing';
+ return null;
+}
+export function photoSlabSize(a,b){
+ // Image-plane fascia/pitch ≈ .155–.176. Front-to-rear depth estimated
+ // independently using visible underside and a monocular camera fit; not surveyed.
+ // The legacy confirmed south depth was 1.12 m; the selected .30-storey cap
+ // sits at the wide end of the oblique photographic estimate. Other seen
+ // wings previously had only .52 m; distinguish unverified faces.
+ return {depth:Math.round((b-a)*.30*100)/100,thickness:Math.min(.57, (b-a)*.14)};
+}
+function photoBalcony(mesh,f,length,y,margin,depth){
+ const front=depth-.07,postWidth=.035,lo=margin+.05,hi=length-margin-.05;
+ const count=Math.max(2,Math.round((hi-lo)/2.8));
+ for(let k=0;k<=count;k++){
+  const u=lo+(hi-lo)*k/count;
+  box(mesh,f,silverRail,[u-postWidth/2,u+postWidth/2],[front-.025,front+.025],[y+.21,y+.88]);
+ }
+ for(const level of [.41,.83])box(mesh,f,silverRail,[lo,hi],[front+.04,front+.07],[y+level,y+level+.035]);
+}
+function photoRods(mesh,f,length,y0,y1,depth,margin){
+ const front=depth+.06,lo=margin+.18,hi=length-margin-.18;
+ const n=Math.max(2,Math.round((hi-lo)/7));
+ for(let k=1;k<n;k++){
+  const u=lo+k*(hi-lo)/n;
+  for(const off of [-.11,.11]){
+   // Continuous silver paired rods with the short hooked lower return visible
+   // in P1. Stop above the solid low-wing roof, never penetrate an unseen story.
+   beam(mesh,f,silverRod,[u+off,front,y0],[u+off,front,y1],.046);
+   beam(mesh,f,silverRod,[u+off,front,y0+.11],[u+off,depth*.7,y0-.34],.034);
+  }
+ }
+}
+
 function nearFacade(mesh,faces){
 
  for(const s of facadeSpans(faces)){
@@ -153,13 +210,23 @@ function nearFacade(mesh,faces){
   // Narrow stair/service ends keep their concrete mass simple.
   if(s.length<7.0)continue;
   const levels=floorLevels(s),margin=Math.min(.45,s.length*.07);
-  const confirmedSouth=s.axis===0 && Math.abs(s.line-72.5)<.2 && s.length>12;
+  const confirmedSouth=photoWing(s)==='P1 south', observed=photoWing(s)!==null;
   for(const [a,b] of levels){
    const [low,high]=ribbonBand(a,b);
    windowStrip(mesh,f,margin,s.length-margin,low,high,{blinds:confirmedSouth,pitch:confirmedSouth?2.45:2.35});
-   if(a>grade+.1){slabEdge(mesh,f,{u0:margin*.38,u1:s.length-margin*.38,d0:.02,d1:confirmedSouth?1.12:.52,top:a+.18,thickness:confirmedSouth?.37:.27,paint:slab});if(confirmedSouth)southernBalcony(mesh,f,s.length,a,margin);}
+   if(a>grade+.1){
+    const size=observed?photoSlabSize(a,b):{depth:.52,thickness:.27};
+    slabEdge(mesh,f,{u0:margin*.38,u1:s.length-margin*.38,d0:.02,d1:size.depth,top:a+.18,thickness:size.thickness,paint:observed?photoSlab:slab});
+    if(observed)photoBalcony(mesh,f,s.length,a,margin,size.depth);
+   }
   }
-  if(confirmedSouth)southernPipes(mesh,f,s.length,grade+2,s.roof-.5);
+  if(observed&&levels.length){
+   const [a,b]=levels.at(-1),size=photoSlabSize(a,b);
+   // Photo shows a pale overhanging roof edge as well. Keep roof height fixed
+   // and the unchanged top pane clear; no new window or light faces.
+   slabEdge(mesh,f,{u0:margin*.38,u1:s.length-margin*.38,d0:.02,d1:size.depth,top:s.roof-.01,thickness:Math.min(.46,(b-a)*.11),paint:photoSlab});
+   photoRods(mesh,f,s.length,Math.max(grade+2,s.base+.75,levels[0][0]+.5),s.roof-.50,size.depth,margin);
+  }
  }
  // South public entrance block and small gabled white projection (documented,
  // dimensions estimated); closed visually, not a walkable interior.
@@ -222,7 +289,7 @@ function paintFarWalls(mesh,faces,g){
    const y0=Math.max(grade+.3,s.base+.15,n.base+.15),y1=Math.min(s.roof-.2,n.roof-1.6);
    if(hi-lo>.2&&y1-y0>.5)box(mesh,f,farGlass,[lo,hi],[.016,.055],[y0,y1]);
   }
-  s.bands=bands;s.cuts=[s.base,...bands.flat(),s.roof].sort((a,b)=>a-b);
+  s.photoWing=n&&photoWing(n);s.bands=bands;s.cuts=[s.base,...bands.flat(),s.roof].sort((a,b)=>a-b);
   for(const p of [s.a,s.b]){
    const k=pointKey(p);if(!endpointCuts.has(k))endpointCuts.set(k,new Set());
    for(const y of s.cuts)endpointCuts.get(k).add(y);
@@ -236,7 +303,14 @@ function paintFarWalls(mesh,faces,g){
   const side=(p,a,b)=>[...(endpointCuts.get(pointKey(p))??[])].filter(y=>between(y,a,b)).sort((x,y)=>(x-y)*Math.sign(b-a));
   for(let i=0;i<cuts.length-1;i++){
    const low=cuts[i],high=cuts[i+1];if(high-low<1e-8)continue;
-   const shade=s.bands.some(([a,b])=>(low+high)/2>a&&(low+high)/2<b)?darkRibbon:wall;
+   // Same base wall and two far material slots; choose the measured daytime
+   // ribbon approximation for each local compass direction, based on the
+   // same-angle daytime renderer colour fit; this is not a physical coating
+   // measurement. Window geometry and night emission remain unchanged.
+   const oblique=s.axis===0?s.a[0]>s.b[0]:s.a[1]>s.b[1];
+   const shade=s.bands.some(([a,b])=>(low+high)/2>a&&(low+high)/2<b)?(oblique?obliqueRibbon:darkRibbon):
+    s.bands.length&&low>=s.bands[0][0]-.05?
+      (s.photoWing?(oblique?photoSlab:farSlab):high<=s.bands.at(-1)[1]+.05?farPlainBand:wall):wall;
    const A=s.a,B=s.b,corner=(p,y)=>[p[0],p[1],y];
    const loop=[corner(A,low),...side(A,low,high).map(y=>corner(A,y)),corner(A,high),
      ...(i===cuts.length-2?cells.map(t=>corner(xy(t),high)):[]),corner(B,high),
