@@ -7,6 +7,8 @@
 
 The source is the 2026-12-28 OpenStreetMap extract covering Campus Stuttgart-Vaihingen, Allmandring I–IV, Fraunhofer/Nobelstraße, HLRS, DLR/MPA, ISWA Bandtäle, and Pfaffenwald (`bbox=9.0870,48.7363,9.1136,48.7561`). Its acquisition URL, UTC timestamp, byte count, and SHA-256 checksum are recorded in `data/osm/SOURCE.json` in the source tree.
 
+Sign positions in `signs/signs.json` are estimated from OpenStreetMap streets, house numbers, entrances and stops (ODbL 1.0) and LGL LoD2 building outlines (dl-de/by-2-0).
+
 The following OpenStreetMap-derived files are distributed alongside this notice:
 
 - `roads.json` (`campus-roads/0.1`) contains projected paved road and gravel forest track centerlines, parking lot polygons, and world-edge road-exit barrier positions clipped to the 56-chunk campus boundary.
