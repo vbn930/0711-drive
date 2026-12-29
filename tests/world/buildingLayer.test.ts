@@ -479,6 +479,23 @@ describe('building layer', () => {
       expect(t.visible()).toEqual(['informatik:far']);
     });
 
+    it.each(['desktop', 'mobile'] as const)('deferred startup is playable beside an optional model, even on %s and without motion', async (profile) => {
+      const t = setup({ building: { ...held, farCollisionSafe: false }, profile });
+      t.layer.deferStart();
+      await t.layer.ensureLoaded(...eastOf(held, 20));
+      t.view(20);
+      await t.idle();
+      expect(t.requests).toEqual([]);
+      expect(t.layer.shownLevels()).toEqual({ informatik: null });
+      expect(t.shown).toEqual([]);
+      t.layer.releaseStart();
+      await t.idle();
+      expect(t.requests).toEqual([held.distantGlb, held.detailedGlb]);
+      expect(t.visible()).toEqual(['informatik:near']);
+      expect(t.shown).toEqual([['informatik', true]]);
+      t.layer.dispose();
+    });
+
     it('is fetched for fast travel from the start, and at a start right beside it', async () => {
       const travel = setup({ building: held });
       await travel.layer.ensureLoaded(...eastOf(held, far));

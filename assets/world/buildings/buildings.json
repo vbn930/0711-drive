@@ -64,7 +64,7 @@
    "detailedGlb": "models/nwz2.glb.gz",
    "distantGlb": "models/nwz2-far.glb.gz",
    "switchDistanceM": 200,
-   "switchDistanceMobileM": 55,
+   "switchDistanceMobileM": 38,
    "roofMinY": 9,
    "colliders": {
     "outlines": [
@@ -146,7 +146,7 @@
    "detailedGlb": "models/nwz1.glb.gz",
    "distantGlb": "models/nwz1-far.glb.gz",
    "switchDistanceM": 150,
-   "switchDistanceMobileM": 60,
+   "switchDistanceMobileM": 32,
    "fetchAfterStart": true,
    "roofMinY": 9,
    "colliders": {

@@ -84,6 +84,10 @@ export interface BuildingLayer extends ChunkLayer {
   updateView(x: number, z: number): void;
   /** Resolves when the buildings around a destination are ready or have failed. Never rejects. */
   ensureLoaded(x: number, z: number): Promise<void>;
+  /** Game startup: optional replacement models must not delay the first playable frame. */
+  deferStart(): void;
+  /** Called after the first interactive paint; resumes without waiting for car motion. */
+  releaseStart(): void;
   setPreparer(preparer: GpuPreparer | null): void;
   setProfile(profile: QualityProfile): void;
   setViewDistanceScale(scale: number): void;
@@ -162,6 +166,7 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
   let camera: Point | null = null;
   /** Where the game starts, until the camera leaves it or the player travels; `undefined` before that. */
   let startPoint: Point | null | undefined;
+  let deferAllFlaggedAtStart = false;
   let preparer: GpuPreparer | null = null;
   let scale = 1;
   let pending = 0;
@@ -312,9 +317,12 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
     if ((before === null) !== (level === null)) onShown(slot.entry.id, level !== null);
   }
 
-  /** Kept out of the first download by its entry; a building close enough for its near model never is. */
+  /** Keep optional models out of the initial blocking download, even if a
+   *  desktop camera is already inside their switch distance. LoD2 remains
+   *  coherent while an optional model is not yet ready. */
   const heldBack = (slot: Slot): boolean =>
-    !!startPoint && !!slot.entry.fetchAfterStart && slotDistance(slot, startPoint) > switchDistance(slot.entry);
+    !!slot.entry.fetchAfterStart && (deferAllFlaggedAtStart ||
+      (!!startPoint && slotDistance(slot, startPoint) > switchDistance(slot.entry)));
 
   function refreshBuilding(slot: Slot, view: Point): void {
     if (heldBack(slot)) return;
@@ -361,7 +369,10 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
 
   function refresh(): void {
     if (!camera) return;
-    if (startPoint && Math.hypot(camera.x - startPoint.x, camera.z - startPoint.z) > START_RADIUS_M) startPoint = null;
+    if (startPoint && Math.hypot(camera.x - startPoint.x, camera.z - startPoint.z) > START_RADIUS_M) {
+      startPoint = null;
+      deferAllFlaggedAtStart = false;
+    }
     for (const slot of slots.values()) refreshBuilding(slot, camera);
     for (const slot of grounds.values()) refreshGround(slot, camera);
   }
@@ -440,7 +451,11 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
     ensureLoaded(x, z) {
       const pin = { x, z };
       pins.add(pin);
-      startPoint = startPoint === undefined ? pin : null;
+      if (startPoint === undefined) startPoint = pin;
+      else {
+        startPoint = null;
+        deferAllFlaggedAtStart = false;
+      }
       camera ??= pin;
       refresh();
       return new Promise<void>((resolve) => {
@@ -468,6 +483,16 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
         waiters.add(check);
         check();
       });
+    },
+
+    deferStart() {
+      if (startPoint === undefined) deferAllFlaggedAtStart = true;
+    },
+
+    releaseStart() {
+      startPoint = null;
+      deferAllFlaggedAtStart = false;
+      refresh();
     },
 
     setPreparer(next) {

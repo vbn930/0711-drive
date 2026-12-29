@@ -17,7 +17,7 @@ export interface BuildingEntry extends BuildingReplacementRef {
   roofMinY: number;
   /** Model frame: metres, x east, z south, before `rotationYRad`. */
   colliders: { outlines: Vec2[][]; circles: Vec3[]; surfaces?: [Vec3, Vec3, Vec3][]; volumes?: { outline: Vec2[]; minY: number; maxY: number }[] };
-  /** Not part of the first download: LoD2 stands until the car has left the start, unless that is close by. */
+  /** Optional replacement: kept out of the initial blocking download, LoD2 stays coherent until the model is ready. */
   fetchAfterStart?: boolean;
   /** False when far visual simplification omits car-height collider geometry. Near missing/loading then retains LoD2 in the interaction range. */
   farCollisionSafe?: boolean;
