@@ -189,7 +189,12 @@ describe('manifest-wide building acceptance lifecycle', () => {
         try {
           await t.initial(0);
           expect(t.requests).toContain(t.nearUrl);
-          t.state(mode === 'invalid-near' ? 'far' : null);
+          if (mode === 'invalid-near' && entry.farCollisionSafe === false) {
+            // Unsafe far geometry must not be used in the interaction range.
+            t.state(null);
+            t.view(entry.switchDistanceM * SWITCH_HYSTERESIS + 5);
+            t.state('far');
+          } else t.state(mode === 'invalid-near' ? 'far' : null);
           expect(console.warn).toHaveBeenCalled();
         } finally { await t.close(); }
       }, 90000);
