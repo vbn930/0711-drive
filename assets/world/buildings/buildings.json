@@ -157,6 +157,10 @@
     {
      "material": "grass",
      "polygon": [[-373,-50],[-366,-50],[-352,-44],[-352,-35],[-375,-36]]
+    },
+    {
+     "material": "asphalt",
+     "polygon": [[-413.83,-95.56],[-392.88,-94.15],[-393.28,-88.26],[-414.23,-89.68]]
     }
    ]
   }
@@ -273,8 +277,8 @@
  "files": [
   {
    "file": "ground/c_2030_21596.png",
-   "bytes": 20227,
-   "sha256": "8df8699576854a5b2a1413a79e4b8590caf7cf753a48da5ed46e3e2d509d9148",
+   "bytes": 20279,
+   "sha256": "0ee4a0a18bc08952000e902acd5a66ec3984659819f261578fc40f118727b8d4",
    "license": "Own work, traced from LGL DOP20 dl-de/by-2-0"
   },
   {
@@ -369,14 +373,14 @@
   },
   {
    "file": "models/nwz2-far.glb.gz",
-   "bytes": 20854,
-   "sha256": "bf9b77857d388b4699a27f5708757630d2c5d6ae898348ef645f51d094e413fa",
+   "bytes": 21288,
+   "sha256": "83dd2ce428207f93cb61f13b97ba70465aa651a7603321d39b2bf0796db1729b",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/nwz2.glb.gz",
-   "bytes": 371007,
-   "sha256": "7f288b0d46c3228e870038c4794bf13444998bf2063f9fc0310ae0e7fd8b6c57",
+   "bytes": 371217,
+   "sha256": "875aefcfc532bacb05f10008e994f7ca689b48160bab859eaaf5abcdf6b55e02",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   }
  ]
