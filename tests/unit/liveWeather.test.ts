@@ -21,6 +21,12 @@ function setup(fetchImpl = vi.fn(async (_url:string,_init:RequestInit)=>reply(pa
 afterEach(()=>{vi.useRealTimers();vi.restoreAllMocks();});
 
 describe('Open-Meteo live forecast',()=>{
+  it('pins the externally specified cadence and age boundaries, independent of production constants',()=>{
+    expect(WEATHER_POLL_MS).toBe(900_000);
+    expect(WEATHER_STALE_MS).toBe(1_800_000);
+    expect(WEATHER_EXPIRE_MS).toBe(7_200_000);
+    expect(WEATHER_TIMEOUT_MS).toBe(8_000);
+  });
   it('maps every documented WMO code to a bounded intensity and expected kind',()=>{
     const groups = {clear:[0],cloudy:[1,2,3],fog:[45,48],rain:[51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,97,99],snow:[71,73,75,77,85,86]};
     for(const [kind,codes] of Object.entries(groups))for(const code of codes){const value=mapWeatherCode(code)!;expect(value.kind).toBe(kind);expect(value.intensity).toBeGreaterThanOrEqual(0);expect(value.intensity).toBeLessThanOrEqual(1);}

@@ -121,6 +121,35 @@ test('weather/time: offline startup uses default weather, no forecast request',a
   expect((await stats(page)).drawCalls).toBeGreaterThan(0);
 });
 
+
+async function checkPassagePixels(page:Page){
+  const frames:string[]=[];
+  for(let i=0;i<5;i++){
+    const png=await page.screenshot();
+    frames.push('data:image/png;base64,'+png.toString('base64'));
+    await page.waitForTimeout(140);
+  }
+  return page.evaluate(async images=>{
+    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true})!;
+    const regions=[[335,72,610,75],[1035,170,215,380],[20,220,275,330]];
+    let last:ImageData[]|null=null,maxChanged=0;
+    for(const src of images){
+      const image=new Image();image.src=src;await image.decode();
+      if(image.width!==1280||image.height!==720)throw Error('Unexpected ETI verification viewport');
+      canvas.width=image.width;canvas.height=image.height;ctx.drawImage(image,0,0);
+      const current=regions.map(([x,y,w,h])=>ctx.getImageData(x,y,w,h));
+      if(last){
+        let changed=0;
+        for(let r=0;r<current.length;r++)for(let k=0;k<current[r].data.length;k+=4){
+          if(Math.max(Math.abs(current[r].data[k]-last[r].data[k]),Math.abs(current[r].data[k+1]-last[r].data[k+1]),Math.abs(current[r].data[k+2]-last[r].data[k+2]))>40)changed++;
+        }
+        maxChanged=Math.max(maxChanged,changed);
+      }
+      last=current;
+    }
+    return maxChanged;
+  },frames);
+}
 test('weather/time: new ETI near passage enables exact sheltered roof during rain and snow',async({page})=>{
   test.setTimeout(90_000);
   const links=await countLinks(page);
@@ -142,13 +171,20 @@ test('weather/time: new ETI near passage enables exact sheltered roof during rai
   expect(localZ).toBeGreaterThan(28.796891174);
   expect(localZ).toBeLessThan(44.514494075);
   expect(camera.y).toBeLessThan(9.48);
+  const pixelChanges:Record<string,number>={};
   for(const kind of ['rain','snow'] as const){
     const s=await setWeather(page,kind);
     const e=await hook(page,g=>g.getEnvironment());
     expect(e.weatherCoverMask & 16).toBe(16);
     expect(s.drawCalls).toBeGreaterThan(0);
     await shot(page,'weather-eti-passage-'+kind);
+    pixelChanges[kind]=await checkPassagePixels(page);
   }
   expect(await links()).toBe(initial);
-  fs.writeFileSync(path.join(OUT_DIR,'weather-eti-passage.json'),JSON.stringify({camera,localX,localZ,initialLinks:initial,finalLinks:await links(),mask:(await hook(page,g=>g.getEnvironment())).weatherCoverMask},null,2));
+  fs.writeFileSync(path.join(OUT_DIR,'weather-eti-passage.json'),JSON.stringify({camera,localX,localZ,initialLinks:initial,finalLinks:await links(),mask:(await hook(page,g=>g.getEnvironment())).weatherCoverMask,pixelChanges},null,2));
+  // A streak creates a bright moving cluster; tolerate four isolated pixels
+  // of numerical raster noise, but no visible particle trails in static
+  // interior surfaces. Outside/open exit deliberately excluded.
+  expect(pixelChanges.rain,'bright moving pixels inside passage during rain').toBeLessThanOrEqual(4);
+  expect(pixelChanges.snow,'bright moving pixels inside passage during snow').toBeLessThanOrEqual(4);
 });
