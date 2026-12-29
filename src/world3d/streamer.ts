@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { LightPreset } from '../app/timeOfDay.ts';
 import {
   QUALITY,
   type ChunkContext,
@@ -299,6 +300,10 @@ export class ChunkStreamer {
       this.mountLayerOnChunk(layer, rec);
       if (rec.hidden) this.queuePrepare(rec);
     }
+  }
+
+  setLight(light: LightPreset): void {
+    for (const layer of this.layers) layer.setLight?.(light);
   }
 
   /**

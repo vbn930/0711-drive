@@ -3,6 +3,10 @@
  "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert). Models, materials and ground zones are drawn by this project; footprints, heights and ground areas were measured in LGL LoD2, DGM1 and DOP20 data.",
  "license": "https://www.govdata.de/dl-de/by-2-0",
  "materialSource": "experiments/v04-buildings/materials/library.json",
+ "extraMaterials": [
+  "glass_roof",
+  "metal_corrugated"
+ ],
  "sky": {
   "zenith": "#7fb0e0",
   "horizon": "#dbe9f4",
@@ -210,6 +214,16 @@
    "metalness": 0.62,
    "envMapIntensity": 1
   },
+  "glass_roof": {
+   "file": "materials/glass.png",
+   "size": 256,
+   "metresPerTile": 2,
+   "meanColour": "#808d89",
+   "roughness": 0.12,
+   "metalness": 0,
+   "envMapIntensity": 0.8,
+   "opacity": 0.5
+  },
   "grass": {
    "file": "materials/grass.png",
    "size": 512,
@@ -218,6 +232,15 @@
    "roughness": 1,
    "metalness": 0,
    "envMapIntensity": 0
+  },
+  "metal_corrugated": {
+   "file": "materials/metal_corrugated.png",
+   "size": 256,
+   "metresPerTile": 2,
+   "meanColour": "#b3b7bb",
+   "roughness": 0.5,
+   "metalness": 0.35,
+   "envMapIntensity": 0.8
   },
   "metal_panel": {
    "file": "materials/metal_panel.png",
@@ -321,6 +344,12 @@
    "file": "materials/grass.png",
    "bytes": 174729,
    "sha256": "cb446d4ac07c23d71f1b0320635998ea193ba021a17ad48fb182852b39a368f3",
+   "license": "Own work, drawn from formulas"
+  },
+  {
+   "file": "materials/metal_corrugated.png",
+   "bytes": 3118,
+   "sha256": "88787d8e00c772cdfa81b7b1234cc5cb005ee8e7983248f55dfe41deb689be1a",
    "license": "Own work, drawn from formulas"
   },
   {

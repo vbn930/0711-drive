@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { LightPreset } from '../app/timeOfDay.ts';
 import type {
   ChunkLayer,
   CreateWorldRuntime,
@@ -62,6 +63,11 @@ export interface PreparableWorldRuntime extends WorldRuntime {
   setViewDistanceScale(scale: number): void;
   /** Call once per frame with the camera position, after it moved. */
   updateView(x: number, z: number): void;
+  /**
+   * Windows, lamps, reflections and everything with light of its own, for a time of day. Call after
+   * the layers are added; the caller sets lights, sky and fog.
+   */
+  setLight(light: LightPreset): void;
   /** Made ground around the hand-made buildings, or null when there is none. */
   readonly groundPlan: GroundPlan | null;
   /** From now on what blocks the car follows what is drawn: LoD2 body or model. */
@@ -228,6 +234,12 @@ export async function createWorldRuntimeWithExtras(
     setGpuPreparer(preparer: GpuPreparer | null): void {
       streamer.setGpuPreparer(preparer);
       buildingLayer?.setPreparer(preparer);
+    },
+
+    setLight(light: LightPreset): void {
+      facadeLib.setLight(light);
+      streamer.setLight(light);
+      buildingMaterials?.setLight(light);
     },
 
     sharedMaterials(): readonly THREE.Material[] {

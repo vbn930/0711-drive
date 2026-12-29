@@ -44,7 +44,7 @@ function makeFakeFacadeLib(): FacadeMaterialLibrary {
   }
   return {
     materials,
-    estimatedGpuBytes: 1024,
+    estimatedGpuBytes: 1024, setLight() {},
     dispose() {
       for (const m of materials.values()) m.dispose();
     },

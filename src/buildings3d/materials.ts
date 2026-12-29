@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { LightPreset } from '../app/timeOfDay.ts';
 import type { QualityProfile } from '../contracts/app.ts';
 import { createChunkOrthoTexture, type GpuPreparer } from '../world3d/materials.ts';
 import { resolveRelativeUrl } from '../world3d/loader.ts';
@@ -30,6 +31,8 @@ export interface SharedMaterialSet {
   /** Downloads and uploads the textures of these materials, each at most once. */
   ensure(names: Iterable<string>): Promise<void>;
   setPreparer(preparer: GpuPreparer | null): void;
+  /** Switches windows and lamps and redraws the reflected sky. Never changes a shader program. */
+  setLight(light: LightPreset): void;
   /** Copy of a material whose roofs turn into the aerial image with distance. */
   roofVariant(name: string, roof: AerialRoof): THREE.MeshStandardMaterial;
   /** Adds the made ground to a terrain material. `ready` switches it on. */
@@ -40,6 +43,57 @@ export interface SharedMaterialSet {
 }
 
 export const GROUND_MATERIALS: readonly GroundMaterial[] = ['asphalt', 'paving', 'grass'];
+
+/** Materials whose parts with a vertex alpha below 1 are lamps, lit signs or lit undersides. */
+const GLOWING = ['window_frame', 'metal_panel', 'glass_roof'];
+/** Glow of these parts compared with the windows. */
+const LAMPS = 1.6;
+const FAR_WINDOWS = 0.9;
+const WARM_LIGHT = 0xffc27c;
+
+/** Makes windows and lamps shine by `emissiveIntensity`. No texture: the models carry the pattern. */
+function addNightLight(name: string, material: THREE.MeshStandardMaterial): void {
+  if (name === 'glass') {
+    // Vertex alpha is the brightness of that window at night.
+    material.emissive.set(WARM_LIGHT);
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.a;',
+      );
+    };
+  } else if (GLOWING.includes(name)) {
+    material.emissive.set(0xffffff);
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb;')
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor.rgb * (1.0 - vColor.a);');
+    };
+  } else if (name === 'far_windows') {
+    // Distant models have one picture for all windows, so chance decides which of them are lit:
+    // a picture column is one window, a storey about 3.7 m, and only the dark glass shines.
+    material.emissive.set(WARM_LIGHT);
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying float vWindowY;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWindowY = (modelMatrix * vec4(position, 1.0)).y;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          varying float vWindowY;
+          float windowHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`)
+        .replace('#include <emissivemap_fragment>', `
+          vec2 cell = vMapUv * 4.0;
+          float storey = floor((vWindowY - fract(cell.y) * 3.7) / 3.7 + 0.5);
+          float chance = windowHash(vec2(floor(cell.x), storey + 17.0));
+          float pane = 1.0 - smoothstep(0.17, 0.25, dot(texture2D(map, vMapUv).rgb, vec3(0.2126, 0.7152, 0.0722)));
+          // Too small to tell apart: the average, so nothing flickers in the distance.
+          float near = 1.0 - smoothstep(0.4, 1.0, max(fwidth(cell.x), fwidth(vWindowY) / 3.7));
+          totalEmissiveRadiance *= pane * mix(0.2, step(0.66, chance) * (0.3 + chance * 0.55), near);`);
+    };
+  } else return;
+  material.emissiveIntensity = 0;
+  material.customProgramCacheKey = () => `night-${GLOWING.includes(name) ? 'lamp' : name}`;
+}
 
 const mipmappedBytes = (width: number, height: number) => Math.round((width * height * 4 * 4) / 3);
 
@@ -92,23 +146,29 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
     (async (url, signal) =>
       (await createChunkOrthoTexture(url, profile, maxAnisotropy, signal)).texture.image as TexImageSource);
   const materials = new Map<string, THREE.MeshStandardMaterial>();
+  /** By file: a see-through material shares the picture of the glass. */
   const loads = new Map<string, Promise<void>>();
   const activeLoads = new Set<AbortController>();
   const requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
+  const maps = new Map<string, THREE.Texture>();
   let preparer: GpuPreparer | null = null;
   let environment: THREE.Texture | null = null;
+  let light: LightPreset | null = null;
   let imageBytes = 0;
   let disposed = false;
 
   // Every material exists from the start with an empty texture, so its shader
   // is compiled behind the loading screen. The pictures follow when needed.
   for (const [name, entry] of Object.entries(data.materials)) {
-    const map = new THREE.Texture();
-    map.name = name;
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.flipY = false;
-    map.anisotropy = Math.min(maxAnisotropy, profile === 'mobile' ? 2 : 4);
+    const map = maps.get(entry.file) ?? new THREE.Texture();
+    if (!maps.has(entry.file)) {
+      maps.set(entry.file, map);
+      map.name = name;
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.flipY = false;
+      map.anisotropy = Math.min(maxAnisotropy, profile === 'mobile' ? 2 : 4);
+    }
     const material = new THREE.MeshStandardMaterial({
       name,
       map,
@@ -117,6 +177,14 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
       metalness: entry.metalness,
     });
     material.envMapIntensity = entry.envMapIntensity;
+    if (entry.opacity) {
+      material.transparent = true;
+      material.opacity = entry.opacity;
+      material.side = THREE.DoubleSide;
+      material.forceSinglePass = true;
+      material.depthWrite = false;
+    }
+    addNightLight(name, material);
     materials.set(name, material);
   }
 
@@ -124,6 +192,19 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
     const material = materials.get(name);
     if (!material) throw new Error(`No shared material "${name}"`);
     return material;
+  };
+
+  /** Renders the reflected sky once the renderer is known. */
+  const drawEnvironment = () => {
+    if (!preparer?.createEnvironment) return;
+    const sky = drawSky(light?.sky ?? data.sky);
+    if (!sky) return;
+    environment?.dispose();
+    environment = preparer.createEnvironment(sky);
+    sky.dispose();
+    for (const [name, material] of materials) {
+      if (data.materials[name].envMapIntensity > 0) material.envMap = environment;
+    }
   };
 
   const loadTexture = async (name: string): Promise<void> => {
@@ -256,6 +337,8 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
   // Kept for the whole session: three drops a program when its last material goes.
   const warmup: BuildingMaterialWarmup[] = [...materials].filter(([name]) => !GROUND_MATERIALS.includes(name as GroundMaterial))
     .map(([, material]) => ({ material, colorAlpha: true }));
+  // Pavements of the station are models with a ground material, and take shadows.
+  if (materials.has('paving')) warmup.push({ material: get('paving'), colorAlpha: true, receiveShadow: true });
   const placeholder = new THREE.Texture();
   const firstRoof = [...materials.keys()].find((name) => name.startsWith('roof_') || name === 'render');
   const keep: THREE.Material[] = [];
@@ -280,12 +363,14 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
     async ensure(names) {
       await Promise.all(
         [...names].map((name) => {
-          let load = loads.get(name);
+          get(name);
+          const { file } = data.materials[name];
+          let load = loads.get(file);
           if (!load) {
             load = loadTexture(name);
-            loads.set(name, load);
+            loads.set(file, load);
             // A failed download is forgotten, so the next request tries again.
-            load.catch(() => { if (loads.get(name) === load) loads.delete(name); });
+            load.catch(() => { if (loads.get(file) === load) loads.delete(file); });
           }
           return load;
         }),
@@ -294,14 +379,19 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
 
     setPreparer(next) {
       preparer = next;
-      if (environment || !next?.createEnvironment) return;
-      const sky = drawSky(data.sky);
-      if (!sky) return;
-      environment = next.createEnvironment(sky);
-      sky.dispose();
+      if (!environment) drawEnvironment();
+    },
+
+    setLight(next) {
+      const sameSky = light ? light.sky === next.sky : next.sky === null;
+      light = next;
       for (const [name, material] of materials) {
-        if (data.materials[name].envMapIntensity > 0) material.envMap = environment;
+        material.envMapIntensity = data.materials[name].envMapIntensity * next.reflections;
+        if (name === 'glass') material.emissiveIntensity = next.windows;
+        else if (GLOWING.includes(name)) material.emissiveIntensity = next.windows * LAMPS;
+        else if (name === 'far_windows') material.emissiveIntensity = next.windows * FAR_WINDOWS;
       }
+      if (!sameSky) drawEnvironment();
     },
 
     get gpuTextureBytes() {

@@ -73,7 +73,7 @@ describe('abort wiring through loader.ts', () => {
       manifest: { ...manifest, chunks: [chunk] },
       route,
       texturesManifest,
-      facadeLib: { materials: new Map(), estimatedGpuBytes: 0, dispose() {} },
+      facadeLib: { materials: new Map(), estimatedGpuBytes: 0, setLight() {}, dispose() {} },
       profile: 'mobile',
       maxAnisotropy: 2,
       requestTimeoutMs: 20,

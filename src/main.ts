@@ -7,6 +7,7 @@ import { adoptBootResource } from './app/bootOwnership.ts';
 import { createQualityController, type QualityLevelSpec, type QualityMode } from './app/quality.ts';
 import { collectRenderStats, type RenderStats } from './app/renderStats.ts';
 import { warmupSceneShaders } from './app/shaderWarmup.ts';
+import { initialTimeOfDay, LIGHT, type TimeOfDay } from './app/timeOfDay.ts';
 import { QUALITY, mergeControls, type ChunkLayer, type FastTravelId } from './contracts/app.ts';
 import { toWorldMap } from './geo/coords.ts';
 import { createWorldRuntime, createGpuPreparer, type PreparableWorldRuntime } from './world3d/index.ts';
@@ -198,15 +199,18 @@ class DriveApp {
     }
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xbcd8ee);
-    scene.fog = new THREE.Fog(0xcce0ef, quality.fogNearM, quality.fogFarM);
+    const background = new THREE.Color();
+    const fog = new THREE.Fog(0, quality.fogNearM, quality.fogFarM);
+    scene.background = background;
+    scene.fog = fog;
     scene.add(runtime.root);
     const preparer = createGpuPreparer(renderer, scene);
     runtime.setGpuPreparer(preparer);
     this.disposers.push(() => preparer.dispose());
 
-    scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x9aa69a, 1.38));
-    const sunLight = new THREE.DirectionalLight(0xfff4dc, 1.65);
+    const skyLight = new THREE.HemisphereLight();
+    scene.add(skyLight);
+    const sunLight = new THREE.DirectionalLight();
     sunLight.castShadow = quality.shadows;
     sunLight.shadow.mapSize.set(1024, 1024);
     sunLight.shadow.camera.near = 10;
@@ -221,6 +225,18 @@ class DriveApp {
     scene.add(sunLight.target);
     this.disposers.push(() => sunLight.shadow.dispose());
 
+    const setTimeOfDay = (time: TimeOfDay) => {
+      const light = LIGHT[time];
+      background.set(light.background);
+      fog.color.set(light.fog);
+      skyLight.color.set(light.hemisphere.sky);
+      skyLight.groundColor.set(light.hemisphere.ground);
+      skyLight.intensity = light.hemisphere.intensity;
+      sunLight.color.set(light.sun.color);
+      sunLight.intensity = light.sun.intensity;
+      runtime.setLight(light);
+    };
+    setTimeOfDay(initialTimeOfDay(window.location.search));
     // --- v0.3 render & quality wiring ---
     const qualityCtrl = createQualityController({ profile });
     qualityCtrl.setSuspended('loading', true);
@@ -232,10 +248,8 @@ class DriveApp {
         renderer.shadowMap.autoUpdate = spec.shadows;
         renderer.shadowMap.needsUpdate = spec.shadows;
       }
-      if (scene.fog instanceof THREE.Fog) {
-        scene.fog.near = spec.fogNearM;
-        scene.fog.far = spec.fogFarM;
-      }
+      fog.near = spec.fogNearM;
+      fog.far = spec.fogFarM;
       runtime.setViewDistanceScale(spec.viewDistanceScale);
     };
     applyQuality(qualityCtrl.getActiveSettings());
@@ -509,6 +523,7 @@ class DriveApp {
       },
       getRenderStats: renderStats,
       getBuildingLevels: () => runtime.buildingLevels(),
+      setTimeOfDay,
       fastTravel: (id: FastTravelId) => travel.travel(id),
       getDistrict: () => tracker.current,
       getCameraMode: () => cam.mode,

@@ -187,6 +187,7 @@ export function createSignsLayerFromParts(
     },
     setStride() {},
     unmount,
+    setLight: ({ ownLight }) => void (material.emissiveIntensity = ownLight.signs),
     update(x, z, viewDistanceScale) {
       const range = rangeM * viewDistanceScale;
       for (const { mesh, box } of mounted.values()) {

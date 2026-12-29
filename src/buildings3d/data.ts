@@ -27,6 +27,8 @@ export interface SharedMaterialEntry {
   roughness: number;
   metalness: number;
   envMapIntensity: number;
+  /** See-through material; everything else is opaque. */
+  opacity?: number;
 }
 
 export type GroundMaterial = 'asphalt' | 'paving' | 'grass';

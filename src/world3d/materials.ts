@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { LightPreset } from '../app/timeOfDay.ts';
 import type { QualityProfile } from '../contracts/app.ts';
 import { resolveRelativeUrl, type FetchLike } from './loader.ts';
 import type { TexturesManifest } from './types.ts';
@@ -6,6 +7,7 @@ import type { TexturesManifest } from './types.ts';
 export interface FacadeMaterialLibrary {
   materials: Map<string, THREE.MeshStandardMaterial>;
   estimatedGpuBytes: number;
+  setLight(light: LightPreset): void;
   dispose(): void;
 }
 
@@ -20,6 +22,43 @@ const MATERIAL_PBR_TUNING: Record<
   red_brick: { roughness: 0.9, metalness: 0.0, emissiveHex: 0xf4ece4, emissiveIntensity: 0.12 },
   metal_cladding: { roughness: 0.55, metalness: 0.12, emissiveHex: 0xe8eef4, emissiveIntensity: 0.1 },
 };
+
+/** Windows drawn in a facade picture: columns, rows, offset of the first one, half width and half height of the glass. */
+const WINDOWS: Record<string, [number, number, number, number, number]> = {
+  glass_ribbon: [14, 8, 0, 0.45, 0.37],
+  glass_curtain: [16, 10, 0, 0.45, 0.44],
+  punched_brick: [6, 6, 0.5, 0.33, 0.33],
+};
+
+/**
+ * Softer, lighter facades for the ordinary LoD2 buildings and lit windows at night. Chance decides
+ * per room of three windows, so no texture and no draw call is needed.
+ */
+function styleFacade(key: string, material: THREE.MeshStandardMaterial, windows: THREE.IUniform<number>): void {
+  const grid = WINDOWS[key];
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uWindows = windows;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float uWindows;
+        float windowHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, 0.55) * 0.95 + 0.065;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance = mix(vec3(dot(totalEmissiveRadiance, vec3(0.2126, 0.7152, 0.0722))), totalEmissiveRadiance, 0.5);${grid ? `
+        {
+          vec2 cell = vMapUv * vec2(${grid[0].toFixed(1)}, ${grid[1].toFixed(1)}) + ${grid[2].toFixed(1)};
+          vec2 id = floor(cell), d = abs(fract(cell) - 0.5), w = fwidth(cell);
+          float chance = windowHash(id);
+          float room = windowHash(vec2(floor(id.x / 3.0), id.y) + 71.0);
+          float pane = (1.0 - smoothstep(${grid[3]} - w.x, ${grid[3]} + w.x, d.x)) * (1.0 - smoothstep(${grid[4]} - w.y, ${grid[4]} + w.y, d.y));
+          float lit = step(0.84, room) * step(0.25, chance) * (0.45 + 0.55 * chance) * pane;
+          // Too small to tell apart: the average, so nothing flickers in the distance.
+          totalEmissiveRadiance += mix(lit, 0.015, smoothstep(0.5, 1.2, max(w.x, w.y))) * uWindows * vec3(0.95, 0.6, 0.3);
+        }` : ''}`);
+  };
+  material.customProgramCacheKey = () => `facade-${grid ? key : 'plain'}`;
+}
 
 function estimateTextureGpuBytes(width: number, height: number): number {
   return Math.round(width * height * 4 * (4 / 3));
@@ -48,6 +87,9 @@ export async function createFacadeMaterialLibrary(
   const materials = new Map<string, THREE.MeshStandardMaterial>();
   const texturesToDispose: THREE.Texture[] = [];
   let estimatedGpuBytes = 0;
+  const windows: THREE.IUniform<number> = { value: 0 };
+  /** Brightness by day of the picture's own light. */
+  const ownLight = new Map<THREE.MeshStandardMaterial, number>();
 
   const targetAniso = Math.min(maxAnisotropy, profile === 'mobile' ? 2 : 4);
 
@@ -87,6 +129,8 @@ export async function createFacadeMaterialLibrary(
           emissiveIntensity: tuning.emissiveIntensity,
           side: THREE.FrontSide,
         });
+        styleFacade(key, mat, windows);
+        ownLight.set(mat, tuning.emissiveIntensity);
         materials.set(key, mat);
       } catch {
         const mat = new THREE.MeshStandardMaterial({
@@ -103,6 +147,10 @@ export async function createFacadeMaterialLibrary(
   return {
     materials,
     estimatedGpuBytes,
+    setLight(light) {
+      windows.value = light.windows;
+      for (const [mat, day] of ownLight) mat.emissiveIntensity = day * light.ownLight.facades;
+    },
     dispose() {
       for (const mat of materials.values()) mat.dispose();
       for (const tex of texturesToDispose) tex.dispose();

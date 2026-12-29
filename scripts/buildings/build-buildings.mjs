@@ -118,7 +118,8 @@ function drawMask(ground) {
 }
 
 // ---------- collect ----------
-const materialNames = new Set(data.ground.length ? GROUND : []);
+// `extraMaterials`: used by the station only, which shares this set (scripts/station/build-station.mjs).
+const materialNames = new Set([...(data.ground.length ? GROUND : []), ...(data.extraMaterials ?? [])]);
 for (const building of data.buildings) {
   for (const file of [building.detailedGlb, building.distantGlb]) {
     const glb = fs.readFileSync(path.join(root, building.source, path.basename(file, '.gz')));
@@ -143,6 +144,7 @@ for (const name of [...materialNames].sort()) {
     roughness: entry.roughness,
     metalness: entry.metalness,
     envMapIntensity: entry.envMapIntensity,
+    ...(entry.opacity && { opacity: entry.opacity }),
   };
 }
 for (const ground of data.ground) output.set(ground.mask, drawMask(ground));

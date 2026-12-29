@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { LightPreset } from '../app/timeOfDay.ts';
 import type { ControlState } from '../sim/input.ts';
 import type { Pose2D, ClearPoseFinder, RoadInfo } from './drive.ts';
 import type { HeightSampler, StaticCollider, BuildingFootprint, CollisionWorld } from './world.ts';
@@ -49,6 +50,8 @@ export interface ChunkLayer {
   mount(chunk: ChunkContext): THREE.Object3D | null;
   setStride(chunk: ChunkContext): void;
   unmount(chunkId: string): void;
+  /** Adjusts what shines by itself to the time of day. */
+  setLight?(light: LightPreset): void;
   dispose(): void;
 }
 
