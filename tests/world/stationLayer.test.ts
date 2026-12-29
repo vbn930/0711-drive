@@ -308,8 +308,10 @@ describe('station layer', () => {
     // Pin near stops but outside the plaza's near-prefetch range.
     const destination = t.layer.ensureLoaded(-100, 30);
     try {
-      await vi.waitFor(() => expect(t.layer.shownLevels().plaza).toBe('far'));
-      expect(t.requests).toContain(stops.near);
+      await vi.waitFor(() => {
+        expect(t.layer.shownLevels().plaza).toBe('far');
+        expect(t.requests).toContain(stops.near);
+      });
       expect(t.layer.pending).toBeGreaterThan(0);
       t.layer.updateView(...north(LIMIT + 30));
       expect(t.requests).not.toContain(plaza.near);
