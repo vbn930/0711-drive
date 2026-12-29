@@ -19,7 +19,13 @@ function viewAt(b: BuildingEntry, d: number): [number, number] {
   const points = buildingInteractionPoints(b);
   const x = Math.max(...points.map(p => p[0]));
   const zs = points.map(p => p[1]);
-  return toWorldXZ(b, x + d, (Math.min(...zs) + Math.max(...zs)) / 2);
+  // For a far-safe multi-body outline, use a real extreme outline vertex.
+  // The outward horizontal ray is exactly d metres from both the union and AABB;
+  // the empty middle of a compound footprint is not an actual distance fixture.
+  const z = b.farCollisionSafe === true && b.colliders.outlines.length > 1 &&
+    !b.colliders.circles.length && !b.colliders.surfaces?.length && !b.colliders.volumes?.length
+    ? points.find(p => p[0] === x)![1] : (Math.min(...zs) + Math.max(...zs)) / 2;
+  return toWorldXZ(b, x + d, z);
 }
 function visible(o: THREE.Object3D): boolean {
   for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false;

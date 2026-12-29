@@ -124,6 +124,30 @@ function distanceToBox(box: Slot['box'], x: number, z: number): number {
   return Math.hypot(Math.max(box.minX - x, 0, x - box.maxX), Math.max(box.minZ - z, 0, z - box.maxZ));
 }
 
+/** A safe far mesh permits proximity to actual separate bodies, rather than a
+ * large empty region in the shared rectangular bounds. Complex/unsafe
+ * colliders retain the conservative footprint box (including bridges). */
+export function buildingLodDistance(entry: BuildingEntry, profile: QualityProfile, box: Slot['box'], x: number, z: number): number {
+  if (profile !== 'mobile' || entry.farCollisionSafe !== true || entry.colliders.outlines.length < 2 ||
+      entry.colliders.circles.length || entry.colliders.surfaces?.length || entry.colliders.volumes?.length) {
+    return distanceToBox(box, x, z);
+  }
+  let bestSquared = Infinity;
+  for (const ring of entry.colliders.outlines) {
+    let inside = false;
+    for (let i=0, j=ring.length-1;i<ring.length;j=i++) {
+      const [ax,az]=ring[j], [bx,bz]=ring[i];
+      if ((az>z)!==(bz>z) && x < ax+(bx-ax)*(z-az)/(bz-az)) inside=!inside;
+      const dx=bx-ax, dz=bz-az, length=dx*dx+dz*dz;
+      const t=length>0?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/length)):0;
+      const sx=x-ax-t*dx, sz=z-az-t*dz;
+      bestSquared=Math.min(bestSquared,sx*sx+sz*sz);
+    }
+    if (inside) return 0;
+  }
+  return Math.sqrt(bestSquared);
+}
+
 /** A corrupt export must not hide a usable LoD2 body. Count alone is not enough. */
 export function hasDrawableTriangle(mesh: THREE.Mesh): boolean {
   const geometry = mesh.geometry;
@@ -175,7 +199,7 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
   const frame = () => new Promise<void>((resolve) => nextFrame(resolve));
   const switchDistance = (entry: BuildingEntry) =>
     (profile === 'mobile' ? entry.switchDistanceMobileM : entry.switchDistanceM) * scale;
-  const slotDistance = (slot: Slot, p: Point) => distanceToBox(slot.box, ...toModelXZ(slot.entry, p.x, p.z));
+  const slotDistance = (slot: Slot, p: Point) => buildingLodDistance(slot.entry, profile, slot.box, ...toModelXZ(slot.entry, p.x, p.z));
 
   /** Runs `load` unless it is running, done or waiting after a failure. */
   function start<T>(resource: Resource<T>, what: string, load: (signal: AbortSignal, progress: () => void) => Promise<T>, discard: (v: T) => void): void {

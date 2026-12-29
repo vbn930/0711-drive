@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import raw from '../../assets/world/buildings/buildings.json';
 import expectedRaw from './building-acceptance-expectations.json';
 import { buildingInteractionPoints, parseBuildingsData, toModelXZ } from '../../src/buildings3d/data.ts';
-import { SWITCH_HYSTERESIS } from '../../src/buildings3d/layer.ts';
+import { buildingLodDistance, SWITCH_HYSTERESIS } from '../../src/buildings3d/layer.ts';
 import { CAMERA } from '../../src/camera/cameraController.ts';
 type Profile = 'desktop' | 'mobile';
 type Pose = { x: number; z: number; heading: number };
@@ -11,6 +11,15 @@ const expected = expectedRaw as Record<string, { browser: Record<Profile, Record
 // Include maximum chase offset and a safety margin for fixture rounding.
 const margin = Math.max(10, Math.hypot(CAMERA.chaseBack + .65, CAMERA.chaseUp - CAMERA.pivotUp + .2) + 2);
 describe('browser acceptance poses', () => {
+  it('NWZ I off-body camera does not activate the mobile near mesh in its empty bounding-box gap', () => {
+    const b=data.buildings.find(b=>b.id==='nwz1')!;
+    const p=buildingInteractionPoints(b),xs=p.map(q=>q[0]),zs=p.map(q=>q[1]);
+    const box={minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)};
+    const [x,z]=toModelXZ(b,-277.489222,-163.024434);
+    expect(buildingLodDistance(b,'desktop',box,x,z)).toBe(0);
+    expect(buildingLodDistance(b,'mobile',box,x,z)).toBeCloseTo(23.777,2);
+    expect(buildingLodDistance(b,'mobile',box,x,z)).toBeGreaterThan(b.switchDistanceMobileM*SWITCH_HYSTERESIS);
+  });
   it('covers exactly every replacement', () => {
     expect(Object.keys(expected).sort()).toEqual(data.buildings.map(b => b.id).sort());
   });
@@ -21,7 +30,7 @@ describe('browser acceptance poses', () => {
       const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
       const distance = (q: Pose) => {
         const [x,z] = toModelXZ(b, q.x, q.z);
-        return Math.hypot(Math.max(minX-x, 0, x-maxX), Math.max(minZ-z, 0, z-maxZ));
+        return buildingLodDistance(b, profile, {minX,maxX,minZ,maxZ}, x,z);
       };
       const limit = profile === 'desktop' ? b.switchDistanceM : b.switchDistanceMobileM;
       const poses = expected[b.id].browser[profile];
