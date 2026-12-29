@@ -72,10 +72,11 @@ export function packToGlb(name, meshSet) {
     materials.push({
       name: part.material,
       pbrMetallicRoughness: {
-        baseColorFactor: [0.6, 0.6, 0.6, 1],
+        baseColorFactor: [0.6, 0.6, 0.6, spec.opacity ?? 1],
         metallicFactor: spec.metalness ?? 0,
         roughnessFactor: spec.roughness ?? 0.9,
       },
+      ...(spec.opacity !== undefined ? { alphaMode: 'BLEND', doubleSided: true } : {}),
       extras: { sharedMaterial: part.material },
     });
     meshes.push({
