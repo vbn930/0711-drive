@@ -2,6 +2,7 @@
 // A thin local-only orchestrator; the existing tools remain the authority for checks.
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { listIds, loadConfig } from '../tools/building-kit/lib/config.mjs';
@@ -167,6 +168,13 @@ async function regeneration(){
     if(signs&&osm&&fs.existsSync(signs)&&fs.existsSync(osm))commandResult(await run('sign-source-regeneration',['scripts/build-signs.mjs','--signs',path.resolve(signs),'--osm',path.resolve(osm),'--check']));
     else add('sign-source-regeneration','not_checked','private source and pinned OSM unavailable; provide SIGN_RESEARCH and SIGN_OSM paths');
   }
+  if(fs.existsSync(path.join(root,'scripts/build-street-furniture.mjs'))){
+    const pinned=JSON.parse(fs.readFileSync(path.join(root,'data/osm/SOURCE.json'),'utf8'));
+    const candidates=[process.env.STREET_FURNITURE_OSM,process.env.SIGN_OSM,path.join(root,pinned.rawXmlPath||'data/osm/campus-raw.osm.xml'),path.join(process.env.VD_GEODATA_CACHE||path.join(os.homedir(),'.cache','vaihingen-drive-geodata'),'osm','campus-v03-raw.osm.xml')].filter(Boolean);
+    const osm=candidates.find(file=>fs.existsSync(file));
+    if(osm)commandResult(await run('street-furniture-regeneration',['scripts/build-street-furniture.mjs','--osm',path.resolve(osm),'--check']));
+    else add('street-furniture-regeneration','not_checked','pinned OSM XML unavailable; set STREET_FURNITURE_OSM');
+  }
   if(fs.existsSync(path.join(root,'scripts/station/test-delivery-geometry.mjs')))commandResult(await run('station-delivery-geometry',['--test','scripts/station/test-delivery-geometry.mjs']));
   if(fs.existsSync(path.join(root,'experiments/v04-station/scripts/test-opening.mjs')))commandResult(await run('station-opening-physics',['experiments/v04-station/scripts/test-opening.mjs']));
 }
@@ -182,7 +190,10 @@ try{
   else if(args.join(' ')==='check files')await buildAndLicense();
   else if(args.join(' ')==='check station')await vitest(['tests/integration/station.test.ts','tests/world/stationLayer.test.ts']);
   else if(args.join(' ')==='check signs')await vitest(['tests/signs/signs.test.ts','tests/signs/generator.test.ts']);
-  else if(args.join(' ')==='check props')await vitest(['tests/integration/gate.test.ts','tests/scenery/propsLayer.test.ts','tests/scenery/vegetation.test.ts','tests/scenery/vegetationV2.test.ts']);
+  else if(args.join(' ')==='check props'){
+    const street='tests/unit/streetFurniture',files=fs.existsSync(path.join(root,street))?fs.readdirSync(path.join(root,street)).filter(file=>file.endsWith('.test.ts')).sort().map(file=>street+'/'+file):[];
+    await vitest(['tests/integration/gate.test.ts','tests/scenery/propsLayer.test.ts','tests/scenery/vegetation.test.ts','tests/scenery/vegetationV2.test.ts',...files]);
+  }
   else if(args.join(' ')==='check all')await all();
   else if(args.join(' ')==='check licenses')await buildAndLicense();
   else {add('command','fail','usage: building check <id|all> | world check [type [id]] | check changed [--base <commit>] | check all | check regeneration | check station | check signs | check props | check manifest | check files | check licenses | gpu <branch>');}
