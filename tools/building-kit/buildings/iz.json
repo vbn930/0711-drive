@@ -33,10 +33,10 @@
   "flatNormals": true,
   "ground": {
     "points": [
-      [4.1, 1.65],
-      [56.5, 1.65],
-      [56.5, 14.8],
-      [4.1, 14.8]
+      [10.1, 2.2],
+      [56.9, 2.2],
+      [54.29, 14.8],
+      [10.1, 14.8]
     ],
     "bottom": 3.15
   },
@@ -77,37 +77,40 @@
       "file": "2.jpg",
       "width": 1500,
       "height": 1000,
-      "pointsWidth": 850,
       "from": "north-east, architect",
       "link": "https://www.dzpa.de/wp-content/uploads/rp-neubau-iz-vaihingen-strassenansicht-2.jpg",
       "start": { "eye": [-21, 4.2, -40], "look": [24, 8, 6] },
       "points": [
-        ["corner 1", [0, 14.29, 0], [566, 158]],
-        ["corner 2", [-4.71, 14.29, 20.35], [808, 213]],
-        ["corner 3", [0, 9.99, 0], [566, 248]],
-        ["corner 4", [-4.71, 9.99, 20.35], [808, 268]],
-        ["corner 5", [58.17, 10.05, 0.03], [53, 301]],
-        ["corner 6", [57.4, 7.05, 0.025], [53, 350]],
-        ["corner 7", [1.9, 7.05, 0.025], [546, 308]],
-        ["corner 8", [2.4, 9.97, 0.42], [546, 247]]
+        ["cap, north-east top", [0, 14.29, 0], [1001, 278]],
+        ["cap, north-west top", [-4.71, 14.29, 20.35], [1424, 375]],
+        ["cap, north-west underside", [-4.71, 10.58, 20.35], [1428, 471]],
+        ["band, south top", [58.22, 11.21, 0], [95, 532]],
+        ["south wall, foot", [58.22, 7.06, 0], [92, 614.5]],
+        ["slab, north-east top", [3.76, 7.7, 0.025], [902, 515]],
+        ["slab, north-east underside", [3.76, 7.05, 0.025], [902, 539]],
+        ["slab, west end top", [3.76, 7.7, 15.35], [1173, 547]],
+        ["slab, west end underside", [3.76, 7.05, 15.35], [1173, 564]],
+        ["roof, south-east top", [48.7, 14.29, 9.5], [357, 477]]
       ]
     },
     "southeast": {
       "file": "3.jpg",
       "width": 1200,
       "height": 400,
-      "pointsWidth": 850,
       "from": "south-east, AKBW",
       "link": "https://www.akbw.de/fileadmin/objdb/images/1018_p.jpg",
       "start": { "eye": [76, 6.1, -28], "look": [27, 8, 7] },
       "points": [
-        ["corner 1", [58.22, 10.24, 0], [235, 61]],
-        ["corner 2", [53.57, 10.24, 22.47], [49, 102]],
-        ["corner 3", [57.6, 7.05, 0.025], [236, 185]],
-        ["corner 4", [53.57, 7.05, 22.47], [49, 179]],
-        ["corner 5", [0, 14.29, 0], [755, 101]],
-        ["corner 6", [0, 9.99, 0], [753, 139]],
-        ["corner 7", [2.4, 7.05, 0.025], [735, 181]]
+        ["band, south-east top", [58.22, 11.21, 0], [329, 82]],
+        ["south wall, foot", [58.22, 7.06, 0], [329, 257]],
+        ["band, south-west top", [53.57, 11.21, 22.47], [76, 148]],
+        ["cap, north-east top", [0, 14.29, 0], [1071, 142]],
+        ["cap, north-east underside", [0, 10.58, 0], [1071, 202]],
+        ["slab, north-east top", [3.76, 7.7, 0.025], [1050, 250]],
+        ["slab, north-east underside", [3.76, 7.05, 0.025], [1050, 261]],
+        ["roof, south-east top", [48.7, 14.29, 9.5], [375.5, 52]],
+        ["roof, south-east underside", [48.7, 13.69, 9.5], [375, 70]],
+        ["roof, south-west top", [48.7, 14.29, 15.45], [265, 69]]
       ]
     }
   },

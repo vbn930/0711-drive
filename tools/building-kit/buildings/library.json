@@ -15,6 +15,7 @@
   ],
   "needsSculta": true,
   "closed": [
+    "near",
     "far"
   ],
   "with": [
