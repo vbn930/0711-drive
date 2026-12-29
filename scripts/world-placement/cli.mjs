@@ -13,13 +13,15 @@ const types=adapterTypes();
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const fields=Object.fromEntries(types.map(t=>[t,ADAPTERS[t].fields]));
 const usage=`world placement CLI (local only)
-  list [building|sign]
-  show <building|sign> <id>
-  set <building|sign> <id> --reason "one line" [--x n --y n --z n --yaw rad --switch-distance n --mobile-distance n --height n --total-height n --elevation n]
-  reset <building|sign> <id>
+  list [building|sign|furniture] [--x n --z n [--radius m --kind kind]] (near options for furniture)
+  find [furniture] --x n --z n [--radius m] [--kind kind]
+  show <building|sign|furniture> <id>
+  set <building|sign|furniture> <id> --reason "one line" [--x n --y n --z n --yaw rad --heading rad --switch-distance n --mobile-distance n --height n --total-height n --elevation n]
+  remove furniture <id> --reason "one line"
+  reset <building|sign|furniture> <id>
   unlock-stale (only a proven-dead local writer lock)
-  diff [building|sign [id]]
-  check [building|sign [id]] [same numeric flags as set, read-only proposal; no reason]
+  diff [building|sign|furniture [id]]
+  check [building|sign|furniture [id]] [same numeric flags as set, read-only proposal; no reason]
     (without args: overridden entries; if none, all)
   status --x n --z n --heading rad [--profile desktop|mobile --port n --expect-id id --expect-level near|far|fallback]
   verify-build (after npm run build)
@@ -38,7 +40,7 @@ function log(value){
   return path.relative(root,name).replaceAll('\\','/');
 }
 const shorten=(s,n=240)=>String(s).length>n?String(s).slice(0,n)+'…':String(s);
-const pick=(record,type)=>Object.fromEntries(fields[type].map(k=>[k,record[k]]));
+const pick=(record,type)=>Object.fromEntries([...(type==='furniture'?['kind','y','osmNodeId']:[]),...fields[type]].map(k=>[k,record[k]]));
 function compact(value){
   if(typeof value==='string')return value;
   if(Array.isArray(value))return {items:value.slice(0,12),count:value.length,remaining:Math.max(0,value.length-12)};
@@ -97,14 +99,33 @@ function selection(state,pos,changedOnly=false){
   return changedOnly&&list.some(r=>r.override)?list.filter(r=>r.override):list;
 }
 function makeChanges(type,options,requireReason=true) {
-  const spec=adapterFor(type),changes={};
+  const spec=adapterFor(type),changes={},used={};
   for(const k of Object.keys(options))if(k!=='reason'&&!Object.hasOwn(spec.flags,k))throw Error(`Unknown ${type} option --${k}`);
   const reason=options.reason;
   if(requireReason&&typeof reason!=='string')throw Error('set requires --reason');
   if(!requireReason&&reason!==undefined)throw Error('check preview does not accept --reason');
-  for(const [flag,field] of Object.entries(spec.flags))if(options[flag]!==undefined)changes[field]=numeric(options[flag],flag);
+  for(const [flag,field] of Object.entries(spec.flags))if(options[flag]!==undefined){
+    if(used[field])throw Error(`Use only one of --${used[field]} or --${flag}`);
+    used[field]=flag;
+    changes[field]=numeric(options[flag],flag);
+  }
   if(!Object.keys(changes).length)throw Error('No placement values specified');
   return {changes,reason};
+}
+function furnitureNear(state,options,requireSpot){
+  for(const k of Object.keys(options))if(!['x','z','radius','kind'].includes(k))throw Error('Unknown near option --'+k);
+  const has=options.x!==undefined||options.z!==undefined;
+  if(requireSpot&&!has)throw Error('find requires --x and --z');
+  if(has&&(options.x===undefined||options.z===undefined))throw Error('--x and --z must be supplied together');
+  const radius=options.radius===undefined?25:numeric(options.radius,'radius');
+  if(radius<0)throw Error('--radius must not be negative');
+  if(!has)throw Error('near search requires --x and --z');
+  const x=numeric(options.x,'x'),z=numeric(options.z,'z');
+  return records(state,'furniture')
+    .filter(row=>row.removed!==true&&(options.kind===undefined||row.kind===options.kind))
+    .map(row=>({type:'furniture',id:row.id,kind:row.kind,x:row.x,z:row.z,heading:row.heading,distance:Math.round(Math.hypot(row.x-x,row.z-z)*100)/100,overridden:Object.hasOwn(state.overrides.furniture??{},row.id)}))
+    .filter(row=>row.distance<=radius)
+    .sort((a,b)=>a.distance-b.distance||a.id.localeCompare(b.id));
 }
 async function main(){
   const {pos,options}=parse(args);
@@ -134,16 +155,34 @@ async function main(){
     const p=pair(state,...pos), {changes,reason}=makeChanges(p.type,options);
     write({type:p.type,id:p.id,...setOverride(root,p.type,p.id,changes,reason)});return;
   }
-  if(action!=='check')noOptions(options);
+  if(action==='remove'){
+    if(pos.length!==2)throw Error('remove requires type and id');
+    const p=pair(state,...pos);
+    if(p.type!=='furniture')throw Error('remove supports furniture only');
+    for(const k of Object.keys(options))if(k!=='reason')throw Error('Unknown remove option --'+k);
+    if(typeof options.reason!=='string')throw Error('remove requires --reason');
+    write({type:p.type,id:p.id,...setOverride(root,p.type,p.id,{removed:true},options.reason)});return;
+  }
   if(action==='reset'){
     if(pos.length!==2)throw Error('reset requires type and id');
+    noOptions(options);
     const p=pair(state,...pos);write({type:p.type,id:p.id,...resetOverride(root,p.type,p.id)});return;
   }
   if(action==='list'){
     if(pos.length>1)throw Error('list accepts only optional type');
-    write(selection(state,pos).map(({type,id,effective,override})=>({type,id,label:effective.label??effective.type,overridden:!!override})));
+    if(Object.keys(options).length){
+      if(pos[0]!=='furniture')throw Error('list near options require furniture type');
+      write(furnitureNear(state,options,false));return;
+    }
+    write(selection(state,pos).map(({type,id,effective,override})=>({type,id,label:effective.label??effective.type??effective.kind,overridden:!!override,...(type==='furniture'?{kind:effective.kind,x:effective.x,y:effective.y,z:effective.z,heading:effective.heading,removed:effective.removed===true}:{})})));
     return;
   }
+  if(action==='find'){
+    if(pos.length>1)throw Error('find accepts only optional furniture type');
+    if(pos[0]!==undefined&&pos[0]!=='furniture')throw Error('find supports furniture only');
+    write(furnitureNear(state,options,true));return;
+  }
+  if(action!=='check')noOptions(options);
   if(action==='show'){
     if(pos.length!==2)throw Error('show requires type and id');
     write(pair(state,...pos));return;
@@ -160,7 +199,7 @@ async function main(){
       if(pos.length!==2)throw Error('check proposal requires explicit type and id');
       const p=selected[0],{changes}=makeChanges(p.type,options,false);
       p.effective={...p.effective,...normalizeAliases(p.type,changes,p.effective)};
-      try{validateProposal(root,p.type,p.id,changes);}catch(e){p.previewError=String(e.message??e);}
+      try{const validated=validateProposal(root,p.type,p.id,changes);if(p.type==='furniture')p.effective=validated;}catch(e){p.previewError=String(e.message??e);}
     }
     const results=selected.map(p=>({type:p.type,id:p.id,checks:[...(p.previewError?[{check:'proposal_validation',status:'fail',detail:p.previewError}]:[]),...(adapterFor(p.type).check??checkPlacement)({root,type:p.type,original:p.original,effective:p.effective,buildings:state.buildings,signs:state.signs})]}));
     const checks=results.flatMap(r=>r.checks);

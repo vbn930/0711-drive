@@ -138,7 +138,7 @@ async function changed(base){
       const j=JSON.parse(r.stdout);
       if(r.code===0&&j.all===false&&Array.isArray(j.files)&&j.files.length){
         add('full Vitest suite','not_checked',j.reason,r.file);
-        await vitest(j.files); await kitTests(); await world(['building'],true); await world(['sign'],true); await building('all'); await regeneration(); await buildAndLicense(); return;
+        await vitest(j.files); await kitTests(); await world(['building'],true); await world(['sign'],true); await world(['furniture'],true); await building('all'); await regeneration(); await buildAndLicense(); return;
       }
     }catch{}
   }else add('affected-test mapping','not_checked','editor CLI patch not installed; running full suite');
@@ -195,7 +195,7 @@ async function regeneration(){
   if(fs.existsSync(path.join(root,'experiments/v04-station/scripts/test-opening.mjs')))commandResult(await run('station-opening-physics',['experiments/v04-station/scripts/test-opening.mjs']));
   await scene('all');
 }
-async function all(){await vitest();await kitTests();await world(['building'],true);await world(['sign'],true);await building('all');await regeneration();await buildAndLicense();}
+async function all(){await vitest();await kitTests();await world(['building'],true);await world(['sign'],true);await world(['furniture'],true);await building('all');await regeneration();await buildAndLicense();}
 const args=process.argv.slice(2);
 const json=args.includes('--json'); if(json)args.splice(args.indexOf('--json'),1);
 try{

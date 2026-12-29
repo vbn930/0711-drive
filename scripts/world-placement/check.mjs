@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const EPS=1e-8, CONTACT=.01, WORSEN=.05, MAX_MOVE=2, MAX_GROUND_CHANGE=.30;
 import {switchCap} from './adapters.mjs';
+import {KIND_TRIANGLES, furniturePlacementRefusal, loadStreetFurnitureWorld, round2} from '../build-street-furniture.mjs';
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 const vec=(p,n)=>Array.isArray(p)&&p.length===n&&p.every(finite);
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
@@ -137,8 +138,31 @@ function terrainSamples(shapes,anchor){
 const obstacle=(key,shapes,reason='')=>({key,shapes,reason});
 const anchor=(type,e)=>type==='building'?[e.worldPosition[0],e.worldPosition[2]]:[e.x,e.z];
 const summary=items=>items.length?items.slice(0,10).join(', ')+(items.length>10?' … ('+items.length+' total)':''):'none';
+function checkFurniture({root,original,effective}){
+  const out=[], result=(check,status,detail)=>out.push({check,status,detail});
+  if(!original||!effective||!effective.id||original.id!==effective.id){result('geometry','fail','Expected original/effective entries of the same furniture piece ID.');return out;}
+  if(typeof original.kind!=='string'||!Number.isFinite(KIND_TRIANGLES[original.kind]?.near)){result('geometry','fail','Unknown street furniture kind.');return out;}
+  if(![effective.x,effective.y,effective.z,effective.heading].every(finite)||Math.abs(effective.heading)>Math.PI+0.001+EPS){
+    result('geometry','fail','Furniture pose needs finite x/y/z/heading within [-PI, PI] (0.001 rounding).');return out;
+  }
+  result('geometry','pass','Finite furniture pose, heading and known kind.');
+  if(effective.removed===true){
+    result('removal','pass','Piece removed by override; the generator omits it from the asset.');
+    return out;
+  }
+  let world;
+  try{world=loadStreetFurnitureWorld(root);}catch(error){result('placement','not_checked','Evidence unavailable: '+String(error.message??error));return out;}
+  const refusal=furniturePlacementRefusal(world,original.kind,effective.x,effective.z);
+  result('placement',refusal?'fail':'pass',refusal?refusal:'Position satisfies the generator station, building-clearance, road-lane and terrain rules.');
+  const terrain=world.heightAt(effective.x,effective.z);
+  if(terrain===null||!Number.isFinite(terrain)){result('terrain','fail','Position is outside DGM terrain coverage.');return out;}
+  const expected=round2(terrain),delta=Math.abs(effective.y-expected);
+  result('terrain',delta>0.011?'fail':'pass','Asset y '+effective.y.toFixed(2)+' m versus DGM height '+expected.toFixed(2)+' m (delta '+delta.toFixed(3)+' m).');
+  return out;
+}
 export function checkPlacement({root,type,original,effective,buildings,signs}){
   const out=[], result=(check,status,detail)=>out.push({check,status,detail});
+  if(type==='furniture')return checkFurniture({root,original,effective});
   const read=relative=>JSON.parse(fs.readFileSync(path.join(root,relative),'utf8'));
   const tryCheck=(name,fn)=>{try{fn();}catch(e){result(name,'not_checked','Evidence unavailable or unsupported: '+String(e.message??e));}};
   if(!['building','sign'].includes(type)||!original||!effective||!effective.id||original.id!==effective.id){result('geometry','fail','Expected original/effective entries of the same building or sign ID.');return out;}

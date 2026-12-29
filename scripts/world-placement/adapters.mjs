@@ -2,9 +2,11 @@
  * CLI flags, position aliases, validation, optional check callback.
  * A new kind adds a descriptor and its validation/check functions here.
  */
+import {furniturePieceId,loadStreetFurnitureWorld,validateFurnitureChanges} from '../build-street-furniture.mjs';
 const own=(o,k)=>Object.hasOwn(o,k);
 const fail=message=>{throw new Error(`World placement: ${message}`);};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const plain=o=>!!o&&typeof o==='object'&&!Array.isArray(o)&&(Object.getPrototypeOf(o)===Object.prototype||Object.getPrototypeOf(o)===null);
 export const switchCap = id => ({informatik:150,nwz2:300})[id] ?? 200; // buildingsData.test.ts acceptance caps
 const fieldError = (field,msg) => fail(`${field}: ${msg}`);
 const finite = (n, field, lo, hi) => {
@@ -55,6 +57,23 @@ function validateSign(original,next,changes,bounds){
     } else fail(`unknown sign mount ${String(next.mount)}`);
 
 }
+function validateFurniture(original,next,changes,bounds,root){
+  return validateFurnitureChanges(original,changes,loadStreetFurnitureWorld(root));
+}
+function readFurnitureRecords(doc,file){
+  if(!plain(doc)||!plain(doc.zones))fail(`invalid source ${file}`);
+  const records=[];
+  for(const chunkId of Object.keys(doc.zones)){
+    if(!Array.isArray(doc.zones[chunkId]))fail(`invalid source ${file}`);
+    for(const row of doc.zones[chunkId]){
+      if(!plain(row))fail(`invalid source ${file}`);
+      let id;
+      try{id=furniturePieceId(row);}catch(error){fail(`invalid furniture row in ${file}: ${error.message}`);}
+      records.push({...row,id});
+    }
+  }
+  return records;
+}
 export const ADAPTERS = Object.freeze({
   building: {
     file:'assets/world/buildings/buildings.json',key:'buildings',url:'/world/derived/buildings/buildings.json',
@@ -68,14 +87,20 @@ export const ADAPTERS = Object.freeze({
     flags:{x:'x',z:'z',yaw:'yaw',height:'height','total-height':'totalHeight',elevation:'elevation'},
     validate:validateSign
   },
+  furniture: {
+    file:'assets/world/street-furniture.json',key:'zones',url:'/world/derived/street-furniture.json',
+    fields:['x','z','heading','removed'],
+    flags:{x:'x',z:'z',heading:'heading',yaw:'heading'},
+    readRecords:readFurnitureRecords,validate:validateFurniture
+  },
 });
 export const adapterTypes=()=>Object.keys(ADAPTERS);
 export const adapterFor=type=>typeof type==='string'&&own(ADAPTERS,type)?ADAPTERS[type]:fail(`unknown type ${String(type)}`);
-export function validateRecord(type,original,changes,bounds){
+export function validateRecord(type,original,changes,bounds,root){
   const adapter=adapterFor(type), next={...original,...changes};
   for(const k of Object.keys(changes))if(!adapter.fields.includes(k))fail(`unsupported ${type} field ${k}`);
-  adapter.validate(original,next,changes,bounds);
-  return next;
+  const validated=adapter.validate(original,next,changes,bounds,root);
+  return validated??next;
 }
 export function normalizeAliases(type,changes,current){
   const out={...changes}, spec=adapterFor(type).aliases;
