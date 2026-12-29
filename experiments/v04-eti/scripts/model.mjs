@@ -62,6 +62,118 @@ export function spans() {
   }));
 }
 
+/** Forecourt notch and its glazed vestibule / pergola, shared by the model and its colliders. */
+export const forecourt = (() => {
+  const s=spans().find(s=>s.ri===0&&s.i===52), f=s.f, L=s.length;
+  return {s,f,L,u0:2.2,u1:L-1.6,d0:.24,d1:3.45,posts:5,nearD:3.92,farD:7.65};
+})();
+
+const round6 = n => Math.round(n*1e6)/1e6;
+
+/** Car colliders in the model frame: the exact LoD2 outer ring, the exact
+ * courtyard ring (a hole in the footprint and a wall around the open yard),
+ * the glazed vestibule footprint, one circle per pergola post so the open bays
+ * stay driveable, and thin outlines for facade parts that actually reach car
+ * height (0..2.5 m above local ground). */
+export function carColliders(nearTriangles) {
+  const {f,u0,u1,d0,d1,posts,nearD,farD}=forecourt;
+  const pad=.08;
+  const outline=[[u0-pad,0],[u1+pad,0],[u1+pad,d1+pad],[u0-pad,d1+pad]]
+    .map(([u,d])=>toXZ(f,u,d).map(round6));
+  const outlines=[rings[0].map(([x,z])=>[round6(x),round6(z)]),outline];
+  const holes=[rings[1].map(([x,z])=>[round6(x),round6(z)])];
+  const circles=[];
+  for(let k=0;k<posts;k++){
+    const u=u0-.45+(u1-u0+.9)*k/(posts-1);
+    for(const d of [nearD,farD]){
+      const [x,z]=toXZ(f,u,d);
+      // 0.14 m square post: circumscribed radius, rounded to a tenth.
+      circles.push([round6(x),round6(z),.2]);
+    }
+  }
+  // The four concrete columns of the lower forecourt glazing start at car height.
+  for(const s of spans()){
+    if(s.ri!==0||![51,60].includes(s.i))continue;
+    for(const u of [1.01,s.length-1.01]){
+      const [x,z]=toXZ(s.f,u,.2);
+      circles.push([round6(x),round6(z),.15]);
+    }
+  }
+  const inside=(p,r)=>{let hit=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [xi,zi]=r[i],[xj,zj]=r[j];if((zi>p[1])!==(zj>p[1])&&p[0]<xi+((xj-xi)*(p[1]-zi))/(zj-zi))hit=!hit;}return hit;};
+  const covered=(x,z)=>{
+    for(const h of holes)if(inside([x,z],h))return false;
+    if(outlines.some(o=>inside([x,z],o)))return true;
+    for(const [cx,cz,r] of circles)if(Math.hypot(x-cx,z-cz)<=r+1e-6)return true;
+    return false;
+  };
+  const edge=(s,u0,u1,d)=>[toXZ(s.f,u0,0),toXZ(s.f,u1,0),toXZ(s.f,u1,d),toXZ(s.f,u0,d)].map(p=>p.map(round6));
+  // Slabs of the concrete facade bays reach car height where the hillside rises (east/north-east).
+  for(const s of spans()){
+    if(s.ri!==0||!['concrete'].includes(s.type))continue;
+    const active=[];
+    for(let u=0;u<=s.length+1e-9;u+=.25){
+      const [x,z]=toXZ(s.f,Math.min(u,s.length),.5);
+      active.push(groundAt(x,z)+2.5>=6.5);
+    }
+    for(let i=0;i<active.length;i++){
+      if(!active[i]||(i>0&&active[i-1]))continue;
+      let j=i; while(j+1<active.length&&active[j+1])j++;
+      const uA=Math.max(0,i*.25-.25),uB=Math.min(s.length,j*.25+.25);
+      if(uB-uA>.05)outlines.push(edge(s,uA,uB,.9));
+      i=j;
+    }
+  }
+  // Remaining facade projections (window ribbons, frames, ribs) that sit in the car band.
+  const buckets=new Map();
+  if(nearTriangles?.length){
+    const perEdge=rings[0].map((a,i)=>{
+      const b=rings[0][(i+1)%rings[0].length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+      let nx=-dz/len,nz=dx/len;
+      if(inside([(a[0]+b[0])/2+nx*.5,(a[1]+b[1])/2+nz*.5],rings[0])){nx=-nx;nz=-nz;}
+      return {i,a,b,dx,dz,len,nx,nz};
+    });
+    const remaining=[];
+    for(const t of nearTriangles)for(const [x,y,z] of t.v){
+      const rel=y-groundAt(x,z);
+      if(!(rel>=0&&rel<=2.5))continue;
+      if(covered(x,z))continue;
+      remaining.push([x,z]);
+    }
+    for(const [x,z] of remaining){
+      let best=null;
+      for(const e of perEdge){
+        const px=x-e.a[0],pz=z-e.a[1],along=(px*e.dx+pz*e.dz)/(e.len*e.len);
+        const qx=e.a[0]+e.dx*Math.max(0,Math.min(1,along)),qz=e.a[1]+e.dz*Math.max(0,Math.min(1,along));
+        const dist=Math.hypot(x-qx,z-qz);
+        if(!best||dist<best.dist)best={e,dist};
+      }
+      if(!best)continue;
+      const {e}=best, out=(x-e.a[0])*e.nx+(z-e.a[1])*e.nz;
+      if(out<=.005||out>1.5||best.dist>1.5)continue;
+      const along=((x-e.a[0])*e.dx+(z-e.a[1])*e.dz)/e.len;
+      const k=e.i, b=buckets.get(k)??{min:Infinity,max:-Infinity,out:0};
+      b.min=Math.min(b.min,along);b.max=Math.max(b.max,along);b.out=Math.max(b.out,out);
+      buckets.set(k,b);
+    }
+    for(const [i,b] of buckets){
+      const e=perEdge[i], u0=Math.max(0,b.min-.06), u1=Math.min(e.len,b.max+.06);
+      if(u1-u0<.05)continue;
+      const px0=e.a[0]+e.dx*(u0/e.len), pz0=e.a[1]+e.dz*(u0/e.len);
+      const px1=e.a[0]+e.dx*(u1/e.len), pz1=e.a[1]+e.dz*(u1/e.len);
+      const w=b.out+.04;
+      outlines.push([[px0,pz0],[px1,pz1],[px1+e.nx*w,pz1+e.nz*w],[px0+e.nx*w,pz0+e.nz*w]].map(p=>p.map(round6)));
+    }
+  }
+  // Keep the existing covered campus passage through the east wing (route.json passThrough).
+  const route=JSON.parse(fs.readFileSync(new URL('../../../assets/world/campus/route.json',import.meta.url),'utf8'));
+  const passage=route.passThrough.find(p=>p.buildingId===lod2Id);
+  const corridor=passage?{centerline:passage.centerline.map(([wx,wz])=>{
+    const [x,,z]=turn([wx-origin[0],0,wz-origin[2]],-rotationDeg);
+    return [round6(x),round6(z)];
+  }),halfWidthM:passage.corridorHalfWidthM}:null;
+  return {outlines,holes,circles,...(corridor?{corridor}:{})};
+}
+
 /** Long straight facade runs share one ornament span; the structural shell
  * still follows every original vertex. The chord deviations are centimetric. */
 export function decorSpans() {
@@ -168,8 +280,7 @@ function farFacade(mesh) {
 // sheltered forecourt outside the south-facing notch. Exact lengths, roof pitch,
 // and offset are estimated within the visible courtyard, not surveyed.
 function vestibule(mesh) {
-  const s=spans().find(s=>s.ri===0&&s.i===52), f=s.f,L=s.length;
-  const u0=2.2,u1=L-1.6,d0=.24,d1=3.45;
+  const {s,f,L,u0,u1,d0,d1,posts,nearD,farD}=forecourt;
   const centre=toXZ(f,(u0+u1)/2,d1);
   const grade=rounded(groundAt(...centre)),base=grade-.06,eave=grade+2.55,ridge=eave+.72;
   const n=7;
@@ -196,7 +307,7 @@ function vestibule(mesh) {
   // Frame the ridge without coplanar glTF planes.
   box(mesh,f,frame,[u0-.08,u1+.08],[mid-.035,mid+.035],[ridge+.035,ridge+.15]);
   // Forecourt pergola: clear opening between isolated 28cm posts, no simulated road collision.
-  const py=grade+3.45,posts=5,nearD=3.92,farD=7.65;
+  const py=grade+3.45;
   for(let k=0;k<posts;k++){
     const u=u0-.45+(u1-u0+.9)*k/(posts-1);
     for(const d of [nearD,farD]){

@@ -496,5 +496,168 @@
         }
       }
     }
+  },
+  "eti": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 20140,
+        "maxTriangles": 30000,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          -2.01,
+          -1.99
+        ],
+        "topY": [
+          18.85,
+          18.89
+        ],
+        "planBounds": {
+          "x": [
+            -63.862,
+            67.014
+          ],
+          "z": [
+            -58.276,
+            58.896
+          ],
+          "toleranceM": 0.01
+        }
+      },
+      "far": {
+        "minValidTriangles": 1480,
+        "maxTriangles": 1500,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          -2.01,
+          -1.99
+        ],
+        "topY": [
+          18.85,
+          18.89
+        ],
+        "planBounds": {
+          "x": [
+            -63.862,
+            66.255
+          ],
+          "z": [
+            -58.247,
+            58.896
+          ],
+          "toleranceM": 0.01
+        }
+      },
+      "colliderBounds": {
+        "x": [
+          -63.862,
+          67.056
+        ],
+        "z": [
+          -58.15,
+          58.896
+        ],
+        "toleranceM": 0.01
+      },
+      "wallProbes": [
+        {
+          "from": [
+            -61.595,
+            1.5,
+            -43.017
+          ],
+          "to": [
+            -55.595,
+            1.5,
+            -43.013
+          ],
+          "expectedBoundary": [
+            -58.595,
+            -43.015
+          ],
+          "maxErrorM": 0.05
+        },
+        {
+          "from": [
+            -39.893,
+            1.5,
+            -11.513
+          ],
+          "to": [
+            -45.808,
+            1.5,
+            -10.506
+          ],
+          "expectedBoundary": [
+            -42.85,
+            -11.009
+          ],
+          "maxErrorM": 0.05
+        }
+      ],
+      "routes": [
+        {
+          "name": "open courtyard",
+          "start": [
+            -29,
+            -14
+          ],
+          "end": [
+            -18,
+            -14
+          ],
+          "halfWidthM": 3,
+          "groundY": [
+            1,
+            1.6
+          ],
+          "minClearanceM": 20
+        },
+        {
+          "name": "forecourt pergola walkway",
+          "start": [
+            -19.282,
+            21.595
+          ],
+          "end": [
+            -3.989,
+            21.531
+          ],
+          "halfWidthM": 1.2,
+          "groundY": [
+            0.3,
+            1.5
+          ],
+          "minClearanceM": 3
+        }
+      ],
+      "basis": "experiments/v04-eti/glb/eti.json and model.mjs: exact LoD2 DEBW_5221000Qxmf outer ring (82 points) and courtyard hole ring (27 points), foundation -2.0 m below top 18.87 m; vestibule footprint and 10 pergola post circles (0.2 m, 0.14 m square posts), 4 forecourt glazing column circles (0.15 m), plus thin outline strips where facade slabs, ribbons and frames reach car height (0..2.5 m above DGM1 terrain, east/north-east hillside up to 5.6 m). Near 20,140 triangles / 6 draws, far 1,480 / 2. Routes and wall probes measured in the model frame and DGM1.",
+      "colliderBoundsBasis": "Outer ring, vestibule and facade strips, local x up to the 0.86 m slab edge at x 67.056; circles are inside that box."
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": -346,
+          "z": -281.6,
+          "heading": 2.4
+        },
+        "far": {
+          "x": -318,
+          "z": -510,
+          "heading": -0.02
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": -346,
+          "z": -281.6,
+          "heading": 2.4
+        },
+        "far": {
+          "x": -318,
+          "z": -510,
+          "heading": -0.02
+        }
+      }
+    }
   }
 }

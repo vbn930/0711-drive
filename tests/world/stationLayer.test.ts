@@ -234,7 +234,7 @@ describe('station layer', () => {
       ...parseBuildingsData(rawBuildings).buildings.flatMap((b) =>
         [b.detailedGlb, b.distantGlb].map((file) => path.resolve('assets/world/buildings', file))),
     ];
-    expect(files).toHaveLength(10);
+    expect(files).toHaveLength(12);
     for (const file of files) {
       const buffer = await unpack(new Response(new Uint8Array(fs.readFileSync(file))));
       const { scene } = await new GLTFLoader().parseAsync(buffer, '');

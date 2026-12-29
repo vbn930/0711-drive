@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { GRAVEL_SURFACE_LIFT, ROAD_SURFACE_LIFT } from '../../src/contracts/world.ts';
-import { toModelXZ, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
+import { lod2Group, modelGroup, toModelXZ, toWorldXZ, type BuildingEntry } from '../../src/buildings3d/data.ts';
 import { createRoadLayer } from '../../src/layers/index.ts';
 import { isPoseClear } from '../../src/physics/index.ts';
 import * as THREE from 'three';
@@ -75,21 +75,40 @@ describe('driving around the two buildings', () => {
   });
 
   it('blocks no open ground that LoD2 left free, apart from bollards and sign pillars', () => {
-    const before = createGame(undefined, false).world;
-    const after = createGame().world;
+    // Each building is tested on its own so another model's colliders cannot mask or cause a result.
+    const isolated = (only: BuildingEntry | null) => {
+      const world = createGame().world;
+      for (const entry of buildings.buildings) {
+        const on = entry.id === only?.id;
+        world.setGroupEnabled(modelGroup(entry.id), on);
+        world.setGroupEnabled(lod2Group(entry.id), !on);
+      }
+      return world;
+    };
     // The Mensa stands on columns: its colliders are compared with the model itself below.
     for (const b of buildings.buildings.filter((entry) => entry.id !== 'mensa')) {
+      const before = isolated(null);
+      const after = isolated(b);
       const main = b.colliders.outlines[0];
-      const solids = [
-        ...b.colliders.circles.map(([x, z]) => [x, z]),
-        ...b.colliders.outlines.slice(1).map((o) => o[0]),
-      ];
+      const extras = [...b.colliders.outlines.slice(1), ...(b.colliders.holes ?? [])];
+      const distanceTo = (ring: readonly (readonly [number, number])[], x: number, z: number) => {
+        let best = Infinity;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const [ax, az] = ring[j], [bx, bz] = ring[i];
+          const dx = bx - ax, dz = bz - az;
+          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+          best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+        }
+        return best;
+      };
       for (let x = -30; x < 95; x += 2.5) {
         for (let z = -105; z < 85; z += 2.5) {
           // The body discs of the car, 1.2 m around its axis along the model's z, touch the drawn wall.
           const touches = [-1.2, 0, 1.2].some((dx) =>
             [-2.4, -1.2, 0, 1.2, 2.4].some((dz) => inside(main, x + dx, z + dz)));
-          if (touches || solids.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 4)) continue;
+          if (touches) continue;
+          if (extras.some((ring) => inside(ring, x, z) || distanceTo(ring, x, z) < 4)) continue;
+          if (b.colliders.circles.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 4)) continue;
           const [wx, wz] = toWorldXZ(b, x, z);
           const pose = { x: wx, z: wz, heading: b.rotationYRad };
           if (isPoseClear(before, pose, 2.2) && !isPoseClear(after, pose, 2.2)) {
