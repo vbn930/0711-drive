@@ -197,6 +197,18 @@ test('ground outline follows placement rotation: a rectangular support rotated 9
   assert.equal(r.result, 'pass');
 });
 
+test('ground contact compares terrain at the clipped footing instead of an outline point down the slope', () => {
+  const outline = [[-4.25, -2], [4, -2], [4, 2], [-4.25, 2]];
+  const c = { ...config(true), ground: { points: outline, bottom: -0.17 } };
+  const terrain = (x) => Math.min(0, (x + 4) * 0.6);
+  const near = makeModel((m) => box(m, F, wall, [-4, 4], [-2, 2], [-0.17, 5]));
+  const nearContact = groundContactCheck({ config: c, entry: entry(), near, far: near, terrain });
+  assert.equal(nearContact.result, 'pass');
+  const lifted = groundContactCheck({ config: c, entry: entry(), near, far: movedModel(near, 0, 0.3, 0), terrain });
+  assert.equal(lifted.result, 'fail');
+  assert.ok(lifted.sampleFailures.some((sample) => sample.lod === 'far' && sample.gapM > 0.12));
+});
+
 test('moving a tunnel side collider 0.5 m or 1.0 m outward fails the default 0.40 m tolerance', () => {
   const model = makeModel((m) => {
     box(m, F, wall, [-2.2, -2.0], [-5, 5], [-0.3, 5]);

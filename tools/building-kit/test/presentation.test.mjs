@@ -1,5 +1,7 @@
 // Deterministic synthetic cases for night glow fingerprints and near/far colour checks.
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MeshCollector } from '../parts/mesh-builder.js';
@@ -12,16 +14,16 @@ import { lampChanges, setConfigKey } from '../approve-lamps.mjs';
 const F = makeFrame(0, 0, 0);
 const makeModel = (draw) => { const mesh = new MeshCollector(); draw(mesh); return parseGlb(Buffer.from(packToGlb('m', mesh.finalize()))); };
 const shell = (p, r = 5) => (m) => box(m, F, p, [-r, r], [-r, r], [0, 8]);
-const cfg = (extra = {}) => ({ axesDeg: 0, ...extra });
+const cfg = (extra = {}) => ({ id: 'eti', lod2: ['DEBW_5221000Qxmf'], axesDeg: 0, ...extra });
 const fp = (model) => { const f = glowFingerprint(model); return { areaM2: f.areaM2, triangles: f.triangles, hash: f.hash }; };
-const note = 'Window blinds; the night picture must be looked at.';
+const note = 'Window blinds: Interior light is visible through the blind fabric.';
 
 test('night glow: approved fingerprint passes and prints its note; changed, moved, added or removed glowing faces fail', () => {
   const concrete = paint('concrete_precast', '#a5a39b'), lamp = paint('window_frame', '#e6e7e4', 0.4);
   const boxes = [[[1, 2], [5, 5.1], [2, 3]], [[-4, -3], [5, 5.1], [-3, -2]]];
-  const drawBlinds = (m, list = boxes) => {
+  const drawBlinds = (m, list = boxes, paint = lamp) => {
     box(m, F, concrete, [-5, 5], [-5, 5], [0, 8]);
-    for (const b of list) box(m, F, lamp, b[0], b[1], b[2]);
+    for (const b of list) box(m, F, paint, b[0], b[1], b[2]);
   };
   const normal = makeModel(shell(concrete));
   const blinds = makeModel((m) => drawBlinds(m));
@@ -32,7 +34,7 @@ test('night glow: approved fingerprint passes and prints its note; changed, move
   assert.equal(ok.result, 'pass');
   assert.match(ok.detail, /approved fingerprint/);
   assert.match(ok.detail, /Window blinds/);
-  assert.match(ok.detail, /night picture must be looked at/);
+  assert.match(ok.detail, /Interior light/);
   // triangle order is irrelevant
   assert.equal(get(approved, makeModel((m) => drawBlinds(m, [...boxes].reverse()))).result, 'pass');
   const unapproved = get(cfg(), blinds);
@@ -43,6 +45,9 @@ test('night glow: approved fingerprint passes and prints its note; changed, move
     removed: makeModel((m) => drawBlinds(m, [boxes[0]])),
     moved: makeModel((m) => drawBlinds(m, [[[1, 2], [5, 5.1], [2.01, 3.01]], boxes[1]])),
     replaced: makeModel((m) => drawBlinds(m, [[[3, 4], [5, 5.1], [2, 3]], boxes[1]])),
+    inside: makeModel((m) => drawBlinds(m, [...boxes, [[1.1, 1.9], [5.02, 5.08], [2.1, 2.9]]])),
+    brighter: makeModel((m) => drawBlinds(m, boxes, paint('window_frame', '#e6e7e4', 0))),
+    off: normal,
   };
   for (const [label, model] of Object.entries(variants)) {
     const changed = get(approved, model);
@@ -56,6 +61,30 @@ test('night glow: approved fingerprint passes and prints its note; changed, move
   assert.match(farChanged.detail, /far: /);
   // glass vertex alpha is window brightness, not a lamp on the glowing materials list
   assert.equal(get(cfg(), makeModel(shell(paint('glass', '#384954', 0.2)))).result, 'pass');
+});
+
+test('a matching approval cannot override either glow area limit', () => {
+  const lamp = paint('window_frame', '#e6e7e4', 0);
+  const concrete = paint('concrete_precast', '#a5a39b');
+  const far = makeModel(shell(concrete));
+  const whole = makeModel(shell(lamp));
+  const padded = makeModel((m) => {
+    shell(lamp, 30)(m);
+    shell(concrete, 100)(m);
+  });
+  for (const [model, message] of [[whole, /model surface/], [padded, /LoD2 exterior/]]) {
+    const config = cfg({ lampFingerprint: { note, near: fp(model), far: fp(far) } });
+    const glow = presentationChecks(config, model, far)[0];
+    assert.equal(glow.result, 'fail');
+    assert.match(glow.detail, message);
+  }
+});
+
+test('the approval command requires a named part and a reason', () => {
+  const command = fileURLToPath(new URL('../approve-lamps.mjs', import.meta.url));
+  const run = (...args) => spawnSync(process.execPath, [command, 'eti', '--approve', ...args], { encoding: 'utf8' });
+  assert.equal(run('--note', 'Reviewed this model').status, 2);
+  assert.match(run('--part', 'Window blinds').stderr, /one-line --reason/);
 });
 
 test('approval helper prints fingerprint changes and writes a config key without formatting noise', () => {
@@ -150,9 +179,14 @@ test('ARENA2036 glow is a known fault, never pass; changed faces or total growth
   assert.match(grownCheck.detail, /total area/);
 });
 
-test('HdM colour baseline is per side; a side worse below the old global maximum fails', () => {
-  const known = JSON.parse(fs.readFileSync(new URL('../presentation-known.json', import.meta.url), 'utf8'));
-  const base = known.hdm['near/far colour'].sides;
+test('a frozen colour baseline is per side; a side worse below the global maximum fails', () => {
+  const base = {
+    N: { chroma: 0.038, bright: 0.062, window: 0.076 },
+    E: { chroma: 0.034, bright: 0.056, window: 0.054 },
+    S: { chroma: 0.038, bright: 0.062, window: 0.075 },
+    W: { chroma: 0.035, bright: 0.056, window: 0.055 },
+  };
+  const known = { hdm: { 'near/far colour': { sides: base } } };
   const rawColour = (sides, missingSides = []) => [{
     name: 'near/far colour', result: 'fail',
     metrics: { maxChroma: 0.038, maxBright: 0.063, maxWindow: 0.076, missingSides, sides },

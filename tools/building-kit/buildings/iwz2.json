@@ -34,11 +34,11 @@
   ],
   "accepted": {},
   "lampFingerprint": {
-    "note": "Upper window blinds; the night picture must be looked at.",
+    "note": "IWZ II upper ribbon-window blinds: Warm interior light is visible through the blind fabric in the upper part of selected window bays.",
     "near": {
       "areaM2": 1630.0438,
       "triangles": 1548,
-      "hash": "f3bfc87328003866c5dc4a6d53d429f63a889bc119b52e13123581a8d767248e"
+      "hash": "459d085f150ec780959d20e274bf16966b1fc87efb320a627a3eab17b970524a"
     },
     "far": {
       "areaM2": 0,

@@ -365,11 +365,11 @@
     ]
   },
   "lampFingerprint": {
-    "note": "Window blinds; the night picture must be looked at.",
+    "note": "ETI I forecourt and ribbon-window blinds: Warm interior light is visible through the blind fabric in occupied window bays.",
     "near": {
       "areaM2": 1387.5809,
       "triangles": 1284,
-      "hash": "39403f9ef5989464e1b7f481521961fb1f6c5128925d419191db57af4708e810"
+      "hash": "828b188493a1d15a39e3cd6f5da64865454c97bd38a631c630404fb8fbc8241a"
     },
     "far": {
       "areaM2": 0,

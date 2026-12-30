@@ -128,7 +128,7 @@ const toSrgb = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.max(0, v)
 const hexOf = (rgb) => '#' + rgb.map((v) => Math.max(0, Math.min(255, Math.round(toSrgb(v)))).toString(16).padStart(2, '0')).join('');
 
 /** Fingerprint of all glowing faces: area, triangle count and an order-independent hash of
- * their vertex positions rounded to 1 mm. Any moved, swapped, added or removed glowing face
+ * their material, vertex positions rounded to 1 mm, and vertex alpha. Any moved, swapped, added or removed glowing face
  * changes the hash (and usually count/area). */
 export function glowFingerprint(model) {
   let total = 0, glow = 0, count = 0;
@@ -141,12 +141,42 @@ export function glowFingerprint(model) {
     if (Math.min(...t.id.map((k) => part.color[k * 4 + 3])) >= 1 - 1e-6) continue;
     glow += t.area;
     count++;
-    faces.push(t.v.map((p) => p.map((x) => (Math.round(x * 1000) / 1000).toFixed(3)).join(',')).sort().join('|'));
+    const vertices = t.v.map((p, i) => [...p.map((x) => Math.round(x * 1000)), part.color[t.id[i] * 4 + 3]].join(','));
+    faces.push(t.material + ':' + vertices.sort().join('|'));
   }
   faces.sort();
   const hash = createHash('sha256').update(faces.join('\n')).digest('hex');
   return { areaM2: Math.round(glow * 1e4) / 1e4, triangles: count, hash, share: total > 0 ? glow / total : 0 };
 }
+// Fractions of the independent LoD2 wall and roof envelope. ETI has intermittent blind
+// ribbons, IWZ I only part of the south ribbons, and IWZ II has blinds on several long
+// faces. Even on those faces the visible glass, slab belts and cores stay outside the limit.
+const GLOW_LIMITS = new Map([['eti', 0.10], ['iwz1', 0.05], ['iwz2', 0.18]]);
+function ringArea(ring) {
+  const normal = [0, 0, 0];
+  for (let i = 0; i < ring.length; i++) {
+    const [x, y, z] = ring[i], [u, v, w] = ring[(i + 1) % ring.length];
+    normal[0] += y * w - z * v;
+    normal[1] += z * u - x * w;
+    normal[2] += x * v - y * u;
+  }
+  return Math.hypot(...normal) / 2;
+}
+
+export function glowLimitError(config, near, far) {
+  const area = Math.max(near.areaM2, far.areaM2);
+  if (!(area > 0)) return null;
+  if (Math.max(near.share, far.share) > 0.25) return 'glow exceeds 25% of the model surface';
+  const limit = GLOW_LIMITS.get(config.id) ?? 0.25;
+  const envelope = (config.lod2?.length ? lod2Surfaces(config.lod2) : [])
+    .filter((s) => s.kind === 'wall' || s.kind === 'roof')
+    .reduce((sum, s) => sum + ringArea(s.rings[0]) - s.rings.slice(1).reduce((a, ring) => a + ringArea(ring), 0), 0);
+  if (!(envelope > 0)) return 'night glow has no independent exterior area';
+  return area > envelope * limit
+    ? `glow ${(area / envelope * 100).toFixed(2)}% of LoD2 exterior exceeds ${(limit * 100).toFixed(0)}% limit`
+    : null;
+}
+
 export const fingerprintDiff = (lod, expected, actual) => {
   if (!expected || typeof expected !== 'object') return [`${lod}: not approved`];
   const out = [];
@@ -198,7 +228,10 @@ export function presentationChecks(config, near, far) {
   const fp = { near: glowFingerprint(near), far: glowFingerprint(far) };
   const glowing = fp.near.triangles > 0 || fp.far.triangles > 0;
   const fmt = (f) => `${f.areaM2.toFixed(4)} m², ${f.triangles} triangles, hash ${f.hash.slice(0, 12)}`;
-  if (!glowing) {
+  const overLimit = glowLimitError(config, fp.near, fp.far);
+  if (overLimit) {
+    out.push({ name: 'night glow', result: 'fail', detail: overLimit });
+  } else if (!glowing && !config.lampFingerprint) {
     out.push({ name: 'night glow', result: 'pass', detail: `no glowing faces; near ${fmt(fp.near)}, far ${fmt(fp.far)}` });
   } else if (!config.lampFingerprint) {
     out.push({ name: 'night glow', result: 'fail', detail: `glowing faces are not approved: near ${fmt(fp.near)}, far ${fmt(fp.far)} (use approve-lamps.mjs to approve and describe them)` });

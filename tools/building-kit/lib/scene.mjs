@@ -758,18 +758,22 @@ function clipTriangleXZ(tri, x, z, r) {
   }
   return poly;
 }
-function localModelMinY(grid, cell, x, z, r) {
-  let minY = Infinity;
+function localModelContact(grid, cell, x, z, r, terrain) {
+  let contact = null;
   const ix0 = Math.floor(x / cell), iz0 = Math.floor(z / cell);
   for (let ix = ix0 - 1; ix <= ix0 + 1; ix++) for (let iz = iz0 - 1; iz <= iz0 + 1; iz++) {
     for (const t of grid.get(ix + ',' + iz) ?? []) {
       const xs = t.w.map((p) => p[0]), zs = t.w.map((p) => p[2]);
       if (x < Math.min(...xs) - r || x > Math.max(...xs) + r || z < Math.min(...zs) - r || z > Math.max(...zs) + r) continue;
       const poly = clipTriangleXZ(t.w, x, z, r);
-      for (const p of poly) minY = Math.min(minY, p[1]);
+      for (const [px, y, pz] of poly) {
+        const h = terrain(px, pz);
+        const gap = y - h;
+        if (Number.isFinite(gap) && (!contact || gap < contact.gap)) contact = { gap, y, h };
+      }
     }
   }
-  return minY;
+  return contact;
 }
 
 /** Check 3: ground contact along every configured support outline, at the runtime placement
@@ -824,11 +828,11 @@ export function groundContactCheck({ config, entry, near, far, terrain, depth = 
     }
     for (const [x, z] of outline) {
       const sx = Math.round(x * 1000) / 1000, sz = Math.round(z * 1000) / 1000;
-      const h = terrain(x, z);
-      if (!Number.isFinite(h)) { sampleFailures.push({ lod, placement: placement.label, kind: 'coverage', x: sx, z: sz, gapM: null }); continue; }
-      const minY = localModelMinY(grid, cell, x, z, GROUND_LOCAL_RADIUS_M);
-      if (!Number.isFinite(minY)) { sampleFailures.push({ lod, placement: placement.label, kind: 'coverage', x: sx, z: sz, gapM: null }); continue; }
-      const gap = minY - h; // positive = daylight between model underside and terrain
+      const local = Number.isFinite(terrain(x, z))
+        ? localModelContact(grid, cell, x, z, GROUND_LOCAL_RADIUS_M, terrain)
+        : null;
+      if (!local) { sampleFailures.push({ lod, placement: placement.label, kind: 'coverage', x: sx, z: sz, gapM: null }); continue; }
+      const { gap, y: minY, h } = local; // positive = daylight between model underside and terrain
       if (gap > worstAll.gap) worstAll = { gap, lod, placement: placement.label, at: [x, h, z], minY, h };
       if (gap > -depth) sampleFailures.push({ lod, placement: placement.label, kind: 'gap', x: sx, z: sz, gapM: gap, h, minY });
     }
@@ -839,7 +843,7 @@ export function groundContactCheck({ config, entry, near, far, terrain, depth = 
   const first = sampleFailures[0];
   const describe = (f) => f.kind === 'coverage'
     ? `${f.lod}/${f.placement}: sample at ${clean(f.x)}, ${clean(f.z)} has no local model geometry`
-    : `${f.lod}/${f.placement}: gap ${clean(Math.max(0, f.gapM))} m / depth ${clean(-f.gapM)} m at ${clean(f.x)}, 0.00, ${clean(f.z)} (model ${clean(f.minY)}, terrain ${clean(f.h)}; limit ${clean(depth)} m depth)`;
+    : `${f.lod}/${f.placement}: ${f.gapM > 0 ? `gap ${clean(f.gapM)} m` : `shallow foundation ${clean(-f.gapM)} m deep`} at ${clean(f.x)}, ${clean(f.z)} (model ${clean(f.minY)}, terrain ${clean(f.h)}; limit ${clean(depth)} m depth)`;
   const more = sampleFailures.length > 1 ? `; ${sampleFailures.length} failing sample(s) total` : '';
   return { name: 'ground contact', result: 'fail', sampleFailures, detail: describe(first) + more };
 }

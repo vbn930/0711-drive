@@ -151,7 +151,7 @@ test('copy: unpacks a commit, notes it, drops the older copy and never follows t
 test('config rejects malformed or bypassed caps and blank accepted reasons', () => {
   const good = JSON.parse(fs.readFileSync(new URL('../buildings/iz.json', import.meta.url)));
   const empty = { areaM2: 0, triangles: 0, hash: '0'.repeat(64) };
-  const validFingerprint = { note: 'Window blinds; the night picture must be looked at.', near: empty, far: empty };
+  const validFingerprint = { note: 'Window blinds: Interior light is visible through the fabric.', near: empty, far: empty };
   assert.deepEqual(validateConfig({ ...good, lampFingerprint: validFingerprint }), []);
   for (const change of [
     { limits: { near: { triangles: '30000' } } }, { limits: { typo: {} } },
@@ -160,6 +160,7 @@ test('config rejects malformed or bypassed caps and blank accepted reasons', () 
     { ground: { points: [[0,0],[1,1],[2,2]], bottom: 1 } }, { lod2: ['',''] },
     { lampAreas: [] },
     { lampFingerprint: { ...validFingerprint, note: 'Window blinds\nneed a note' } },
+    { lampFingerprint: { ...validFingerprint, note: 'Reviewed this model' } },
     { lampFingerprint: { ...validFingerprint, near: { ...empty, hash: 'bad' } } },
     { lampFingerprint: { ...validFingerprint, far: undefined } },
   ]) assert.ok(validateConfig({...good,...change}).length, JSON.stringify(change));

@@ -51,7 +51,7 @@ export function validateConfig(c) {
     typeof f.hash === 'string' && /^[0-9a-f]{64}$/.test(f.hash);
   need(c.lampFingerprint === undefined || (isRecord(c.lampFingerprint) && Object.keys(c.lampFingerprint).length === 3 &&
     ['note', 'near', 'far'].every((k) => Object.hasOwn(c.lampFingerprint, k)) &&
-    typeof c.lampFingerprint.note === 'string' && c.lampFingerprint.note.trim().length > 10 && !/[\r\n]/.test(c.lampFingerprint.note) &&
+    typeof c.lampFingerprint.note === 'string' && /^[^:\r\n]{3,}: \S[^\r\n]{10,}$/.test(c.lampFingerprint.note) &&
     validFingerprint(c.lampFingerprint.near) && validFingerprint(c.lampFingerprint.far)),
     'lampFingerprint: { note, near: { areaM2, triangles, hash }, far: { areaM2, triangles, hash } }');
   for (const [name, v] of Object.entries(c.views ?? {})) {

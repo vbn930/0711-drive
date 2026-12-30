@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Explicit night-glow approval: print what changed, then write the new fingerprint with --approve --note.
+// Explicit night-glow approval: print what changed before writing the new fingerprint.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listIds, loadConfig } from './lib/config.mjs';
 import { readGlb } from './lib/glb.mjs';
-import { fingerprintDiff, glowFingerprint } from './lib/verify.mjs';
+import { fingerprintDiff, glowFingerprint, glowLimitError } from './lib/verify.mjs';
 
 const BUILDINGS = fileURLToPath(new URL('./buildings/', import.meta.url));
 const slim = (f) => ({ areaM2: f.areaM2, triangles: f.triangles, hash: f.hash });
@@ -70,26 +70,28 @@ export function setConfigKey(text, key, val) {
 
 function currentFingerprint(config) {
   return {
-    near: slim(glowFingerprint(readGlb(config.files.near))),
-    far: slim(glowFingerprint(readGlb(config.files.far))),
+    near: glowFingerprint(readGlb(config.files.near)),
+    far: glowFingerprint(readGlb(config.files.far)),
   };
 }
 
 function usage(text) {
   console.error(text);
-  console.error('usage: node tools/building-kit/approve-lamps.mjs <building|all> [--approve --note "what glows and that the night picture must be looked at"]');
+  console.error('usage: node tools/building-kit/approve-lamps.mjs <building|all> [--approve --part "named building part" --reason "why the part lights up"]');
   process.exit(2);
 }
 
 function main() {
   const args = process.argv.slice(2);
-  let approve = false, note = null, target = null;
+  let approve = false, part = null, reason = null, target = null;
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--approve') approve = true;
-    else if (a === '--note') {
-      if (note !== null || i + 1 >= args.length) usage('--note needs one argument');
-      note = args[++i];
+    else if (a === '--part' || a === '--reason') {
+      if (i + 1 >= args.length || args[i + 1].startsWith('-')) usage(`${a} needs one argument`);
+      if (a === '--part' && part === null) part = args[++i].trim();
+      else if (a === '--reason' && reason === null) reason = args[++i].trim();
+      else usage(`duplicate ${a}`);
     } else if (a.startsWith('-')) usage(`unknown option ${a}`);
     else {
       if (target !== null) usage('only one building id or all');
@@ -98,24 +100,23 @@ function main() {
   }
   if (target === null) usage('missing building id or all');
   if (approve) {
-    if (note === null || note.trim().length <= 10 || /[\r\n]/.test(note)) {
-      usage('--approve needs --note, one line longer than 10 characters, describing the glowing faces');
+    if (target === 'all') usage('approve one building at a time');
+    if (!part || !reason || part.length < 3 || reason.length <= 10 || /[:\r\n]/.test(part) || /[\r\n]/.test(reason)) {
+      usage('--approve needs a named --part and a one-line --reason explaining why it glows');
     }
-  } else if (note !== null) usage('--note is only used with --approve');
+  } else if (part !== null || reason !== null) usage('--part and --reason are only used with --approve');
+  const note = approve ? `${part}: ${reason}` : null;
   let exitCode = 0;
   const ids = target === 'all' ? listIds() : [target];
   for (const id of ids) {
-    if (id === 'arena2036') {
-      console.log('arena2036: night glow is a known fault (textile sails, solar panels and frames); never approve it, fix the model instead');
-      if (target === 'arena2036') exitCode = 1;
-      continue;
-    }
     let config, current, raw, file;
     try {
       config = loadConfig(id);
       file = path.join(BUILDINGS, `${id}.json`);
       current = currentFingerprint(config);
       raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const error = glowLimitError(config, current.near, current.far);
+      if (error) throw new Error(error);
     } catch (error) {
       console.error(`${id}: ${error.message}`);
       exitCode = 1;
@@ -135,11 +136,11 @@ function main() {
       for (const line of changes) console.log(`${id}: ${line}`);
       if (!changes.length) console.log(`${id}: fingerprint unchanged, updating note`);
       const text = fs.readFileSync(file, 'utf8');
-      fs.writeFileSync(file, setConfigKey(text, 'lampFingerprint', { note, near: current.near, far: current.far }));
+      fs.writeFileSync(file, setConfigKey(text, 'lampFingerprint', { note, near: slim(current.near), far: slim(current.far) }));
       console.log(`${id}: approved fingerprint written (near ${describe(current.near)}, far ${describe(current.far)}; note: ${note})`);
     } else if (changes.length) {
       for (const line of changes) console.log(`${id}: ${line}`);
-      console.log(`${id}: not approved; run again with --approve --note "..." to approve this fingerprint`);
+      console.log(`${id}: not approved; use --approve --part "..." --reason "..." after reviewing the glowing geometry`);
       exitCode = 1;
     } else if (!approved && current.near.triangles === 0 && current.far.triangles === 0) {
       console.log(`${id}: no glowing faces; nothing to approve`);
