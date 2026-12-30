@@ -46,6 +46,9 @@ export interface ChunkContext {
 
 export interface ChunkLayer {
   readonly id: string;
+  /** Optional nonstreamed solid geometry, registered before physics is bound. */
+  readonly staticColliders?: readonly StaticCollider[];
+  readonly staticFootprints?: readonly BuildingFootprint[];
   /** Returned object uses world coordinates. The layer owns and disposes its GPU resources. */
   mount(chunk: ChunkContext): THREE.Object3D | null;
   setStride(chunk: ChunkContext): void;

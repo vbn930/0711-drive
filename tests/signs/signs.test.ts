@@ -13,12 +13,16 @@ import { CAP_HEIGHT, layoutSign, splitHouseNumber, SUFFIX_SCALE, type Measure, t
 import { packFaces } from '../../src/signs/atlas.ts';
 import { ATLAS, buildSignGeometry, createSignsLayer, createSignsLayerFromParts, parseSignsAsset } from '../../src/signs/signsLayer.ts';
 import type { SignRecord } from '../../src/signs/types.ts';
+import { isParody } from '../../src/signs/parodyGeometry.ts';
 import { parseTtf } from './ttf.ts';
 
 const text = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const bytes = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url));
 const raw = text('assets/world/signs/signs.json');
-const { signs } = parseSignsAsset(JSON.parse(raw));
+// Legacy atlas/research tests are unchanged in scope; generated polygon signs
+// have their own original-source, geometry, placement and layer regressions.
+const { signs: allSigns } = parseSignsAsset(JSON.parse(raw));
+const signs = allSigns.filter((s):s is SignRecord=>!isParody(s));
 const fonts = [parseTtf(bytes('assets/world/signs/SignSans-Regular.ttf') as never), parseTtf(bytes('assets/world/signs/SignSans-Bold.ttf') as never)];
 const measure: Measure = (value, bold) => fonts[bold ? 1 : 0].width(value);
 const roads = JSON.parse(text('assets/world/roads.json')) as { roads: { name: string; halfWidth: number; points: [number, number][] }[] };

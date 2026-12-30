@@ -242,7 +242,10 @@ export async function createWorldRuntimeWithExtras(
     groundPlan: buildings ? createGroundPlan(buildings.ground) : null,
 
     addLayer(layer: ChunkLayer): void {
+      if ((layer.staticColliders?.length || layer.staticFootprints?.length) && collisionWorld) throw Error('Static layer geometry must register before physics');
       streamer.addLayer(layer);
+      if (layer.staticColliders) solid.colliders.push(...layer.staticColliders);
+      if (layer.staticFootprints) solid.footprints.push(...layer.staticFootprints);
     },
 
     update(x: number, z: number): void {

@@ -109,18 +109,31 @@ export function loadWorld() {
   };
 }
 
-function main() {
+async function main() {
   const arg = (name) => {
     const at = process.argv.indexOf(`--${name}`);
     if (at < 0 || !process.argv[at + 1]) throw new Error(`Missing --${name} <file>`);
     return process.argv[at + 1];
   };
   const check = process.argv.includes('--check');
+  const previous = fs.existsSync(OUTPUT) ? fs.readFileSync(OUTPUT) : undefined;
+  const haveParodySource=fs.existsSync(path.join(ROOT,'data/signs/parody/placements.json'));
+  const parodies=haveParodySource?(await import('./signs/parody.mjs')).buildParodies(ROOT):[];
+  const serialize = asset => Buffer.from(`${JSON.stringify(asset)}\n`.replace(/\{"id"/g, '\n{"id"'));
+  if (process.argv.includes('--parody-only')) {
+    if (!previous||!haveParodySource) throw Error('Existing committed sign data and approved parody source are required');
+    const asset=JSON.parse(previous.toString('utf8'));
+    asset.signs=asset.signs.filter(s=>s.type!=='parody_mesh').concat(parodies);
+    const rendered=serialize(asset);
+    if(check){if(!previous.equals(rendered))throw Error('Parody signs differ from approved SVG/placement source');}
+    else fs.writeFileSync(OUTPUT,rendered);
+    console.log(`Approved parody signs: ${parodies.length} active, ${6-parodies.length} prepared/deferred. ${check?'Byte-identical check passed.':''}`);
+    return;
+  }
   const updateOsm = process.argv.includes('--update-osm');
   if (check && updateOsm) throw new Error('--check and --update-osm cannot be combined');
   const xml = fs.readFileSync(arg('osm'));
   const osmXmlSha256 = crypto.createHash('sha256').update(xml).digest('hex').toUpperCase();
-  const previous = fs.existsSync(OUTPUT) ? fs.readFileSync(OUTPUT) : undefined;
   const expected = previous && JSON.parse(previous.toString('utf8')).sources?.osmXmlSha256;
   if (!updateOsm && (typeof expected !== 'string' || expected.toUpperCase() !== osmXmlSha256)) {
     throw new Error(`Signs OSM snapshot mismatch: expected ${expected ?? '(none)'}, got ${osmXmlSha256}. Use the matching raw extract, or --update-osm for an intentional source update.`);
@@ -136,9 +149,9 @@ function main() {
       osmXmlSha256,
       text: 'Wording of the physical signs, typeset anew; unconfirmed lines are blank',
     },
-    signs,
+    signs: signs.concat(parodies),
   };
-  const rendered = Buffer.from(`${JSON.stringify(asset)}\n`.replace(/\{"id"/g, '\n{"id"'));
+  const rendered = serialize(asset);
   if (check) {
     if (!previous?.equals(rendered)) throw new Error('Signs differ from committed asset (no files changed)');
     console.log('Signs match the pinned asset byte for byte');
@@ -152,4 +165,4 @@ function main() {
   for (const o of omitted) console.log('omitted', o.id, o.type, '-', o.reason);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

@@ -2,14 +2,16 @@
  * Campus signs as one chunk layer: every face lives in one atlas built at boot,
  * and the signs of a chunk are one merged mesh sharing one material. Nothing is
  * compiled or uploaded when a sign first comes into view apart from that mesh.
- * Signs have no colliders, like the other sign posts in the game.
+ * Ordinary atlas signs remain visual-only. Approved untextured parody meshes
+ * are owned by this same layer with their own solid parts and shared material.
  */
 import * as THREE from 'three';
 import type { ChunkContext, ChunkLayer, QualityProfile } from '../contracts/app.ts';
 import type { HeightSampler } from '../contracts/world.ts';
 import { canvasMeasure, drawFace, FONT_FAMILY, packFaces, type Packing, type Region } from './atlas.ts';
 import { layoutSign, type SignLayout } from './layout.ts';
-import { SIGNS_SCHEMA, type SignRecord, type SignsAsset } from './types.ts';
+import { SIGNS_SCHEMA, type SignRecord, type SignsAsset, type ParodySignRecord, type CampusSignRecord } from './types.ts';
+import { isParody, validParody, makeParodyMeshGeometry, parodySolid } from './parodyGeometry.ts';
 
 /** Atlas size and texel density: sharp at a few metres, a plain panel far off through mipmaps. */
 export const ATLAS: Record<QualityProfile, { width: number; height: number; pixelsPerMetre: number; rangeM: number }> = {
@@ -148,26 +150,46 @@ export function createSignsLayerFromParts(
   material: THREE.MeshStandardMaterial,
   textureBytes: number,
   rangeM: number,
+  parodies: readonly ParodySignRecord[] = [],
+  profile: QualityProfile = 'desktop',
 ): SignsLayer {
+  const parodyMaterial = parodies.length ? new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85, metalness:0}) : null;
+  const parodyMounted = new Map<string,{sign:ParodySignRecord,near:THREE.Mesh,far:THREE.Mesh|null}[]>();
+  const staticColliders=parodies.flatMap(s=>parodySolid(s).colliders);
+  const staticFootprints=parodies.flatMap(s=>parodySolid(s).footprints);
   const mounted = new Map<string, { mesh: THREE.Mesh; box: THREE.Box3 }>();
 
   const unmount = (chunkId: string) => {
     const entry = mounted.get(chunkId);
-    if (!entry) return;
-    entry.mesh.geometry.dispose();
-    entry.mesh.removeFromParent();
-    mounted.delete(chunkId);
+    if(entry){entry.mesh.geometry.dispose();entry.mesh.removeFromParent();mounted.delete(chunkId);}
+    for(const entry of parodyMounted.get(chunkId)??[]){
+      entry.near.geometry.dispose();entry.near.removeFromParent();
+      entry.far?.geometry.dispose();entry.far?.removeFromParent();
+    }
+    parodyMounted.delete(chunkId);
   };
 
   return {
     id: 'signs',
-    warmupMaterials: [{ material }],
-    textureBytes,
+    warmupMaterials: parodyMaterial ? [{ material },{material:parodyMaterial}] : [{ material }],
+    textureBytes,staticColliders,staticFootprints,
     mount(chunk: ChunkContext): THREE.Object3D | null {
-      const here = entries.filter(({ sign }) =>
-        sign.x >= chunk.originX && sign.x < chunk.originX + chunk.size && sign.z >= chunk.originZ && sign.z < chunk.originZ + chunk.size);
-      if (!here.length) return null;
+      const owns = (sign:{x:number,z:number})=>sign.x >= chunk.originX && sign.x < chunk.originX + chunk.size && sign.z >= chunk.originZ && sign.z < chunk.originZ + chunk.size;
+      const here=entries.filter(({sign})=>owns(sign));
+      const hereParody=parodies.filter(owns);
+      if (!here.length&&!hereParody.length) return null;
       unmount(chunk.id);
+      const group = hereParody.length?new THREE.Group():null;
+      if(group&&parodyMaterial){
+        const mountedHere=hereParody.map(sign=>{
+          const near=new THREE.Mesh(makeParodyMeshGeometry(sign,'near'),parodyMaterial);near.name=sign.id+':near';
+          const far=sign.parody.far.position.length?new THREE.Mesh(makeParodyMeshGeometry(sign,'far'),parodyMaterial):null;
+          if(far){far.name=sign.id+':far';far.visible=false;group.add(far);}
+          group.add(near);return{sign,near,far};
+        });
+        parodyMounted.set(chunk.id,mountedHere);
+      }
+      if(!here.length)return group;
       const geometry = new THREE.BufferGeometry();
       for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]] as const) {
         const data = new Float32Array(here.reduce((sum, e) => sum + e.geometry[name].length, 0));
@@ -183,6 +205,7 @@ export function createSignsLayerFromParts(
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = `signs:${chunk.id}`;
       mounted.set(chunk.id, { mesh, box: geometry.boundingBox!.clone() });
+      if(group){group.add(mesh);return group;}
       return mesh;
     },
     setStride() {},
@@ -195,11 +218,18 @@ export function createSignsLayerFromParts(
         const dz = Math.max(box.min.z - z, 0, z - box.max.z);
         mesh.visible = dx * dx + dz * dz < range * range;
       }
+      for(const here of parodyMounted.values())for(const {sign,near,far} of here){
+        const distance=Math.hypot(sign.x-x,sign.z-z);
+        const limit=(profile==='mobile'?sign.parody.switchDistanceMobileM:sign.parody.switchDistanceM)*viewDistanceScale;
+        near.visible=distance<=limit;
+        if(far)far.visible=distance>limit&&distance<range;
+      }
     },
     dispose() {
-      for (const id of [...mounted.keys()]) unmount(id);
+      for (const id of new Set([...mounted.keys(),...parodyMounted.keys()])) unmount(id);
       material.map?.dispose();
       material.dispose();
+      parodyMaterial?.dispose();
     },
   };
 }
@@ -212,6 +242,14 @@ async function loadFonts(base: string): Promise<FontFace[]> {
   }));
 }
 
+/** Split committed signs into atlas entries and valid parody meshes; a valid replacement hides its old sign. */
+export function partitionCampusSigns(all: readonly CampusSignRecord[], heights: HeightSampler): { signs: SignRecord[]; parodies: ParodySignRecord[] } {
+  const parodies = all.filter(isParody).filter((s) => validParody(s, heights));
+  const replacements = new Set(parodies.map((s) => s.parody.replaceSignId).filter(Boolean));
+  const signs = all.filter((s): s is SignRecord => !isParody(s) && !replacements.has(s.id));
+  return { signs, parodies };
+}
+
 /** Loads the data and fonts, typesets every sign into the atlas and returns the layer. */
 export async function createSignsLayer(
   assetBase: string,
@@ -222,7 +260,8 @@ export async function createSignsLayer(
   const base = `${assetBase}derived/signs/`;
   const [response, fonts] = await Promise.all([fetch(`${base}signs.json`), loadFonts(base)]);
   if (!response.ok) throw new Error(`Campus sign data failed to load (${response.status})`);
-  const { signs } = parseSignsAsset(await response.json());
+  const { signs:all } = parseSignsAsset(await response.json());
+  const { signs, parodies } = partitionCampusSigns(all, heights);
 
   const spec = ATLAS[profile];
   const canvas = document.createElement('canvas');
@@ -272,5 +311,5 @@ export async function createSignsLayer(
     emissive: new THREE.Color().setScalar(0.16), emissiveMap: texture,
   });
   const bytes = Math.round((spec.width * spec.height * 4 * 4) / 3);
-  return createSignsLayerFromParts(entries, material, bytes, spec.rangeM);
+  return createSignsLayerFromParts(entries, material, bytes, spec.rangeM, parodies, profile);
 }

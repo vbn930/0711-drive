@@ -26,3 +26,5 @@ LGL Baden-Württemberg OpenGeodata DGM1, LoD2, and TrueDOP20 from 4 adjacent 2 k
 The hand-made models of Informatik, NWZ II, the Mensa, the Universitätsbibliothek, NWZ I, the Internationales Zentrum, IWZ I, IWZ II, the ETI I/II, HdM, ARENA2036 and ZVE, their materials and the ground zones around them are in `buildings/`; `buildings/buildings.json` lists every file with its checksum and licence. Models and materials are drawn by this project. Footprints, heights and ground zones were measured in LGL LoD2, DGM1, DOM1 and TrueDOP20 data (dl-de/by-2-0, Daten verändert). No photograph is used as a texture.
 
 The six resized facade textures from ambientCG and Poly Haven are CC0 1.0. See `../textures/textures.json` for individual credits and checksums.
+
+The fictional signs are original unofficial parodies; this project is not affiliated with the institutions.
