@@ -60,6 +60,8 @@ export interface ParodySignRecord extends Omit<SignRecord, 'type'> {
     switchDistanceM: number;
     switchDistanceMobileM: number;
     replaceSignId?: string;
+    /** A facade mark is visible only with the certified detailed near host. */
+    hostBuildingId?: string;
   };
 }
 export type CampusSignRecord = SignRecord | ParodySignRecord;

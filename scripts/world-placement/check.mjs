@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const EPS=1e-8, CONTACT=.01, WORSEN=.05, MAX_MOVE=2, MAX_GROUND_CHANGE=.30;
 import {switchCap} from './adapters.mjs';
+import {checkDetailedWall} from './detailed-wall.mjs';
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 const vec=(p,n)=>Array.isArray(p)&&p.length===n&&p.every(finite);
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
@@ -234,7 +235,22 @@ function wallFacesNear(root,read,x,z){
   if(!buildingsRead)throw Error('wall data unavailable near sign');
   return faces;
 }
-function checkFacadeWall(root,read,s){
+function checkFacadeWall(root,read,s,buildings){
+  if(s.type==='parody_mesh'&&s.parody?.hostBuildingId){
+    const host=buildings?.find(b=>b.id===s.parody.hostBuildingId),detail=checkDetailedWall(root,s,host,WALL_GAP_MAX);
+    if(detail.status!=='pass')return detail;
+    const h=terrainAccessor(root,read),groundY=h([s.x,s.z]);
+    if(groundY===null||detail.yMin<=groundY+1e-4)return {status:'fail',detail:'Detailed sign lower edge not above actual terrain.'};
+    const corridors=read('assets/world/colliders.json').corridors;
+    if(!Array.isArray(corridors))throw Error('passage data unavailable');
+    const c=Math.cos(s.yaw),sn=Math.sin(s.yaw);
+    for(const corridor of corridors.filter(c=>host.hideLod2Ids?.includes(c.buildingId))){
+      if(!(finite(corridor.halfWidthM)&&corridor.halfWidthM>0)||!Array.isArray(corridor.centerline)||corridor.centerline.length<2||!corridor.centerline.every(p=>vec(p,2)))throw Error('invalid passage data');
+      const a=[s.x+c*detail.rect.x0+sn*detail.backZ,s.z-sn*detail.rect.x0+c*detail.backZ], b=[s.x+c*detail.rect.x1+sn*detail.backZ,s.z-sn*detail.rect.x1+c*detail.backZ];
+      if(detail.yMin-groundY<PASSAGE_MIN_Y-1e-6&&segments(corridor.centerline).some(([p,q])=>segDist(a,b,p,q)<=corridor.halfWidthM+1e-6))return {status:'fail',detail:'Detailed sign over corridor below passage minimum.'};
+    }
+    return {...detail,detail:detail.detail+' Lower edge '+detail.yMin.toFixed(3)+' m above local grade '+groundY.toFixed(3)+' m; passage screen clear.'};
+  }
   const faces=wallFacesNear(root,read,s.x,s.z);
   let backZ,yMin=null,yMax=null;
   if(s.type==='parody_mesh'){
@@ -339,6 +355,10 @@ export function checkPlacement({root,type,original,effective,buildings,signs}){
         const lo=Math.min(...newY),hi=Math.max(...newY),delta=effective.parody.baseY-lo;
         result('terrain',Math.abs(delta)<=.08&&hi-lo<.15?'pass':'fail','Parody solid base above minimum DGM '+delta.toFixed(3)+'m, footprint terrain range '+(hi-lo).toFixed(3)+'m.');return;
       }
+      if(effective.type==='parody_mesh'&&effective.mount==='facade'&&effective.parody?.hostBuildingId){
+        const backY=effective.parody.baseY+Math.min(...effective.parody.near.position.filter((_,i)=>i%3===1));
+        result('terrain',backY>newY[0]+1e-4?'pass':'fail','Detailed facade sign lower edge '+backY.toFixed(3)+'m, DGM anchor '+newY[0].toFixed(3)+'m; attachment separately certified by wall check.');return;
+      }
       result('terrain',effective.mount==='posts'?'pass':'not_checked',effective.mount==='posts'?'DGM anchor '+newY[0].toFixed(2)+'m and footprint sampled; signsLayer.ts seats post bases automatically.':'DGM anchor sampled, but facade/overpass actual mounting surface and clearance not established.');return;
     }
     if(oldY.some(y=>y===null)||oldY.length!==newY.length||JSON.stringify(original.colliders)!==JSON.stringify(effective.colliders)){result('terrain','not_checked','Cannot compare corresponding baseline contact samples (coverage or collider layout changed).');return;}
@@ -347,7 +367,7 @@ export function checkPlacement({root,type,original,effective,buildings,signs}){
     result('terrain',min< -MAX_GROUND_CHANGE-EPS||max>MAX_GROUND_CHANGE+EPS?'fail':'pass','Relative to baseline, '+min.toFixed(3)+'..'+max.toFixed(3)+'m change in model Y minus DGM Y over '+deltas.length+' samples; positive=float risk, negative=buried risk; threshold ±'+MAX_GROUND_CHANGE+'m. Absolute mesh-ground contact not certified.');
   });
   if(type==='sign'&&effective.mount==='facade')tryCheck('wall',()=>{
-    const w=checkFacadeWall(root,read,effective);
+    const w=checkFacadeWall(root,read,effective,buildings);
     result('wall',w.status,w.detail);
   });
   const special=type==='sign'&&effective.mount!=='posts';
@@ -444,6 +464,6 @@ export function checkPlacement({root,type,original,effective,buildings,signs}){
     s.footprints.forEach((v,i)=>f.push(obstacle('station-footprint:'+v.id+':'+i,[polygon([unpackRing(v.ring)])])));
     screen('props_station',f,'Committed physical gate, edge-barrier and station colliders/footprints');
   });
-  result('vertical_clearance','not_checked','No exact mesh-surface/underside/canopy clearance or façade attachment verification; use scene review. Planar overlaps may be intentional but are not silently deemed safe.');
+  result('vertical_clearance','not_checked',type==='sign'&&effective.type==='parody_mesh'&&effective.parody?.hostBuildingId?'Host facade attachment certified separately by detailed wall check; other overhead/underside/canopy clearance requires scene review.':'No exact mesh-surface/underside/canopy clearance or façade attachment verification; use scene review. Planar overlaps may be intentional but are not silently deemed safe.');
   return out;
 }

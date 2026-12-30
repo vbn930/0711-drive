@@ -15,8 +15,9 @@ import {isPoseClear} from '../../src/physics/index.ts';
 
 const raw=JSON.parse(fs.readFileSync('assets/world/signs/signs.json','utf8')),records=parseSignsAsset(raw).signs.filter(isParody);
 const config=JSON.parse(fs.readFileSync('data/signs/parody/placements.json','utf8'));
-it('all six exact approved SVGs produce deterministic budgeted geometry, only two active',()=>{
- expect(records.map(r=>r.id)).toEqual(['parody-hdm-lawn','parody-hlrs']);
+const posts=records.filter(s=>s.mount==='posts'), walls=records.filter(s=>s.mount==='facade');
+it('all six exact approved SVGs produce deterministic budgeted geometry, only five photo-backed active',()=>{
+ expect(records.map(r=>r.id)).toEqual(['parody-hdm-lawn','parody-hlrs','parody-arena','parody-hdm-strip','parody-zve']);
  expect(buildParodies(process.cwd())).toEqual(records);
  for(const p of config.entries){
   const source=fs.readFileSync('data/signs/parody/'+p.id+'.svg');
@@ -31,7 +32,7 @@ it('all six exact approved SVGs produce deterministic budgeted geometry, only tw
 });
 it('approved post bases, actual terrain, solid footprint and car approach agree',()=>{
  const {world}=createGame();
- for(const s of records){
+ for(const s of posts){
   expect(validParody(s,heights)).toBe(true);
   const pose={x:s.x,z:s.z,heading:s.yaw};
   expect(isPoseClear(world,pose,2.4)).toBe(true);
@@ -45,14 +46,16 @@ it('approved post bases, actual terrain, solid footprint and car approach agree'
 });
 it('actual layer untextured, nonemissive, one active LOD, distant loose sign hidden; missing optional assets contribute no solid geometry',()=>{
  const normalMaterial=new THREE.MeshStandardMaterial();
- const layer=createSignsLayerFromParts([],normalMaterial,0,110,records,'mobile');
- expect(layer.staticColliders?.length).toBe(8);expect(layer.staticFootprints?.length).toBe(2);
+ let host:'near'|'far'|null='near';
+ const layer=createSignsLayerFromParts([],normalMaterial,0,110,records,'mobile',()=>host);
+ expect(layer.staticColliders?.length).toBe(12);expect(layer.staticFootprints?.length).toBe(3);
  const parodyMaterial=layer.warmupMaterials[1].material as THREE.MeshStandardMaterial;
  expect(parodyMaterial.map).toBeNull();expect(parodyMaterial.emissive.getHex()).toBe(0);
  for(const s of records){
   const root=layer.mount({id:s.id,originX:Math.floor(s.x/250)*250,originZ:Math.floor(s.z/250)*250,size:250,stride:1})!;
   const near=root.getObjectByName(s.id+':near')!,far=root.getObjectByName(s.id+':far');
   layer.update(s.x,s.z,1);expect(near.visible).toBe(true);if(far)expect(far.visible).toBe(false);
+  if(s.parody.hostBuildingId){expect(far).toBeUndefined();host='far';layer.update(s.x,s.z,1);expect(near.visible).toBe(false);host=null;layer.update(s.x,s.z,1);expect(near.visible).toBe(false);host='near';layer.update(s.x,s.z,1);expect(near.visible).toBe(true);}
   layer.update(s.x+80,s.z,1);expect(near.visible).toBe(false);if(far)expect(far.visible).toBe(true);
   layer.update(s.x+150,s.z,1);if(far)expect(far.visible).toBe(false);
   layer.unmount(s.id);
@@ -74,7 +77,7 @@ it('valid HLRZ replaces NB-23; missing or broken HLRZ keeps it, never both',()=>
  const b=state(all.map(s=>s.id==='parody-hlrs'?broken:s));
  expect(b.keep).toBe(true);expect(b.show).toBe(false);
 });
-it('every enabled parody sign passes checkPlacement and fails road, wall, high and low',()=>{
+it('every enabled grounded parody sign passes checkPlacement and fails road, wall, high and low',()=>{
  const buildings=JSON.parse(fs.readFileSync('assets/world/buildings/buildings.json','utf8')).buildings;
  const signs=parseSignsAsset(raw).signs;
  const roads=JSON.parse(fs.readFileSync('assets/world/roads.json','utf8')).roads;
@@ -94,7 +97,7 @@ it('every enabled parody sign passes checkPlacement and fails road, wall, high a
      const l=Math.hypot(cx-q[0],cz-q[1])||1;best={d,q:[q[0]+(cx-q[0])/l*.05,q[1]+(cz-q[1])/l*.05]};}}}
   return best.q;};
  expect(records.length).toBeGreaterThan(0);
- for(const s of records){
+ for(const s of posts){
   expect(run(s,s).filter(c=>c.status==='fail'),s.id).toEqual([]);
   const rd=roadPoint(s.x,s.z);
   expect(run(s,{...s,x:rd[0],z:rd[1]}).some(c=>c.check==='roads'&&c.status==='fail'),s.id+' road').toBe(true);
@@ -103,4 +106,44 @@ it('every enabled parody sign passes checkPlacement and fails road, wall, high a
   expect(run(s,{...s,parody:{...s.parody,baseY:s.parody.baseY+1}}).some(c=>c.check==='terrain'&&c.status==='fail'),s.id+' high').toBe(true);
   expect(run(s,{...s,parody:{...s.parody,baseY:s.parody.baseY-1}}).some(c=>c.check==='terrain'&&c.status==='fail'),s.id+' low').toBe(true);
  }
+});
+
+it('detailed delivered near facade attachment certifies actual back coverage; floating, embedded and beside each fail',()=>{
+ const buildings=JSON.parse(fs.readFileSync('assets/world/buildings/buildings.json','utf8')).buildings;
+ const signs=parseSignsAsset(raw).signs;
+ const wc=(o,e)=>checkPlacement({root:process.cwd(),type:'sign',original:o,effective:e,buildings,signs}).find(c=>c.check==='wall');
+ expect(walls.map(s=>s.id)).toEqual(['parody-arena','parody-hdm-strip']);
+ for(const s of walls){
+  expect(validParody(s,heights)).toBe(true);
+  expect(parodySolid(s)).toEqual({colliders:[],footprints:[]});
+  expect(s.parody.far.position).toEqual([]);
+  expect(wc(s,s)?.status,s.id).toBe('pass');
+  expect(wc(s,s)?.detail).toContain('delivered near GLB');
+  const sn=Math.sin(s.yaw),c=Math.cos(s.yaw);
+  const variants=[
+    {...s,x:s.x+.5*sn,z:s.z+.5*c},
+    {...s,x:s.x-.5*sn,z:s.z-.5*c},
+    {...s,x:s.x+65*c,z:s.z-65*sn},
+  ];
+  for(const [i,p] of variants.entries()){
+    const check=wc(s,p);
+    console.log('DETAILED_WALL',s.id,['floating .5m','embedded .5m','beside wall'][i],check);
+    expect(check?.status,s.id+' mutation '+i).toBe('fail');
+  }
+  expect(wc(s,{...s,parody:{...s.parody,hostBuildingId:'bad-host'}})?.status).toBe('fail');
+ }
+});
+it('photo-backed ZWE pylon is grounded, has exact solid base and no unsupported floating far body',()=>{
+ const s=posts.find(s=>s.id==='parody-zve')!;expect(s.mount).toBe('posts');
+ expect(s.parody.hostBuildingId).toBeUndefined();
+ expect(s.parody.far.position).toEqual([]);
+ const g=makeParodyMeshGeometry(s,'near'),bounds=g.boundingBox!;
+ expect(bounds.min.y).toBeCloseTo(s.parody.baseY,4);
+ expect(bounds.max.y-bounds.min.y).toBeCloseTo(2,4);
+ expect(parodySolid(s).footprints).toHaveLength(1);
+ g.dispose();
+ const buildings=JSON.parse(fs.readFileSync('assets/world/buildings/buildings.json','utf8')).buildings;
+ const signs=parseSignsAsset(raw).signs;
+ const results=checkPlacement({root:process.cwd(),type:'sign',original:s,effective:s,buildings,signs});
+ for(const name of ['terrain','roads','lod2','replacements','signs','vegetation','props_station'])expect(results.find(c=>c.check===name)?.status,name).toBe('pass');
 });

@@ -25,9 +25,10 @@ export function compileParodySvg(id,svg){
  return{id,ratio:W/H,paths};
 }
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-export function buildParodyGeometry(compiled,{width,height,depth,bottom=0,standoff=0,sideColor,lod='near'}={}){
+export function buildParodyGeometry(compiled,{width,height,depth,bottom=0,standoff=0,sideColor,lod='near',hideFar=false}={}){
  const {id,paths}=compiled;const board=BOARD.has(id);const out={position:[],normal:[],color:[]};
  if(!Object.hasOwn(PARODY_CAPS,id)||!['near','far'].includes(lod)||![width,height,depth].every(x=>Number.isFinite(x)&&x>0)||![bottom,standoff].every(Number.isFinite)||standoff<0)throw Error('Invalid parody dimensions');
+ if(lod==='far'&&hideFar)return out;
  const palette=new Set();const colors=new Map();const getColor=c=>{if(!/^#[0-9a-f]{6}$/i.test(c))throw Error('Invalid color');palette.add(c.toUpperCase());if(!colors.has(c)){const x=new Color(c);colors.set(c,[x.r,x.g,x.b])}return colors.get(c)};
  const emit=(a,b,c,color)=>{const n=cross(sub(b,a),sub(c,a)),l=Math.hypot(...n);if(l<1e-12)throw Error('Degenerate face');const C=getColor(color);for(const q of [a,b,c]){out.position.push(...q);out.normal.push(...n.map(v=>v/l));out.color.push(...C)}};
  const quad=(a,b,c,d,col)=>{emit(a,b,c,col);emit(a,c,d,col)};

@@ -191,7 +191,7 @@ class DriveApp {
       ),
       loadCampusRoads(assetBase),
       adoptBootResource(
-        createSignsLayer(assetBase, runtime.heights, profile, renderer.capabilities.getMaxAnisotropy()),
+        createSignsLayer(assetBase, runtime.heights, profile, renderer.capabilities.getMaxAnisotropy(), id=>runtime.buildingLevel(id)),
         stale, (layer) => stagedLayers.add(layer), (layer) => layer.dispose(),
       ).catch((err: unknown) => {
         console.warn('Could not load campus signs; driving remains available', err);
@@ -731,7 +731,6 @@ class DriveApp {
 
       carRig.updateFromState(renderState);
       runtime.update(renderState.x, renderState.z);
-      signs?.update(renderState.x, renderState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
       streetFurniture?.update(renderState.x, renderState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
 
       const refreshDisplay = now - lastWeatherSample >= 1000;
@@ -748,6 +747,7 @@ class DriveApp {
       sim.cameraSnapRequested = false;
       cam.update(renderState, Math.min(0.05, dtSec), snapCam, runtime.heights, runtime.occluders());
       runtime.updateView(cam.camera.position.x, cam.camera.position.z);
+      signs?.update(renderState.x, renderState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
       streetFurniture?.update(sim.currState.x, sim.currState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
       weather.setCoverActive(runtime.weatherCoverMask());
       weather.update(dtSec, cam.camera.position, Math.abs(renderState.speedKmh) / 3.6);
