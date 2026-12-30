@@ -9,13 +9,13 @@
  "stats": {
   "nearTriangles": 25688,
   "nearDrawCalls": 6,
-  "farTriangles": 1436,
+  "farTriangles": 1484,
   "farDrawCalls": 2,
   "withinBudget": true
  },
  "bytes": {
   "near": 1611340,
-  "far": 93768
+  "far": 96744
  },
  "colliders": {
   "aabb": {

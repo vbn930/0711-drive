@@ -2,8 +2,8 @@
  "schema": "shared-materials/0.1",
  "source": "Drawn by scripts/build-materials.mjs from formulas with fixed seeds. No photo and no downloaded file is used.",
  "licence": "Own work of this project",
- "totalBytes": 1012072,
- "totalGpuBytes": 19573413,
+ "totalBytes": 1015490,
+ "totalGpuBytes": 19922938,
  "materials": {
   "concrete": {
    "use": "raw concrete walls, slabs, walls in the open",
@@ -59,6 +59,20 @@
    "pixelsPerMetre": 128,
    "roughness": 0.5,
    "metalness": 0.35,
+   "envMapIntensity": 0.8
+  },
+  "metal_corrugated_sharp": {
+   "use": "high contrast rolled silver steel, 14 ribs per 2 m; rotate UV for horizontal sheet",
+   "file": "metal_corrugated_sharp.png",
+   "size": 256,
+   "bytes": 3418,
+   "sha256": "c978c7974d2e5a9a678c97fd7045e343d8dfe914503a24794339032b16ecabf7",
+   "gpuBytes": 349525,
+   "meanColour": "#a6a8aa",
+   "metresPerTile": 2,
+   "pixelsPerMetre": 128,
+   "roughness": 0.4,
+   "metalness": 0.34,
    "envMapIntensity": 0.8
   },
   "stone": {
@@ -249,6 +263,20 @@
    "metalness": 0,
    "envMapIntensity": 0.8,
    "opacity": 0.5
+  },
+  "metal_polished": {
+   "use": "reflective cylindrical stainless steel; same texture as window_frame",
+   "file": "window_frame.png",
+   "size": 256,
+   "bytes": 1881,
+   "sha256": "bfcb27b38ea6ee7087d2cc1607f143c36863ab48fa2a658a677e6f4be12700eb",
+   "gpuBytes": 349525,
+   "meanColour": "#e0e2e2",
+   "metresPerTile": 2,
+   "pixelsPerMetre": 128,
+   "roughness": 0.13,
+   "metalness": 0.82,
+   "envMapIntensity": 1.05
   }
  }
 }
