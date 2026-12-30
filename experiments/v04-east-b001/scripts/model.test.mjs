@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {generate} from './model.mjs';
+import {inspectBraceConnections} from './brace-connections.mjs';
 import {position,rotationDeg,sourceId,outline,colliderRings,roofSpine,main,lower} from './site.mjs';
 import {loadConfig,REPO} from '../../../tools/building-kit/lib/config.mjs';
 import {readGlb} from '../../../tools/building-kit/lib/glb.mjs';
@@ -30,4 +31,12 @@ test('runtime registration matches model and separate ground-level supports, lat
  // Negative control: restoring the old complete perimeter collider must block the source roads.
  const bad={...e,colliders:{outlines:[outline],circles:[]}};
  assert.equal(checkSceneBuilding('east-b001',{entry:bad,scene}).checks.find(c=>c.name==='passage').result,'fail');
+});
+
+for(const [lod,model] of [['near',near],['far',far]])test(lod+' each X-brace end cap is embedded in an actual structural GLB shell',()=>{
+ const result=inspectBraceConnections(model);
+ assert.equal(result.bays.length,13,`${lod}: expected the thirteen original X-braced bays`);
+ assert.deepEqual(result.bays.filter(b=>b.braces!==2),[],`${lod}: missing X-brace beam`);
+ console.log(`${lod}: ${result.bays.length} X bays, ${result.bays.length*4} brace ends, ${result.unsupported.length} unsupported`);
+ assert.deepEqual(result.unsupported,[],`${lod}: floating X-brace ends`);
 });

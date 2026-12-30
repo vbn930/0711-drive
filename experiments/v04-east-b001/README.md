@@ -41,14 +41,20 @@ Project budgets unchanged: near ≤30,000 triangles, ≤8 draws, ≤2MB; far ≤
 
 | Final geometry | Near | Far |
 |---|---:|---:|
-| Triangles | 11,528 | 1,468 |
+| Triangles | 11,528 | 1,500 |
 | Draw calls | 2 | 2 |
-| Raw GLB bytes | 729,524 | 106,348 |
-| Delivered gzip bytes | 128,418 | 22,101 |
+| Raw GLB bytes | 729,524 | 108,556 |
+| Delivered gzip bytes | 128,418 | 22,489 |
 | Owned textures | 0 | 0 |
 
-LoD2 overlap and footprint coverage 100% (16,223 grid cells, approximately 4,056 m²); best shift 0m; high model crest -2.70m vs LoD2 -2.68m, near/far box max gap 0.07m. Both LODs have closed components, zero invalid normals/degenerate or duplicate triangles, flicker, sampled back-face holes or far opposite coplanar faces. Near/far shell colour distance 0.017 (limit 0.020). Scene: 10 crossing road segments clear for 2.04m ×1.70m vehicle; 0/3,782 reachable near wall samples or reverse collider samples above 0.40m tolerance; 655 contact samples per LOD with no gaps, min 0.29m burial. These checks cover gameplay geometry, not structural engineering/real vehicle clearance.
+LoD2 overlap and footprint coverage 100% (16,223 grid cells, approximately 4,056 m²); best shift 0m; high model crest -2.70m vs LoD2 -2.68m, near/far box max gap 0.02m. Both LODs have closed components, zero invalid normals/degenerate or duplicate triangles, flicker, sampled back-face holes or far opposite coplanar faces. Near/far shell colour distance 0.017 (limit 0.020). Scene: 10 crossing road segments clear for 2.04m ×1.70m vehicle; 0/3,782 reachable near wall samples or reverse collider samples above 0.40m tolerance; 655 contact samples per LOD with no gaps, min 0.29m burial. These checks cover gameplay geometry, not structural engineering/real vehicle clearance.
 
 ### Runtime regression
 
 The existing west-campus unload test formerly ended at `(100,700)`; after the eastern building is registered that position legitimately streams `east-b001: far`. The unchanged exact `{}` assertion was reproduced red before moving its destination to `(-1400,-1100)` in the NW forest tile `c_2026_21600` (zero LoD2 buildings; nearest registered model chunk is 1,081.67m away, beyond the 450m desktop unload radius). The original west model switching/hysteresis and complete unload assertions remain unchanged. The separate `east B001 late fetch, near/far and unmount` browser test checks no initial GLB request, both real delivered model URLs, far→near→far and then complete unmount. It can be run with the existing Playwright production configuration; it is an explicit additional local test outside the existing software CI allowlist, not a change to the CI partition or its time limits.
+
+### X-brace connection correction
+
+Review found that the diagonal members terminated short of the rails/posts in both LODs. Both ends now extend into actual vertical post shells at each braced bay boundary, with depth-staggered crossing members. Far retains seven previously omitted brace-boundary posts and drops three redundant intermediate posts from the unphotographed roadside (long NW indices 4 and 8, SW index 2); all far end posts, continuous horizontal rails, panel rhythm and roof outriggers remain. No road-side diagonal or roof outrigger uses those removed posts. Near triangles unchanged; far 1,468 → 1,500, within the original limit. The regression reads the actual GLB's edge-connected shells, recognises exactly 13 X bays in each LOD, and tests both ends of each beam against a separate narrow, full-height vertical metal post using ray parity. Old GLBs fail 52/52 unsupported cap centres per LOD; corrected GLBs pass 0/52. This is visual model attachment, not a structural engineering analysis. The kit includes two fixed close-up viewpoints for same-camera comparison.
+
+Separate unchanged off-road NE clearance caveat: at local (91,19), world (425.18,664.13), the deck underside is −9.60m and DGM terrain −11.09079m, clearance 1.49079m, below the 1.70m car box; nearest mapped road centreline 8.829m away. Not a mapped drive passage. Terrain, footprint, slab geometry and colliders remain untouched by the brace patch; the ten mapped crossing segments are still tested independently. No claim of clearance throughout the actual garage.

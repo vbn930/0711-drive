@@ -5145,14 +5145,14 @@
   },
   {
    "file": "models/east-b001-far.glb.gz",
-   "bytes": 22101,
-   "sha256": "9183c9fc01a22b3dda49d54ead6bf2812fa5d1b28429436da9cbcbae9c01bdec",
+   "bytes": 22489,
+   "sha256": "75187103a6bdc5f13c2f9bf24d9b29b58aff3ea629ba6bd8d022ddad0c1688e2",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/east-b001.glb.gz",
    "bytes": 128418,
-   "sha256": "4c93de34cf3de7fd5735ad6a5195529b12058659f05de20c4744d0438e156bd1",
+   "sha256": "f6bdf5a87ad41e68fc8a12e2f05cc0195864355a7bbbb04a69830e5d389b5fa1",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {

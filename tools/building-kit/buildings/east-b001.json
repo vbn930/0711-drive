@@ -122,6 +122,34 @@
       ],
       "fov": 62,
       "neighbours": false
+    },
+    "brace-rail-main": {
+      "eye": [
+        26,
+        -6.65,
+        41
+      ],
+      "look": [
+        26,
+        -6.65,
+        30.99
+      ],
+      "fov": 40,
+      "neighbours": false
+    },
+    "brace-end-wing": {
+      "eye": [
+        100.8,
+        -7.65,
+        43.2
+      ],
+      "look": [
+        90.85,
+        -7.65,
+        43.2
+      ],
+      "fov": 42,
+      "neighbours": false
     }
   },
   "note": "LGL LoD2 source-derived geometry, photo-informed exterior parking structure. No interior driving or actual lights inferred.",

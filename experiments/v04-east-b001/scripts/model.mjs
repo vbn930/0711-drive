@@ -56,8 +56,15 @@ function wallDetail(b,a,q,top,type,lod,grey){
  const margin=.44,step=(L-margin*2)/nBays;
  // The ground-level shell is built below from closed wall sections separated
  // by the two source-backed SW drive portals. No mesh/rail crosses those openings.
+ // Keep every original visible braced-bay boundary column in far LOD,
+ // even when its index is odd. Reallocate three far-only intermediate
+ // columns on the unphotographed roadside to pay for seven new anchors.
+ const braceEdges=new Set();
+ if(type!=='road')for(let i=1;i<nBays;i+=3){braceEdges.add(i);braceEdges.add(i+1);}
+ const omitRoadColumn=i=>type==='road'&&((nBays===12&&(i===4||i===8))||(nBays===4&&i===2));
  for(let i=0;i<=nBays;i++){
-  const u=margin+i*step;if(lod==='near'||i===0||i===nBays||i%2===0)railBeam(u,floor+.09,u,top-.08,.16,.13,.12,steel);
+  const u=margin+i*step;
+  if(lod==='near'||i===0||i===nBays||braceEdges.has(i)||(i%2===0&&!omitRoadColumn(i)))railBeam(u,floor+.09,u,top-.08,.16,.13,.12,steel);
  }
  for(let k=0;k<levels.length;k++){
   const [lo,hi]=levels[k],gap=hi-lo;
@@ -79,10 +86,11 @@ function wallDetail(b,a,q,top,type,lod,grey){
     railFace(u0+.22,lo+1.00,u1-.22,lo+1.00,.075,.16,rail);}
     if(lod==='near')railFace(u0+.22,lo+1.22,u1-.22,lo+1.22,.050,.16,rail);
     if(diag){
-      railFace(u0+.21,lo+.78,u1-.21,hi-.27,.13,.21,steel);
-      // Different depth separates crossing braces.
-      if(lod==='near')railFace(u1-.21,lo+.78,u0+.21,hi-.27,.13,.37,steel);
-      else railFace(u1-.21,lo+.78,u0+.21,hi-.27,.13,.31,steel);
+      // Both tips meet the centre positions of actual structural posts.
+      // Separate the two crossing members in depth without leaving either
+      // post's physical cross-section. Far retains these boundary posts.
+      railFace(u0,lo+.78,u1,hi-.27,.13,lod==='near'?.073:.074,steel);
+      railFace(u1,lo+.78,u0,hi-.27,.13,lod==='near'?.167:.147,steel);
     }
    }
   }
