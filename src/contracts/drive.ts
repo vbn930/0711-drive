@@ -43,6 +43,11 @@ export const SLOPE = {
 /** Three discs along the car axis; offsets = [-(halfLength - r), 0, +(halfLength - r)]. */
 export const BODY_DISC_RADIUS = 1.02;
 
+/** Vehicle collision envelope shared by driving and the scene checks. Width is two body discs;
+ * height is the hatchback roof cap (1.32 m in the body frame + 0.36 m axle offset + 0.04 m clearance,
+ * rounded to the 1.7 m swept band used by collisionWorld). */
+export const VEHICLE_BOX = { widthM: BODY_DISC_RADIUS * 2, heightM: 1.7, clearanceM: 0.3 } as const;
+
 export const SLIDE = {
   /** Tangential speed removed per unit of normal speed removed. */
   impactFriction: 0.3,
