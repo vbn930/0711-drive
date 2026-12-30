@@ -6,6 +6,8 @@ export const SHARED_MATERIALS = {
   concrete_precast: { meanColour: '#d9d5ce', metresPerTile: 4, roughness: 0.8, metalness: 0 },
   metal_panel: { meanColour: '#cccdcf', metresPerTile: 4, roughness: 0.42, metalness: 0.35 },
   metal_corrugated: { meanColour: '#b3b7bb', metresPerTile: 2, roughness: 0.5, metalness: 0.35 },
+  metal_corrugated_sharp: { meanColour: '#a6a8aa', metresPerTile: 2, roughness: 0.40, metalness: 0.34 },
+  metal_polished: { meanColour: '#e0e2e2', metresPerTile: 2, roughness: 0.13, metalness: 0.82 },
   stone: { meanColour: '#c5baa4', metresPerTile: 4, roughness: 0.8, metalness: 0 },
   brick: { meanColour: '#965b4c', metresPerTile: 4, roughness: 0.92, metalness: 0 },
   wood: { meanColour: '#946b44', metresPerTile: 2, roughness: 0.78, metalness: 0 },

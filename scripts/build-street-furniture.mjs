@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Deterministically builds `assets/world/street-furniture.json`
  * (schema `campus-street-furniture/0.1`) from the pinned OpenStreetMap XML
@@ -10,6 +9,7 @@
  *   node scripts/build-street-furniture.mjs [--osm <file>] [--out <file>] [--check] [--report]
  */
 import fs from 'node:fs';
+import {loadGameTerrain} from './world/game-terrain.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -63,11 +63,11 @@ const DEFAULT_ESTIMATED_CYCLE_RACKS = 3;
 const MAX_RACKS_PER_NODE = 12;
 const RACK_SPACING_M = 1.0;
 
-const round2 = (v) => {
+export const round2 = (v) => {
   const r = Math.round(v * 100) / 100;
   return Object.is(r, -0) ? 0 : r;
 };
-const round3 = (v) => {
+export const round3 = (v) => {
   const r = Math.round(v * 1000) / 1000;
   return Object.is(r, -0) ? 0 : r;
 };
@@ -90,44 +90,9 @@ function resolveOsmPath(sourceJson, explicitPath) {
   );
 }
 
-/** Bilinear DGM1 terrain height sampler matching runtime HeightSampler. */
-function createTerrainSampler(manifest) {
-  const packed = fs.readFileSync(path.join(ROOT, 'assets/world/campus', manifest.heightsPack.file));
-  const size = manifest.chunkSize;
-  const chunks = manifest.chunks;
-
-  const findChunk = (x, z) =>
-    chunks.find(
-      (c) =>
-        x >= c.worldPosition[0] &&
-        x < c.worldPosition[0] + size &&
-        z >= c.worldPosition[2] &&
-        z < c.worldPosition[2] + size,
-    ) ?? null;
-
-  const heightAt = (x, z) => {
-    const chunk = findChunk(x, z);
-    if (!chunk) return null;
-    const t = chunk.terrain;
-    const fx = (x - chunk.worldPosition[0]) / t.spacing;
-    const fz = (z - chunk.worldPosition[2]) / t.spacing;
-    const i0 = Math.max(0, Math.min(t.width - 1, Math.floor(fx)));
-    const j0 = Math.max(0, Math.min(t.height - 1, Math.floor(fz)));
-    const i1 = Math.min(t.width - 1, i0 + 1);
-    const j1 = Math.min(t.height - 1, j0 + 1);
-    const tx = Math.max(0, Math.min(1, fx - i0));
-    const tz = Math.max(0, Math.min(1, fz - j0));
-    const sample = (i, j) => packed.readInt16LE(t.byteOffset + 2 * (j * t.width + i)) * t.scale + t.offset;
-    const h00 = sample(i0, j0);
-    const h10 = sample(i1, j0);
-    const h01 = sample(i0, j1);
-    const h11 = sample(i1, j1);
-    const h0 = h00 + (h10 - h00) * tx;
-    const h1 = h01 + (h11 - h01) * tx;
-    return h0 + (h1 - h0) * tz;
-  };
-
-  return { findChunk, heightAt };
+/** Same gameplay terrain heights as rendering, physics and props. */
+export function createTerrainSampler() {
+  return loadGameTerrain(ROOT);
 }
 
 function inStationArea(x, z) {
@@ -242,8 +207,8 @@ function normalizeAngle(rad) {
   return a;
 }
 
-function buildSpatialWorld(manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset) {
-  const { findChunk, heightAt } = createTerrainSampler(manifest);
+export function buildSpatialWorld(manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset) {
+  const { findChunk, heightAt } = createTerrainSampler();
   const roadSegs = [];
   for (const road of roadsAsset.roads) {
     const isPaved = road.surface !== 'gravel';
@@ -347,6 +312,451 @@ function buildSpatialWorld(manifest, roadsAsset, collidersAsset, stationAsset, b
   return { findChunk, heightAt, nearestRoad, onRoadLane, inBuilding, inStationModel };
 }
 
+function readWorldJson(root, rel) {
+  return JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
+}
+
+function loadWorldInputs(root) {
+  const stationPath = path.join(root, 'assets/world/station/station.json');
+  const buildingsPath = path.join(root, 'assets/world/buildings/buildings.json');
+  return {
+    manifest: readWorldJson(root, 'assets/world/campus/manifest.json'),
+    roadsAsset: readWorldJson(root, 'assets/world/roads.json'),
+    collidersAsset: readWorldJson(root, 'assets/world/colliders.json'),
+    stationAsset: fs.existsSync(stationPath) ? JSON.parse(fs.readFileSync(stationPath, 'utf8')) : null,
+    buildingsAsset: fs.existsSync(buildingsPath) ? JSON.parse(fs.readFileSync(buildingsPath, 'utf8')) : null,
+  };
+}
+
+const worldCache = new Map();
+const terrainCache = new Map();
+
+/** Shared by the generator and the local placement tool so both use identical rules. */
+export function loadStreetFurnitureWorld(root) {
+  const base = path.resolve(root);
+  if (worldCache.has(base)) return worldCache.get(base);
+  const { manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset } = loadWorldInputs(base);
+  const world = buildSpatialWorld(manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset);
+  worldCache.set(base, world);
+  return world;
+}
+
+export function loadTerrainHeightAt(root) {
+  const base = path.resolve(root);
+  if (terrainCache.has(base)) return terrainCache.get(base);
+  const manifest = readWorldJson(base, 'assets/world/campus/manifest.json');
+  const heightAt = createTerrainSampler(manifest).heightAt;
+  terrainCache.set(base, heightAt);
+  return heightAt;
+}
+
+const FURNITURE_CLEARANCE = Object.freeze({
+  roadLamp: 0.45,
+  pedestrianLamp: 0.45,
+  bench: 0.7,
+  bin: 0.45,
+  sphereBollard: 0.4,
+  postBollard: 0.4,
+  cycleRack: 0.65,
+});
+
+export function furnitureClearance(kind) {
+  return FURNITURE_CLEARANCE[kind] ?? 0.45;
+}
+
+function furniturePlacementClearance(kind) {
+  return kind === 'cycleRack' ? 0.5 : furnitureClearance(kind);
+}
+
+/** Source-derived name: OSM node, kind, and source position for expanded racks. */
+function sourceFurniturePieceId(row) {
+  const node = String(row?.osmNodeId ?? '');
+  if (!/^\d+$/.test(node)) throw new Error('Street furniture row has no numeric osmNodeId');
+  if (typeof row.kind !== 'string' || !row.kind) throw new Error('Street furniture row has no kind');
+  const kind = row.kind.replace(/[^A-Za-z0-9]/g, '_');
+  if (row.kind === 'cycleRack') {
+    if (!Number.isFinite(row.x) || !Number.isFinite(row.z)) {
+      throw new Error('Street furniture cycleRack has non-finite source coordinates');
+    }
+    return `osm-${node}-${kind}-x${Math.round(row.x * 100)}-z${Math.round(row.z * 100)}`;
+  }
+  return `osm-${node}-${kind}`;
+}
+
+/** A generated row carries its stable id; moves preserve it. Older/foreign rows fall back to source derivation. */
+export function furniturePieceId(row) {
+  if (typeof row?.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(row.id)) return row.id;
+  return sourceFurniturePieceId(row);
+}
+
+/** Plan outline for overhead clearance: the whole physical piece, including a lamp arm and head. */
+export function furnitureOutlineShapes(row) {
+  if (row?.kind === 'roadLamp') {
+    const at = (lx) => furnitureLocalPoint(row, lx);
+    return [
+      { a: at(0), b: at(0), r: 0.12 },
+      { a: at(0), b: at(1.5), r: 0.08 },
+      { a: at(1.5), b: at(1.5), r: 0.25 },
+    ];
+  }
+  if (row?.kind === 'pedestrianLamp') {
+    const at = furnitureLocalPoint(row, 0);
+    return [{ a: at, b: at, r: 0.375 }];
+  }
+  return furnitureFootprintShapes(row);
+}
+
+export const FURNITURE_FIELDS = Object.freeze(['x', 'z', 'heading', 'removed']);
+
+const FURNITURE_SIGN_WIDTHS = Object.freeze({
+  '205': 0.9, '206': 0.9, '240': 0.6, '260': 0.6, '239': 0.42, '250': 0.6,
+  '274.1': 0.84, '301': 0.9, '314': 0.42,
+});
+
+const FURNITURE_HEIGHTS = Object.freeze({
+  roadLamp: 7.0,
+  pedestrianLamp: 3.8,
+  bench: 0.81,
+  bin: 0.83,
+  cycleRack: 0.9,
+  postBollard: 0.9,
+  sphereBollard: 0.4,
+  concreteBlock: 0.4,
+  '205': 2.7794,
+  '206': 2.9,
+  '240': 2.6,
+  '260': 2.6,
+  '239': 2.42,
+  '250': 2.6,
+  '274.1': 3.26,
+  '301': 2.7794,
+  '314': 2.42,
+});
+
+/** Maximum physical top height above the piece base, matching objects.ts and trafficSigns.ts. */
+export function furnitureHeight(kind) {
+  const height = FURNITURE_HEIGHTS[kind];
+  if (!Number.isFinite(height)) throw new Error(`unknown furniture height for kind ${String(kind)}`);
+  return height;
+}
+
+function furnitureLocalPoint(row, lx, lz = 0) {
+  const c = Math.cos(row.heading), s = Math.sin(row.heading);
+  return [row.x + lx * c + lz * s, row.z - lx * s + lz * c];
+}
+
+/** Conservative plan footprints shared by validation and the placement checker. */
+export function furnitureFootprintShapes(row) {
+  if (!Number.isFinite(row?.x) || !Number.isFinite(row?.z) || !Number.isFinite(row?.heading) || typeof row?.kind !== 'string') {
+    throw new Error('invalid furniture pose or kind');
+  }
+  const place = (halfLength, radius) => {
+    const a = furnitureLocalPoint(row, -halfLength);
+    const b = furnitureLocalPoint(row, halfLength);
+    return [{ a, b, r: radius }];
+  };
+  switch (row.kind) {
+    case 'roadLamp': return place(0, 0.12);
+    case 'pedestrianLamp': return place(0, 0.10);
+    case 'postBollard': return place(0, 0.10);
+    case 'sphereBollard': return place(0, 0.22);
+    case 'bench': return place(0.75, 0.25);
+    case 'cycleRack': return place(0.40, 0.05);
+    case 'concreteBlock': return place(0.25, 0.225);
+    case 'bin': {
+      return [{ a: furnitureLocalPoint(row, 0), b: furnitureLocalPoint(row, 0.195), r: 0.18 }];
+    }
+    default: {
+      const width = FURNITURE_SIGN_WIDTHS[row.kind];
+      if (width === undefined) throw new Error(`unknown furniture kind ${row.kind}`);
+      const radius = 0.06;
+      return place(width / 2 - radius, radius);
+    }
+  }
+}
+
+function furniturePointSegment(point, a, b) {
+  const dx = b[0] - a[0], dz = b[1] - a[1];
+  const den = dx * dx + dz * dz;
+  const t = den ? Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dz) / den)) : 0;
+  return Math.hypot(point[0] - (a[0] + t * dx), point[1] - (a[1] + t * dz));
+}
+
+function furnitureOrientation(a, b, c) {
+  return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+}
+
+function furnitureSegmentsIntersect(a, b, c, d) {
+  const abC = furnitureOrientation(a, b, c), abD = furnitureOrientation(a, b, d);
+  const cdA = furnitureOrientation(c, d, a), cdB = furnitureOrientation(c, d, b);
+  if (abC * abD < 0 && cdA * cdB < 0) return true;
+  return furniturePointSegment(a, c, d) <= 1e-8 || furniturePointSegment(b, c, d) <= 1e-8 ||
+    furniturePointSegment(c, a, b) <= 1e-8 || furniturePointSegment(d, a, b) <= 1e-8;
+}
+
+/** Same contact tolerance as the read-only placement check (10 mm contact band). */
+export function furnitureShapesContact(a, b, tolerance = 0.01) {
+  const distance = furnitureSegmentsIntersect(a.a, a.b, b.a, b.b)
+    ? 0
+    : Math.min(
+      furniturePointSegment(a.a, b.a, b.b), furniturePointSegment(a.b, b.a, b.b),
+      furniturePointSegment(b.a, a.a, a.b), furniturePointSegment(b.b, a.a, a.b),
+    );
+  return distance - a.r - b.r <= tolerance;
+}
+
+/** One mast with two opposite lamp arms is allowed to share its pole position. */
+export function isSameMastPair(a, b) {
+  if (!a || !b || a.kind !== 'roadLamp' || b.kind !== 'roadLamp') return false;
+  if (![a.x, a.z, a.heading, b.x, b.z, b.heading].every(Number.isFinite)) return false;
+  if (Math.hypot(a.x - b.x, a.z - b.z) >= 0.3) return false;
+  const delta = Math.atan2(Math.sin(a.heading - b.heading), Math.cos(a.heading - b.heading));
+  return Math.abs(delta) > Math.PI - 0.35;
+}
+
+export function furnitureConflict(row, others) {
+  const shapes = furnitureFootprintShapes(row);
+  for (const other of others) {
+    if (!other || other.removed === true) continue;
+    if (other.id !== undefined && row.id !== undefined && other.id === row.id) continue;
+    if (isSameMastPair(row, other)) continue;
+    const otherShapes = furnitureFootprintShapes(other);
+    for (const a of shapes) for (const b of otherShapes) {
+      if (furnitureShapesContact(a, b)) return other.id ?? furniturePieceId(other);
+    }
+  }
+  return null;
+}
+
+export function furniturePlacementRefusal(world, kind, x, z) {
+  if (!world.findChunk(x, z)) return 'outside campus chunk bounds';
+  const height = world.heightAt(x, z);
+  if (height === null || !Number.isFinite(height)) return 'outside DGM terrain coverage';
+  const station = world.inStationModel(x, z);
+  if (station) return `inside station exclusion area (${station})`;
+  const clearance = furniturePlacementClearance(kind);
+  if (world.inBuilding(x, z, clearance)) return `inside or within ${clearance} m of a building footprint`;
+  if (world.onRoadLane(x, z, clearance)) return `on or within ${clearance} m of a drivable road lane`;
+  return null;
+}
+
+/** Validation shared by override loading and deterministic regeneration. */
+export function validateFurnitureChanges(original, changes, world, others = null) {
+  const fail = (message) => { throw new Error(`World placement: ${message}`); };
+  const own = (object, key) => Object.hasOwn(object, key);
+  if (!changes || typeof changes !== 'object' || Array.isArray(changes) || !Object.keys(changes).length) {
+    fail('changes must be a nonempty object');
+  }
+  for (const key of Object.keys(changes)) {
+    if (!FURNITURE_FIELDS.includes(key)) fail(`unsupported furniture field ${key}`);
+  }
+  if (own(changes, 'removed') && changes.removed !== true) {
+    fail('removed: must be true; use reset to restore a piece');
+  }
+  const next = { ...original, ...changes };
+  const finite = (value, field, lo, hi) => {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < lo || value > hi) {
+      fail(`${field}: expected finite number in [${lo}, ${hi}]`);
+    }
+  };
+  finite(next.x, 'x', -1e6, 1e6);
+  finite(next.z, 'z', -1e6, 1e6);
+  if (typeof next.heading !== 'number' || !Number.isFinite(next.heading) || Math.abs(next.heading) > Math.PI + 0.001) {
+    fail('heading: expected finite number within [-PI, PI] (generator values are rounded to 0.001)');
+  }
+  if (!world) fail('spatial rules are unavailable');
+  if (changes.removed !== true) {
+    const refusal = furniturePlacementRefusal(world, original.kind, next.x, next.z);
+    if (refusal) {
+      fail(`furniture ${furniturePieceId(original)} at ${next.x}, ${next.z} refused: ${refusal}`);
+    }
+    if (own(changes, 'x') || own(changes, 'z')) {
+      next.y = round2(world.heightAt(next.x, next.z));
+    }
+    if (others) {
+      const conflict = furnitureConflict({ ...next, id: original.id ?? furniturePieceId(original) }, others);
+      if (conflict) {
+        fail(`furniture ${original.id ?? furniturePieceId(original)} overlaps another piece ${conflict}`);
+      }
+    }
+  }
+  return next;
+}
+
+const sortFurnitureRows = (a, b) =>
+  Number(a.osmNodeId) - Number(b.osmNodeId) || a.x - b.x || a.z - b.z;
+
+/** Apply stored overrides to a generated/committed asset without changing untouched rows. */
+export function applyFurnitureOverrides(asset, overrides, { heightAt = null, world = null } = {}) {
+  if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) {
+    throw new Error('World placement: invalid furniture override store');
+  }
+  const ids = Object.keys(overrides);
+  if (!ids.length) return asset;
+  const seen = new Set();
+  const zones = {};
+  const byKind = {};
+  const finalRows = [];
+  const overriddenRows = new Map();
+  let totalPlacements = 0;
+  for (const chunkId of Object.keys(asset.zones)) {
+    const rows = [];
+    for (const row of asset.zones[chunkId]) {
+      const id = furniturePieceId(row);
+      if (!Object.hasOwn(overrides, id)) {
+        rows.push(row);
+        finalRows.push({ id, row });
+        continue;
+      }
+      seen.add(id);
+      const entry = overrides[id];
+      if (
+        !entry || typeof entry !== 'object' || Array.isArray(entry) ||
+        Object.keys(entry).sort().join(',') !== 'changes,reason' ||
+        !entry.changes || typeof entry.changes !== 'object' || Array.isArray(entry.changes) ||
+        !Object.keys(entry.changes).length ||
+        typeof entry.reason !== 'string' || !entry.reason.trim()
+      ) {
+        throw new Error(`World placement: invalid override for ${id}`);
+      }
+      if (world) validateFurnitureChanges(row, entry.changes, world);
+      if (entry.changes.removed === true) continue;
+      const next = { ...row };
+      if (Object.hasOwn(entry.changes, 'x')) next.x = entry.changes.x;
+      if (Object.hasOwn(entry.changes, 'z')) next.z = entry.changes.z;
+      if (Object.hasOwn(entry.changes, 'heading')) next.heading = entry.changes.heading;
+      if ((Object.hasOwn(entry.changes, 'x') || Object.hasOwn(entry.changes, 'z')) && heightAt) {
+        const height = heightAt(next.x, next.z);
+        if (height === null || !Number.isFinite(height)) {
+          throw new Error(`World placement: furniture ${id} has no terrain height at ${next.x}, ${next.z}`);
+        }
+        next.y = round2(height);
+      }
+      const destinationChunk = world ? world.findChunk(next.x, next.z) : null;
+      if (world && !destinationChunk) {
+        throw new Error(`World placement: furniture ${id} has no destination chunk at ${next.x}, ${next.z}`);
+      }
+      const targetChunk = destinationChunk ? destinationChunk.id : chunkId;
+      if (!zones[targetChunk]) zones[targetChunk] = [];
+      zones[targetChunk].push(next);
+      finalRows.push({ id, row: next });
+      overriddenRows.set(id, next);
+    }
+    if (rows.length) { zones[chunkId] = (zones[chunkId] ?? []).concat(rows); }
+  }
+  for (const [id, row] of overriddenRows) {
+    const conflict = furnitureConflict(
+      { ...row, id },
+      finalRows.filter((entry) => entry.id !== id).map((entry) => ({ ...entry.row, id: entry.id })),
+    );
+    if (conflict) throw new Error(`World placement: furniture ${id} overlaps another piece ${conflict}`);
+  }
+  for (const chunkId of Object.keys(zones)) {
+    const rows = zones[chunkId];
+    rows.sort(sortFurnitureRows);
+    totalPlacements += rows.length;
+    for (const row of rows) byKind[row.kind] = (byKind[row.kind] || 0) + 1;
+  }
+  const unknown = ids.filter((id) => !seen.has(id));
+  if (unknown.length) throw new Error(`World placement: override references unknown furniture id ${unknown[0]}`);
+  const sortedZones = Object.fromEntries(
+    Object.keys(zones).sort().map((chunkId) => [chunkId, zones[chunkId]]),
+  );
+  const sortedByKind = Object.fromEntries(Object.entries(byKind).sort(([a], [b]) => a.localeCompare(b)));
+  return {
+    ...asset,
+    stats: {
+      ...asset.stats,
+      totalPlacements,
+      occupiedZones: Object.keys(sortedZones).length,
+      byKind: sortedByKind,
+    },
+    zones: sortedZones,
+  };
+}
+
+export function readFurnitureSourceFixes(root) {
+  const file = path.join(root, 'data', 'street-furniture-source-fixes.json');
+  if (!fs.existsSync(file)) return null;
+  let doc;
+  try {
+    doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    throw new Error('Street furniture source fixes: invalid JSON');
+  }
+  const plain = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
+  if (!doc || doc.schema !== 'street-furniture-source-fixes/1' || !plain(doc.remove) || !plain(doc.move)) {
+    throw new Error('Street furniture source fixes: invalid schema');
+  }
+  for (const [id, reason] of Object.entries(doc.remove)) {
+    if (!id || typeof reason !== 'string' || !reason.trim()) throw new Error(`Street furniture source fixes: invalid remove ${id}`);
+  }
+  for (const [id, fix] of Object.entries(doc.move)) {
+    if (!id || !plain(fix) || !Number.isFinite(fix.x) || !Number.isFinite(fix.z) || typeof fix.reason !== 'string' || !fix.reason.trim()) {
+      throw new Error(`Street furniture source fixes: invalid move ${id}`);
+    }
+  }
+  return doc;
+}
+
+export function applyFurnitureSourceFixes(asset, fixes, { heightAt = null, world = null } = {}) {
+  if (!fixes) return asset;
+  const removes = fixes.remove ?? {}, moves = fixes.move ?? {};
+  const fixIds = [...Object.keys(removes), ...Object.keys(moves)];
+  if (!fixIds.length) return asset;
+  const seen = new Set();
+  const zones = {};
+  for (const chunkId of Object.keys(asset.zones)) {
+    const rows = [];
+    for (const row of asset.zones[chunkId]) {
+      const id = furniturePieceId(row);
+      if (Object.hasOwn(removes, id)) {
+        seen.add(id);
+        continue;
+      }
+      if (Object.hasOwn(moves, id)) {
+        seen.add(id);
+        const fix = moves[id];
+        const next = { ...row, x: fix.x, z: fix.z };
+        if (world) {
+          const refusal = furniturePlacementRefusal(world, row.kind, fix.x, fix.z);
+          if (refusal) throw new Error(`Street furniture source fixes: ${id} refused: ${refusal}`);
+        }
+        if (heightAt) {
+          const height = heightAt(fix.x, fix.z);
+          if (height === null || !Number.isFinite(height)) throw new Error(`Street furniture source fixes: ${id} has no terrain height`);
+          next.y = round2(height);
+        }
+        rows.push(next);
+        continue;
+      }
+      rows.push(row);
+    }
+    if (rows.length) zones[chunkId] = rows;
+  }
+  const unknown = fixIds.filter((id) => !seen.has(id));
+  if (unknown.length) throw new Error(`Street furniture source fixes: unknown piece ${unknown[0]}`);
+  const byKind = {};
+  let totalPlacements = 0;
+  const sortedZones = Object.fromEntries(Object.keys(zones).sort().map((chunkId) => {
+    const rows = zones[chunkId].slice().sort(sortFurnitureRows);
+    totalPlacements += rows.length;
+    for (const row of rows) byKind[row.kind] = (byKind[row.kind] || 0) + 1;
+    return [chunkId, rows];
+  }));
+  const sortedByKind = Object.fromEntries(Object.entries(byKind).sort(([a], [b]) => a.localeCompare(b)));
+  return {
+    ...asset,
+    stats: {
+      ...asset.stats,
+      totalPlacements,
+      occupiedZones: Object.keys(sortedZones).length,
+      byKind: sortedByKind,
+    },
+    zones: sortedZones,
+  };
+}
+
 function estimateHeadingFromRoad(kind, x, z, roadHit) {
   if (!roadHit) return 0;
   // Vector from furniture position toward nearest road centerline
@@ -383,7 +793,7 @@ function estimateHeadingFromRoad(kind, x, z, roadHit) {
   }
 }
 
-export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsset, collidersAsset, stationAsset = null, buildingsAsset = null }) {
+export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsset, collidersAsset, stationAsset = null, buildingsAsset = null, overrides = null, sourceFixes = undefined }) {
   const osmXmlSha256 = crypto.createHash('sha256').update(xml).digest('hex').toUpperCase();
   if (sourceJson.rawXmlSha256 && osmXmlSha256 !== sourceJson.rawXmlSha256.toUpperCase()) {
     throw new Error(`OSM XML SHA-256 mismatch: expected ${sourceJson.rawXmlSha256}, got ${osmXmlSha256}`);
@@ -418,7 +828,6 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
     // Identify target kind(s)
     let rawCategory = '';
     let kind = null;
-    let clearance = 0.45;
     let kindEstimated = false;
 
     if (isLamp) {
@@ -431,23 +840,18 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
       const isRoadside = Boolean(nearRoad && nearRoad.isPaved && nearRoad.d <= nearRoad.halfWidth + 5.0);
       kind = isRoadside ? 'roadLamp' : 'pedestrianLamp';
       kindEstimated = true;
-      clearance = 0.45;
     } else if (isBench) {
       rawCategory = 'bench';
       kind = 'bench';
-      clearance = 0.7;
     } else if (isBin) {
       rawCategory = 'waste_basket';
       kind = 'bin';
-      clearance = 0.45;
     } else if (isBollard) {
       rawCategory = 'bollard';
       kind = (t.bollard === 'sphere' || t.material === 'stone') ? 'sphereBollard' : 'postBollard';
-      clearance = 0.4;
     } else if (isCycle) {
       rawCategory = 'bicycle_parking';
       kind = 'cycleRack';
-      clearance = 0.65;
     } else if (isSign) {
       rawCategory = t.traffic_sign ? `traffic_sign:${t.traffic_sign}` : `highway:${t.highway}`;
       kind = matchSignKind(t);
@@ -455,8 +859,8 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
         omitted.push({ osmNodeId: node.id, rawKind: rawCategory, reason: 'unsupported traffic_sign code' });
         continue;
       }
-      clearance = 0.45;
     }
+    const clearance = furnitureClearance(kind);
 
     // Station exclusion check (station areas + exact station.json footprints/colliders)
     const stationHit = world.inStationModel(node.x, node.z);
@@ -534,7 +938,7 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
         osmNodeId: node.id,
         ...extra,
       };
-      zones[chunk.id].push(row);
+      zones[chunk.id].push({ id: sourceFurniturePieceId(row), ...row });
       byKind[itemKind] = (byKind[itemKind] || 0) + 1;
       return true;
     };
@@ -550,11 +954,12 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
       const dirX = Math.sin(heading);
       const dirZ = Math.cos(heading);
       let placedRacks = 0;
+      const rackClearance = furniturePlacementClearance('cycleRack');
       for (let r = 0; r < rackCount; r++) {
         const offset = (r - (rackCount - 1) / 2) * RACK_SPACING_M;
         const rx = px + dirX * offset;
         const rz = pz + dirZ * offset;
-        if (world.inStationModel(rx, rz) || world.inBuilding(rx, rz, 0.5) || world.onRoadLane(rx, rz, 0.5)) continue;
+        if (world.inStationModel(rx, rz) || world.inBuilding(rx, rz, rackClearance) || world.onRoadLane(rx, rz, rackClearance)) continue;
         const extra = {
           ...(capacityEstimated ? { capacityEstimated: true } : {}),
           ...(movedM > 0 ? { movedM: round2(movedM), moveReason } : {}),
@@ -584,33 +989,34 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
   }
 
   const sortedByKind = Object.fromEntries(Object.entries(byKind).sort(([a], [b]) => a.localeCompare(b)));
-
-  return {
-    asset: {
-      schema: STREET_FURNITURE_ASSET_SCHEMA,
-      license: sourceJson.license || 'ODbL 1.0',
-      attribution: `${sourceJson.attribution || '© OpenStreetMap contributors'}; terrain & building outlines: LGL, www.lgl-bw.de, dl-de/by-2-0`,
-      attributionUrl: sourceJson.attributionUrl || 'https://www.openstreetmap.org/copyright',
-      sources: {
-        osmAcquisitionUrl: sourceJson.acquisitionUrl,
-        osmFetchedAtUtc: sourceJson.fetchedAtUtc,
-        osmXmlSha256,
-        terrain: 'assets/world/campus/heights.bin (DGM1)',
-        buildings: 'assets/world/colliders.json (LGL LoD2 footprints)',
-        roads: 'assets/world/roads.json',
-      },
-      stats: {
-        totalPlacements,
-        occupiedZones: Object.keys(sortedZones).length,
-        byKind: sortedByKind,
-        movedCount: moved.length,
-        omittedCount: omitted.length,
-      },
-      zones: sortedZones,
+  const baseAsset = {
+    schema: STREET_FURNITURE_ASSET_SCHEMA,
+    license: sourceJson.license || 'ODbL 1.0',
+    attribution: `${sourceJson.attribution || '© OpenStreetMap contributors'}; terrain & building outlines: LGL, www.lgl-bw.de, dl-de/by-2-0`,
+    attributionUrl: sourceJson.attributionUrl || 'https://www.openstreetmap.org/copyright',
+    sources: {
+      osmAcquisitionUrl: sourceJson.acquisitionUrl,
+      osmFetchedAtUtc: sourceJson.fetchedAtUtc,
+      osmXmlSha256,
+      terrain: 'assets/world/campus/heights.bin (DGM1)',
+      buildings: 'assets/world/colliders.json (LGL LoD2 footprints)',
+      roads: 'assets/world/roads.json',
     },
-    moved,
-    omitted,
+    stats: {
+      totalPlacements,
+      occupiedZones: Object.keys(sortedZones).length,
+      byKind: sortedByKind,
+      movedCount: moved.length,
+      omittedCount: omitted.length,
+    },
+    zones: sortedZones,
   };
+  const fixes = sourceFixes === undefined ? readFurnitureSourceFixes(ROOT) : sourceFixes;
+  let asset = fixes ? applyFurnitureSourceFixes(baseAsset, fixes, { heightAt: world.heightAt, world }) : baseAsset;
+  if (overrides && Object.keys(overrides).length) {
+    asset = applyFurnitureOverrides(asset, overrides, { heightAt: world.heightAt, world });
+  }
+  return { asset, moved, omitted };
 }
 
 export function serializeAsset(asset) {
@@ -675,6 +1081,25 @@ function printReport(asset, moved, omitted, manifest) {
   }
 }
 
+export function readFurnitureOverrides(root) {
+  const file = path.join(root, 'data', 'world-placement-overrides.json');
+  if (!fs.existsSync(file)) return null;
+  let store;
+  try {
+    store = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    throw new Error('World placement: invalid JSON in data/world-placement-overrides.json');
+  }
+  if (!store || typeof store !== 'object' || Array.isArray(store) || store.schema !== 'world-placement-overrides/1') {
+    throw new Error('World placement: invalid override store schema');
+  }
+  if (store.furniture === undefined) return null;
+  if (!store.furniture || typeof store.furniture !== 'object' || Array.isArray(store.furniture)) {
+    throw new Error('World placement: invalid override type store furniture');
+  }
+  return Object.keys(store.furniture).length ? store.furniture : null;
+}
+
 function main() {
   const args = process.argv.slice(2);
   const check = args.includes('--check');
@@ -689,19 +1114,15 @@ function main() {
   const outPath = getArg('out') ? path.resolve(getArg('out')) : DEFAULT_OUTPUT;
 
   const xml = fs.readFileSync(osmPath);
-  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/world/campus/manifest.json'), 'utf8'));
-  const roadsAsset = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/world/roads.json'), 'utf8'));
-  const collidersAsset = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/world/colliders.json'), 'utf8'));
-  const stationPath = path.join(ROOT, 'assets/world/station/station.json');
-  const stationAsset = fs.existsSync(stationPath) ? JSON.parse(fs.readFileSync(stationPath, 'utf8')) : null;
-  const buildingsPath = path.join(ROOT, 'assets/world/buildings/buildings.json');
-  const buildingsAsset = fs.existsSync(buildingsPath) ? JSON.parse(fs.readFileSync(buildingsPath, 'utf8')) : null;
+  const { manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset } = loadWorldInputs(ROOT);
+  const overrides = readFurnitureOverrides(ROOT);
+  const sourceFixes = readFurnitureSourceFixes(ROOT);
 
-  const first = buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset });
+  const first = buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset, overrides, sourceFixes });
   const bytes1 = serializeAsset(first.asset);
 
   if (check) {
-    const second = buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset });
+    const second = buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset, overrides, sourceFixes });
     const bytes2 = serializeAsset(second.asset);
     if (bytes1 !== bytes2) {
       throw new Error('Determinism check failed: two consecutive runs produced different bytes');

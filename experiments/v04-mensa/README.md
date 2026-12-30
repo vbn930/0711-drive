@@ -5,7 +5,7 @@ Pfaffenwaldring 45, LoD2 `DEBW_5221000Qycz`. The building is assembled in `src/m
 | | Triangles | Draw calls | File |
 |---|---|---|---|
 | Near | 25,688 of 30,000 | 6 of 8 | `glb/mensa.glb` |
-| Far | 1,436 of 1,500 | 2 of 2 | `glb/mensa-far.glb` |
+| Far | 1,484 of 1,500 | 2 of 2 | `glb/mensa-far.glb` |
 
 `glb/mensa.json` holds the world position, the collision outlines (columns and prisms with a lower and upper height), `ground` (the part of them that a car can touch, used by the game) and `opening`: the free road space under the building, 4.79 m clear above the highest point of the road (estimated, about ±0.15 m).
 

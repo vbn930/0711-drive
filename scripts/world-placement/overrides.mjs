@@ -5,7 +5,9 @@ import { randomUUID } from 'node:crypto';
 
 const SCHEMA = 'world-placement-overrides/1';
 const STORE = 'data/world-placement-overrides.json';
-import {ADAPTERS, adapterFor, adapterTypes, validateRecord, normalizeAliases} from './adapters.mjs';
+import {ADAPTERS, adapterFor, adapterTypes, buildingPoseChanged, validateRecord, normalizeAliases} from './adapters.mjs';
+import {checkPlacement, buildingPoseRefusal} from './check.mjs';
+import {applyFurnitureOverrides, furnitureConflict, loadStreetFurnitureWorld, serializeAsset} from '../build-street-furniture.mjs';
 const own = (o,k) => Object.hasOwn(o,k);
 const fail = message => { throw new Error(`World placement: ${message}`); };
 const plain = o => !!o && typeof o === 'object' && !Array.isArray(o) && (Object.getPrototypeOf(o) === Object.prototype || Object.getPrototypeOf(o) === null);
@@ -59,8 +61,12 @@ function source(root,type) {
   const spec = typeSpec(type);
   const bytes = read(root,spec.file);
   const doc = decode(bytes,spec.file);
-  if (!plain(doc) || !Array.isArray(doc[spec.key])) fail(`invalid source ${spec.file}`);
-  const records = doc[spec.key];
+  let records;
+  if (spec.readRecords) records = spec.readRecords(doc,spec.file);
+  else {
+    if (!plain(doc) || !Array.isArray(doc[spec.key])) fail(`invalid source ${spec.file}`);
+    records = doc[spec.key];
+  }
   const seen = new Set();
   for (const r of records) {
     if (!plain(r) || !validId(r.id) || seen.has(r.id)) fail(`invalid or duplicate source id in ${spec.file}`);
@@ -75,12 +81,22 @@ function campus(root) {
   const contains = (c,x,z) => x >= c.worldPosition[0] && z >= c.worldPosition[2] && x < c.worldPosition[0]+m.chunkSize && z < c.worldPosition[2]+m.chunkSize;
   return { inCampus: (x,z) => m.chunks.some(c => contains(c,x,z)), inOwner: (id,x,z) => m.chunks.some(c => c.id===id && contains(c,x,z)) };
 }
-function validateChanges(type,original,changes,bounds) {
+function validateChanges(type,original,changes,bounds,root,others=null) {
   if(!plain(changes))fail('changes must be an object');
-  return validateRecord(type,original,changes,bounds);
+  const next=validateRecord(type,original,changes,bounds,root);
+  if(type==='furniture'&&others&&next.removed!==true){
+    const conflict=furnitureConflict(next,others);
+    if(conflict)fail(`furniture ${original.id??'piece'} overlaps another piece ${conflict}`);
+  }
+  return next;
+}
+function assertBuildingPose(root,original,next,buildings,signs) {
+  if(!buildingPoseChanged(original,next))return;
+  const refusal=buildingPoseRefusal(checkPlacement({root,type:'building',original,effective:next,buildings,signs}));
+  if(refusal)fail('building pose refused: '+refusal);
 }
 function emptyStore() { return { schema: SCHEMA, ...Object.fromEntries(adapterTypes().map(type=>[type,{}])) }; }
-function loadInternal(root) {
+function loadInternal(root, validatePose=true) {
   const base = rootDir(root), bounds = campus(base);
   const src=Object.fromEntries(adapterTypes().map(type=>[type,source(base,type)]));
   const bytes = read(base,STORE,true);
@@ -94,15 +110,30 @@ function loadInternal(root) {
       if (!validId(id) || !ids.has(id)) fail(`override references unknown ${type} id ${id}`);
       if (!plain(entry) || Object.keys(entry).sort().join(',') !== 'changes,reason' || !plain(entry.changes) || !Object.keys(entry.changes).length) fail(`invalid override for ${id}`);
       cleanReason(entry.reason);
-      validateChanges(type,ids.get(id),entry.changes,bounds);
+      validateChanges(type,ids.get(id),entry.changes,bounds,base);
     }
-    effective[type] = src[type].records.map(r => own(overrides[type],r.id) ? validateChanges(type,r,overrides[type][r.id].changes,bounds) : r);
+    effective[type] = src[type].records.map(r => own(overrides[type],r.id) ? validateChanges(type,r,overrides[type][r.id].changes,bounds,base) : r);
+  }
+  const overriddenFurniture=Object.keys(overrides.furniture);
+  if(overriddenFurniture.length){
+    const rows=effective.furniture.filter(r=>r.removed!==true);
+    for(const id of overriddenFurniture){
+      const row=rows.find(r=>r.id===id);
+      if(!row)continue;
+      const conflict=furnitureConflict(row,rows.filter(r=>r.id!==id));
+      if(conflict)fail(`furniture ${id} overlaps another piece ${conflict}`);
+    }
+  }
+  if(validatePose)for(const id of Object.keys(overrides.building)){
+    const original=src.building.records.find(r=>r.id===id);
+    const next=effective.building.find(r=>r.id===id);
+    if(original&&next&&buildingPoseChanged(original,next))assertBuildingPose(base,original,next,effective.building,effective.sign);
   }
   return { base,bounds,src,overrides,effective };
 }
 export function loadState(root) {
-  const {src,overrides,effective}=loadInternal(root);
-  return { records:effective, originals:Object.fromEntries(adapterTypes().map(t=>[t,src[t].records])), buildings:effective.building, signs:effective.sign, originalBuildings:src.building.records, originalSigns:src.sign.records, overrides };
+  const {base,src,overrides,effective}=loadInternal(root);
+  return { base, records:effective, originals:Object.fromEntries(adapterTypes().map(t=>[t,src[t].records])), buildings:effective.building, signs:effective.sign, furniture:effective.furniture, originalBuildings:src.building.records, originalSigns:src.sign.records, originalFurniture:src.furniture.records, overrides };
 }
 function getRecord(state,type,id) {
   typeSpec(type);
@@ -119,6 +150,11 @@ function checkedInput(type,changes,current) {
 }
 function save(base,overrides) {
   const target=fixed(base,STORE,true);
+  const empty=adapterTypes().every(type=>!overrides[type]||Object.keys(overrides[type]).length===0);
+  if(empty){
+    try{fs.unlinkSync(target);}catch(error){if(error.code!=='ENOENT')throw error;}
+    return;
+  }
   const tmp=path.join(path.dirname(target),`.world-placement-overrides.${randomUUID()}.tmp`);
   let fd, created=false;
   try {
@@ -163,7 +199,8 @@ export function unlockStale(root){
 }
 export function validateProposal(root,type,id,changes){
   const state=loadInternal(root);const {original,current}=getRecord(state,type,id);
-  return validateChanges(type,original,{...(state.overrides[type][id]?.changes??{}),...checkedInput(type,changes,current)},state.bounds);
+  const others=type==='furniture'?state.effective.furniture.filter(r=>r.id!==id):null;
+  return validateChanges(type,original,{...(state.overrides[type][id]?.changes??{}),...checkedInput(type,changes,current)},state.bounds,state.base,others);
 }
 export function setOverride(root,type,id,changes,reason) {
   return locked(root,base=>{
@@ -173,18 +210,23 @@ export function setOverride(root,type,id,changes,reason) {
     const old=own(state.overrides[type],id)?state.overrides[type][id]:null;
     const merged={...(old?.changes??{}),...patch};
     // Validate request before dropping unchanged values (can't smuggle invalid fields).
-    const next=validateChanges(type,original,merged,state.bounds);
+    const others=type==='furniture'?state.effective.furniture.filter(r=>r.id!==id):null;
+    const next=validateChanges(type,original,merged,state.bounds,state.base,others);
+    if(type==='building'&&buildingPoseChanged(original,next)){
+      const buildings=state.effective.building.map(r=>r.id===id?next:r);
+      assertBuildingPose(state.base,original,next,buildings,state.effective.sign);
+    }
     const diff=Object.fromEntries(Object.entries(merged).filter(([k,v])=>!same(v,original[k])));
     if(typeSpec(type).fields.every(k=>same(next[k],current[k]))) return {changed:false,record:current,override:old};
     if(Object.keys(diff).length) state.overrides[type][id]={changes:diff,reason:note};
     else delete state.overrides[type][id];
     save(state.base,state.overrides);
-    return {changed:true,record:{...original,...diff},override:state.overrides[type][id]??null};
+    return {changed:true,record:next,override:state.overrides[type][id]??null};
   });
 }
 export function resetOverride(root,type,id) {
   return locked(root,base=>{
-    const state=loadInternal(base);
+    const state=loadInternal(base,false);
     const {original}=getRecord(state,type,id);
     if(!own(state.overrides[type],id)) return {changed:false,record:original,override:null};
     delete state.overrides[type][id];
@@ -239,6 +281,14 @@ function recordSpans(s,key) {
 }
 export function effectiveAssetBytes(root,type) {
   const spec=typeSpec(type), state=loadInternal(root);
+  if(type==='furniture'){
+    const bytes=state.src.furniture.bytes;
+    if(!Object.keys(state.overrides.furniture).length)return bytes;
+    const asset=decode(bytes,spec.file);
+    const world=loadStreetFurnitureWorld(state.base);
+    const out=applyFurnitureOverrides(asset,state.overrides.furniture,{heightAt:world.heightAt,world});
+    return Buffer.from(serializeAsset(out),'utf8');
+  }
   const {bytes,records}=state.src[type], effective=state.effective[type];
   const changed=records.map((r,i)=>same(r,effective[i])?null:i).filter(i=>i!==null);
   if(!changed.length) return bytes;

@@ -7,7 +7,7 @@
 S0 = -32.2          # tower south end [D orthophoto; P]
 N0 = 86.7           # tower north end [D]
 W = 23.4            # tower width [D]
-BASE = -0.51        # LoD2 base [D]
+BASE = -1.25        # LoD2 base [D] lowered like NWZ I; footing reserve >= 0.60 m below today's terrain
 POD = 14.25         # podium roof [D 14.24, P 14.3]
 SLAB = 17.45        # underside of the first tower storey [P]
 R0 = 19.25          # first balcony rail; storeys repeat every 4.0 m, seven of them [P]

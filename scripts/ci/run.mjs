@@ -1,5 +1,6 @@
 // Fixed job actions: no branch/PR text is interpolated into a shell command.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {browserGroups,flattenBrowserReport,guardBrowserSelection} from './browser-groups.mjs';
@@ -61,6 +62,15 @@ function modelChecks(){
  }catch(e){add('model-checks','fail',String(e));}
 }
 function regen(){
+ node('road-ground-clearance',['scripts/world/check-road-ground.mjs','--check']);
+ nodeTests('road-ground-bound',['scripts/world/road-ground-bound.test.mjs']);
+ const rawOsm=[process.env.OSM_RAW_XML,process.env.SIGN_OSM,path.join(process.cwd(),'data/osm/campus-raw.osm.xml'),path.join(process.env.VD_GEODATA_CACHE||path.join(os.homedir(),'.cache','vaihingen-drive-geodata'),'osm','campus-v03-raw.osm.xml')].filter(Boolean).find(file=>fs.existsSync(file));
+ if(rawOsm)node('road-grade-sources',['scripts/world/road-grade-sources.mjs','--check','--osm',rawOsm]);
+ else missing('road-grade-sources','pinned OSM XML unavailable; set OSM_RAW_XML');
+ node('steep-road-full-gate',['scripts/world/check-steep-roads.mjs','--check']);
+ nodeTests('road-bed-gate-regressions',['scripts/world/road-bed-gate.test.mjs']);
+ nodeTests('road-footprint-regressions',['scripts/world/road-footprint.test.mjs']);
+ node('road-arrival-regressions',['scripts/world/check-road-arrival.mjs']);
  node('building-shared-materials',['experiments/v04-buildings/scripts/build-materials.mjs','--check']);
  node('building-delivery',['scripts/buildings/build-buildings.mjs','--check']);
  if(fs.existsSync('experiments/v04-iz/scripts/build-colliders.mjs'))node('iz-height-colliders',['experiments/v04-iz/scripts/build-colliders.mjs','--check']);
@@ -77,11 +87,11 @@ function regen(){
   nodeTests('building-kit',files);
  }else missing('building-kit tests','tool not present on branch');
  // Known JS-based model rebuilds, if the branch carries them.
- for(const id of ['v04-iz','v04-mensa','v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve']){
+ for(const id of ['v04-iz','v04-mensa','v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve','v04-rennteam']){
   const script=`experiments/${id}/scripts/build.mjs`;
   if(fs.existsSync(script))node(id+'-rebuild',[script,'--check']);
  }
- for(const id of ['v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve']){const f='experiments/'+id+'/scripts/model.test.mjs';if(fs.existsSync(f))nodeTests(id+'-model',[f]);}
+ for(const id of ['v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve','v04-rennteam']){const f='experiments/'+id+'/scripts/model.test.mjs';if(fs.existsSync(f))nodeTests(id+'-model',[f]);}
  if(fs.existsSync('experiments/v04-mensa/test'))nodeTests('mensa-model',fs.readdirSync('experiments/v04-mensa/test').filter(f=>f.endsWith('.test.mjs')).map(f=>'experiments/v04-mensa/test/'+f));
  if(fs.existsSync('scripts/scene-checks.mjs'))sceneChecks();
  if(fs.existsSync('scripts/model-checks.mjs'))modelChecks();
@@ -108,7 +118,7 @@ function browser(){
 try{
  if(job==='campus-data'){
   const venv=path.resolve('output/ci-venv');
-  if(step('python-venv','python3',['-m','venv',venv])&&step('python-deps',path.join(venv,'bin','python'),['-m','pip','install','-r','scripts/world/requirements.txt']))step('campus-validator',path.join(venv,'bin','python'),['-I','-X','utf8','scripts/world/validate-campus.py']);
+  if(step('python-venv','python3',['-m','venv',venv])&&step('python-deps',path.join(venv,'bin','python'),['-m','pip','install','-r','scripts/world/requirements.txt'])){step('campus-validator',path.join(venv,'bin','python'),['-I','-X','utf8','scripts/world/validate-campus.py']);step('road-bed-contact-audit',path.join(venv,'bin','python'),['-X','utf8','scripts/world/check-road-bed-contacts.py']);}
   else missing('campus-validator','dependency setup failed');
  }else if((!process.env.GITHUB_ACTIONS&&process.env.CI_REUSE_DEPS==='1')||step('npm-ci','npm',['ci'])){
   if(job==='build'){

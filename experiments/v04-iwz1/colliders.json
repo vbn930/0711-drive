@@ -1315,10 +1315,10 @@
         "nearClearanceM": 5.1,
         "fallbackClearanceM": 5.022,
         "terrainY": [
-          5.019,
-          5.067
+          5.024,
+          5.062
         ],
-        "maxTerrainStepAtQuarterM": 0.002,
+        "maxTerrainStepAtQuarterM": 0.001,
         "radius1_02MPlanarOnly": true
       }
     },
@@ -1343,7 +1343,7 @@
           4.574,
           5.054
         ],
-        "maxTerrainStepAtQuarterM": 0.021,
+        "maxTerrainStepAtQuarterM": 0.022,
         "radius1_02MPlanarOnly": true
       }
     },
@@ -1365,10 +1365,10 @@
         "nearClearanceM": 4.6,
         "fallbackClearanceM": 4.63,
         "terrainY": [
-          5.468,
-          5.721
+          5.465,
+          5.702
         ],
-        "maxTerrainStepAtQuarterM": 0.008,
+        "maxTerrainStepAtQuarterM": 0.006,
         "radius1_02MPlanarOnly": true
       }
     }

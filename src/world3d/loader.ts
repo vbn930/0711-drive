@@ -229,6 +229,11 @@ export function decodeHeightsPack(
     if (width !== pack.gridWidth || height !== pack.gridHeight || spacing !== pack.spacing) {
       fail(`chunk ${id} has a different terrain grid`);
     }
+    const d=chunk!.terrain.detail;
+    if(d){
+      const size=(width-1)*spacing,x1=d.x+(d.width-1)*d.spacing,z1=d.z+(d.height-1)*d.spacing;
+      if(!(Number.isFinite(d.spacing)&&d.spacing>0&&spacing%d.spacing===0&&d.x>0&&d.z>0&&x1<size&&z1<size&&[d.x,d.z,x1,z1].every(v=>v%spacing===0)&&Number.isInteger(d.width)&&Number.isInteger(d.height)&&d.width>=2&&d.height>=2&&d.width<=101&&d.height<=101&&Array.isArray(d.heightsMm)&&d.heightsMm.length===d.width*d.height&&d.heightsMm.every(Number.isFinite)))fail(`chunk ${id} invalid detail grid`);
+    }
     const stated = recordOffset(chunk!.terrain);
     if (stated !== undefined && stated !== i * recordBytes) {
       fail(`chunk ${id} states byteOffset ${stated}, chunkOrder puts it at ${i * recordBytes}`);

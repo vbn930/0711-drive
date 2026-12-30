@@ -116,4 +116,21 @@ describe('Track C — Props Layer', () => {
     expect(sharedGeoSpy).toHaveBeenCalledTimes(1);
     expect(sharedMatSpy).toHaveBeenCalledTimes(1);
   });
+  it('seats an unmodeled portal barrier on sloped terrain and keeps physical endpoints aligned', () => {
+    const heights = createRampHeightSampler({slopeX:.08,slopeZ:-.04,baseY:2});
+    const b: RoadEdgeBarrier={x:100,z:100,nx:.6,nz:.8,width:7.3,kind:'unmodeled-tunnel'};
+    const bundle=createPropsLayer(worldMap,heights,[b]);
+    const group=bundle.layer.mount({id:'c_portal',originX:0,originZ:0,size:250,stride:1})!;
+    const mesh=group.children.find(o=>o instanceof THREE.InstancedMesh) as THREE.InstancedMesh;
+    const mat=new THREE.Matrix4();mesh.getMatrixAt(0,mat);
+    const ends=[new THREE.Vector3(-.5,0,0).applyMatrix4(mat),new THREE.Vector3(.5,0,0).applyMatrix4(mat)];
+    const c=bundle.colliders.find(c=>c.kind==='prop'&&c.shape==='segment'&&c.sourceId.startsWith('edge-barrier:'))!;
+    expect(c.shape).toBe('segment');
+    if(c.shape!=='segment')throw Error('Missing segment');
+    expect(ends[0].x).toBeCloseTo(c.bx,4);expect(ends[0].z).toBeCloseTo(c.bz,4);
+    expect(ends[1].x).toBeCloseTo(c.ax,4);expect(ends[1].z).toBeCloseTo(c.az,4);
+    for(const v of ends)expect(v.y).toBeCloseTo(heights.heightAt(v.x,v.z)!,4);
+    bundle.layer.dispose();
+  });
+
 });
