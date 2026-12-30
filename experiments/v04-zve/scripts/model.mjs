@@ -282,7 +282,9 @@ export const louverSpan=[southTower,southMiddleA];
 // apex toward the tower, slanted right edge shared with the middle-block
 // rising front fascia. Exact blade pitch/tilt/depth and fascia angle/elevation
 // are not measured; fractions and blade count are photo-informed estimates.
-export const louverProfile={apex:.06,topStart:.34,topEnd:.96,low:wingPlateau+.55,high:middleTop-.35,recess:[-.93,-.75]};
+// Low edge sits 2 cm into the low-wing roof plateau so the screen and fascia
+// are opaque closures down to the roof, with no open under-louver sky slit.
+export const louverProfile={apex:.06,topStart:.34,topEnd:.96,low:wingPlateau-.02,high:middleTop-.35,recess:[-.93,-.75]};
 const louverL=dist(southTower,southMiddleA);
 const louverApexU=louverL*louverProfile.apex,louverStartU=louverL*louverProfile.topStart,louverEndU=louverL*louverProfile.topEnd,louverExtU=louverL+.30;
 // Offset the shared diagonal by 3 cm from the screen side face so the two

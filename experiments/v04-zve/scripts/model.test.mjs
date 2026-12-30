@@ -188,6 +188,19 @@ test('louver aperture is wide at the top with a tower-side apex and rising middl
  assert.ok(Math.max(...middleFascia.map(p=>p[0]))>L,'fascia joins the middle block');
 });
 
+test('louver screen and rising fascia close the under-louver sky sightline',()=>{
+ const [a,b]=louverSpan,L=Math.hypot(b[0]-a[0],b[2]-a[2]),nx=-(b[2]-a[2])/L,nz=(b[0]-a[0])/L;
+ const cameras=[[-16,8,40],[10,8,42],[20,6,44],[-18,9,46],[30,12,36],[0,4,45]];
+ const unit=v=>{const l=Math.hypot(...v);return v.map(x=>x/l);};
+ for(const l of ['near','far'])for(const eye of cameras)for(let i=0;i<=24;i++)for(let j=0;j<=6;j++){
+  const u=i/24*1.08,y=9.12+j/6*.48;
+  const p=[a[0]+(b[0]-a[0])*u+nx*.05,y,a[2]+(b[2]-a[2])*u+nz*.05];
+  const h=rays(tris[l],eye,unit(sub(p,eye)))[0];
+  assert.ok(h,`${l} sky slit at eye ${eye.join(',')} u ${u.toFixed(2)} y ${y.toFixed(2)}`);
+ }
+ assert.ok(louverProfile.low<=9.1,'louver/fascia bottom must reach the low-wing roof plateau');
+});
+
 test('east tower return rounds the south-east corner into the convex east arc',()=>{
  assert.ok(towerReturnRadius>=2.5&&towerReturnRadius<=4,'estimated return radius documented');
  const ring=tower.slice(16).map(p=>[p[0],p[2]]);
