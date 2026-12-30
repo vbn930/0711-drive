@@ -97,7 +97,7 @@ function regen(){
  if(fs.existsSync('scripts/model-checks.mjs'))modelChecks();
 }
 function browser(){
- missing('Frame time / FPS / performance budgets','software renderer is not representative; explicitly not checked');
+ missing('Frame time / FPS / full-tour performance budgets','software renderer is not representative of device timing; functional geometry counts are checked by selected tests');
  if(!process.env.CI_CHROMIUM_PATH&&!node('playwright-install',['node_modules/playwright/cli.js','install','--with-deps','chromium'])){missing('browser functions','browser install failed');return;}
  if(!step('build','npm',['run','build'])){missing('browser functions','build failed');return;}
  const cli=['node_modules/playwright/cli.js','test','--config','playwright.ci.config.ts','--project','chromium-swiftshader','--workers=1'];
