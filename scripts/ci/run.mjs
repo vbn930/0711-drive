@@ -8,6 +8,38 @@ const job=process.argv[2],known=['build','unit','regeneration','campus-data','br
 if(!known.includes(job))throw Error('Unknown CI job');
 const folder=path.resolve('output/ci/logs',job);
 fs.mkdirSync(folder,{recursive:true});
+const venvBase=path.resolve('output/ci-venv');
+const venvLockFile=venvBase+'.lock';
+let heldVenvLock=false,privateVenv=null;
+// Clean the worktree venv under an atomic lock; a concurrent command gets a
+// private temporary venv instead of racing on clear/install.
+function pidAlive(pid){try{process.kill(pid,0);return true;}catch(e){return e?.code==='EPERM';}}
+function takeVenvLock(){
+ try{fs.writeFileSync(venvLockFile,String(process.pid),{flag:'wx'});heldVenvLock=true;return true;}
+ catch(e){if(e?.code!=='EEXIST')throw e;}
+ try{
+  const pid=Number(fs.readFileSync(venvLockFile,'utf8').trim());
+  if(pid&&!pidAlive(pid)){
+   try{fs.unlinkSync(venvLockFile);}catch{}
+   try{fs.writeFileSync(venvLockFile,String(process.pid),{flag:'wx'});heldVenvLock=true;return true;}catch{}
+  }
+ }catch{}
+ return false;
+}
+function releaseVenvLock(){
+ if(!heldVenvLock)return;heldVenvLock=false;
+ try{if(fs.readFileSync(venvLockFile,'utf8').trim()===String(process.pid))fs.unlinkSync(venvLockFile);}catch{}
+}
+function reservePythonVenv(jobName){
+ if(takeVenvLock())return {venv:venvBase,shared:true};
+ const base=path.resolve('output');fs.mkdirSync(base,{recursive:true});
+ const venv=fs.mkdtempSync(path.join(base,`ci-venv-${jobName}-`));
+ return {venv,shared:false};
+}
+process.on('exit',()=>{
+ releaseVenvLock();
+ if(privateVenv){try{fs.rmSync(privateVenv,{recursive:true,force:true});}catch{}}
+});
 const results=[],commands=[];
 const add=(name,status,detail='')=>results.push({name,status,detail});
 const use=(name,exec,args=[],extraEnv={})=>{
@@ -30,12 +62,12 @@ function basePython(){
  }
  return null;
 }
-function ensurePythonVenv(venv=path.resolve('output/ci-venv')){
+function ensurePythonVenv(venv=venvBase){
  const win=process.platform==='win32';
  const py=path.join(venv,win?'Scripts':'bin',win?'python.exe':'python');
  const base=basePython();
  if(base){
-  if(!step('python-venv',base[0],[...base.slice(1),'-m','venv',venv]))return null;
+  if(!step('python-venv',base[0],[...base.slice(1),'-m','venv','--clear',venv]))return null;
   if(!step('python-deps',py,['-m','pip','install','-r','scripts/world/requirements.txt']))return null;
   return py;
  }
@@ -144,8 +176,9 @@ function browser(){
 }
 try{
  if(job==='campus-data'){
-  const venv=path.resolve('output/ci-venv');
-  const py=ensurePythonVenv(venv);
+  const slot=reservePythonVenv(job);
+  if(!slot.shared)privateVenv=slot.venv;
+  const py=ensurePythonVenv(slot.venv);
   if(py){
    if(step('osm-source-provision',py,['-I','-X','utf8','scripts/world/fetch-osm.py'])){
     step('campus-validator',py,['-I','-X','utf8','scripts/world/validate-campus.py']);
@@ -163,7 +196,7 @@ try{
    if(step('typecheck-and-build','npm',['run','build']))node('world-license-check',['scripts/check-world-licenses.mjs']);else missing('world-license-check','build failed');
    node('manifest',['scripts/check-manifest.mjs']);
   }
-  if(job==='unit'){const py=ensurePythonVenv();if(py)unit(py);else add('Vitest runner','fail','Python dependency provisioning failed');}
+  if(job==='unit'){const slot=reservePythonVenv(job);if(!slot.shared)privateVenv=slot.venv;const py=ensurePythonVenv(slot.venv);if(py)unit(py);else add('Vitest runner','fail','Python dependency provisioning failed');}
   if(job==='regeneration')regen();
   if(Object.hasOwn(browserGroups,job))browser();
  }else missing(job+' checks','npm ci failed');

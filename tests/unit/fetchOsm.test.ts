@@ -25,17 +25,29 @@ const proc = (globalThis as unknown as { process: NodeProcess }).process;
 const spawn = spawnSync as unknown as Spawn;
 const disk = fs as unknown as NodeFs;
 
+function probePython(base: string[]): boolean {
+  const probe = spawn(base[0], [...base.slice(1), '--version'], { encoding: 'utf8' });
+  return probe.status === 0 && /Python 3/.test(`${probe.stdout}${probe.stderr}`);
+}
+
 function pythonCommand(): string[] | null {
-  const candidates: string[][] = [
+  const configured: string[][] = [
+    ...(proc.env.WORLD_PYTHON ? [[proc.env.WORLD_PYTHON]] : []),
     ...(proc.env.VD_PYTHON ? [[proc.env.VD_PYTHON]] : []),
+  ];
+  if (configured.length) {
+    for (const base of configured) if (probePython(base)) return base;
+    throw new Error(
+      `Configured Python executable failed --version probe: ${configured.map((c) => c[0]).join(', ')}`,
+    );
+  }
+  const candidates: string[][] = [
     ['python3'],
     ['python'],
+    ['py', '-3'],
     ['uv', 'run', '--no-project', 'python'],
   ];
-  for (const base of candidates) {
-    const probe = spawn(base[0], [...base.slice(1), '--version'], { encoding: 'utf8' });
-    if (probe.status === 0 && /Python 3/.test(`${probe.stdout}${probe.stderr}`)) return base;
-  }
+  for (const base of candidates) if (probePython(base)) return base;
   return null;
 }
 
