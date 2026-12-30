@@ -168,6 +168,22 @@ test('E4 E switches and returns; C and mouse drag move the camera', async ({ pag
   expect(Math.abs((await hook(page, (g) => g.getCamera())).yaw)).toBeLessThan(0.05);
 });
 
+test('E5 explicit same-zone arrival refreshes its toast after the loading fade', async ({page})=>{
+  await open(page);
+  // Start close to the station and let the first district announcement expire.
+  await teleport(page,-185,-45,0);
+  await expect.poll(()=>hook(page,g=>g.getDistrict()),{timeout:60_000}).toBe('sbahn');
+  await expect(page.locator('.district-banner.is-visible')).toBeHidden({timeout:60_000});
+  // Observe the actual menu arrival in the same promise continuation, not a
+  // later software-rendered frame after the 3s toast might expire again.
+  const result=await hook(page,async g=>{
+    const arrived=await g.fastTravel('sbahn');
+    return {arrived,district:g.getDistrict(),label:document.querySelector('.district-banner.is-visible .district-banner-title')?.textContent,
+      faded:document.querySelector<HTMLElement>('.fast-travel-overlay')?.hidden};
+  });
+  expect(result).toEqual({arrived:true,district:'sbahn',label:'S-Bahn Universität',faded:true});
+});
+
 test('E5 fast travel reaches the eight core points via 1-8 shortcuts', async ({ page }, info) => {
   await open(page);
   const points: any[] = await hook(page, (g) => g.getFastTravelPoints());

@@ -312,16 +312,18 @@ class DriveApp {
     this.disposers.push(() => edgeNotice.dispose());
 
     let input: KeyboardInputManager;
+    let repositioning = false;
+    let repositionGeneration = 0;
 
     /** The game runs only while no pause, credits, fast-travel or portrait-rotate overlay is open. */
     const syncModal = () => {
       const overlayOpen = hud.isPauseOpen() || hud.isCreditsOpen() || orientationGuard.isBlocked;
-      const modal = overlayOpen || travel.isOpen;
+      const modal = overlayOpen || travel.isOpen || repositioning;
       qualityCtrl.setSuspended('modal', modal);
       if (modal && !sim.paused) sim.pause();
       else if (!modal && sim.paused) sim.resume();
       cam.setInputEnabled(!modal);
-      travel.setInputEnabled(!overlayOpen);
+      travel.setInputEnabled(!overlayOpen && !repositioning);
       touch.clear();
     };
     const pauseGame = (fromFocusLoss = false) => {
@@ -347,6 +349,7 @@ class DriveApp {
         fleet.reset(true);
         input.clearAndRequireFreshPress();
         resumeGame();
+        void reposition(sim.currState.x,sim.currState.z);
       },
       onRetryClick: () => void this.start(),
       onCreditsToggle: () => {
@@ -387,16 +390,47 @@ class DriveApp {
       updateHUD(sim.currState);
     };
 
+    /** Direct reposition/reset uses the same arrival gate as fast travel.
+     * With the opaque loading screen up, streaming may safely fill every
+     * near tile before the first destination image is exposed. */
+    const reposition = async (x: number,z: number,place?:()=>void): Promise<void> => {
+      const mine=++repositionGeneration;
+      repositioning=true;
+      this.setLoading(true);
+      qualityCtrl.setSuspended('loading',true);
+      input.clearAndRequireFreshPress();
+      syncModal();
+      try {
+        await runtime.ensureLoaded(x,z);
+        if(stale()||mine!==repositionGeneration)return;
+        place?.();
+        runtime.update(x,z,{vx:0,vz:0});
+        snapView(true);
+        renderer.info.reset();
+        renderer.render(scene,cam.camera);
+      } catch(err) {
+        if(!stale()&&mine===repositionGeneration)this.fail('Could not load arrival',String(err));
+        return;
+      } finally {
+        if(!stale()&&mine===repositionGeneration){
+          repositioning=false;
+          qualityCtrl.setSuspended('loading',false);
+          this.setLoading(false);
+          syncModal();
+        }
+      }
+    };
     const recover = () => {
+      if(repositioning)return;
       fleet.reset(false);
       input.clearAndRequireFreshPress();
       touch.clear();
-      snapView();
+      void reposition(sim.currState.x,sim.currState.z);
     };
     const switchCar = () => {
-      if (!fleet.trySwitch(input)) return;
+      if (repositioning || !fleet.trySwitch(input)) return;
       touch.clear();
-      snapView();
+      void reposition(sim.currState.x,sim.currState.z);
     };
 
     input = new KeyboardInputManager(
@@ -436,9 +470,16 @@ class DriveApp {
           sim.teleportTo(pose);
           input.clearAndRequireFreshPress();
           touch.clear();
-          runtime.update(pose.x, pose.z);
+          runtime.update(pose.x, pose.z,{vx:0,vz:0});
           snapView(true);
-          tracker.reset(pose.x, pose.z, performance.now());
+          renderer.info.reset();
+          renderer.render(scene,cam.camera);
+          const departureDistrict=tracker.current;
+          const arrivalEvent=tracker.reset(pose.x, pose.z, performance.now());
+          // The loading fade can outlast the existing toast when travelling
+          // within the same district. Refresh the label only, not the
+          // tracker event or its normal driving cooldown / achievements.
+          if(!arrivalEvent&&tracker.current!==null&&tracker.current===departureDistrict)banner.refresh(tracker.current);
         },
       },
       () => {
@@ -539,10 +580,7 @@ class DriveApp {
         parked: fleet.parked.map((c) => ({ id: c.car.id, name: c.car.name, x: c.x, z: c.z, heading: c.heading })),
       }),
       sampleHeight: (x: number, z: number) => collision.heights.sample(x, z),
-      teleport: (x: number, z: number, heading: number) => {
-        sim.teleportTo({ x, z, heading });
-        snapView();
-      },
+      teleport: (x: number, z: number, heading: number) => reposition(x,z,()=>sim.teleportTo({x,z,heading})),
       getRenderStats: renderStats,
       setTimeOfDay,
       getBuildingLevels: () => runtime.buildingLevels(),
@@ -583,7 +621,11 @@ class DriveApp {
       const renderState = sim.getInterpolatedState(stepRes.alpha);
 
       carRig.updateFromState(renderState);
-      runtime.update(renderState.x, renderState.z);
+      const sin=Math.sin(renderState.heading),cos=Math.cos(renderState.heading);
+      runtime.update(renderState.x, renderState.z,{
+        vx:sin*renderState.vLong-cos*renderState.vLat,
+        vz:cos*renderState.vLong+sin*renderState.vLat,
+      });
       signs?.update(renderState.x, renderState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
       streetFurniture?.update(renderState.x, renderState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
 

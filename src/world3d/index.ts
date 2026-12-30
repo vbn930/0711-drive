@@ -4,6 +4,7 @@ import type {
   ChunkLayer,
   CreateWorldRuntime,
   QualityProfile,
+  StreamMotion,
   WorldRuntime,
   WorldRuntimeOptions,
 } from '../contracts/app.ts';
@@ -239,8 +240,8 @@ export async function createWorldRuntimeWithExtras(
       streamer.addLayer(layer);
     },
 
-    update(x: number, z: number): void {
-      streamer.update(x, z);
+    update(x: number, z: number, motion?: StreamMotion): void {
+      streamer.update(x, z, motion);
     },
 
     async ensureLoaded(x: number, z: number): Promise<void> {

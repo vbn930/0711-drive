@@ -36,6 +36,7 @@ function regen(){
  node('steep-road-full-gate',['scripts/world/check-steep-roads.mjs','--check']);
  nodeTests('road-bed-gate-regressions',['scripts/world/road-bed-gate.test.mjs']);
  nodeTests('road-footprint-regressions',['scripts/world/road-footprint.test.mjs']);
+ node('road-arrival-regressions',['scripts/world/check-road-arrival.mjs']);
  node('building-shared-materials',['experiments/v04-buildings/scripts/build-materials.mjs','--check']);
  node('building-delivery',['scripts/buildings/build-buildings.mjs','--check']);
  if(fs.existsSync('experiments/v04-iz/scripts/build-colliders.mjs'))node('iz-height-colliders',['experiments/v04-iz/scripts/build-colliders.mjs','--check']);

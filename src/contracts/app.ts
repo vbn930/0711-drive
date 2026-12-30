@@ -69,6 +69,9 @@ export interface ChunkLayer {
   dispose(): void;
 }
 
+/** Current planar driving velocity in metres per second. */
+export interface StreamMotion { vx: number; vz: number }
+
 export interface WorldRuntime {
   /** Scene root holding terrain, buildings and every layer object. */
   readonly root: THREE.Group;
@@ -77,7 +80,7 @@ export interface WorldRuntime {
   readonly footprints: readonly BuildingFootprint[];
   addLayer(layer: ChunkLayer): void;
   /** Call once per frame with the car position. */
-  update(x: number, z: number): void;
+  update(x: number, z: number, motion?: StreamMotion): void;
   /** Resolves when every chunk within highDetailRadiusM of (x, z) is mounted. */
   ensureLoaded(x: number, z: number): Promise<void>;
   setProfile(profile: QualityProfile): void;

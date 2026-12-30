@@ -622,24 +622,11 @@ function createRoadSourcePlan(roads:readonly RoadPolyline[],heights:HeightSample
     for(let x=Math.floor(chunk.originX/250);x<Math.ceil((chunk.originX+chunk.size)/250);x++)for(let z=Math.floor(chunk.originZ/250);z<Math.ceil((chunk.originZ+chunk.size)/250);z++)for(const p of grid.get(x+','+z)??[])out.add(p);
     return out;
   }
-/** Re-derive expected plan polygons from the source, without a layer or
- * mesh. The audit independently clips tiles, subtracts exact lot triangles,
- * and compares the submitted mesh's material footprint cell by cell. */
-export function* expectedRoadFootprint(roads:readonly RoadPolyline[],heights:HeightSampler,madeGround?:MadeGroundPlan): Generator<{kind:string;points:[number,number][]}> {
-  const {patchGrid,jointGrid}=createRoadSourcePlan(roads,heights,madeGround);
-  const names={asphalt:'road-asphalt',shoulder:'road-shoulders',marking:'road-markings',gravel:'road-gravel'};
-  const plan=(kind:keyof typeof names,p:readonly [number,number,number][])=>({kind:names[kind],points:p.map(v=>[v[0],v[2]] as [number,number])});
-  for(const {kind,patch:{p}} of new Set([...patchGrid.values()].flat())){
-    if(convexRoadPatch(p))yield plan(kind,[p[0],p[1],p[3],p[2]]);
-    else {yield plan(kind,[p[0],p[1],p[2]]);yield plan(kind,[p[1],p[3],p[2]]);}
-  }
-  for(const {kind,points} of new Set([...jointGrid.values()].flat()))yield plan(kind,points);
-}
-
 interface RoadMeshTemplate {
   attributes: THREE.BufferGeometry['attributes'];
   index: THREE.BufferAttribute | null;
   boundingSphere: THREE.Sphere | null;
+  userData: Record<string, unknown>;
   material: THREE.Material | THREE.Material[];
   name: string;
   receiveShadow: boolean;
@@ -734,7 +721,7 @@ export function createRoadLayer(
       bytes += geometry.index?.array.byteLength ?? 0;
       parts.push({
         attributes: { ...geometry.attributes }, index: geometry.index,
-        boundingSphere: geometry.boundingSphere, material: object.material as THREE.Material | THREE.Material[],
+        boundingSphere: geometry.boundingSphere, userData:{...geometry.userData}, material: object.material as THREE.Material | THREE.Material[],
         name: object.name, receiveShadow: object.receiveShadow,
       });
     }
@@ -745,16 +732,17 @@ export function createRoadLayer(
     cpuCache.set(id, { parts, bytes });
     cachedBytes += bytes;
   }
-  function restoreChunk(id: string): {meshes: THREE.Mesh[]; geometries: THREE.BufferGeometry[]} | null {
+  function restoreChunk(id: string, consume = true): {meshes: THREE.Mesh[]; geometries: THREE.BufferGeometry[]} | null {
     const cached = cpuCache.get(id);
     if (!cached) return null;
-    forgetCached(id);
+    if(consume) forgetCached(id);
     const meshes: THREE.Mesh[] = [], geometries: THREE.BufferGeometry[] = [];
     for (const part of cached.parts) {
       const geometry = new THREE.BufferGeometry();
       for (const [name, attr] of Object.entries(part.attributes)) geometry.setAttribute(name, attr);
       geometry.setIndex(part.index);
       geometry.boundingSphere = part.boundingSphere;
+      geometry.userData = {...part.userData};
       const mesh = new THREE.Mesh(geometry, part.material);
       mesh.name = part.name; mesh.receiveShadow = part.receiveShadow;
       meshes.push(mesh); geometries.push(geometry);
@@ -882,7 +870,8 @@ export function createRoadLayer(
     prepareStride(chunk: ChunkContext): ChunkLayerPreparation | null {
       const entry = mounted.get(chunk.id);
       if (!entry || chunk.stride !== 1 || entry.stride === 1) return null;
-      let result: RoadMeshBuild | null = restoreChunk(chunk.id);
+      // The template stays available until a promotion actually commits.
+      let result: RoadMeshBuild | null = restoreChunk(chunk.id, false);
       const gen = result ? null : buildChunkMeshSteps(chunk);
       let active = true;
       return {
@@ -901,6 +890,7 @@ export function createRoadLayer(
         commit() {
           if (!active || !result) throw new Error('Unready road preparation');
           if (mounted.get(chunk.id) !== entry || entry.stride !== 4) throw new Error('Stale road preparation');
+          forgetCached(chunk.id);
           entry.stride = 1;
           entry.group.add(...result.meshes);
           entry.geometries.push(...result.geometries);
