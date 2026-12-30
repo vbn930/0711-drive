@@ -14,6 +14,9 @@ const finite = (n, field, lo, hi) => {
   return n;
 };
 
+export const buildingPoseChanged = (a, b) =>
+  JSON.stringify(a?.worldPosition) !== JSON.stringify(b?.worldPosition) || a?.rotationYRad !== b?.rotationYRad;
+
 function validateBuilding(original,next,changes,bounds){
     const p = next.worldPosition;
     if (!Array.isArray(p) || p.length !== 3 || !p.every(n => typeof n==='number' && Number.isFinite(n))) fieldError('worldPosition','expected [x,y,z] finite numbers');
@@ -23,8 +26,14 @@ function validateBuilding(original,next,changes,bounds){
     finite(next.switchDistanceM,'switchDistanceM',0.001,switchCap(original.id));
     finite(next.switchDistanceMobileM,'switchDistanceMobileM',0.001,5000);
     if (next.switchDistanceMobileM >= next.switchDistanceM) fieldError('switchDistanceMobileM','must be smaller than desktop switch distance');
-    if (!same(next.worldPosition,original.worldPosition) || next.rotationYRad!==original.rotationYRad) fail('building transform refused: fixed LoD2/hide IDs, trim, ground masks, terrain openings, surface/volume colliders and survey/budget poses need a coordinated source migration; use check flags to preview diagnostics without saving');
-
+    if (!same(next.colliders,original.colliders) || !same(next.hideLod2Ids,original.hideLod2Ids) || !same(next.trim,original.trim))
+      fail('building geometry, hide IDs and trim are fixed by source data; pose overrides may only transform the unchanged model and colliders');
+    if (buildingPoseChanged(original,next)) {
+      if ((original.trim ?? []).length)
+        fail(`building pose override unsupported: source LoD2 trim for ${original.trim.map(t=>t.lod2Id).join(', ')} is fixed in the model frame and needs a source migration`);
+      if (original.id === 'mensa' || (original.colliders?.surfaces?.length ?? 0) > 0 || (original.colliders?.volumes?.length ?? 0) > 0)
+        fail('building pose override unsupported: vertical surface/volume colliders and Mensa under-passage/terrace clearance have no independent pose check; keep this building at its surveyed pose until a vertical-geometry migration is added');
+    }
 }
 function validateSign(original,next,changes,bounds){
     finite(next.x,'x',-1e6,1e6); finite(next.z,'z',-1e6,1e6);

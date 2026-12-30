@@ -149,6 +149,11 @@ async function main(){
   }
   if(action==='verify-build'){noOptions(options);if(pos.length)throw Error('verify-build takes no arguments');const {verifyPublicDist}=await import('./verify-dist.mjs');write(verifyPublicDist(root));return;}
   if(action==='unlock-stale'){noOptions(options);if(pos.length)throw Error('unlock-stale takes no arguments');write(unlockStale(root));return;}
+  if(action==='reset'){
+    if(pos.length!==2)throw Error('reset requires type and id');
+    noOptions(options);
+    write({type:pos[0],id:pos[1],...resetOverride(root,pos[0],pos[1])});return;
+  }
   const state=loadState(root);
   if(action==='set'){
     if(pos.length!==2)throw Error('set requires type and id');
@@ -162,11 +167,6 @@ async function main(){
     for(const k of Object.keys(options))if(k!=='reason')throw Error('Unknown remove option --'+k);
     if(typeof options.reason!=='string')throw Error('remove requires --reason');
     write({type:p.type,id:p.id,...setOverride(root,p.type,p.id,{removed:true},options.reason)});return;
-  }
-  if(action==='reset'){
-    if(pos.length!==2)throw Error('reset requires type and id');
-    noOptions(options);
-    const p=pair(state,...pos);write({type:p.type,id:p.id,...resetOverride(root,p.type,p.id)});return;
   }
   if(action==='list'){
     if(pos.length>1)throw Error('list accepts only optional type');

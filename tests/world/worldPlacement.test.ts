@@ -14,7 +14,7 @@ import {loadState,effectiveAssetBytes,setOverride,resetOverride,unlockStale} fro
 // @ts-expect-error plain Node ESM
 import {affectedTests} from '../../scripts/world-placement/affected.mjs';
 // @ts-expect-error plain Node ESM
-import {checkPlacement} from '../../scripts/world-placement/check.mjs';
+import {checkPlacement,buildingPoseRefusal} from '../../scripts/world-placement/check.mjs';
 // @ts-expect-error plain Node ESM
 import {verifyPublicDist} from '../../scripts/world-placement/verify-dist.mjs';
 // @ts-expect-error plain Node ESM
@@ -48,9 +48,24 @@ function copyScripts(root:string){
   for(const rel of [
     'scripts/build-street-furniture.mjs','scripts/build-roads.mjs','scripts/signs/solve.mjs','scripts/signs/obstacles.mjs',
     'scripts/street-furniture-known-contacts.mjs','scripts/street-furniture-overhead.mjs',
-    'tools/building-kit/lib/glb.mjs','tools/building-kit/lib/geometry.mjs',
-    'src/world3d/buildings.ts','src/world3d/types.ts',
+    'tools/building-kit/lib/glb.mjs','tools/building-kit/lib/geometry.mjs','tools/building-kit/lib/scene.mjs','tools/building-kit/lib/config.mjs','tools/building-kit/lib/lod2.mjs','tools/building-kit/lib/views.js',
+    'src/world3d/buildings.ts','src/world3d/types.ts','src/buildings3d/data.ts','src/contracts/drive.ts',
   ])copyProjectFile(root,rel);
+}
+function copyBuildingKit(root:string,ids:string[]=['arena2036','library','informatik']) {
+  for(const id of ids)copyProjectFile(root,`tools/building-kit/buildings/${id}.json`);
+}
+function toWorldXZ(b:Record<string,any>,x:number,z:number):[number,number] {
+  const c=Math.cos(b.rotationYRad),s=Math.sin(b.rotationYRad);
+  return [b.worldPosition[0]+x*c+z*s,b.worldPosition[2]-x*s+z*c];
+}
+function insideRing(ring:number[][],x:number,z:number) {
+  let inside=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const [xi,zi]=ring[i],[xj,zj]=ring[j];
+    if((zi>z)!==(zj>z)&&x<xi+(xj-xi)*(z-zi)/(zj-zi))inside=!inside;
+  }
+  return inside;
 }
 function safeMove(world:{heightAt:(x:number,z:number)=>number|null},row:Record<string,any>,kind:string,others:Array<Record<string,any>>=[]){
   const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
@@ -688,4 +703,192 @@ describe('world placement overrides in isolated tree',()=>{
     write(temp,chunkFile,'{broken');
     expect(wall(baseSign)?.status).toBe('not_checked');
   });
+  it('building pose override moves unchanged model/colliders/ground with complete evidence',()=>{
+    copyBuildingKit(temp);
+    const state=loadState(temp), id='arena2036', original=state.buildings.find((r:any)=>r.id===id);
+    const originalBytes=read(temp,B), target=[original.worldPosition[0]+0.1,original.worldPosition[1],original.worldPosition[2]];
+    const turned=original.rotationYRad+0.001;
+    const result=setOverride(temp,'building',id,{worldPosition:target,rotationYRad:turned},'fixture safe move');
+    expect(result.changed).toBe(true);
+    expect(result.record.worldPosition).toEqual(target);
+    expect(result.record.rotationYRad).toBe(turned);
+    expect(result.record.colliders).toEqual(original.colliders);
+    expect(result.record.hideLod2Ids).toEqual(original.hideLod2Ids);
+    expect(result.record.trim).toEqual(original.trim);
+    expect(read(temp,B)).toEqual(originalBytes);
+    const effective=loadState(temp), moved=effective.buildings.find((r:any)=>r.id===id);
+    const checks=checkPlacement({root:temp,type:'building',original,effective:moved,buildings:effective.buildings,signs:effective.signs}) as Array<{check:string;status:string;detail:string}>;
+    expect(buildingPoseRefusal(checks)).toBeNull();
+    for(const name of ['geometry','displacement','switch_distance','placement_dependencies','lod2_registry','terrain','ground_contact','ground_mask','pose_alignment','source_lod2','passage'])
+      expect(checks.find(c=>c.check===name)!.status).toBe('pass');
+    expect(checks.find(c=>c.check==='collider_source')!.status).toBe('not_checked');
+    expect(checks.find(c=>c.check==='collider_source')!.detail).toBe('Manual colliders; no generated source');
+    const effectiveAsset=JSON.parse(new TextDecoder().decode(effectiveAssetBytes(temp,'building')));
+    expect(effectiveAsset.buildings.find((r:any)=>r.id===id).worldPosition).toEqual(target);
+    expect(effectiveAsset.buildings.find((r:any)=>r.id===id).rotationYRad).toBe(turned);
+    expect(effectiveAsset.ground).toEqual(JSON.parse(new TextDecoder().decode(originalBytes)).ground);
+    expect(effectiveAsset.buildings.filter((r:any)=>r.id!==id)).toEqual(state.originalBuildings.filter((r:any)=>r.id!==id));
+    copyScripts(temp);
+    const cli=path.resolve(temp,'scripts/world-placement/cli.mjs');
+    const run=(...args:string[])=>spawnSync(process.execPath,[cli,...args],{cwd:temp,encoding:'utf8'});
+    expect(run('reset','building',id,'--json').status).toBe(0);
+    expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
+    const cliSet=run('set','building',id,'--x',String(target[0]),'--reason','cli fixture move','--json');
+    expect(cliSet.status).toBe(0);
+    expect(JSON.parse(cliSet.stdout).record.worldPosition).toEqual(target);
+    const cliCheck=run('check','building',id,'--json');
+    expect(cliCheck.status).toBe(2);
+    const parsed=JSON.parse(cliCheck.stdout);
+    expect(parsed.ok).toBe(false);
+    expect(parsed.findings.every((f:{check:string;status:string})=>f.check==='collider_source'&&f.status==='not_checked')).toBe(true);
+    expect(run('reset','building',id,'--json').status).toBe(0);
+    expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
+    expect(effectiveAssetBytes(temp,'building')).toEqual(originalBytes);
+  },60000);
+  it('building pose overrides refuse unsupported source dependencies with concrete reasons',()=>{
+    const state=loadState(temp), byId=(id:string)=>state.buildings.find((r:any)=>r.id===id);
+    expect(()=>setOverride(temp,'building','nwz2',{x:byId('nwz2').worldPosition[0]+0.1},'trim')).toThrow(/source LoD2 trim.*source migration/);
+    expect(()=>setOverride(temp,'building','iz',{x:byId('iz').worldPosition[0]+0.1},'surface')).toThrow(/vertical surface\/volume.*migration/);
+    expect(()=>setOverride(temp,'building','mensa',{x:byId('mensa').worldPosition[0]+0.1},'mensa')).toThrow(/vertical surface\/volume.*migration/);
+    expect(()=>setOverride(temp,'building','arena2036',{worldPosition:[100000,0,-536]},'chunk')).toThrow(/owner chunk/);
+    expect(()=>setOverride(temp,'building','arena2036',{colliders:{outlines:[[[0,0],[1,1],[0,0]]],circles:[]}},'colliders')).toThrow(/unsupported building field colliders/);
+    expect(()=>setOverride(temp,'building','arena2036',{x:byId('arena2036').worldPosition[0]+2.5},'too far')).toThrow(/displacement failed:.*maximum 2m/);
+    const b=byId('arena2036');
+    const changed=checkPlacement({root:temp,type:'building',original:b,effective:{...b,colliders:{...b.colliders,outlines:[[[0,0],[1,0],[0,1]]]}},buildings:state.buildings,signs:state.signs}) as Array<{check:string;status:string;detail:string}>;
+    expect(changed.find(c=>c.check==='placement_dependencies')!.status).toBe('fail');
+    expect(changed.find(c=>c.check==='placement_dependencies')!.detail).toContain('colliders');
+    expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
+  },30000);
+  it('building pose overrides require real ground contact and pose alignment evidence',()=>{
+    copyBuildingKit(temp);
+    const state=loadState(temp), b=state.buildings.find((r:any)=>r.id==='arena2036');
+    expect(()=>setOverride(temp,'building','arena2036',{worldPosition:[b.worldPosition[0],b.worldPosition[1]+0.2,b.worldPosition[2]]},'floating pose')).toThrow(/ground_contact failed:/);
+    expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
+    const movedShape={...b,worldPosition:[b.worldPosition[0]+0.1,b.worldPosition[1],b.worldPosition[2]],colliders:{...b.colliders,outlines:b.colliders.outlines.map((ring:number[][])=>ring.map(([x,z])=>[x+0.5,z]))}};
+    const checks=checkPlacement({root:temp,type:'building',original:b,effective:movedShape,buildings:state.buildings,signs:state.signs}) as Array<{check:string;status:string;detail:string}>;
+    expect(checks.find(c=>c.check==='placement_dependencies')!.status).toBe('fail');
+    expect(checks.find(c=>c.check==='pose_alignment')!.status).toBe('fail');
+  },60000);
+  it('building pose check rejects new obstacle contacts in disposable fixtures',()=>{
+    copyBuildingKit(temp);
+    const state=loadState(temp), b=state.buildings.find((r:any)=>r.id==='arena2036');
+    let edge:number[]|null=null;
+    for(const ring of b.colliders.outlines)for(let i=0;i<ring.length;i++){
+      const a=ring[i],c=ring[(i+1)%ring.length],q=toWorldXZ(b,(a[0]+c[0])/2,(a[1]+c[1])/2);
+      if(!edge||q[0]>edge[0])edge=q;
+    }
+    expect(edge).toBeTruthy();
+    const vegPath='assets/world/vegetation.json',veg=json(temp,vegPath);
+    const vegKey=Object.keys(veg.chunks)[0];
+    veg.chunks[vegKey].push([edge![0]+0.15,edge![1],10,10,0]);
+    write(temp,vegPath,JSON.stringify(veg));
+    expect(()=>setOverride(temp,'building','arena2036',{worldPosition:[b.worldPosition[0]+0.3,b.worldPosition[1],b.worldPosition[2]]},'tree contact')).toThrow(/vegetation failed:.*new\/worsened/);
+    expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
+    write(temp,vegPath,new TextDecoder().decode(read(project,'assets/world/vegetation.json')));
+    const roadsPath='assets/world/roads.json',roads=json(temp,roadsPath);
+    roads.parkingAreas.push([edge![0]+0.12,edge![1]-0.2,edge![0]+0.42,edge![1]-0.2,edge![0]+0.42,edge![1]+0.2,edge![0]+0.12,edge![1]+0.2]);
+    write(temp,roadsPath,JSON.stringify(roads));
+    expect(()=>setOverride(temp,'building','arena2036',{worldPosition:[b.worldPosition[0]+0.3,b.worldPosition[1],b.worldPosition[2]]},'parking contact')).toThrow(/roads failed:.*new\/worsened/);
+    expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
+    write(temp,roadsPath,new TextDecoder().decode(read(project,'assets/world/roads.json')));
+    const buildingData=json(temp,B);
+    buildingData.buildings.push({id:'fixture_neighbor',worldPosition:[edge![0]+0.35,0,edge![1]],rotationYRad:0,hideLod2Ids:['FIXTURE_N'],trim:[],colliders:{outlines:[[[-0.1,-0.5],[0.1,-0.5],[0.1,0.5],[-0.1,0.5]]],circles:[]}});
+    write(temp,B,JSON.stringify(buildingData,null,1)+'\n');
+    expect(()=>setOverride(temp,'building','arena2036',{worldPosition:[b.worldPosition[0]+0.3,b.worldPosition[1],b.worldPosition[2]]},'replacement overlap')).toThrow(/replacements failed:.*fixture_neighbor/);
+    expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
+  },90000);
+  it('building pose check refuses moves that leave made-ground or hidden source-LoD2 dependencies',()=>{
+    copyBuildingKit(temp);
+    const state=loadState(temp);
+    const informatik=state.buildings.find((r:any)=>r.id==='informatik');
+    const buildingData=json(temp,B), ground=buildingData.ground.find((g:any)=>g.chunk===informatik.chunk);
+    const localSamples:number[][]=[[0,0]];
+    for(const ring of informatik.colliders.outlines){
+      let cx=0,cz=0;
+      for(let i=0;i<ring.length;i++){const a=ring[i],c=ring[(i+1)%ring.length];localSamples.push(a,[(a[0]+c[0])/2,(a[1]+c[1])/2]);cx+=a[0];cz+=a[1];}
+      localSamples.push([cx/ring.length,cz/ring.length]);
+    }
+    for(const [x,z,r] of informatik.colliders.circles)localSamples.push([x,z],[x+r,z],[x-r,z],[x,z+r],[x,z-r]);
+    const materialAt=(x:number,z:number)=>{
+      if(!insideRing(ground.area,x,z))return null;
+      let material=ground.base;
+      for(const zone of ground.zones)if(insideRing(zone.polygon,x,z))material=zone.material+(zone.lot?':lot':'');
+      return material;
+    };
+    const chosen=localSamples.map(p=>({p,orig:toWorldXZ(informatik,p[0],p[1]),moved:toWorldXZ({...informatik,worldPosition:[informatik.worldPosition[0]+0.1,informatik.worldPosition[1],informatik.worldPosition[2]]},p[0],p[1])}))
+      .find(({orig,moved})=>materialAt(orig[0],orig[1])!==null&&materialAt(moved[0],moved[1])!==null);
+    expect(chosen).toBeTruthy();
+    const originalMaterial=materialAt(chosen!.orig[0],chosen!.orig[1])!;
+    const replacement=originalMaterial.startsWith('grass')?'paving':'grass';
+    const mx=chosen!.moved[0],mz=chosen!.moved[1];
+    ground.zones.push({material:replacement,polygon:[[mx-0.04,mz-0.04],[mx+0.04,mz-0.04],[mx+0.04,mz+0.04],[mx-0.04,mz+0.04]]});
+    write(temp,B,JSON.stringify(buildingData,null,1)+'\n');
+    expect(()=>setOverride(temp,'building','informatik',{worldPosition:[informatik.worldPosition[0]+0.1,informatik.worldPosition[1],informatik.worldPosition[2]]},'ground mask change')).toThrow(/ground_mask failed:.*changes made-ground/);
+    expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
+    write(temp,B,new TextDecoder().decode(read(project,B)));
+    const arena=state.buildings.find((r:any)=>r.id==='arena2036');
+    const collidersPath='assets/world/colliders.json',colliders=json(temp,collidersPath);
+    const hiddenIndex=colliders.ids.indexOf('DEBW_522JR00002C');
+    expect(hiddenIndex).toBeGreaterThanOrEqual(0);
+    const local=arena.colliders.outlines[0][0],world=toWorldXZ(arena,local[0],local[1]);
+    colliders.footprints=colliders.footprints.filter((f:any)=>f[0]!==hiddenIndex);
+    colliders.footprints.push([hiddenIndex,[[world[0]-0.01,world[1]-0.01,world[0]+0.01,world[1]-0.01,world[0]+0.01,world[1]+0.01,world[0]-0.01,world[1]+0.01]]]);
+    write(temp,collidersPath,JSON.stringify(colliders));
+    expect(()=>setOverride(temp,'building','arena2036',{worldPosition:[arena.worldPosition[0]+0.2,arena.worldPosition[1],arena.worldPosition[2]]},'off LoD2')).toThrow(/source_lod2 failed:.*no longer overlaps hidden source LoD2 DEBW_522JR00002C/);
+    expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
+  },120000);
+  it('building pose override never accepts missing mandatory evidence',()=>{
+    copyBuildingKit(temp);
+    const b=loadState(temp).buildings.find((r:any)=>r.id==='arena2036');
+    const target=[b.worldPosition[0]+0.1,b.worldPosition[1],b.worldPosition[2]];
+    const configPath='tools/building-kit/buildings/arena2036.json',configBytes=read(temp,configPath);
+    disk.rmSync(path.resolve(temp,configPath),{recursive:false,force:true});
+    expect(()=>setOverride(temp,'building','arena2036',{worldPosition:target},'missing config')).toThrow(/ground_contact not checked:.*config unavailable/);
+    expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
+    write(temp,configPath,configBytes);
+    const nearPath='assets/world/buildings/'+b.detailedGlb,nearBytes=read(temp,nearPath);
+    disk.rmSync(path.resolve(temp,nearPath),{recursive:false,force:true});
+    expect(()=>setOverride(temp,'building','arena2036',{worldPosition:target},'missing model')).toThrow(/ground_contact not checked:.*near model.*unavailable/);
+    expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
+    write(temp,nearPath,nearBytes);
+    const roadsPath='assets/world/roads.json',roadsBytes=read(temp,roadsPath);
+    write(temp,roadsPath,'{broken');
+    expect(()=>setOverride(temp,'building','arena2036',{worldPosition:target},'broken roads')).toThrow(/(passage|roads) not checked:.*Evidence unavailable/);
+    expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
+    write(temp,roadsPath,roadsBytes);
+  },120000);
+  it('building pose keeps old switch overrides, reset restores exact bytes and release dist excludes tools',()=>{
+    copyBuildingKit(temp);
+    const state=loadState(temp), b=state.buildings.find((r:any)=>r.id==='arena2036'), originalBytes=read(temp,B);
+    const oldSwitch=b.switchDistanceM-1, target=[b.worldPosition[0]+0.1,b.worldPosition[1],b.worldPosition[2]];
+    write(temp,store,JSON.stringify({schema:'world-placement-overrides/1',building:{[b.id]:{changes:{switchDistanceM:oldSwitch},reason:'legacy switch override'}},sign:{},furniture:{}},null,2)+'\n');
+    expect(loadState(temp).buildings.find((r:any)=>r.id===b.id).switchDistanceM).toBe(oldSwitch);
+    expect(effectiveAssetBytes(temp,'building')).not.toEqual(originalBytes);
+    const result=setOverride(temp,'building',b.id,{worldPosition:target},'pose plus legacy');
+    expect(result.changed).toBe(true);
+    expect(result.override.changes).toEqual({switchDistanceM:oldSwitch,worldPosition:target});
+    const effective=loadState(temp), moved=effective.buildings.find((r:any)=>r.id===b.id);
+    expect(moved.switchDistanceM).toBe(oldSwitch);
+    expect(moved.worldPosition).toEqual(target);
+    expect(moved.colliders).toEqual(b.colliders);
+    expect(moved.hideLod2Ids).toEqual(b.hideLod2Ids);
+    expect(moved.trim).toEqual(b.trim);
+    const dist=path.resolve(temp,'dist');
+    for(const sub of ['world/derived/buildings','world/derived/signs','assets'])disk.mkdirSync(path.resolve(dist,sub),{recursive:true});
+    write(dist,'index.html','<html></html>');
+    write(dist,'assets/game.js','console.log("game")');
+    write(dist,'world/derived/buildings/buildings.json',effectiveAssetBytes(temp,'building'));
+    write(dist,'world/derived/signs/signs.json',effectiveAssetBytes(temp,'sign'));
+    write(dist,'world/derived/street-furniture.json',effectiveAssetBytes(temp,'furniture'));
+    const verified=verifyPublicDist(temp,dist);
+    expect(verified.ok).toBe(true);
+    expect(verified.files).toBe(5);
+    expect(fs.existsSync(path.resolve(dist,'world-placement-overrides.json'))).toBe(false);
+    expect(fs.existsSync(path.resolve(dist,'data/world-placement-overrides.json'))).toBe(false);
+    write(dist,'world-placement-overrides.json','{}');
+    expect(()=>verifyPublicDist(temp,dist)).toThrow(/Dev placement path/);
+    expect(resetOverride(temp,'building',b.id).changed).toBe(true);
+    expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
+    expect(effectiveAssetBytes(temp,'building')).toEqual(originalBytes);
+  },60000);
 });
