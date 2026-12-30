@@ -9,7 +9,9 @@ import {loadConfig} from '../../../tools/building-kit/lib/config.mjs';
 import {parseGlb} from '../../../tools/building-kit/lib/glb.mjs';
 import {meshChecks,worldChecks} from '../../../tools/building-kit/lib/verify.mjs';
 import {triangles,zeroArea} from '../../../tools/building-kit/lib/geometry.mjs';
-import {SHARED_MATERIALS} from '../../../tools/building-kit/parts/shared-palette.js';
+import {SHARED_MATERIALS,hexToLinearRgb} from '../../../tools/building-kit/parts/shared-palette.js';
+import {clearanceAudit,contactAudit} from '../../../tools/building-kit/lib/iwz-audit.mjs';
+import {clearance} from '../../v04-iwz1/scripts/colliders.mjs';
 const c=loadConfig('iwz2'),models={near:parseGlb(Buffer.from(generate('near'))),far:parseGlb(Buffer.from(generate('far')))};
 test('near/far are deterministic and committed, shared materials only, within size budgets',()=>{
  for(const lod of ['near','far']){
@@ -115,6 +117,26 @@ test('photo-supported metal only on both P2 long court faces; all slab front fac
     assert.equal(found,2,`${lod} ${facadeSide(s)} ${s.line} top ${top}`);assert.equal(paint.size,1);signatures.push([...paint][0]);
    }
    assert.equal(signatures[0],signatures[1],'band paint identical');
+   // The actual exported fascia tint (not only a named palette constant)
+   // is warm neutral rather than green-biased, at both LODs.
+   const rgb=signatures[0].split(',').map(Number).slice(0,3).map((v,i)=>v*hexToLinearRgb(SHARED_MATERIALS.concrete_precast.meanColour)[i]);
+   assert.ok(rgb[0]>rgb[1]*1.18&&rgb[1]>rgb[2]&&rgb[0]<rgb[2]*1.75,'warm grey fascia '+rgb);
+
   }
  }
+});
+
+test('all near and far visible parts in the real 0–2.5m height band are within 0.40m of colliders',()=>{
+ const rings=collisionData().colliders.outlines;
+ const side=vs=>{const [x,,z]=vs[0].map((_,k)=>vs.reduce((s,p)=>s+p[k]/3,0));return z>-16&&z<-14.7&&x>=12.84?'south':'east';};
+ for(const lod of ['near','far']){
+  const a=clearanceAudit(models[lod],{terrainAt,world,rings,clearance,side});
+  assert.ok(a.checked>200);assert.deepEqual(a.failures.slice(0,4),[],lod);
+  if(lod==='near')assert.ok(Object.values(a.metalMin).every(p=>p.height>=2.5));
+ }
+});
+test('all individual rods, feet, rails and posts have actual solid contact',()=>{
+ const a=contactAudit(models.near);
+ assert.equal(a.parts.length,105);assert.deepEqual(a.failures.slice(0,4),[]);
+ assert.deepEqual([...new Set(a.parts.map(p=>p.kind))].sort(),['hook','post','rail','rod']);
 });

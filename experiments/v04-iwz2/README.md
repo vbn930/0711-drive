@@ -88,3 +88,31 @@ calibrated photo match. Exact photo poses and unseen faces, physical
 hardware performance, survey measurements and redistribution rights
 not checked. Real night photography not provided; night render paired with
 the daylight reference for orientation only.
+
+## Contact and fascia-color correction (IWZFIX round 1)
+
+The same contact implementation as IWZ I now seats railing posts in the
+slab and overlaps rails with posts, seats the paired rods against the
+fascia and anchors their angled return into a DGM-safe belt. P1 (IABP
+University Stuttgart facade reference cited above) confirms elevated lower
+returns; the observed P2 court faces and original low-building geometry,
+all colliders, positions, switch distances, window geometry/alpha and
+night-emitting areas remain unchanged.
+
+The slab front and underside share a warmer grey local precast tint
+`#b7b2a1 → #d2bea8` in both LODs (no change to other models or shared
+materials). This is an appearance estimate from the P1 daytime photo,
+not a measured calibrated color. The continuous DGM/collider regression
+is zero violations on both LODs, before and after. The stricter emitted
+solid-contact audit rejects 101/105 original components (6abf441);
+after, all 105 satisfy their required attachments. Exact minimum metal
+height above modeled terrain on south/east is 3.148/2.683 → 5.788/3.726 m;
+other faces have no modeled metal.
+
+Five fixed representative P1 sunlit fascia patch medians, at the same
+approximate photo-matched camera, gave median sRGB 138/137/120 →
+159/147/128 (near and far identical). The real photo patches give
+225/208/180: absolute exposure is different, but RGB-sum normalized
+fractions move from .3494/.3468/.3038 to .3664/.3387/.2949
+(reference .3670/.3393/.2936). This documents relative hue, not absolute
+brightness or calibrated reflectance.

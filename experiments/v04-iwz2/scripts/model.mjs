@@ -1,12 +1,12 @@
 import {MeshCollector} from '../../../tools/building-kit/parts/mesh-builder.js';
-import {box,beam,makeFrame,paint,face,plate,toXZ} from '../../../tools/building-kit/parts/frame.js';
+import {box,makeFrame,paint,face,plate} from '../../../tools/building-kit/parts/frame.js';
 import {SHARED_MATERIALS,hexToLinearRgb} from '../../../tools/building-kit/parts/shared-palette.js';
 import {slabEdge} from '../../../tools/building-kit/parts/index.js';
 import {packToGlb} from '../../../tools/building-kit/parts/glb-writer.js';
 import {createIwzFacade,floorBands,ribbonBand} from '../../../tools/building-kit/parts/iwz-facade.js';
 import {facadeSpans} from '../../v04-iwz1/scripts/model.mjs';
 import {terrainAt} from '../../v04-iwz1/scripts/colliders.mjs';
-import {turn} from '../../../tools/building-kit/lib/views.js';
+import {attachedBalcony,attachedRods,terrainUpperBound} from '../../../tools/building-kit/parts/iwz-metal.js';
 
 // Seven footprint masses of Qc0B, local rotation aligned to the shared PWR 7/9 grid.
 // Source roof planes simplified, heights in the existing game datum.
@@ -29,8 +29,8 @@ export const halls=[
 ];
 const F=makeFrame(0,0,0);
 const wall=paint('concrete_precast','#a6a49e'),roof=paint('concrete_precast','#77746c'),grey=paint('concrete_precast','#b6b6b6');
-const glass=paint('glass','#343a3b',.66),frame=paint('window_frame','#46494b'),slab=paint('concrete_precast','#b7b2a1'),farGlass=paint('far_windows','#454c49',.48),blind=paint('window_frame','#777c78',.25),darkRibbon=paint('concrete_precast','#65767a');
-const {windowStrip,towerGlass,southernBalcony}=createIwzFacade({grade,glass,frame,blind,railColor:'#b9bdc0',pipeColor:'#b0b4b7'});
+const glass=paint('glass','#343a3b',.66),frame=paint('window_frame','#46494b'),slab=paint('concrete_precast','#d2bea8'),farGlass=paint('far_windows','#454c49',.48),blind=paint('window_frame','#777c78',.25),darkRibbon=paint('concrete_precast','#65767a');
+const {windowStrip,towerGlass}=createIwzFacade({grade,glass,frame,blind,railColor:'#b9bdc0',pipeColor:'#b0b4b7'});
 const coords=(a,b)=>[...new Set(rectangles.flatMap(r=>[r[a],r[b]]))].sort((a,b)=>a-b);
 export function coreGrid(){
  const xs=coords(1,2),zs=coords(3,4),ys=[bottom,...new Set(rectangles.map(r=>r[5]))].sort((a,b)=>a-b);
@@ -131,20 +131,6 @@ export function towerPalette(s){
  const near=areaMean(m=>towerGlass(m,s,f),u,u+width,y0,y1);
  return {near,far:samplePaint('far_windows',correct(near,towerResponse,s),farGlass.color[3]),before:materialMean(farGlass),u,width,y0,y1};
 }
-function observedPipes(mesh,f,s,y0,y1){
- const p=paint('metal_panel','#b0b4b7'),front=1.33;
- // P1 shows paired silver rods near the end and in the central field.
- // P2 corroborates pairs; approximate count/positions, not a survey.
- const n=Math.max(3,Math.round((s.length-1.8)/6.7)+1);
- for(let k=0;k<n;k++){
-  const u=.9+(s.length-1.8)*k/(n-1);
-  for(const off of [-.11,.11]){
-   beam(mesh,f,p,[u+off,front,y0],[u+off,front,y1],.046);
-   beam(mesh,f,p,[u+off,front,y0+.11],[u+off,.8,y0-.34],.034);
-  }
- }
-}
-
 function core(mesh,clay,far){
  const g=coreGrid(),{xs,zs,ys,nx,nz,height}=g,faces=[];
  for(let iz=0;iz<nz;iz++)for(let ix=0;ix<nx;ix++){
@@ -176,19 +162,14 @@ function nearFacade(mesh,spans){
    const [lo,hi]=ribbonBand(a,b);
    if(!facadeBands.some(p=>p[0]===lo&&p[1]===hi))continue;
    windowStrip(mesh,f,margin,s.length-margin,lo,hi,{pitch:2.55,blinds:true,slatted:true});
-   if(a>grade+.1){belt(mesh,s,f,a+.18);if(metal)southernBalcony(mesh,f,s.length,a,margin);}
+   if(a>grade+.1){belt(mesh,s,f,a+.18);if(metal)attachedBalcony(mesh,f,s.length,a+.18,margin,beltParams.longDepth,paint('metal_panel','#b9bdc0'));}
   }
   roofBelt(mesh,s,f);
   if(metal && facadeBands.length){
-   // Keep the rods and their angled feet at least 2.5 m above the sloped terrain
-   // along the whole facade, not at the constant grade datum.
-   let ground=-Infinity;
-   for(let u=0;u<=s.length;u+=.25)for(let d=.65;d<=1.45;d+=.1){
-    const [x,z]=toXZ(f,u,d),[wx,,wz]=turn([x,0,z],rotationDeg),h=terrainAt(wx+origin[0],wz+origin[2]);
-    if(Number.isFinite(h))ground=Math.max(ground,h);
-   }
-   const y0=Math.max(grade+2,facadeBands[0][0],ground+2.5+.34+.05);
-   observedPipes(mesh,f,s,y0,s.roof-.5);
+   const belts=levels(s).filter(([a,b])=>a>grade+.1&&facadeBands.some(p=>p[0]===ribbonBand(a,b)[0]&&p[1]===ribbonBand(a,b)[1])).map(([a])=>({top:a+.18,thickness:beltParams.thickness}));
+   const ground=terrainUpperBound(f,s.length,beltParams.longDepth+.12,origin,rotationDeg,terrainAt);
+   const n=Math.max(3,Math.round((s.length-1.8)/6.7)+1);
+   attachedRods(mesh,f,s.length,beltParams.longDepth,belts,s.roof-.02,beltParams.thickness,ground,.9,paint('metal_panel','#b0b4b7'),{count:n-1,first:0,last:n-1});
   }
  }
  // The documented east automatic glass entry; location along east wing estimated.

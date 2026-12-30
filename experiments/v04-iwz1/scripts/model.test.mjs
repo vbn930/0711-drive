@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {generate,coreGrid,rectangles,bottom,hallOutline,photoWing,photoSlabSize} from './model.mjs';
-import {collisionData,canonicalColliderText,modelOutlines,coreTileOutlines,inside,world,terrainAt} from './colliders.mjs';
+import {collisionData,canonicalColliderText,modelOutlines,coreTileOutlines,inside,world,terrainAt,entryCollider,clearance} from './colliders.mjs';
 import {loadConfig} from '../../../tools/building-kit/lib/config.mjs';
 import {parseGlb} from '../../../tools/building-kit/lib/glb.mjs';
 import {meshChecks,worldChecks} from '../../../tools/building-kit/lib/verify.mjs';
 import {triangles,zeroArea,bounds} from '../../../tools/building-kit/lib/geometry.mjs';
 import {SHARED_MATERIALS} from '../../../tools/building-kit/parts/shared-palette.js';
+import {clearanceAudit,contactAudit} from '../../../tools/building-kit/lib/iwz-audit.mjs';
 const c=loadConfig('iwz1'), models={near:parseGlb(Buffer.from(generate('near'))),far:parseGlb(Buffer.from(generate('far')))};
 test('near and far deterministic shared-material GLBs equal committed files',()=>{
  for(const lod of ['near','far']){
@@ -69,7 +70,19 @@ test('IWZ1 glazed and blind faces retain their original decoded geometry and col
   assert.equal(stableHash([p.position,p.normal,p.uv,p.index,p.color]),sha,name);
  }
  const f=models.far.parts.find(x=>x.material==='far_windows');
- assert.equal(stableHash([f.position,f.normal,f.uv,f.index,f.color.filter((_,i)=>i%4===3)]),'331ebcc58df206c06d0c622b974ab0736bb7f4133510125044476cdb7b377b7e');
+ // The old far east pane was floating 1.05m off the actual stair wall.
+ // Move exactly those 24 vertices (x only); preserve all other positions,
+ // normals, UVs (night window hash), triangle indices and every alpha/color value. Same dimensions
+ // preserve its area (Float32 metre rounding only).
+ assert.equal(stableHash([f.position.filter((_,i)=>f.position[Math.floor(i/3)*3]<35)]),'507fc49feeea3e3882b82676f0d5b047ec855a07a629a6b69d866c741dd15948');
+ assert.equal(stableHash([f.normal]),'dbbd81636d467c2ded3b58f505eb418cbf89b0a0fc56919144bbee317c8f98c0');
+ assert.equal(stableHash([f.index]),'871fc90c4f4e2087ed622fa1c6ab5f4d88a1ac5758d979da5e990e91aed850c7');
+ assert.equal(stableHash([f.uv]),'db9316b8d118e77ab699fab2d9f9853a8b9eb806271169eee85db752c3331b70');
+ assert.equal(stableHash([f.color]),'55362bada1effe36b8a8f67100ec3d4a66681d58ace6df36c5bde599a54d775d');
+ const moved=Array.from(f.position).filter((v,i)=>i%3===0&&v>35);
+ assert.equal(moved.length,24);assert.ok(Math.abs(Math.max(...moved)-37.655)<1e-5&&Math.abs(Math.min(...moved)-37.616)<1e-5);
+ const glowArea=triangles(models.far).list.filter(t=>t.material==='far_windows').reduce((n,t)=>n+t.area,0);
+ assert.ok(Math.abs(glowArea-1119.7470381323105)<.001);
  // Added rail/rod geometry is fully opaque alpha, so its shared lamp shader
  // multiplier (1 - alpha) is exactly zero in all newly introduced faces.
  const m=models.near.parts.find(x=>x.material==='metal_panel');
@@ -107,5 +120,29 @@ test('exact original local envelope and collision bytes remain intact',()=>{
   far:{min:[-39.349998474121094,1.350000023841858,-51.400001525878906],max:[38.70500183105469,31.190000534057617,78.2198715209961]}
  };
  for(const lod of ['near','far'])assert.deepEqual(bounds(triangles(models[lod]).list),expected[lod]);
- assert.equal(createHash('sha256').update(canonicalColliderText(fs.readFileSync(new URL('../colliders.json',import.meta.url),'utf8'))).digest('hex'),'dfe4b05ac4fe6b66093eef9ea5471b02f16a3367ae099cef31086f923541f52e');
+ const collision=JSON.parse(fs.readFileSync(new URL('../colliders.json',import.meta.url),'utf8'));
+ const registry=JSON.parse(fs.readFileSync(new URL('../../../assets/world/buildings/buildings.json',import.meta.url),'utf8')).buildings.find(b=>b.id==='iwz1');
+ assert.deepEqual(registry.colliders,collision.colliders);
+ assert.deepEqual(collision.colliders.outlines.pop(),entryCollider);
+ // The sole addition is a separate photo-confirmed canopy obstruction.
+ // This exactly verifies every byte in the original collision report.
+ assert.equal(createHash('sha256').update(JSON.stringify(collision,null,2)+'\n').digest('hex'),'dfe4b05ac4fe6b66093eef9ea5471b02f16a3367ae099cef31086f923541f52e');
+});
+
+// Independent continuous triangle/collider audit of delivered geometry, including
+// the far simplification and the pre-existing entrance. Runtime DGM exactly.
+// It rejects old 6abf441 model geometry without changing any wall outline.
+test('all near and far visible parts in the real 0–2.5m height band are within 0.40m of colliders',()=>{
+ const rings=collisionData().colliders.outlines;
+ const side=vs=>{const [x,,z]=vs[0].map((_,k)=>vs.reduce((s,p)=>s+p[k]/3,0));return z>43&&z<73&&x>11.8&&x<12.8?'east':'south';};
+ for(const lod of ['near','far']){
+  const a=clearanceAudit(models[lod],{terrainAt,world,rings,clearance,side});
+  assert.ok(a.checked>300);assert.deepEqual(a.failures.slice(0,4),[],lod);
+  if(lod==='near')assert.ok(Object.values(a.metalMin).every(p=>p.height>=2.5));
+ }
+});
+test('all individual rods, feet, rails and posts have actual solid contact',()=>{
+ const a=contactAudit(models.near);
+ assert.equal(a.parts.length,182);assert.deepEqual(a.failures.slice(0,4),[]);
+ assert.deepEqual([...new Set(a.parts.map(p=>p.kind))].sort(),['hook','post','rail','rod']);
 });

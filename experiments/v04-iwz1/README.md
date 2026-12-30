@@ -122,3 +122,40 @@ repository.
 
 Night near/far mismatch thus remains explicit rather than claiming exact
 night parity; no shared light/material shaders changed.
+
+## Collision/contact correction (IWZFIX round 1)
+
+P1 (University Stuttgart accessibility, Pfaffenwaldring 9 photo cited above)
+shows that the silver pairs terminate above the entrance and turn inward.
+They no longer use a constant ground datum: the first suitable fascia is
+chosen from the actual storey belts using a conservative upper bound of
+the runtime DGM triangles under each observed facade. The paired rods
+overlap the fascia by 13 mm, their angled feet enter the fascia by 80 mm,
+the guardrail posts penetrate the slab by 10 mm, and rails overlap posts
+by 7 mm. These are gameplay model joint estimates, not measured hardware.
+
+The same P1 photo shows a white ground-reaching entrance enclosure.
+Its previous non-colliding projection also violated the 0.40 m rule;
+it now has one separate 2.90 × 0.89 m local enclosure footprint and matching
+near/far visible geometry. The original 23 wall polygons, all routes,
+both local bounding envelopes, placement and LOD switch distances remain
+unchanged. The far core's old filled-in recess approximations likewise
+extended up to 1.74 m outside the wall colliders; the far lower masses
+now follow the modeled walls. One existing far east stair pane moves
+1.05 m inward to its wall, retaining its dimensions, all colors, UVs
+(including the night-window shader hash phase) and alpha values. All other far panes and every near glass/blind/frame
+triangle remain unchanged. Closed far geometry remains within 1,500 tris
+by triangulating the shared underside loops and exact boundary strips.
+
+The independent decoded-mesh regression clips every potential low triangle
+against the actual runtime 2.5 m DGM cell halves, then to the 0–2.5 m
+above-ground interval. It uses a distance-to-collider Lipschitz bound and
+recursive subdivision to certify the 0.40 m threshold, failing closed at an
+unresolved sub-mm threshold case. It applies to both rendered LODs. A
+separate test uses actual bar OBB intersections and strict triangle/OBB
+clipping to verify every rod, hook, rail and post: hooks must contact both
+rod and concrete, posts concrete and rails. At exact previous 6abf441,
+334 near and 199 far clipped pieces failed and 178/182 metal components
+had missing required contacts; current figures are zero for all three.
+Exact minimum metal height above ground on the south/east observed faces
+is 1.192/1.378 → 3.551/3.885 m; other sides have no modeled metal.
