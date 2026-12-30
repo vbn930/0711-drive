@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { furniturePieceId } from './build-street-furniture.mjs';
 
 export const KNOWN_CONTACTS_SCHEMA = 'world-placement-known-contacts/1';
 export const KNOWN_CONTACTS_FILE = 'data/world-placement-known-contacts.json';
@@ -27,6 +28,23 @@ export function readKnownContacts(root) {
         throw new Error(`invalid known contact ${id} ${key}`);
       }
     }
+  }
+  const assetFile = path.join(root, 'assets/world/street-furniture.json');
+  let asset;
+  try {
+    asset = JSON.parse(fs.readFileSync(assetFile, 'utf8'));
+  } catch (error) {
+    throw new Error(`known contacts cannot verify piece ids against street-furniture.json: ${String(error.message ?? error)}`);
+  }
+  if (!plain(asset?.zones)) throw new Error('known contacts cannot verify piece ids: invalid street-furniture.json');
+  const ids = new Set();
+  for (const rows of Object.values(asset.zones)) {
+    if (!Array.isArray(rows)) throw new Error('known contacts cannot verify piece ids: invalid street-furniture zones');
+    for (const row of rows) ids.add(furniturePieceId(row));
+  }
+  const orphans = Object.keys(doc.pieces).filter((id) => !ids.has(id));
+  if (orphans.length) {
+    throw new Error(`known contacts reference unknown furniture id ${orphans[0]}${orphans.length > 1 ? ` (${orphans.length} orphan ids)` : ''}`);
   }
   return doc.pieces;
 }

@@ -392,6 +392,10 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
   let before,after;
   try{before=make(original);after=make(effective);}catch(e){result('geometry','fail',String(e.message??e));return out;}
   result('geometry','pass',type==='building'?'Finite model transform, simple nondegenerate collider rings, positive circles, validated optional 3D surface/volume shape structure.':type==='sign'?'Finite sign pose, positive dimensions, supported mount/type and plate yaw; conservative board envelope.':'Finite furniture pose, heading and known kind; conservative plan footprint.');
+  if(type==='furniture'&&knownError&&!collectContacts){
+    result('known_contacts','fail',String(knownError.message??knownError));
+    return out;
+  }
   if(type==='furniture'&&effective.removed===true){
     const frozen=Object.keys(known?.[effective.id]??{});
     if(frozen.length)result('known_contacts','fail','Stale frozen contact(s) for removed piece '+effective.id+': '+summary(frozen)+'.');

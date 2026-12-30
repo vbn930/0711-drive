@@ -31,7 +31,7 @@ function readJson(file, label) {
   }
 }
 
-function indexFromTriangles(items) {
+function indexFromTriangles(items, blocked = []) {
   const grid = new Map();
   for (const { v: tri, source } of items) {
     const xs = tri.map((p) => p[0]), zs = tri.map((p) => p[2]);
@@ -49,7 +49,11 @@ function indexFromTriangles(items) {
       }
     }
   }
-  return { grid };
+  return { grid, blocked };
+}
+
+function pointInBox(box, x, z) {
+  return x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ;
 }
 
 function triangleY(tri, x, z) {
@@ -146,12 +150,26 @@ function cityChunkIndex(root, cache, chunk) {
   const data = readJson(path.join(root, 'assets/world/campus', chunk.buildings.file), `city roof data for ${chunk.id}`);
   if (!Array.isArray(data.buildings)) throw new Error(`city roof data for ${chunk.id} is invalid`);
   const [ox, oy = 0, oz] = chunk.worldPosition;
-  const items = [];
+  const items = [], blocked = [];
   for (const building of data.buildings) {
+    const pts = [];
+    let roofUsable = 0, roofUnusable = 0;
     for (const surface of building.surfaces ?? []) {
+      for (const ring of surface.rings ?? []) {
+        for (let i = 0; i + 2 < ring.length; i += 3) pts.push([ring[i] + ox, ring[i + 2] + oz]);
+      }
       if (surface.kind !== 'roof') continue;
-      const tri = triangulatePolygon3D(surface.rings);
-      if (!tri) continue;
+      let tri = null;
+      try {
+        tri = triangulatePolygon3D(surface.rings);
+      } catch {
+        tri = null;
+      }
+      if (!tri || !tri.indices?.length) {
+        roofUnusable++;
+        continue;
+      }
+      roofUsable++;
       const pos = tri.positions;
       for (let i = 0; i < tri.indices.length; i += 3) {
         const v = [tri.indices[i], tri.indices[i + 1], tri.indices[i + 2]].map((index) => [
@@ -162,8 +180,18 @@ function cityChunkIndex(root, cache, chunk) {
         items.push({ v, source: `city roof ${building.id}` });
       }
     }
+    if (roofUnusable > 0 || roofUsable === 0) {
+      if (pts.length) {
+        blocked.push({
+          source: `city roof ${building.id}`,
+          box: { minX: Math.min(...pts.map((p) => p[0])), maxX: Math.max(...pts.map((p) => p[0])), minZ: Math.min(...pts.map((p) => p[1])), maxZ: Math.max(...pts.map((p) => p[1])) },
+        });
+      } else {
+        throw new Error(`city roof geometry unavailable for ${building.id}`);
+      }
+    }
   }
-  const index = indexFromTriangles(items);
+  const index = indexFromTriangles(items, blocked);
   cache.chunks.set(chunk.id, index);
   return index;
 }
@@ -206,6 +234,7 @@ function ownBuildingIndex(root, cache, entry) {
     const centroid = [(tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][2] + tri[1][2] + tri[2][2]) / 3];
     return inBuildingFootprint(entry, centroid);
   });
+  if (!filtered.length) throw new Error(`${label} has no downward-facing underside near its footprint`);
   const index = indexFromTriangles(filtered);
   cache.buildingModels.set(entry.id, index);
   return index;
@@ -277,6 +306,9 @@ export function lowestOverhead(root, points, baseY) {
   let best = null;
   for (const [x, z] of points) {
     for (const index of indices) {
+      for (const unavailable of index.blocked ?? []) {
+        if (pointInBox(unavailable.box, x, z)) throw new Error(`${unavailable.source} geometry is unavailable or unusable`);
+      }
       const hit = lowestIn(index, x, z, baseY);
       if (hit && (!best || hit.y < best.y)) best = { y: hit.y, source: hit.source, at: [x, z] };
     }
