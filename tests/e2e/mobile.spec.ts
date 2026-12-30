@@ -56,8 +56,12 @@ async function expectLayout(
     }
   }
   expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
-  const canvas = (await page.locator('#canvas-host canvas').boundingBox())!;
-  expect([canvas.width, canvas.height]).toEqual([viewport.width, viewport.height]);
+  // ResizeObserver and the renderer can lag a viewport mutation under software GL.
+  // Wait for the exact existing assertion, not an arbitrary sleep or tolerance.
+  await expect.poll(async()=>{
+    const canvas=await page.locator('#canvas-host canvas').boundingBox();
+    return canvas&&[canvas.width,canvas.height];
+  },{message:'Canvas matches the resized viewport'}).toEqual([viewport.width,viewport.height]);
 }
 
 test('M1 the touch UI fits a landscape phone with clear word labels', async ({ page }) => {
@@ -392,6 +396,22 @@ test('M7 R3 pause/credits visibility and R9 zero overlaps across landscape sizes
     for (const b of pauseCheck.btns) {
       expect(b.h, `${b.sel} height >= 44 at ${vp.width}x${vp.height}`).toBeGreaterThanOrEqual(44);
       expect(b.insideCard, `${b.sel} visible at ${vp.width}x${vp.height}`).toBe(true);
+    }
+    if(vp.height===340){
+      const time=page.locator('#pause-overlay select[data-environment="time"]');
+      const weather=page.locator('#pause-overlay select[data-environment="weather"]');
+      await time.scrollIntoViewIfNeeded();
+      await weather.scrollIntoViewIfNeeded();
+      for(const field of [time,weather]){
+        const visible=await field.evaluate(el=>{
+          const r=el.getBoundingClientRect(),body=el.closest('.modal-body')!.getBoundingClientRect();
+          return r.height>=44&&r.top>=body.top-.5&&r.bottom<=body.bottom+.5;
+        });
+        expect(visible).toBe(true);
+      }
+      await time.selectOption('night');await weather.selectOption('fog');
+      await expect(time).toHaveValue('night');await expect(weather).toHaveValue('fog');
+      await time.selectOption('day');await weather.selectOption('clear');
     }
     await shot(page, `mobile-m7-pause-${vp.width}x${vp.height}`);
     await page.locator('#btn-resume').tap();

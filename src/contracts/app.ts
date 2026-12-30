@@ -55,6 +55,7 @@ export interface ChunkLayer {
   unmount(chunkId: string): void;
   /** Adjusts what shines by itself to the time of day. */
   setLight?(light: LightPreset): void;
+  setWeatherWetness?(wet: number, snow: number): void;
   dispose(): void;
 }
 
@@ -77,6 +78,7 @@ export interface WorldRuntime {
 }
 
 export interface WorldRuntimeOptions {
+  decorateGroundMaterial?: (material: THREE.MeshStandardMaterial)=>void;
   /** e.g. new URL('world/', document.baseURI).href */
   assetBase: string;
   profile: QualityProfile;
