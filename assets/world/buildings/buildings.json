@@ -5134,20 +5134,20 @@
   },
   {
    "file": "models/library-far.glb.gz",
-   "bytes": 18883,
-   "sha256": "b3c6ba785c1ad3290fa87c71a2d922ee5c7002c3a3ab26081c743ce539dd6d19",
+   "bytes": 18875,
+   "sha256": "7d7aa4ea496f0f2072a83a5e12b67ef5adc215ace9588e46d452f78d603252a7",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/library.glb.gz",
-   "bytes": 183077,
-   "sha256": "4df89ae86a024d7f4dfcda2c30a424b0db7786c3340da1a5fda1f008b2e9072f",
+   "bytes": 183051,
+   "sha256": "4b16abaabd4f17863faeea667eec0550df4273c0de7b3edf4c907431f54a7090",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/mensa-far.glb.gz",
-   "bytes": 23890,
-   "sha256": "ea2b782354630d2bec31aa04fc8ad44944e517f381ba69123368b7e1abe0d0b1",
+   "bytes": 24751,
+   "sha256": "d9ea1c95e3e587bb4f96b8a8dba05cc41822c5a4132f69a82a4d14039d47f1c7",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
@@ -5170,14 +5170,14 @@
   },
   {
    "file": "models/nwz2-far.glb.gz",
-   "bytes": 21288,
-   "sha256": "83dd2ce428207f93cb61f13b97ba70465aa651a7603321d39b2bf0796db1729b",
+   "bytes": 21270,
+   "sha256": "23140973b5b4992020fc9b28e2135138b97faa8c242094c394efde156de0a655",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/nwz2.glb.gz",
-   "bytes": 371121,
-   "sha256": "ea8366eec206bfc5f28cbcbf0103ee45e25e895e1f310f2b20c3437e9c1d1813",
+   "bytes": 370948,
+   "sha256": "e9986a46b74b76ef6126f255ac230f1a670ebffa08c4285ad845f799dc7f3684",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {

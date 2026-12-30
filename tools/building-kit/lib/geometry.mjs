@@ -126,6 +126,35 @@ export function flicker(tris, minArea = 0.0005, planeGap = 0.0015) {
   for (const f of found) f.buried = f.probes.every(at => isBuried(flat, at, f.n));
   return found.sort((a, b) => a.buried - b.buried || b.area - a.area);
 }
+/** Opposite-facing coplanar overlapping faces (back-to-back duplicates) inside one model.
+ * Unlike flicker this compares opposite normals and never filters buried faces: hidden duplicates count. */
+export function oppositeCoplanar(tris, minArea = 0.0005, planeGap = 0.0015) {
+  const found = [], planes = new Map();
+  for (const t of tris) {
+    if (t.area < 1e-6) continue;
+    const first = t.n.find((x) => Math.abs(x) > 1e-9) ?? 1, flip = first < 0 ? -1 : 1;
+    const cn = t.n.map((x) => x * flip), key = cn.map((x) => Math.round(x * 500) + 0).join();
+    if (!planes.has(key)) planes.set(key, []);
+    planes.get(key).push({ ...t, cn, side: flip, h: dot(cn, t.v[0]) });
+  }
+  for (const list of planes.values()) {
+    list.sort((a, b) => a.h - b.h);
+    const n = list[0].cn, x = cross(Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], n), l = Math.hypot(...x), X = x.map((q) => q / l), Y = cross(n, X);
+    for (const t of list) {
+      t.p = t.v.map((q) => [dot(q, X), dot(q, Y)]);
+      if (t.side < 0) t.p.reverse();
+      t.b = [0, 1].map((k) => [Math.min(...t.p.map((q) => q[k])), Math.max(...t.p.map((q) => q[k]))]);
+    }
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length && list[j].h - list[i].h < planeGap; j++) {
+      const a = list[i], b = list[j];
+      if (a.side === b.side) continue;
+      if ([0, 1].some((k) => a.b[k][1] <= b.b[k][0] || b.b[k][1] <= a.b[k][0])) continue;
+      const { area, mid } = overlapArea(a.p, b.p);
+      if (area > minArea) found.push({ area, at: [X[0] * mid[0] + Y[0] * mid[1] + n[0] * b.h, X[1] * mid[0] + Y[1] * mid[1] + n[1] * b.h, X[2] * mid[0] + Y[2] * mid[1] + n[2] * b.h], materials: [a.material, b.material] });
+    }
+  }
+  return found.sort((a, b) => b.area - a.area || a.at[0] - b.at[0] || a.at[1] - b.at[1] || a.at[2] - b.at[2]);
+}
 /** Inside a solid every line of sight away from the face meets the back of another face first. One free line is enough to be seen. */
 function isBuried(flat, at, n) {
   const from = at.map((v, k) => v + n[k] * 0.003), side = Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], x = cross(side, n), l = Math.hypot(...x), X = x.map((v) => v / l), Y = cross(n, X);
