@@ -35,6 +35,19 @@
     "far"
   ],
   "accepted": {},
+  "lampFingerprint": {
+    "note": "IWZ I south ribbon-window blinds: Warm interior light is visible through the blind fabric in occupied south window bays.",
+    "near": {
+      "areaM2": 264.8735,
+      "triangles": 216,
+      "hash": "19dbca6528b3f1a3314ee39f8e2286a41f6b024cc16c4afb36d1e40adde9094e"
+    },
+    "far": {
+      "areaM2": 0,
+      "triangles": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
   "views": {
     "south-30": {
       "eye": [

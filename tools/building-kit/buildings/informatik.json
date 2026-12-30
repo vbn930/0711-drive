@@ -20,5 +20,26 @@
   "accepted": {
     "LoD2 top height": "white covers over the courtyards, height from their shadows in the orthophoto; LoD2 has none",
     "LoD2 outline": "bollards and free-standing slabs at both entrances, seen in photos"
+  },
+  "ground": {
+    "points": [
+      [
+        0,
+        -79.89
+      ],
+      [
+        67.93,
+        -79.89
+      ],
+      [
+        67.93,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "bottom": 2.8
   }
 }

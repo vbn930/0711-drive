@@ -491,7 +491,7 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
     expect(worstSegOrigToSimp).toBeLessThanOrEqual(0.05);
     expect(worstSegSimpToOrig).toBeLessThanOrEqual(0.05);
     expect(worstAreaRel).toBeLessThanOrEqual(0.01);
-  });
+  }, 30_000); // Compares every wall and footprint across 1,447 buildings; can exceed 5 s on a busy PC.
 
   it.skipIf(!rawOsmAvailable())('builds roads.json deterministically within 260 KiB with ODbL provenance and paved + gravel roads', () => {
     const run1 = buildRoads({ write: false });

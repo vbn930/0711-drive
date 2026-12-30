@@ -3,7 +3,7 @@
   "limits": "Primitive-local closure and winding do not measure physical clearances or prove separation between materials.",
   "results": {
     "nwz1.glb": {
-      "sha256": "b3f8736013bfce7a439a2e59ed6e278e07cdf8ee8a89681b1fd265749699bdd4",
+      "sha256": "6591011029be105f464b9674045ea04a4c6744c5b67ab85701991c9e600ab2b1",
       "bytes": 1720812,
       "triangles": 29690,
       "draw_calls": 6,
@@ -11,7 +11,7 @@
       "glb_bounds_m": [
         [
           -1.4800000190734863,
-          -0.5299999713897705,
+          -0.6600000262260437,
           -129.14999389648438
         ],
         [
@@ -29,7 +29,7 @@
           "open_edges": 0,
           "nonmanifold_edges": 0,
           "unbalanced_oriented_edges": 0,
-          "signed_volume_m3": 91025.426
+          "signed_volume_m3": 91767.047
         },
         {
           "material": "window_frame",
@@ -84,7 +84,7 @@
       ]
     },
     "nwz1-far.glb": {
-      "sha256": "796ffdbad98393473dcf33312708fb62e8d7c24367023af2613ec29832b0a0b3",
+      "sha256": "0b3c41b3e6242a9e82ef045379b0ce34b134c4e27868086c392756c0028d15f2",
       "bytes": 87556,
       "triangles": 1478,
       "draw_calls": 2,
@@ -92,7 +92,7 @@
       "glb_bounds_m": [
         [
           -1.4800000190734863,
-          -0.5299999713897705,
+          -0.6600000262260437,
           -129.14999389648438
         ],
         [
@@ -110,7 +110,7 @@
           "open_edges": 0,
           "nonmanifold_edges": 0,
           "unbalanced_oriented_edges": 0,
-          "signed_volume_m3": 191240.929
+          "signed_volume_m3": 191982.55
         },
         {
           "material": "glass",

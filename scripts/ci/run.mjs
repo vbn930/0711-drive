@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {flattenBrowserSuites} from './browser-partitions.mjs';
+import {browserGroups,flattenBrowserReport,guardBrowserSelection} from './browser-groups.mjs';
 const job=process.argv[2],known=['build','unit','regeneration','campus-data','browser','browser-weather','browser-eti'];
 if(!known.includes(job))throw Error('Unknown CI job');
 const folder=path.resolve('output/ci/logs',job);
@@ -32,8 +32,35 @@ function nodeTests(name,files){
  for(const [,s,t] of r.stdout.matchAll(/^(not ok|ok) \d+ - (.+)$/gm)){n++;const status=s==='not ok'?'fail':/# (SKIP|TODO)/.test(t)?'not_checked':'pass';if(status==='fail')f++;add(t,status,name);}
  if(!n||r.code!==0&&!f)add(name,'fail',`exit ${r.code}, no corresponding assertion`);
 }
+function sceneChecks(){
+ const r=use('scene-check',process.execPath,['scripts/scene-checks.mjs','all','--json']);
+ try{
+  const j=JSON.parse(r.stdout);if(!Array.isArray(j.results))throw Error(j.error??'no scene results');
+  let n=0;
+  for(const b of j.results)for(const c of b.checks){
+   const status={'pass':'pass','fail':'fail','not_checked':'not_checked','not checked':'not_checked'}[c.result];
+   if(!status)throw Error('unknown scene status '+c.result);
+   n++;add(`${b.id} ${c.name}`,status,c.detail);
+  }
+  if(!n)add('scene-check','fail','no scene results');
+  else if(r.code!==0&&!j.results.some(b=>b.checks.some(c=>c.result==='fail')))add('scene-check','fail',`exit ${r.code}, no failed scene check`);
+ }catch(e){add('scene-check','fail',String(e));}
+}
+function modelChecks(){
+ const r=use('model-checks',process.execPath,['scripts/model-checks.mjs','all','--json']);
+ try{
+  const j=JSON.parse(r.stdout);if(!Array.isArray(j.results))throw Error(j.error??'no model check results');
+  let n=0;
+  for(const b of j.results)for(const c of b.checks){
+   const status={'pass':'pass','fail':'fail','not_checked':'not_checked','not checked':'not_checked'}[c.result];
+   if(!status)throw Error('unknown model check status '+c.result);
+   n++;add(`${b.id} ${c.name}`,status,c.detail);
+  }
+  if(!n)add('model-checks','fail','no model check results');
+  else if(r.code!==0&&!j.results.some(b=>b.checks.some(c=>c.result==='fail')))add('model-checks','fail',`exit ${r.code}, no failed model check`);
+ }catch(e){add('model-checks','fail',String(e));}
+}
 function regen(){
- nodeTests('browser-partition-regressions',['scripts/ci/browser-partitions.test.mjs']);
  node('building-shared-materials',['experiments/v04-buildings/scripts/build-materials.mjs','--check']);
  node('building-delivery',['scripts/buildings/build-buildings.mjs','--check']);
  if(fs.existsSync('experiments/v04-iz/scripts/build-colliders.mjs'))node('iz-height-colliders',['experiments/v04-iz/scripts/build-colliders.mjs','--check']);
@@ -56,11 +83,9 @@ function regen(){
  }
  for(const id of ['v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve','v04-rennteam']){const f='experiments/'+id+'/scripts/model.test.mjs';if(fs.existsSync(f))nodeTests(id+'-model',[f]);}
  if(fs.existsSync('experiments/v04-mensa/test'))nodeTests('mensa-model',fs.readdirSync('experiments/v04-mensa/test').filter(f=>f.endsWith('.test.mjs')).map(f=>'experiments/v04-mensa/test/'+f));
+ if(fs.existsSync('scripts/scene-checks.mjs'))sceneChecks();
+ if(fs.existsSync('scripts/model-checks.mjs'))modelChecks();
 }
-const grep='E1 cold start|E8 without WebGL2|E8 focus loss|E8 pause quality|M1 the touch UI|M5 the mobile profile|M7 R3 pause|touch multiline district banner|shows the models, switches near and far|keeps the LoD2 buildings and the game|starts without the buildings file|starts without the campus signs|settling ignores a short idle gap|settling waits for resident chunk IDs|shows the station near and far|starts without the station file|the Mensa switches between far and near|approved parody signs|missing sign data|loaded signs stop real car movement';
-const weatherGrep='weather/time: real campus 15 states|weather/time phone: manual settings|weather/time: offline startup';
-const etiGrep='weather/time: new ETI near passage';
-const browserGroups={browser:grep,'browser-weather':weatherGrep,'browser-eti':etiGrep};
 function browser(){
  missing('Frame time / FPS / performance budgets','software renderer is not representative; explicitly not checked');
  if(!process.env.CI_CHROMIUM_PATH&&!node('playwright-install',['node_modules/playwright/cli.js','install','--with-deps','chromium'])){missing('browser functions','browser install failed');return;}
@@ -69,16 +94,11 @@ function browser(){
  const list=use('browser-list',process.execPath,[...cli,'--list','--reporter=json']);
  const run=use('browser-functional',process.execPath,[...cli,'--grep',browserGroups[job],'--reporter=json']);
  try{
-  const full=flattenBrowserSuites(JSON.parse(list.stdout).suites),selected=flattenBrowserSuites(JSON.parse(run.stdout).suites);
-  if(!selected.length)throw Error('No selected browser tests');
-  const chosen=new Set(selected.map(t=>t.id));let failures=0;
-  for(const t of full){
-   const groups=Object.entries(browserGroups).filter(([,pattern])=>new RegExp(pattern).test(t.fullTitle)).map(([key])=>key);
-   if(groups.length>1)throw Error('Overlapping browser partition: '+t.name);
-   const owner=groups[0];
-   if(owner===job&&!chosen.has(t.id))throw Error('Selected browser case missing from results: '+t.name);
-   if(owner!==job&&chosen.has(t.id))throw Error('Unexpected browser case selected: '+t.name);
-   if(!chosen.has(t.id))missing(t.name,owner?'covered by independent '+owner+' job; not checked in this job':'outside software functional allowlist');
+  const full=flattenBrowserReport(JSON.parse(list.stdout).suites),selected=flattenBrowserReport(JSON.parse(run.stdout).suites);
+  const partitioned=guardBrowserSelection(full,selected,job);let failures=0;
+  const chosen=new Set(selected.map(t=>t.id));
+  for(const t of partitioned){
+   if(!chosen.has(t.id))missing(t.name,t.group?'covered by independent '+t.group+' job; not checked in this job':'outside software functional allowlist');
   }
   for(const t of selected){const status=t.status==='expected'&&t.expected==='passed'?'pass':t.status==='skipped'?'not_checked':'fail';if(status==='fail')failures++;add(t.name,status,JSON.stringify(t.results.map(r=>({status:r.status,error:r.error?.message,duration:r.duration}))));}
   if(run.code!==0&&!failures)add('browser process','fail',`exit ${run.code}`);

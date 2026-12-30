@@ -144,6 +144,22 @@ async function changed(base){
   }else add('affected-test mapping','not_checked','editor CLI patch not installed; running full suite');
   await all();
 }
+async function scene(target='all'){
+  const r=await run('scene',['scripts/scene-checks.mjs',target,'--json']);
+  try{
+    const j=JSON.parse(r.stdout);
+    if(j.error)throw Error(j.error);
+    if(!Array.isArray(j.results)||!j.results.length)throw Error('no scene results');
+    const before=records.length;
+    for(const b of j.results)for(const c of b.checks){
+      const status={'pass':'pass','fail':'fail','not_checked':'not_checked','not checked':'not_checked'}[c.result];
+      if(!status)throw Error('unknown status '+c.result);
+      add(`${b.id} ${c.name}`,status,c.detail,r.file);
+    }
+    if(records.length===before)add('scene check','not_checked','no checkable results',r.file);
+    if(r.code!==0&&!records.slice(before).some(x=>x.status==='fail'))add('scene check','fail','tool exited '+r.code,r.file);
+  }catch(e){add('scene check','fail',e.message,r.file);}
+}
 async function regeneration(){
   const scripts=['experiments/v04-buildings/scripts/build-materials.mjs','scripts/buildings/build-buildings.mjs','experiments/v04-station/scripts/build-station.mjs','scripts/station/build-station.mjs','experiments/v04-iz/scripts/build.mjs','experiments/v04-iz/scripts/build-colliders.mjs','experiments/v04-mensa/scripts/build.mjs','experiments/v04-iwz1/scripts/build.mjs','experiments/v04-iwz1/scripts/colliders.mjs','experiments/v04-iwz2/scripts/build.mjs','experiments/v04-generator/scripts/make-all.mjs'];
   // Include all subsequently integrated standalone v0.4 model experiments.
@@ -177,12 +193,14 @@ async function regeneration(){
   }
   if(fs.existsSync(path.join(root,'scripts/station/test-delivery-geometry.mjs')))commandResult(await run('station-delivery-geometry',['--test','scripts/station/test-delivery-geometry.mjs']));
   if(fs.existsSync(path.join(root,'experiments/v04-station/scripts/test-opening.mjs')))commandResult(await run('station-opening-physics',['experiments/v04-station/scripts/test-opening.mjs']));
+  await scene('all');
 }
 async function all(){await vitest();await kitTests();await world(['building'],true);await world(['sign'],true);await building('all');await regeneration();await buildAndLicense();}
 const args=process.argv.slice(2);
 const json=args.includes('--json'); if(json)args.splice(args.indexOf('--json'),1);
 try{
   if(args[0]==='building'&&args[1]==='check'&&args.length===3)await building(args[2],true);
+  else if(args[0]==='check'&&args[1]==='scene'&&(args.length===2||args.length===3))await scene(args[2]??'all');
   else if(args[0]==='world'&&args[1]==='check'&&args.length<=4)await world(args.slice(2));
   else if(args[0]==='check'&&args[1]==='changed'&&(args.length===2||args.length===4&&args[2]==='--base'))await changed(args[3]);
   else if(args.join(' ')==='check regeneration')await regeneration();
@@ -196,7 +214,7 @@ try{
   }
   else if(args.join(' ')==='check all')await all();
   else if(args.join(' ')==='check licenses')await buildAndLicense();
-  else {add('command','fail','usage: building check <id|all> | world check [type [id]] | check changed [--base <commit>] | check all | check regeneration | check station | check signs | check props | check manifest | check files | check licenses | gpu <branch>');}
+  else {add('command','fail','usage: building check <id|all> | check scene [<id>|all] | world check [type [id]] | check changed [--base <commit>] | check all | check regeneration | check station | check signs | check props | check manifest | check files | check licenses | gpu <branch>');}
 }catch(e){add('tool','fail',String(e.stack??e));}
 const counts=Object.fromEntries(['pass','fail','not_checked'].map(k=>[k,records.filter(x=>x.status===k).length]));
 const verdict=counts.fail?'FAIL':counts.not_checked||!counts.pass?'INCOMPLETE':'PASS';

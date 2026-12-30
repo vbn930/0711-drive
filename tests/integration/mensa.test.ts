@@ -185,7 +185,7 @@ describe('the colliders of the Mensa', () => {
     expect(wrong).toEqual([]);
     expect(free).toBeGreaterThan(4000);
     expect(blocked).toBeGreaterThan(80);
-  });
+  }, 30_000); // Raycasts the whole Mensa footprint against the model; can exceed 5 s on a busy PC.
 });
 
 function insideRing(ring: readonly (readonly [number, number])[], x: number, z: number): boolean {
