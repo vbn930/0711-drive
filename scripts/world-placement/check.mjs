@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {loadGameTerrain} from '../world/game-terrain.mjs';
+import {parseChunkBuildings} from '../../src/world3d/chunkBuildingsCodec.ts';
 const EPS=1e-8, CONTACT=.01, WORSEN=.05, MAX_MOVE=2, MAX_GROUND_CHANGE=.30;
 import {switchCap} from './adapters.mjs';
 import {checkDetailedWall} from './detailed-wall.mjs';
@@ -177,7 +178,7 @@ function wallFacesNear(root,read,x,z){
   for(const c of tiles){
     const file=c.buildings.file;
     if(typeof file!=='string'||!/^chunks\/[A-Za-z0-9_-]+\/buildings\.json$/.test(file)||file.split('/').includes('..'))throw Error('invalid chunk buildings path');
-    const data=read('assets/world/campus/'+file);
+    const data=parseChunkBuildings(fs.readFileSync(path.join(root,'assets/world/campus',file),'utf8'));
     if(!Array.isArray(data?.buildings))throw Error('invalid chunk buildings data');
     const [ox,oy=0,oz]=c.worldPosition;
     for(const b of data.buildings){
@@ -536,7 +537,7 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
     tryCheck('lod2_registry',()=>{
       const manifest=read('assets/world/campus/manifest.json'),c=manifest.chunks.find(x=>x.id===effective.chunk);
       if(!c||!c.buildings||typeof c.buildings.file!=='string'||!/^chunks\/[A-Za-z0-9_-]+\/buildings\.json$/.test(c.buildings.file)){result('lod2_registry','fail','Invalid owner chunk or buildings file');return;}
-      const ids=new Set(read('assets/world/campus/'+c.buildings.file).buildings.map(x=>x.id));
+      const ids=new Set(parseChunkBuildings(fs.readFileSync(path.join(root,'assets/world/campus',c.buildings.file),'utf8')).buildings.map(x=>x.id));
       result('lod2_registry',Array.isArray(effective.hideLod2Ids)&&effective.hideLod2Ids.length&&effective.hideLod2Ids.every(id=>ids.has(id))?'pass':'fail','All hide IDs belong to the owner chunk.');
     });
     const surfaces=effective.colliders.surfaces?.length??0,volumes=effective.colliders.volumes?.length??0;

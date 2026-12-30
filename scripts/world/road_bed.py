@@ -10,6 +10,7 @@ import json, hashlib, argparse, gzip, struct
 import numpy as np
 from scipy.ndimage import gaussian_filter1d, distance_transform_edt
 from scipy.sparse import coo_matrix, diags, vstack, hstack, eye, block_diag, csc_matrix
+from buildings_codec import load_buildings_file
 from common import Terrain, E0, N0, H0
 import osqp
 
@@ -162,7 +163,7 @@ def generate(raw,m,roads,terrain,prior_raw,campus_dir=ROOT/'assets/world/campus'
                 contact(x,z,ground=y)
     for c in m['chunks']:
         wx,_,wz=c['worldPosition']
-        payload=json.loads((campus_dir/c['buildings']['file']).read_text())
+        payload=load_buildings_file(campus_dir/c['buildings']['file'])
         for b in payload['buildings']:
             for surface in b['surfaces']:
                 if surface['kind']!='ground':continue

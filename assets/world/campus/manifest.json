@@ -208,8 +208,8 @@
     "file": "chunks/c_2026_21600/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "f4f815dfa36eb131004c8e5f70725138e215e5878ef266e9702aad6989ccb3b2"
+    "bytes": 106,
+    "sha256": "39f1be9e435b7cdfdc5b064c83bf872b227589315268b47508e277b028ed887b"
    }
   },
   {
@@ -271,8 +271,8 @@
     "file": "chunks/c_2027_21600/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "c0e6e956a511c34a519911af55bd4c2fad3bf77cd68cefb92ef8735c5ef76ecc"
+    "bytes": 106,
+    "sha256": "6c83c688e78d61ff30ebef7866374584cbebb56fb7a37d10406d273ae316f390"
    }
   },
   {
@@ -334,8 +334,8 @@
     "file": "chunks/c_2028_21600/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "7539fce32820031d1197b2a0e57ca4ef41b6561f1addd42605e51318990395cb"
+    "bytes": 106,
+    "sha256": "737955bd089e0f2c51812ac00b4ec2b84f6be77a8ba1bf786951c8d0349c456d"
    }
   },
   {
@@ -397,8 +397,8 @@
     "file": "chunks/c_2029_21600/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "2fc976d33ef24fba1afd323477ab1ddaf92c3c72fffcf7f6e3d94e0665341367"
+    "bytes": 106,
+    "sha256": "f5e0eb338244b2421d51fffb29687e7106bba927c46a502011bd05855c4e453a"
    }
   },
   {
@@ -460,8 +460,8 @@
     "file": "chunks/c_2030_21600/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "360c1e7a8b8f38fec76d1edf2d621e729c8568dc629cd31f591536fd181bffd4"
+    "bytes": 106,
+    "sha256": "bb795d0284133a65ffe99ab071c32683884367b4993079b431ae142d9665c88b"
    }
   },
   {
@@ -523,8 +523,8 @@
     "file": "chunks/c_2031_21600/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "ee0592225f16d56a0283523aa58b957d3bffbb69919d4d1bc10ae8fe6a6cab28"
+    "bytes": 106,
+    "sha256": "22a41bd10adbb1810ecd292f3ed3b3afb691cc725be550741137ad7d34232da3"
    }
   },
   {
@@ -586,8 +586,8 @@
     "file": "chunks/c_2032_21600/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "61eb44dcea50639ca1a65c0d9701fa565b1f1cf1e778b97d41f73f3d33484fe2"
+    "bytes": 106,
+    "sha256": "6fd3eb516001ac4e1cf661e730eef28557384021cfbcc8230cb205ceef8fd54f"
    }
   },
   {
@@ -649,8 +649,8 @@
     "file": "chunks/c_2033_21600/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "2c6a7961fd1a99287d45a72f83753a3276c23ccb87c7aec39ff3ba638a5e5030"
+    "bytes": 106,
+    "sha256": "3647c3a7ebe1e99be814c5a21db1a344f8955753651c83fa28adfc7e1d8cfb06"
    }
   },
   {
@@ -712,8 +712,8 @@
     "file": "chunks/c_2026_21599/buildings.json",
     "count": 14,
     "surfaces": 372,
-    "bytes": 52418,
-    "sha256": "1a15a25c01cc54979e07c9a9e45ab128ee42818f60c20e949ba24f26d3c795e9"
+    "bytes": 24231,
+    "sha256": "697d2cfac70b4cc93b4d45533f0cf768d02c5ca53a4c4f695cf04f36e50e880c"
    }
   },
   {
@@ -775,8 +775,8 @@
     "file": "chunks/c_2027_21599/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "d51a29763201af81246c572685585f4fff068ab7e3f09a43e84cb20b248647dc"
+    "bytes": 106,
+    "sha256": "4e258489e98dfadec861d12e3bbcfdde7e88f8ef558e625b3bd37df07c615b51"
    }
   },
   {
@@ -838,8 +838,8 @@
     "file": "chunks/c_2028_21599/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "3dc1ed942a33f4c1eca773f05b857c37d7475ed5e1fbeda46e49029d2a69847c"
+    "bytes": 106,
+    "sha256": "404ca79b2bf8e0a4a9d07bd47f996c989bb5fe36c94ccf0526fe72b549679a5a"
    }
   },
   {
@@ -901,8 +901,8 @@
     "file": "chunks/c_2029_21599/buildings.json",
     "count": 3,
     "surfaces": 40,
-    "bytes": 5335,
-    "sha256": "9e7a57dbcae89ed08658c1b914d3c6a3ff8c05bcb40ec298b8d5a98e25e559f6"
+    "bytes": 2524,
+    "sha256": "18bcf0573f8f7289d993696b00e4c8ff29b5ab05efab4a344d191763b49be540"
    }
   },
   {
@@ -964,8 +964,8 @@
     "file": "chunks/c_2030_21599/buildings.json",
     "count": 3,
     "surfaces": 135,
-    "bytes": 18489,
-    "sha256": "c9d1d1d5fd1a679447eacaa219eec346999e98951cb6f22eb25ae8d11ce0f1f7"
+    "bytes": 8893,
+    "sha256": "5d555236c2562af6b8af4cb97869bc72b520e1db45d51f209456cdeaa1bc3943"
    }
   },
   {
@@ -1027,8 +1027,8 @@
     "file": "chunks/c_2031_21599/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "f3292f902a308a69061359b0de319a1ecdd9f05cae8c0e10755d654f6cda6dad"
+    "bytes": 106,
+    "sha256": "0957d26ba191e63ff4485dfc7ee74eff5ed994d2b0edf0edee0a9a97fe7d9fd7"
    }
   },
   {
@@ -1090,8 +1090,8 @@
     "file": "chunks/c_2032_21599/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "20487579edde075a7b9f6bdef72c5b0983f30119b09ab4809133e602a32fd6d4"
+    "bytes": 106,
+    "sha256": "38a72038d05920f68eff13e361bc2608d5a1d4032718fd62a79673b8fcd3e715"
    }
   },
   {
@@ -1153,8 +1153,8 @@
     "file": "chunks/c_2033_21599/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "01834ccdc13f137869d23f54d90976aa15c4bd7059382029f204c9f3ef453db1"
+    "bytes": 106,
+    "sha256": "9b19998c6eb2afcb0b1e322ab4d9937c3e184f16596b7a2e43baafa20335bb40"
    }
   },
   {
@@ -1216,8 +1216,8 @@
     "file": "chunks/c_2026_21598/buildings.json",
     "count": 4,
     "surfaces": 41,
-    "bytes": 5260,
-    "sha256": "028a1eced3d0094fa1b6df1a36d8effac79f8037fac4d8ac5ef8a9c965c61b4f"
+    "bytes": 2496,
+    "sha256": "6ec7c3b647dd31b4571f4fb13c89c553a58f908726579ff574958f9d8912c7b9"
    }
   },
   {
@@ -1279,8 +1279,8 @@
     "file": "chunks/c_2027_21598/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "77c507c0d177c3082555ed0328ba1c65c935c0fd8cfc62015f71ab2a140b7a3d"
+    "bytes": 106,
+    "sha256": "ebade001be02514fede137d42548d896156a1e131818df4a8c459537643ee688"
    }
   },
   {
@@ -1342,8 +1342,8 @@
     "file": "chunks/c_2028_21598/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "94a260a4e8e2429f3d17a70a0646061863b2cf8c6fd74150412886cb06043308"
+    "bytes": 106,
+    "sha256": "0f20ec728321fdb62bb2571a3528d23774b0c97d0a40269ff0be9ed06b8eb7d4"
    }
   },
   {
@@ -1405,8 +1405,8 @@
     "file": "chunks/c_2029_21598/buildings.json",
     "count": 9,
     "surfaces": 161,
-    "bytes": 21071,
-    "sha256": "d4bd54ecc7b1440f129e53f7c1b15879ce1ea10922b4f0fd94cd4b5c11590f95"
+    "bytes": 9648,
+    "sha256": "184ee5fc55129c20ef17f61a7c1d5a629b0ffac7ea8f6c11a14292a83c497a07"
    }
   },
   {
@@ -1468,8 +1468,8 @@
     "file": "chunks/c_2030_21598/buildings.json",
     "count": 16,
     "surfaces": 334,
-    "bytes": 39440,
-    "sha256": "b51a71b508310c7f8ee61d0a37ba4a4e0b4af280a2965dfd8972f1327f8fcf86"
+    "bytes": 17078,
+    "sha256": "c570e913d523d8987ff9947a3764def9e876782620e6e70d72d3c6a2ca927c27"
    }
   },
   {
@@ -1531,8 +1531,8 @@
     "file": "chunks/c_2031_21598/buildings.json",
     "count": 17,
     "surfaces": 494,
-    "bytes": 62828,
-    "sha256": "19d60368caa4c5140ecc160071dde05ef5b2961074c76a5d9340210ba7e9a4c1"
+    "bytes": 28512,
+    "sha256": "a1323f71379c2627ea17df43732c151a6508bab84b667992d370b6f9060f05e5"
    }
   },
   {
@@ -1594,8 +1594,8 @@
     "file": "chunks/c_2032_21598/buildings.json",
     "count": 30,
     "surfaces": 608,
-    "bytes": 72204,
-    "sha256": "4f21bfa038b76493d80eb304d94b06805b4d6a2193981e2b8e0d899e92450cf2"
+    "bytes": 31700,
+    "sha256": "9ad5e544dc5cf84cd0c79d9d5205439e7654d5353d920ca2b86e0c13edf81c8e"
    }
   },
   {
@@ -1657,8 +1657,8 @@
     "file": "chunks/c_2033_21598/buildings.json",
     "count": 24,
     "surfaces": 791,
-    "bytes": 97125,
-    "sha256": "dad0c0696797be050f556d467b06103bb69f55360e07f0c7db914f2fcd187969"
+    "bytes": 43913,
+    "sha256": "2fe5eb012d67d0d09dd47360add817aa34616c223c9f0ad47efb45d388f51924"
    }
   },
   {
@@ -1720,8 +1720,8 @@
     "file": "chunks/c_2026_21597/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "145393dad4b06f2ef9be215e9da2cb55a986e5fa7d105123f5584f1b99d8efad"
+    "bytes": 106,
+    "sha256": "ba0d2fdeb7ae891e8ca64dc1214e455445b4dfb5f88854458f213ba01e64c6d1"
    }
   },
   {
@@ -1783,8 +1783,8 @@
     "file": "chunks/c_2027_21597/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "b8bdc26aea14081e07342ba3701d87ee3633a107cc90c533c4f9754bbfb51599"
+    "bytes": 106,
+    "sha256": "a7590988695fa8b7b42c4f5b1fe3f203020f4dd4c52017f3dd06efabd4551ad2"
    }
   },
   {
@@ -1846,8 +1846,8 @@
     "file": "chunks/c_2028_21597/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "191a5f95849ebb951d7b3e41d90cea14ed7de3f2b2219bc9a66b847343d116e6"
+    "bytes": 106,
+    "sha256": "de3eb4f6ff22ad652dfa79a0622252f86eb5e615ee7a5b19b776d91c974337db"
    }
   },
   {
@@ -1909,8 +1909,8 @@
     "file": "chunks/c_2029_21597/buildings.json",
     "count": 38,
     "surfaces": 779,
-    "bytes": 103233,
-    "sha256": "8b430d16a4925a24c69dc30104efe2a239f747789b72f67017fcbce93959c91c"
+    "bytes": 46720,
+    "sha256": "440ad43b72d24d51ea92b8126394dfd7a293fe1606679ee2da0b99f80617f073"
    }
   },
   {
@@ -1972,8 +1972,8 @@
     "file": "chunks/c_2030_21597/buildings.json",
     "count": 15,
     "surfaces": 576,
-    "bytes": 73941,
-    "sha256": "af7bc4349df20045846179696aa819e9740166a0e2d08fd08831a96f80569c2f"
+    "bytes": 33329,
+    "sha256": "63faaa3cb5cc9c2d61d3f24a3581817a001a6f43f1f9cdbe84a9ceb6c48e0b1a"
    }
   },
   {
@@ -2035,8 +2035,8 @@
     "file": "chunks/c_2031_21597/buildings.json",
     "count": 35,
     "surfaces": 619,
-    "bytes": 78372,
-    "sha256": "1e40ed39594d964dc1ba6a34a6ed8a5db57cd37c36d5a952b0b14e7eef9f9e1b"
+    "bytes": 36467,
+    "sha256": "b1f556f8eb5ee147b30629df3399d342f1943eabb6688f5d90e97d38b174e2eb"
    }
   },
   {
@@ -2098,8 +2098,8 @@
     "file": "chunks/c_2032_21597/buildings.json",
     "count": 31,
     "surfaces": 575,
-    "bytes": 70637,
-    "sha256": "d05b9fbb0feb9db760e0193d2d0482eb50f4803b6ef2c2da63c09d54ce4717f8"
+    "bytes": 32016,
+    "sha256": "9124d04bde9aa3b3331c2ebf7aa31d9ce9cbe1a1e565902f3cab020365af824e"
    }
   },
   {
@@ -2161,8 +2161,8 @@
     "file": "chunks/c_2033_21597/buildings.json",
     "count": 75,
     "surfaces": 1221,
-    "bytes": 152137,
-    "sha256": "55e0c634e70c70877dc6205bcf9ab0b522c99bbbd18b2cc6345725a645b88916"
+    "bytes": 69230,
+    "sha256": "14ecdcccfda0c175c98e0e3be41a4217ca4a633b811b78ad64c5e1aea784e717"
    }
   },
   {
@@ -2224,8 +2224,8 @@
     "file": "chunks/c_2026_21596/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "7c6cb622cab83a3d3ad05a68a26cb8c508718b6482270890c64cd88915fae755"
+    "bytes": 106,
+    "sha256": "a987d6729e458a1bfb686e1533e3824311e3ae4480e4c45dab5da62e775fdd13"
    }
   },
   {
@@ -2287,8 +2287,8 @@
     "file": "chunks/c_2027_21596/buildings.json",
     "count": 3,
     "surfaces": 95,
-    "bytes": 13686,
-    "sha256": "746262164c8bcd67992463fc39161573072d67f1e96e6e488fbc79d793b500f4"
+    "bytes": 6484,
+    "sha256": "c98aac7369a8bb46908203927873f14b8c3872b1d6b16cbf16f56508396d6c29"
    }
   },
   {
@@ -2350,8 +2350,8 @@
     "file": "chunks/c_2028_21596/buildings.json",
     "count": 17,
     "surfaces": 735,
-    "bytes": 91191,
-    "sha256": "3afa54859d8a9910e0b8b9e0e7179defea6795219c221c49ea5571a55c74e087"
+    "bytes": 39292,
+    "sha256": "3f48266bf3a26c1e95bcf6d37d47394578b4dd5d91e90c177ffd2ace092482a0"
    }
   },
   {
@@ -2413,8 +2413,8 @@
     "file": "chunks/c_2029_21596/buildings.json",
     "count": 42,
     "surfaces": 1324,
-    "bytes": 166148,
-    "sha256": "f91adc990b1934d376be49b8f6f94fbf51609b25f4798d1f930c287b8bdb65b1"
+    "bytes": 73374,
+    "sha256": "70ffac0dcb81ad4d4e6b71e0647b5f7bcd9acc1e120bf571454d12c36c7cc76c"
    }
   },
   {
@@ -2483,8 +2483,8 @@
     "file": "chunks/c_2030_21596/buildings.json",
     "count": 13,
     "surfaces": 755,
-    "bytes": 91789,
-    "sha256": "9f870dc7cbfbbe92a3a6827c5fd48641d8277ba103c5cc429401ab6eb023379f"
+    "bytes": 40420,
+    "sha256": "c2768e49c718159b8f10475978daf704f4b53c581f2f8cde3ea3af8fcdaecb3a"
    }
   },
   {
@@ -2546,8 +2546,8 @@
     "file": "chunks/c_2031_21596/buildings.json",
     "count": 33,
     "surfaces": 951,
-    "bytes": 116380,
-    "sha256": "0ca5d7d314ccefa95abf14f149ef1e7672b3488bb3cd9bb7a4caf19864630d5c"
+    "bytes": 51661,
+    "sha256": "998d96410fc1fd79ba0399a29d80335d727e08a303bd81a4e467d67bb74efdf3"
    }
   },
   {
@@ -2609,8 +2609,8 @@
     "file": "chunks/c_2032_21596/buildings.json",
     "count": 105,
     "surfaces": 1959,
-    "bytes": 238737,
-    "sha256": "d3bd2fd7211a760fb48f028432c7259c1108f331db216c51c3e0dc085ffd2ace"
+    "bytes": 108573,
+    "sha256": "44f583ec72b8948c80a2f9bc047ee20496439f5c5ae774cb724a0be8e4e8883a"
    }
   },
   {
@@ -2672,8 +2672,8 @@
     "file": "chunks/c_2033_21596/buildings.json",
     "count": 69,
     "surfaces": 1022,
-    "bytes": 130399,
-    "sha256": "1d8c80087c2b4a026f442c6d849c1a6a73225f4d0025febe00ca5e407e036ddf"
+    "bytes": 59730,
+    "sha256": "3b72ccb99901784a06f59a311074f13e7c1d2e629261477715caa6dd432afee7"
    }
   },
   {
@@ -2735,8 +2735,8 @@
     "file": "chunks/c_2026_21595/buildings.json",
     "count": 0,
     "surfaces": 0,
-    "bytes": 67,
-    "sha256": "caa8332b066e9a099adfc87868e33f4e8105df6088b2a2af28b850c849b05a0d"
+    "bytes": 106,
+    "sha256": "c54450bed8658000a44c8a459f9ef05780527434809ae2b0c7dee983f2982fa6"
    }
   },
   {
@@ -2798,8 +2798,8 @@
     "file": "chunks/c_2027_21595/buildings.json",
     "count": 8,
     "surfaces": 154,
-    "bytes": 19433,
-    "sha256": "892e9d8ac14f979ff91abbddb99318484fd4c3732977a83823140f0e0e255c24"
+    "bytes": 8794,
+    "sha256": "727683565d4bd55e882530244df0c51b0e72f4d31b508d9b249bb62b507da8ce"
    }
   },
   {
@@ -2861,8 +2861,8 @@
     "file": "chunks/c_2028_21595/buildings.json",
     "count": 17,
     "surfaces": 556,
-    "bytes": 70201,
-    "sha256": "5b10e5115fb64d121fba27ee2339dbb6d2ac6485e11ff043c45514670b92c240"
+    "bytes": 32209,
+    "sha256": "3a966168aa05ab18f66bc527471476244d4c41bb2a50a804317e5d79543db135"
    }
   },
   {
@@ -2924,8 +2924,8 @@
     "file": "chunks/c_2029_21595/buildings.json",
     "count": 41,
     "surfaces": 877,
-    "bytes": 109291,
-    "sha256": "d88ec8053c09e9f5aac5f5f7a98efdf7e3bee72f99f8c9a38e27a39b076d4dbc"
+    "bytes": 49326,
+    "sha256": "2207f8d4ad1231507c1842233731884ba0dc8d7f05f17694d5d3f71c31af2ad3"
    }
   },
   {
@@ -2987,8 +2987,8 @@
     "file": "chunks/c_2030_21595/buildings.json",
     "count": 98,
     "surfaces": 1408,
-    "bytes": 167194,
-    "sha256": "248482263767a828121bdbed1a5426d09f68127329f6aef04220989a541efd12"
+    "bytes": 75720,
+    "sha256": "c9f81a9897b02749cf221ade7b9a9535a704bbb8b42311f26aaab46f1a897ad4"
    }
   },
   {
@@ -3050,8 +3050,8 @@
     "file": "chunks/c_2031_21595/buildings.json",
     "count": 152,
     "surfaces": 1878,
-    "bytes": 223104,
-    "sha256": "045a846bbe48c6a74f7f981ce2e645ceaf19b31f325b579cf5fd5cafbd20ef93"
+    "bytes": 103373,
+    "sha256": "69bc126ef2de209fb22b4dc48b96438443be45d050405b1ab0ecbac8f3a7cebb"
    }
   },
   {
@@ -3113,8 +3113,8 @@
     "file": "chunks/c_2032_21595/buildings.json",
     "count": 15,
     "surfaces": 284,
-    "bytes": 33907,
-    "sha256": "4c12ff7800bb2efb25f79d81e94d6f706ee97ebb9257fdb6fe205c1b744f67d4"
+    "bytes": 15638,
+    "sha256": "27e630fc367f98dc6a7ceb928fcced962ab5204605ff13351e4074af5cf1da1e"
    }
   },
   {
@@ -3176,8 +3176,8 @@
     "file": "chunks/c_2033_21595/buildings.json",
     "count": 17,
     "surfaces": 200,
-    "bytes": 24997,
-    "sha256": "d33aa61dd218db4c1a99cde582f6220e2dbfb2114c4ac6dabb6a16f518a988e3"
+    "bytes": 11596,
+    "sha256": "7ed877d69df0521a401fcd32ca5f7c00d27a57c54249c3e6e5e32350f7934b36"
    }
   },
   {
@@ -3239,8 +3239,8 @@
     "file": "chunks/c_2026_21594/buildings.json",
     "count": 12,
     "surfaces": 133,
-    "bytes": 16400,
-    "sha256": "22426eeace899f4f5a58259aad17e42a6dfccbd1a6f71d3eb1f0b224c1032743"
+    "bytes": 7643,
+    "sha256": "a8fc2cac722053c9629347064f397cdf3870907a7c4f8569662bf4c5a6db1a14"
    }
   },
   {
@@ -3302,8 +3302,8 @@
     "file": "chunks/c_2027_21594/buildings.json",
     "count": 12,
     "surfaces": 326,
-    "bytes": 41779,
-    "sha256": "05190eb3c843c5b7156a42545232476ad29c071d8c078a2ce4f177bc10e29496"
+    "bytes": 18849,
+    "sha256": "aa82aa38ab8c19b4292f905a5ccac533853d24941c5615669ec922eb90cc47ef"
    }
   },
   {
@@ -3365,8 +3365,8 @@
     "file": "chunks/c_2028_21594/buildings.json",
     "count": 20,
     "surfaces": 1024,
-    "bytes": 124848,
-    "sha256": "7b69e492bc71bc2ff4731c0049442605261b2cee900e584efbf8b9589e7a9ca1"
+    "bytes": 54509,
+    "sha256": "24b19badbc4efb1f83710131086e808b0bcd990ed1b9e7959775a20727315b99"
    }
   },
   {
@@ -3428,8 +3428,8 @@
     "file": "chunks/c_2029_21594/buildings.json",
     "count": 18,
     "surfaces": 519,
-    "bytes": 64852,
-    "sha256": "f60a7c1df5d9cf23a4a9ed6b92aec5e07416d9eb2c06baf6a5b05a7c106565ac"
+    "bytes": 29438,
+    "sha256": "015e807d0a5824b09990472ba4e5511df6cf056a4abda1e4c7e5e42db9a9306c"
    }
   },
   {
@@ -3491,8 +3491,8 @@
     "file": "chunks/c_2030_21594/buildings.json",
     "count": 75,
     "surfaces": 910,
-    "bytes": 113524,
-    "sha256": "327524496991db288a7cb6a3643ba80821c2b6744ffb553b0a037171a6a0dda5"
+    "bytes": 54188,
+    "sha256": "d24eed36e241ffb35b1c87252b747805cba4f219927078f8611a2b617d1a9a60"
    }
   },
   {
@@ -3554,8 +3554,8 @@
     "file": "chunks/c_2031_21594/buildings.json",
     "count": 117,
     "surfaces": 1385,
-    "bytes": 162057,
-    "sha256": "009ace7529892c6b77ef5b5f905e29fa2845446e24446f3014dd0aea797583ff"
+    "bytes": 76055,
+    "sha256": "65d0d07d1b2f0e15bd8b3bafdf294b844fa50f20c7f133dde2c6c6c7cdc155dc"
    }
   },
   {
@@ -3617,8 +3617,8 @@
     "file": "chunks/c_2032_21594/buildings.json",
     "count": 1,
     "surfaces": 12,
-    "bytes": 1635,
-    "sha256": "67b807842d6791e5284d0be8e75f3c29d6771e06a285314a376542a3cd4856d3"
+    "bytes": 857,
+    "sha256": "376914a90b14a812264e30385a0a063ae192889a2cc835c7d22b4b2f7cc96d72"
    }
   },
   {
@@ -3680,8 +3680,8 @@
     "file": "chunks/c_2033_21594/buildings.json",
     "count": 12,
     "surfaces": 113,
-    "bytes": 14449,
-    "sha256": "bdb67752f4fbd4dd776669054c38c28bb1aa79c1c0a7cd3c5e328024aa52b619"
+    "bytes": 6825,
+    "sha256": "713587fe468bf3653b68664f5f628ec9836ca0a3e04aec63789b46cfb8a2a55f"
    }
   },
   {
@@ -3743,8 +3743,8 @@
     "file": "chunks/c_2026_21593/buildings.json",
     "count": 23,
     "surfaces": 642,
-    "bytes": 80323,
-    "sha256": "bfde21f2f47d2c3f4164fb118be0e51cc009d432d60a5dd6bd4cbedef5d7823d"
+    "bytes": 35790,
+    "sha256": "c4ba4349af43d99306c65acf3826ccbf92abe96d6f8cbdba1114210a813f7cc5"
    }
   },
   {
@@ -6020,8 +6020,8 @@
     "file": "chunks/c_2027_21593/buildings.json",
     "count": 82,
     "surfaces": 1104,
-    "bytes": 135671,
-    "sha256": "3c44994ed96082237c83957e0efbc1209960f35a1937452266c96d9da3e9e964"
+    "bytes": 61872,
+    "sha256": "2b79866568d985401fdcfc4a8b8bafda7f87825787990d3010d28e4f8a056870"
    }
   },
   {
@@ -6083,8 +6083,8 @@
     "file": "chunks/c_2028_21593/buildings.json",
     "count": 10,
     "surfaces": 75,
-    "bytes": 9165,
-    "sha256": "cf2e1c1650ba7f8e6bcb6dd937408c041982f44f71e3ec10e7189aba0a09dde8"
+    "bytes": 4581,
+    "sha256": "a51881374aeb7fd613875e2b80d63c7277c3fce83f9447d4e92fed98044a8020"
    }
   },
   {
@@ -6146,8 +6146,8 @@
     "file": "chunks/c_2029_21593/buildings.json",
     "count": 53,
     "surfaces": 579,
-    "bytes": 71473,
-    "sha256": "ee2506de191bf7792128bf97a342947df266882d303d8d6ea3ca6cd127889621"
+    "bytes": 33423,
+    "sha256": "770197aeb983a62986978b5df6e41fc616845243278b1b7115ceb60402568e87"
    }
   },
   {
@@ -6209,8 +6209,8 @@
     "file": "chunks/c_2030_21593/buildings.json",
     "count": 123,
     "surfaces": 1551,
-    "bytes": 191282,
-    "sha256": "ba5069484d4772e4b5d554bc08593843bcbefcc59ed721355b2930b63b04ba39"
+    "bytes": 88668,
+    "sha256": "f582498763e589121552fb69ef282ac651c980fc6245ee58c8b3e4802eeef2f3"
    }
   },
   {
@@ -6272,8 +6272,8 @@
     "file": "chunks/c_2031_21593/buildings.json",
     "count": 116,
     "surfaces": 1333,
-    "bytes": 157270,
-    "sha256": "62efc998329a2ff337a7ba6673671ef9be0f51e6a11c06e3ca89202b2a41127c"
+    "bytes": 73569,
+    "sha256": "5bcca6a734756036ad048c1ea59d78cc39af908499cf34b69257722838984769"
    }
   },
   {
@@ -6335,8 +6335,8 @@
     "file": "chunks/c_2032_21593/buildings.json",
     "count": 26,
     "surfaces": 1040,
-    "bytes": 127354,
-    "sha256": "d274393b87525a5c5dcbd8744a9be87976651b8b0486ac0e4cd3f75d0772abee"
+    "bytes": 53557,
+    "sha256": "746f202c48c3174a6384f9d23c5f69da3066178568f8287c75e9e18bf83bf61c"
    }
   },
   {
@@ -6398,8 +6398,8 @@
     "file": "chunks/c_2033_21593/buildings.json",
     "count": 9,
     "surfaces": 185,
-    "bytes": 23210,
-    "sha256": "20739a9664a33a851a8b20c7ca8d9ac71f1255d4dc7da80483e1400f80012a12"
+    "bytes": 10334,
+    "sha256": "0d000f5d583d7b37c4bade37945a7186505dec0b12d71a7f456efe0956d7c345"
    }
   }
  ]

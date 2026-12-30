@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import numpy as np
 from road_bed import profile,unpack,segment_breaks
+from buildings_codec import load_buildings_file
 from common import Terrain,E0,N0,H0
 from scipy.sparse import coo_matrix,diags,vstack,hstack,eye,block_diag,csc_matrix
 import osqp
@@ -85,7 +86,7 @@ def generate_detail(raw,final,m,roads,terrain,campus_dir:Path):
     for c in m['chunks']:
      wx,_,wz=c['worldPosition']
      if not (wx<=x0<wx+250 and wz<=z0<wz+250): continue
-     f=json.loads((campus_dir/c['buildings']['file']).read_text())
+     f=load_buildings_file(campus_dir/c['buildings']['file'])
      for building in f['buildings']:
       for sf in building['surfaces']:
        if sf['kind']!='ground':continue

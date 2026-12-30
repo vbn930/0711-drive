@@ -172,34 +172,78 @@
       "properties": {
         "schema": { "const": "campus-tile/0.2" },
         "chunk": { "$ref": "#/$defs/chunkId" },
-        "buildings": {
+        "geometryEncoding": { "const": "indexed-tuples-v1" }
+      },
+      "if": { "required": ["geometryEncoding"] },
+      "then": {
+        "properties": {
+          "buildings": { "type": "array", "items": { "$ref": "#/$defs/indexedBuilding" } }
+        }
+      },
+      "else": {
+        "properties": {
+          "buildings": { "type": "array", "items": { "$ref": "#/$defs/legacyBuilding" } }
+        }
+      }
+    },
+
+    "legacyBuilding": {
+      "type": "object",
+      "required": ["id", "addresses", "function", "measuredHeight", "baseY", "surfaces"],
+      "properties": {
+        "id": { "type": "string" },
+        "addresses": { "type": "array", "items": { "type": "string" } },
+        "function": { "type": ["string", "null"] },
+        "measuredHeight": { "type": ["number", "null"] },
+        "baseY": { "type": "number" },
+        "surfaces": {
           "type": "array",
+          "minItems": 1,
           "items": {
             "type": "object",
-            "required": ["id", "addresses", "function", "measuredHeight", "baseY", "surfaces"],
+            "required": ["kind", "rings"],
             "properties": {
-              "id": { "type": "string" },
-              "addresses": { "type": "array", "items": { "type": "string" } },
-              "function": { "type": ["string", "null"] },
-              "measuredHeight": { "type": ["number", "null"] },
-              "baseY": { "type": "number" },
-              "surfaces": {
+              "kind": { "enum": ["ground", "wall", "roof"] },
+              "rings": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "array", "items": { "type": "number" }, "minItems": 9 }
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "indexedBuilding": {
+      "type": "object",
+      "required": ["id", "addresses", "function", "measuredHeight", "baseY", "vertices", "surfaces"],
+      "properties": {
+        "id": { "type": "string" },
+        "addresses": { "type": "array", "items": { "type": "string" } },
+        "function": { "type": ["string", "null"] },
+        "measuredHeight": { "type": ["number", "null"] },
+        "baseY": { "type": "number" },
+        "vertices": { "type": "array", "items": { "type": "number" } },
+        "surfaces": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              { "type": "integer", "minimum": 0, "maximum": 2 },
+              {
                 "type": "array",
                 "minItems": 1,
                 "items": {
-                  "type": "object",
-                  "required": ["kind", "rings"],
-                  "properties": {
-                    "kind": { "enum": ["ground", "wall", "roof"] },
-                    "rings": {
-                      "type": "array",
-                      "minItems": 1,
-                      "items": { "type": "array", "items": { "type": "number" }, "minItems": 9 }
-                    }
-                  }
+                  "type": "array",
+                  "minItems": 3,
+                  "items": { "type": "integer", "minimum": 0 }
                 }
               }
-            }
+            ]
           }
         }
       }

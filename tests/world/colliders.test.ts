@@ -8,6 +8,7 @@ import { WORLD_CHUNK_COUNT, WORLD_SEAM_COUNT } from '../../src/world/worldBounds
 import {
   decodeHeightsPackI16,
   int16GridToRawBytes,
+  parseChunkBuildings,
   parseCollidersFile,
   validateCollidersFile,
 } from '../../src/world3d/index.ts';
@@ -235,7 +236,7 @@ describe('W1-W3: v0.3 campus geodata, seams, roads, and static colliders', () =>
     const expectedBuildingIds = new Set<string>();
     let expectedGroundSurfaces = 0;
     for (const chunk of manifest.chunks) {
-      const bFile = JSON.parse(
+      const bFile = parseChunkBuildings(
         fs.readFileSync(path.join(CAMPUS_DIR, chunk.buildings.file), 'utf8'),
       ) as { buildings: Array<{ id: string; surfaces: Array<{ kind: string }> }> };
       for (const b of bFile.buildings) {
@@ -373,7 +374,7 @@ describe('W1-W3: v0.3 campus geodata, seams, roads, and static colliders', () =>
     let worstAreaRel = 0;
 
     for (const chunk of manifest.chunks) {
-      const bFile = JSON.parse(
+      const bFile = parseChunkBuildings(
         fs.readFileSync(path.join(CAMPUS_DIR, chunk.buildings.file), 'utf8'),
       ) as {
         buildings: Array<{

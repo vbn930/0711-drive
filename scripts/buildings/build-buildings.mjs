@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { buildProjection, withProjection } from './night-projection.mjs';
 import { parseBuildingsData } from '../../src/buildings3d/data.ts';
+import { parseChunkBuildings } from '../../src/world3d/chunkBuildingsCodec.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const dir = path.join(root, 'assets/world/buildings');
@@ -165,7 +166,7 @@ for (const building of data.buildings) {
   let ids = chunkIds.get(chunk.id);
   if (!ids) {
     const file = path.join(root, 'assets/world/campus', chunk.buildings.file);
-    ids = new Set(JSON.parse(fs.readFileSync(file, 'utf8')).buildings.map(b => b.id));
+    ids = new Set(parseChunkBuildings(fs.readFileSync(file, 'utf8')).buildings.map(b => b.id));
     chunkIds.set(chunk.id, ids);
   }
   for (const id of building.hideLod2Ids) if (!ids.has(id)) throw new Error(`Building ${building.id}: unknown LoD2 ${id} in chunk ${chunk.id}`);

@@ -1,4 +1,5 @@
 import { WORLD_CHUNK_SIZE } from '../world/worldBounds.ts';
+import { expandChunkBuildings } from './chunkBuildingsCodec.ts';
 import { parseCollidersFile, type ParsedColliders } from './colliders.ts';
 import { decodeHeightsPackI16, sha256Hex, SHA256_HEX_RE } from './heightsCodec.ts';
 import { decodeTerrainI16 } from './terrain.ts';
@@ -279,13 +280,22 @@ export async function loadChunkBuildings(
   signal?: AbortSignal,
 ): Promise<BuildingsFile> {
   const buildingsUrl = resolveRelativeUrl(manifestUrl, chunk.buildings.file);
-  const buildings = await fetchJson<BuildingsFile>(buildingsUrl, fetchImpl, signal);
-  if (!isSupportedTileSchema(buildings.schema)) {
+  const buildings = await fetchJson<unknown>(buildingsUrl, fetchImpl, signal);
+  if (
+    !buildings ||
+    typeof buildings !== 'object' ||
+    Array.isArray(buildings) ||
+    !isSupportedTileSchema((buildings as BuildingsFile).schema)
+  ) {
     throw new Error(
-      `Chunk ${chunk.id}: unsupported buildings schema "${buildings.schema}"`,
+      `Chunk ${chunk.id}: unsupported buildings schema "${String(
+        buildings && typeof buildings === 'object'
+          ? (buildings as BuildingsFile).schema
+          : undefined,
+      )}"`,
     );
   }
-  return buildings;
+  return expandChunkBuildings(buildings);
 }
 
 export async function loadChunkData(

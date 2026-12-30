@@ -35,6 +35,7 @@ import { createSessionAssetCache } from './sessionAssetCache.ts';
 import { ChunkStreamer } from './streamer.ts';
 
 export * from './buildings.ts';
+export * from './chunkBuildingsCodec.ts';
 export * from './colliders.ts';
 export * from './coords.ts';
 export * from './heightSampler.ts';

@@ -42,6 +42,7 @@ from common import (  # noqa: E402
     lonlat_to_utm,
     resolve_osm_xml,
 )
+from buildings_codec import decode_buildings_payload, parse_buildings_json  # noqa: E402
 
 GRID_COLS = CHUNK_IX_MAX - CHUNK_IX_MIN + 1
 GRID_ROWS = CHUNK_IY_MAX - CHUNK_IY_MIN + 1
@@ -349,8 +350,13 @@ def main() -> int:
             check(image.size == (roof["width"], roof["height"]), f"{cid} roof texture size")
 
         raw_buildings = file_check(campus, chunk["buildings"])
-        payload = json.loads(raw_buildings)
-        schema_check(schema, "buildingsFile", payload, f"{cid} buildings")
+        wire_payload = parse_buildings_json(raw_buildings.decode("utf-8"))
+        schema_check(schema, "buildingsFile", wire_payload, f"{cid} buildings")
+        try:
+            payload = decode_buildings_payload(wire_payload)
+        except ValueError as error:
+            check(False, f"{cid} buildings geometry: {error}")
+            payload = {"buildings": []}
         items = payload["buildings"]
         ids_by_chunk[cid] = {b["id"] for b in items}
         total_buildings += len(items)
