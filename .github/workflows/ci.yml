@@ -80,6 +80,8 @@ jobs:
             name: Browser weather (software WebGL)
           - job: browser-eti
             name: Browser ETI shelter (software WebGL)
+          - job: browser-signs
+            name: Browser signs (software WebGL)
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
@@ -87,11 +89,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.24.0'
-      - name: Run independent software-renderer weather tests
+      - name: Run independent software-renderer functional tests
         env:
           CHECK_JOB: ${{ matrix.job }}
         run: node scripts/ci/run.mjs "$CHECK_JOB"
-      - name: Save short-lived weather evidence
+      - name: Save short-lived independent browser evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {browserGroups,flattenBrowserReport,guardBrowserSelection} from './browser-groups.mjs';
-const job=process.argv[2],known=['build','unit','regeneration','campus-data','browser','browser-weather','browser-eti'];
+const job=process.argv[2],known=['build','unit','regeneration','campus-data','browser','browser-weather','browser-eti','browser-signs'];
 if(!known.includes(job))throw Error('Unknown CI job');
 const folder=path.resolve('output/ci/logs',job);
 fs.mkdirSync(folder,{recursive:true});
