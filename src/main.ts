@@ -382,6 +382,7 @@ class DriveApp {
       carRig.updateFromState(sim.currState);
       cam.update(sim.currState, 0.016, true, runtime.heights, runtime.occluders());
       runtime.updateView(cam.camera.position.x, cam.camera.position.z, arrived);
+      streetFurniture?.update(sim.currState.x, sim.currState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
       sim.cameraSnapRequested = false;
       updateHUD(sim.currState);
     };
@@ -546,6 +547,7 @@ class DriveApp {
       setTimeOfDay,
       getBuildingLevels: () => runtime.buildingLevels(),
       getStationLevels: () => runtime.stationLevels(),
+      getAssetCacheStats: () => runtime.assetCacheStats(),
       getStreetFurnitureStats: () => streetFurniture?.stats() ?? null,
       /** What a ray from a metre above the ground meets first, null = a hole down to the sky. */
       probeGround: (x: number, z: number) => {

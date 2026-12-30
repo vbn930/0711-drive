@@ -5,8 +5,10 @@ import {
   createStreetFurnitureSector,
   getSharedStreetFurnitureMaterial,
   getStreetFurnitureNightGlow,
+  prepareStreetFurnitureGeometry,
   setStreetFurnitureNightGlow,
   STREET_FURNITURE_KINDS,
+  type PreparedStreetFurnitureGeometry,
   type StreetFurnitureKind,
   type StreetFurnitureLod,
   type StreetFurniturePlacement,
@@ -31,8 +33,13 @@ export const STREET_FURNITURE_RANGE: Record<QualityProfile, {
 };
 
 const LOD_HYSTERESIS = 1.15;
-/** Placement LOD is a pure function of the camera's 4 m grid cell. */
+/** Placement LOD is chosen from a 4 m camera grid cell with a boundary margin
+ * so a car standing on a cell border does not flip cells and rebuild repeatedly.
+ * A jump larger than LOD_TELEPORT_M snaps back to the nearest cell, keeping
+ * teleported poses deterministic. */
 const LOD_CELL_M = 4;
+const LOD_BOUNDARY_MARGIN_M = 1;
+const LOD_TELEPORT_M = 16;
 
 /** Compact ground props whose near detail is only needed close to the camera. */
 const COMPACT_PROP_KINDS: ReadonlySet<StreetFurnitureKind> = new Set<StreetFurnitureKind>([
@@ -114,6 +121,24 @@ interface MountedZone {
   sector: StreetFurnitureSector | null;
   lod: StreetFurnitureLod | null;
   rowStates: RowState[];
+  prepared: Map<string, PreparedStreetFurnitureGeometry>;
+}
+
+function placementKey(p: StreetFurniturePlacement): string {
+  return `${p.kind}:${p.lod}:${p.x}:${p.y}:${p.z}:${p.heading}`;
+}
+
+function preparedFor(
+  entry: MountedZone,
+  placement: StreetFurniturePlacement,
+): PreparedStreetFurnitureGeometry {
+  const key = placementKey(placement);
+  let prepared = entry.prepared.get(key);
+  if (!prepared) {
+    prepared = prepareStreetFurnitureGeometry(placement);
+    entry.prepared.set(key, prepared);
+  }
+  return prepared;
 }
 
 function distanceToBox2D(x: number, z: number, minX: number, maxX: number, minZ: number, maxZ: number): number {
@@ -153,15 +178,17 @@ export function createStreetFurnitureLayerFromAsset(
   const range = STREET_FURNITURE_RANGE[profile];
   const colliders = buildStreetFurnitureColliders(asset);
   const mounted = new Map<string, MountedZone>();
-  let lastX = 0;
-  let lastZ = 0;
+  let anchorCellX = NaN;
+  let anchorCellZ = NaN;
+  let lastUpdateX = 0;
+  let lastUpdateZ = 0;
   let lastScale = 1;
   let hasView = false;
 
   const syncZone = (entry: MountedZone): void => {
     if (!hasView) return;
-    const cellX = Math.round(lastX / LOD_CELL_M) * LOD_CELL_M;
-    const cellZ = Math.round(lastZ / LOD_CELL_M) * LOD_CELL_M;
+    const cellX = anchorCellX * LOD_CELL_M;
+    const cellZ = anchorCellZ * LOD_CELL_M;
     const dist = distanceToBox2D(cellX, cellZ, entry.minX, entry.maxX, entry.minZ, entry.maxZ);
     const maxView = range.viewM * lastScale;
     if (dist > maxView) {
@@ -210,7 +237,7 @@ export function createStreetFurnitureLayerFromAsset(
         entry.group.visible = false;
         return;
       }
-      entry.sector = createStreetFurnitureSector(placements);
+      entry.sector = createStreetFurnitureSector(placements, (p) => preparedFor(entry, p));
       entry.group.add(entry.sector.root);
     }
     entry.group.visible = true;
@@ -253,12 +280,14 @@ export function createStreetFurnitureLayerFromAsset(
         z: r.z,
         heading: r.heading,
       }));
-      const initialSector = createStreetFurnitureSector(initialPlacements);
-      group.add(initialSector.root);
+      const prepared = new Map<string, PreparedStreetFurnitureGeometry>();
       const entry: MountedZone = {
-        group, rows, minX, maxX, minZ, maxZ, sector: initialSector, lod: 'far',
-        rowStates: rows.map(() => 'far'),
+        group, rows, minX, maxX, minZ, maxZ, sector: null, lod: 'far',
+        rowStates: rows.map(() => 'far'), prepared,
       };
+      const initialSector = createStreetFurnitureSector(initialPlacements, (p) => preparedFor(entry, p));
+      entry.sector = initialSector;
+      group.add(initialSector.root);
       mounted.set(chunk.id, entry);
       if (hasView) syncZone(entry);
       return group;
@@ -272,6 +301,7 @@ export function createStreetFurnitureLayerFromAsset(
       const entry = mounted.get(chunkId);
       if (!entry) return;
       entry.sector?.dispose();
+      entry.prepared.clear();
       entry.group.clear();
       mounted.delete(chunkId);
     },
@@ -281,22 +311,29 @@ export function createStreetFurnitureLayerFromAsset(
     },
   };
 
-  let lastCellX = NaN;
-  let lastCellZ = NaN;
-  let hasEval = false;
   const update = (x: number, z: number, viewDistanceScale = 1): void => {
     const nextScale = Math.max(0.25, viewDistanceScale);
     const scaleChanged = nextScale !== lastScale;
-    lastX = x;
-    lastZ = z;
+    const hadView = hasView;
+    const jumped = Math.hypot(x - lastUpdateX, z - lastUpdateZ) > LOD_TELEPORT_M;
+    const rawCellX = Math.round(x / LOD_CELL_M);
+    const rawCellZ = Math.round(z / LOD_CELL_M);
+    let cellX = anchorCellX;
+    let cellZ = anchorCellZ;
+    if (!hadView || jumped
+        || Math.abs(x - anchorCellX * LOD_CELL_M) > LOD_CELL_M / 2 + LOD_BOUNDARY_MARGIN_M
+        || Math.abs(z - anchorCellZ * LOD_CELL_M) > LOD_CELL_M / 2 + LOD_BOUNDARY_MARGIN_M) {
+      cellX = rawCellX;
+      cellZ = rawCellZ;
+    }
+    const anchorChanged = cellX !== anchorCellX || cellZ !== anchorCellZ;
+    anchorCellX = cellX;
+    anchorCellZ = cellZ;
+    lastUpdateX = x;
+    lastUpdateZ = z;
     lastScale = nextScale;
     hasView = true;
-    const cellX = Math.round(x / LOD_CELL_M);
-    const cellZ = Math.round(z / LOD_CELL_M);
-    if (!hasEval || scaleChanged || cellX !== lastCellX || cellZ !== lastCellZ) {
-      lastCellX = cellX;
-      lastCellZ = cellZ;
-      hasEval = true;
+    if (!hadView || scaleChanged || anchorChanged) {
       for (const entry of mounted.values()) syncZone(entry);
     }
   };

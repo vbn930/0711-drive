@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FetchLike } from '../../src/world3d/loader.ts';
-import { createSessionAssetCache } from '../../src/world3d/sessionAssetCache.ts';
+import { createSessionAssetCache, SESSION_ASSET_CACHE_BYTES } from '../../src/world3d/sessionAssetCache.ts';
 
 const MiB = 1024 * 1024;
 const A = 'https://world.test/a';
@@ -29,14 +29,29 @@ describe('world session asset cache', () => {
     expect(cache.sizeBytes).toBe(1);
   });
 
-  it('evicts the least recently used bytes at 16 MiB and skips larger assets', async () => {
-    const block = new Blob([new Uint8Array(8 * MiB)]);
+  it('keeps every asset of a full tour in cache so none is fetched a second time', async () => {
+    const block = new Blob([new Uint8Array(MiB)]);
+    const transport = vi.fn<FetchLike>(async () => new Response(block));
+    const cache = createSessionAssetCache(transport);
+    const tour = Array.from({ length: 23 }, (_, i) => `https://world.test/tour/chunk-${i}/ortho_512.jpg`);
+    for (const url of tour) await (await cache.fetch(url)).arrayBuffer();
+    for (const url of tour) {
+      await (await cache.fetch(url)).arrayBuffer();
+      const fetches = transport.mock.calls.filter(([called]) => called === url).length;
+      expect(fetches, `${url} transferred again in a tour`).toBe(1);
+    }
+    expect(cache.sizeBytes).toBe(23 * MiB);
+  });
+
+  it('evicts the least recently used bytes at capacity and skips larger assets', async () => {
+    const capacity = SESSION_ASSET_CACHE_BYTES;
+    const block = new Blob([new Uint8Array(capacity / 2)]);
     const oversized = new Blob([block, block, 'x']);
     const transport = vi.fn<FetchLike>(async (url) => new Response(url === A + '/large' ? oversized : block));
     const cache = createSessionAssetCache(transport);
     await cache.fetch(A);
     await cache.fetch(B);
-    expect(cache.sizeBytes).toBe(16 * MiB);
+    expect(cache.sizeBytes).toBe(capacity);
     await cache.fetch(A);
     await cache.fetch(C);
     await cache.fetch(A + '/large');
@@ -44,7 +59,9 @@ describe('world session asset cache', () => {
     await cache.fetch(C);
     await cache.fetch(B);
     expect(transport.mock.calls.map(([url]) => url)).toEqual([A, B, C, A + '/large', B]);
-    expect(cache.sizeBytes).toBe(16 * MiB);
+    expect(cache.sizeBytes).toBe(capacity);
+    expect(cache.distinctBytes).toBe(capacity + capacity / 2);
+    expect(cache.assetSizes().map(({ url }) => url)).toEqual([A, B, C]);
   });
 
   it('retries HTTP failures, rejected fetches and interrupted response bodies', async () => {

@@ -44,10 +44,29 @@ export interface SignRecord {
   panels: SignPanelData[];
 }
 
+export interface ParodyGeometry {
+  position: number[];
+  normal: number[];
+  color: number[];
+}
+export interface ParodySignRecord extends Omit<SignRecord, 'type'> {
+  type: 'parody_mesh';
+  parody: {
+    sourceSha256: string;
+    baseY: number;
+    near: ParodyGeometry;
+    far: ParodyGeometry;
+    footprint: [number, number][];
+    switchDistanceM: number;
+    switchDistanceMobileM: number;
+    replaceSignId?: string;
+  };
+}
+export type CampusSignRecord = SignRecord | ParodySignRecord;
 export interface SignsAsset {
   schema: typeof SIGNS_SCHEMA;
   license: string;
   attribution: string;
   sources: Record<string, string>;
-  signs: SignRecord[];
+  signs: CampusSignRecord[];
 }

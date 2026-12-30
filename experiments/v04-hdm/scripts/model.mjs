@@ -20,6 +20,8 @@ const glass=paint('glass','#466d80',.55),farGlass=paint('far_windows','#466d80',
 const dark=paint('glass','#304d5b',.5),frame=paint('window_frame','#777f82'),black=paint('window_frame','#414b50');
 const pale=paint('concrete_precast','#dbdcd8'),blue=paint('window_frame','#1574b5'),red=paint('window_frame','#b9463e');
 const translucent=paint('glass_roof','#9fbac1',1),roof=paint('concrete_precast','#83847c'),grey=paint('concrete_precast','#b6b6b6');
+// Keep far's single opaque material, but match each near shell/roof/detail tint.
+const farFrame=paint('concrete_precast','#777f82'),farTranslucent=paint('concrete_precast','#808d89');
 
 function clean(r) {
  const out=[];
@@ -67,7 +69,8 @@ function lowerRing(z){
  if([11,112,136,154,161].includes(z.id))return [];
  const {maxX,minZ,maxZ}=extrema(z.ring);
  let r=clip(z.ring,0,maxX-2.8,true);
- if(z.id===81)r=clip(r,2,-77.0,false);
+ // Leave the complete existing pass-through corridor and its south endcap open.
+ if(z.id===81)r=clip(r,2,-70.3,false);
  // Recessed end and east-side arcade beneath the upper metal volume.
  if(z.id===27||z.id===55)r=clip(r,2,maxZ-.55,true);
  if(r.length<3||Math.abs(signedAreaXZ(xy(r)))<.5)return [];
@@ -121,8 +124,8 @@ function exposed(s,y){
  });
 }
 function mainMass(mesh,z,far){
- const p=far?farSilver:concrete;
- solid(mesh,z.ring,z.base,p,far?p:roof);
+ const p=concrete;
+ solid(mesh,z.ring,z.base,p,roof);
  // The opaque west/rear beyond the photographic views stays restrained.
  for(const s of spans(z.ring)){
   if(s.length<8||Math.abs(s.f.nx)<.65&&z.id!==0)continue;
@@ -226,7 +229,7 @@ function upperFacade(mesh,z,far){
 function lowerMass(mesh,z,far){
  const ring=lowerRing(z),low=soffit(z);
  if(ring.length<3)return;
- const isMain=far?farSilver:concrete;
+ const isMain=concrete;
  solid(mesh,ring,z.base,isMain,isMain,low-.025);
  for(const s of spans(ring)){
   if(s.length<4||s.f.nx<.6)continue;
@@ -250,11 +253,11 @@ function supportColumns(mesh,far){
   const {minX,maxX,minZ,maxZ}=extrema(z.ring),low=soffit(z);
   // Eastern exterior column line; at the north bridge add western supports
   // only outside the road envelope.
-  const lines=[maxX-.55];if(z.id===136)lines.push(minX+.45);
+  const lines=[maxX-.55];if(z.id===136)lines.push(minX+.29);
   for(const x of lines){
-   const f=makeFrame(x,minZ,Math.PI/2),n=Math.max(1,Math.floor((maxZ-minZ)/(far?13:7.5)));
+   const f=makeFrame(x,minZ,Math.PI/2),n=Math.max(1,Math.floor((maxZ-minZ)/7.5));
    const at=Array.from({length:n},(_,i)=>1.2+(maxZ-minZ-2.4)*(i+.35)/n).filter(u=>contains(toXZ(f,u,0),z.ring)&&Number.isFinite(groundAt(...toXZ(f,u,0))));
-   columnRow(mesh,f,{at,d:0,size:.30,section:far?'square':'round',sides:10,y0:u=>round((groundAt(...toXZ(f,u,0))||7)-.14),y1:low-.004,paint:far?farSilver:frame});
+   columnRow(mesh,f,{at,d:0,size:.30,section:far?'square':'round',sides:10,y0:u=>round((groundAt(...toXZ(f,u,0))||7)-.14),y1:low-.004,paint:far?farFrame:frame});
   }
  }
 }
@@ -266,8 +269,8 @@ function roundRing(cx,cz,rx,rz,n){
 function disc(mesh,far){
  const cx=38.0,cz=-39.5,y=26.88,rx=4.5,rz=3.45;
  // White strip rises from source high roof volume; separate from narrow tower.
- box(mesh,F,far?farSilver:pale,[cx-1.9,cx+1.9],[cz-1.5,cz+1.5],[24.995,y-.16]);
- plate(mesh,F,far?farSilver:translucent,roundRing(cx,cz,rx,rz,far?16:32),y,y+.10);
+ box(mesh,F,pale,[cx-1.9,cx+1.9],[cz-1.5,cz+1.5],[24.995,y-.16]);
+ plate(mesh,F,far?farTranslucent:translucent,roundRing(cx,cz,rx,rz,far?16:32),y,y+.10);
  if(!far){
   for(const off of [-2.4,-1.2,0,1.2,2.4]){
    const len=rx*Math.sqrt(1-(off/rz)**2);
@@ -300,12 +303,13 @@ function northEntry(mesh,far){
  // recess, east of the mapped road; none of these pieces occupy its envelope.
  const f=makeFrame(31.3,-86.5,Math.PI/2),grade=8.85;
  // Recessed entrance has a modest backing volume against the upper box.
- box(mesh,F,far?farSilver:concrete,[31.55,34.4],[-86.5,-77.8],[3.59,13.825]);
+ box(mesh,F,concrete,[31.55,34.4],[-86.5,-77.8],[3.59,13.825]);
  if(far){
   holePanel(mesh,f,paint('concrete_precast','#1574b5'),0,8.7,grade-.05,grade+3.2,.03,.20,
    [1.4,3.8,6.2].map(u=>({u,y:grade+1.55,r:.74,n:8})));
   for(const u of [1.4,3.8,6.2])box(mesh,f,farGlass,[u-.78,u+.78],[-.03,-.007],[grade+.77,grade+2.33]);
-  box(mesh,f,farSilver,[.25,8.5],[.25,4.65],[13.12,13.40]);return;
+  box(mesh,f,farSilver,[.25,8.5],[.25,4.65],[13.12,13.40]);
+  columnRow(mesh,f,{at:[.72,8.0],d:3.50,size:.25,section:'square',y0:grade-.15,y1:13.09,paint:farFrame});return;
  }
  holePanel(mesh,f,blue,.0,8.7,grade-.05,grade+3.2,.03,.20,
    [1.4,3.8,6.2].map(u=>({u,y:grade+1.55,r:.74,n:18})));
@@ -319,11 +323,14 @@ function northEntry(mesh,far){
  holePanel(mesh,f,frame,.25,8.5,12.78,13.08,4.66,4.76,
    Array.from({length:9},(_,i)=>({u:.7+i*.89,y:12.93,r:.095,n:10})));
  const cf=makeFrame(31.3,-86.5,Math.PI/2);
- columnRow(mesh,cf,{at:[.72,8.0],d:4.48,size:.25,section:'round',sides:10,y0:grade-.15,y1:13.09,paint:frame});
+ columnRow(mesh,cf,{at:[.72,8.0],d:3.50,size:.25,section:'round',sides:10,y0:grade-.15,y1:13.09,paint:frame});
  box(mesh,f,red,[7.2,8.55],[.25,.34],[grade+.05,grade+2.7]);
 }
 function accents(mesh,far){
- if(far){box(mesh,F,paint('concrete_precast','#b9463e'),[47.1,47.23],[76.2,85.1],[18.45,18.58]);return;}
+ if(far){
+  const f=makeFrame(42.55,-39.5,-Math.PI/2);
+  box(mesh,f,pale,[.30,5.5],[-1.0,.04],[Math.min(groundAt(...toXZ(f,.35,-.3)),groundAt(...toXZ(f,5.45,-.3)))-.15,24.78]);
+  box(mesh,F,paint('concrete_precast','#b9463e'),[47.1,47.23],[76.2,85.1],[18.45,18.58]);return;}
  // Pale façade stack with small square dark openings below the disc.
  const f=makeFrame(42.55,-39.5,-Math.PI/2);
  box(mesh,f,pale,[.30,5.5],[-1.0,.04],[Math.min(groundAt(...toXZ(f,.35,-.3)),groundAt(...toXZ(f,5.45,-.3)))-.15,24.78]);
@@ -338,7 +345,7 @@ export function generate(lod,{clay=false}={}){
   if(clay){solid(mesh,z.ring,isElevated(z)?soffit(z):z.base,grey);if(isElevated(z)&&lowerRing(z).length)solid(mesh,lowerRing(z),z.base,grey,grey,soffit(z)-.025);}
   else if(isElevated(z)){upperFacade(mesh,z,far);lowerMass(mesh,z,far);}
   else if(z.body==='main')mainMass(mesh,z,far);
-  else {solid(mesh,z.ring,z.base,far?farSilver:concrete,far?farSilver:roof);lowFacade(mesh,z,far);}
+  else {solid(mesh,z.ring,z.base,concrete,roof);lowFacade(mesh,z,far);}
  }
  if(!clay){supportColumns(mesh,far);disc(mesh,far);northEntry(mesh,far);accents(mesh,far);}
  return packToGlb('HdM Nobelstraße 10 '+lod,mesh.finalize());

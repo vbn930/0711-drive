@@ -83,6 +83,12 @@ export interface PreparableWorldRuntime extends WorldRuntime {
   buildingLevels(): Record<string, 'near' | 'far' | null>;
   /** The same for the parts of the S-Bahn station; null while their ground is closed. */
   stationLevels(): Record<string, StationLevel | null>;
+  /** Session cache resident and distinct decoded body bytes, with each distinct asset's size. */
+  assetCacheStats(): {
+    residentBytes: number;
+    distinctBytes: number;
+    assets: { url: string; bytes: number }[];
+  };
 }
 
 /**
@@ -236,7 +242,10 @@ export async function createWorldRuntimeWithExtras(
     groundPlan: buildings ? createGroundPlan(buildings.ground) : null,
 
     addLayer(layer: ChunkLayer): void {
+      if ((layer.staticColliders?.length || layer.staticFootprints?.length) && collisionWorld) throw Error('Static layer geometry must register before physics');
       streamer.addLayer(layer);
+      if (layer.staticColliders) solid.colliders.push(...layer.staticColliders);
+      if (layer.staticFootprints) solid.footprints.push(...layer.staticFootprints);
     },
 
     update(x: number, z: number): void {
@@ -281,6 +290,14 @@ export async function createWorldRuntimeWithExtras(
 
     stationLevels() {
       return stationLayer?.shownLevels() ?? {};
+    },
+
+    assetCacheStats() {
+      return {
+        residentBytes: assets.sizeBytes,
+        distinctBytes: assets.distinctBytes,
+        assets: assets.assetSizes(),
+      };
     },
 
     setProfile(profile: QualityProfile): void {

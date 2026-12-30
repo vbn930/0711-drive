@@ -24,10 +24,10 @@ const silver=paint('metal_panel','#bcc3c6'),farSilver=paint('concrete_precast','
 const foldBright=paint('metal_panel','#c6cbcd'),foldShade=paint('metal_panel','#99a5ad');
 const gate=paint('metal_panel','#a1a7aa'),farGate=paint('concrete_precast','#a1a7aa');
 const glass=paint('glass','#384c53',.42),farGlass=paint('far_windows','#384c53',.42);
-const frame=paint('window_frame','#4c5357',0),darkFrame=paint('window_frame','#30383b',0);
-const textile=paint('window_frame','#e1e4e3',0),farTextile=paint('concrete_precast','#e1e4e3');
+const frame=paint('window_frame','#4c5357',1),darkFrame=paint('window_frame','#30383b',1);
+const textile=paint('window_frame','#e1e4e3',1),farTextile=paint('concrete_precast','#e1e4e3');
 const roofGreen=paint('roof_green','#717369'),farGreen=paint('concrete_precast','#717369');
-const solar=paint('window_frame','#555f66',0),farSolar=paint('concrete_precast','#555f66');
+const solar=paint('window_frame','#555f66',1),farSolar=paint('concrete_precast','#555f66');
 const grey=paint('concrete_precast','#b6b6b6');
 
 export const mainWest=xW+westRecess,mainEast=xE-eastHead,lowerEast=xE-eastRecess;
@@ -117,7 +117,7 @@ function northSouth(mesh,far){
   hallFolds(mesh,south,12.55,.65);
   hallFolds(mesh,north,16.12,.65);
   // Silver middle band, plus the blank aluminium at each north end.
-  for(const [a,b,y0,y1] of [[u0,u1,11.87,13.24],[.18,u0-.06,8.36,16.06],[u1+.06,length-.18,8.36,16.06]]){
+  for(const [a,b,y0,y1] of [[u0,u1,11.87,13.24],[mainEast-lowerEast+.18,u0-.06,8.36,16.06],[u1+.06,length-.18,8.36,16.06]]){
    const n=Math.max(1,Math.round((b-a)/.65));
    for(let i=0;i<n;i++){
     const u=a+(b-a)*i/n+.012,v=a+(b-a)*(i+1)/n-.012;
