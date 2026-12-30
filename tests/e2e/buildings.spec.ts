@@ -26,7 +26,32 @@ test('shows the models, switches near and far with a gap between, and unloads th
   await settle(page);
   expect((await levels(page)).nwz2).toBe('near');
   await shot(page, 'buildings-nwz2');
-  await teleport(page, 100, 700, 0);
+  // The old (100, 700) endpoint now legitimately streams B001's eastern chunk.
+  // The NW forest tile c_2026_21600 has no buildings; every registered model
+  // chunk is > 1 km away from (-1400, -1100), outside the 450 m unload radius.
+  await teleport(page, -1400, -1100, 0);
+  await settle(page);
+  expect(await levels(page)).toEqual({});
+});
+
+test('east B001 late fetch, near/far and unmount', async ({ page }) => {
+  await open(page);
+  const requested = () => page.evaluate(() => performance.getEntriesByType('resource').map(e => e.name).filter(n => n.includes('/models/east-b001')));
+  expect(await requested()).toEqual([]);
+  await teleport(page, 200, 690, Math.PI / 2);
+  await settle(page);
+  expect((await levels(page))['east-b001']).toBe('far');
+  expect((await requested()).some(n => n.endsWith('/east-b001-far.glb.gz'))).toBe(true);
+  await shot(page, 'east-b001-runtime-far');
+  await teleport(page, 330, 700, Math.PI / 2);
+  await settle(page);
+  expect((await levels(page))['east-b001']).toBe('near');
+  expect((await requested()).some(n => n.endsWith('/east-b001.glb.gz'))).toBe(true);
+  await shot(page, 'east-b001-runtime-near');
+  await teleport(page, 200, 690, Math.PI / 2);
+  await settle(page);
+  expect((await levels(page))['east-b001']).toBe('far');
+  await teleport(page, -1400, -1100, 0);
   await settle(page);
   expect(await levels(page)).toEqual({});
 });
