@@ -802,6 +802,7 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
   const omitted = [];
   const moved = [];
   const byKind = {};
+  const placedRows = [];
 
   // Sort nodes deterministically by numeric OSM id
   const sortedNodes = [...osm.nodes.values()].sort((a, b) => Number(a.id) - Number(b.id));
@@ -883,6 +884,16 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
     let movedM = 0;
     let moveReason = null;
 
+    const candidateRow = (itemKind, x, z, itemHeading) => ({
+      kind: itemKind,
+      x: round2(x),
+      z: round2(z),
+      heading: round3(itemHeading),
+      osmNodeId: node.id,
+    });
+    const overlapsPlaced = (itemKind, x, z, itemHeading) =>
+      furnitureConflict(candidateRow(itemKind, x, z, itemHeading), placedRows) !== null;
+
     const laneHit = world.onRoadLane(px, pz, clearance);
     if (laneHit) {
       if (isBollard) {
@@ -890,26 +901,58 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
         continue;
       }
       // Try nudging perpendicular to the road onto the nearer (or right-hand) verge.
+      // Distinct source nodes can share the same road endpoint projection; a candidate
+      // must also be clear of already placed furniture so pieces never collapse onto
+      // the same colliding spot. Keep the original two baseline verges first so all
+      // previously valid nudges stay byte-identical.
       const n1 = [-laneHit.t[1], laneHit.t[0]];
       const n2 = [laneHit.t[1], -laneHit.t[0]];
       const fromCenter = [px - laneHit.q[0], pz - laneHit.q[1]];
       const dot1 = fromCenter[0] * n1[0] + fromCenter[1] * n1[1];
-      const candidates = dot1 >= 0 ? [n1, n2] : [n2, n1];
+      const sides = dot1 >= 0 ? [n1, n2] : [n2, n1];
       const targetOffset = laneHit.halfWidth + clearance + 0.35;
-      let placed = false;
-      for (const n of candidates) {
-        const cx = laneHit.q[0] + n[0] * targetOffset;
-        const cz = laneHit.q[1] + n[1] * targetOffset;
-        if (!world.findChunk(cx, cz)) continue;
-        if (world.inStationModel(cx, cz)) continue;
-        if (world.inBuilding(cx, cz, clearance)) continue;
-        if (world.onRoadLane(cx, cz, clearance)) continue;
+      const worldClear = (cx, cz) =>
+        Boolean(world.findChunk(cx, cz)) && !world.inStationModel(cx, cz) &&
+        !world.inBuilding(cx, cz, clearance) && !world.onRoadLane(cx, cz, clearance);
+      const choose = (cx, cz) => {
         movedM = Math.hypot(cx - px, cz - pz);
         px = cx;
         pz = cz;
         moveReason = 'nudged off road lane';
+      };
+      let placed = false;
+      let hadWorldClearBaseline = false;
+      for (const n of sides) {
+        const cx = laneHit.q[0] + n[0] * targetOffset;
+        const cz = laneHit.q[1] + n[1] * targetOffset;
+        if (!worldClear(cx, cz)) continue;
+        hadWorldClearBaseline = true;
+        if (overlapsPlaced(kind, cx, cz, heading)) continue;
+        choose(cx, cz);
         placed = true;
         break;
+      }
+      if (!placed && hadWorldClearBaseline) {
+        const fallbackPoints = [];
+        const addFallback = (n, offset, along = 0) => {
+          fallbackPoints.push([
+            laneHit.q[0] + n[0] * offset + laneHit.t[0] * along,
+            laneHit.q[1] + n[1] * offset + laneHit.t[1] * along,
+          ]);
+        };
+        for (const extra of [0.35, 0.7, 1.05, 1.4, 1.75, 2.1]) {
+          for (const n of sides) addFallback(n, targetOffset + extra);
+        }
+        for (const along of [-0.35, 0.35, -0.7, 0.7, -1.05, 1.05, -1.4, 1.4, -1.75, 1.75, -2.1, 2.1]) {
+          for (const n of sides) addFallback(n, targetOffset, along);
+        }
+        for (const [cx, cz] of fallbackPoints) {
+          if (!worldClear(cx, cz)) continue;
+          if (overlapsPlaced(kind, cx, cz, heading)) continue;
+          choose(cx, cz);
+          placed = true;
+          break;
+        }
       }
       if (!placed) {
         omitted.push({ osmNodeId: node.id, rawKind: rawCategory, reason: 'on road lane (no clear verge)' });
@@ -934,7 +977,10 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
         osmNodeId: node.id,
         ...extra,
       };
-      zones[chunk.id].push({ id: sourceFurniturePieceId(row), ...row });
+      const placedRow = { id: sourceFurniturePieceId(row), ...row };
+      if (furnitureConflict(placedRow, placedRows)) return false;
+      zones[chunk.id].push(placedRow);
+      placedRows.push(placedRow);
       byKind[itemKind] = (byKind[itemKind] || 0) + 1;
       return true;
     };
@@ -970,7 +1016,9 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
         ...(kindEstimated ? { kindEstimated: true } : {}),
         ...(movedM > 0 ? { movedM: round2(movedM), moveReason } : {}),
       };
-      pushItem(kind, px, pz, heading, extra);
+      if (!pushItem(kind, px, pz, heading, extra)) {
+        omitted.push({ osmNodeId: node.id, rawKind: rawCategory, reason: 'overlaps existing street furniture or outside terrain' });
+      }
     }
   }
 

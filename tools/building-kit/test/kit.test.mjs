@@ -13,6 +13,7 @@ import { makeCopy, removeCopy } from '../lib/copies.mjs';
 import { insideGit, LIMITS, listIds, loadConfig, REPO, validateConfig } from '../lib/config.mjs';
 import { parseGlb } from '../lib/glb.mjs';
 import { bestShift, heightMap, terrainAt } from '../lib/lod2.mjs';
+import { decodeManifestPackRaw } from '../../../scripts/world/heights-pack.mjs';
 import { checkFolders, solveCamera } from '../lib/photos.mjs';
 import { quietUntil, waitForQuiet } from '../lib/quiet.mjs';
 import { reportText, summary } from '../lib/report.mjs';
@@ -191,7 +192,7 @@ test('world hard failures are not bypassed by accepted reasons or absent terrain
   const manifest=JSON.parse(fs.readFileSync(path.join(campus,'manifest.json'),'utf8'));
   const chunk=manifest.chunks.find(c=>c.id==='c_2030_21593'),t=chunk.terrain;
   assert.deepEqual([chunk.worldPosition[0],chunk.worldPosition[2],t.width,t.height,t.spacing,t.scale,t.offset],[-500,500,101,101,2.5,0.01,0]);
-  const pack=fs.readFileSync(path.join(campus,'heights.bin'));
+  const pack=decodeManifestPackRaw(manifest,fs.readFileSync(path.join(campus,'heights.bin')));
   const raw=(col,row)=>pack.readInt16LE(t.byteOffset+2*(row*t.width+col));
   assert.equal(raw(95,6),336);
   assert.equal(raw(94,7),-474);

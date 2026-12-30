@@ -9383,13 +9383,13 @@
    {
     "id": "osm-13444816384-bin",
     "kind": "bin",
-    "x": 267.55,
-    "y": 3.24,
-    "z": -324.48,
+    "x": 267.05,
+    "y": 3.27,
+    "z": -320.92,
     "heading": 3.028,
     "headingEstimated": true,
     "osmNodeId": "13444816384",
-    "movedM": 2.24,
+    "movedM": 2.3,
     "moveReason": "nudged off road lane"
    },
    {

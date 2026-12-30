@@ -1,11 +1,6 @@
 {
   "schema": "world-placement-known-contacts/1",
   "pieces": {
-    "osm-10183430201-roadLamp": {
-      "furniture|osm-13444816384-bin": {
-        "depthM": 0.3
-      }
-    },
     "osm-12246404141-roadLamp": {
       "roads|parking:42": {
         "depthM": 1.19911
@@ -19,11 +14,6 @@
     "osm-12842822813-cycleRack-x-111863-z41042": {
       "roads|parking:46": {
         "depthM": 1.797168
-      }
-    },
-    "osm-13444816384-bin": {
-      "furniture|osm-10183430201-roadLamp": {
-        "depthM": 0.3
       }
     },
     "osm-14040298257-postBollard": {
