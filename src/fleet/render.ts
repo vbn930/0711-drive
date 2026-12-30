@@ -33,7 +33,7 @@ function bodyParts(car: CarSpec): MeshPart[] {
   const black = finish(0x161e29, 0.65);
   const silver = finish(0xe7ede9);
   const glass = finish(0x19364b, 0.15);
-  const headlight: Finish = { ...finish(0xfff6df), emissive: 0xfdeac2 };
+  const headlight: Finish = { ...finish(0xfff6df), emissive: 0xfdeac2, lamp: 'head' };
   const tailLight: Finish = { color: 0x991b1b, roughness: 0.25, metalness: 0, emissive: 0xdc2626, lamp: 'tail' };
   const reverseLight: Finish = { color: 0xcbd5e1, roughness: 0.25, metalness: 0, emissive: 0xffffff, lamp: 'reverse' };
 
@@ -135,7 +135,7 @@ function parkingBays(fleet: Fleet): THREE.Mesh {
 
 // A rig belongs to one identity for its entire life. A swap changes which
 // rig receives live simulation data, leaving the others in neutral.
-export function createFleetRig(fleet: Fleet): Pick<CarRig, 'root' | 'updateFromState'> {
+export function createFleetRig(fleet: Fleet): Pick<CarRig, 'root' | 'updateFromState'> & { setHeadlights(intensity: number): void } {
   const root = new THREE.Group();
   root.name = 'CampusFleet';
   const rigs = new Map<CarSpec, CarRig>();
@@ -147,6 +147,17 @@ export function createFleetRig(fleet: Fleet): Pick<CarRig, 'root' | 'updateFromS
   }
   root.add(parkingBays(fleet));
 
+  let headIntensity = 1;
+  function syncHeadlights() {
+    for (const [car, rig] of rigs) rig.headLightMat.emissiveIntensity = car === fleet.active ? headIntensity : 0;
+  }
+  function setHeadlights(intensity: number) {
+    const next = Number.isFinite(intensity) ? Math.min(1, Math.max(0, intensity)) : 0;
+    if (next === headIntensity) return;
+    headIntensity = next;
+    syncHeadlights();
+  }
+
   let lastActive: CarSpec | null = null;
   function updateFromState(state: VehicleState) {
     if (lastActive !== fleet.active) {
@@ -154,6 +165,7 @@ export function createFleetRig(fleet: Fleet): Pick<CarRig, 'root' | 'updateFromS
         rigs.get(p.car)!.updateFromState({ ...createInitialVehicleState(p), ...fleet.groundAt(p) });
       }
       lastActive = fleet.active;
+      syncHeadlights();
     }
     for (const [car, rig] of rigs) {
       const dx = rig.root.position.x - state.x, dz = rig.root.position.z - state.z;
@@ -161,5 +173,5 @@ export function createFleetRig(fleet: Fleet): Pick<CarRig, 'root' | 'updateFromS
     }
     rigs.get(fleet.active)!.updateFromState(state);
   }
-  return { root, updateFromState };
+  return { root, updateFromState, setHeadlights };
 }

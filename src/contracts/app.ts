@@ -57,6 +57,9 @@ export interface ChunkLayerPreparation {
 
 export interface ChunkLayer {
   readonly id: string;
+  /** Optional nonstreamed solid geometry, registered before physics is bound. */
+  readonly staticColliders?: readonly StaticCollider[];
+  readonly staticFootprints?: readonly BuildingFootprint[];
   /** Returned object uses world coordinates. The layer owns and disposes its GPU resources. */
   mount(chunk: ChunkContext): THREE.Object3D | null;
   setStride(chunk: ChunkContext): void;
@@ -64,6 +67,7 @@ export interface ChunkLayer {
   unmount(chunkId: string): void;
   /** Adjusts what shines by itself to the time of day. */
   setLight?(light: LightPreset): void;
+  setWeatherWetness?(wet: number, snow: number): void;
   dispose(): void;
 }
 
@@ -89,6 +93,7 @@ export interface WorldRuntime {
 }
 
 export interface WorldRuntimeOptions {
+  decorateGroundMaterial?: (material: THREE.MeshStandardMaterial)=>void;
   /** e.g. new URL('world/', document.baseURI).href */
   assetBase: string;
   profile: QualityProfile;

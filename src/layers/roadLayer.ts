@@ -14,6 +14,7 @@ import type {
   RoadPolyline,
 } from '../contracts/app.ts';
 
+import type { WarmupMaterialSpec } from '../app/shaderWarmup.ts';
 import { fillJoint, roadJoints } from './roadJoints.ts';
 import { RoadDrapeSampler, roadExclusion, drapeRoadPatchSteps, drapeRoadTriangleSteps, flushRoadDrapeCollectorSteps, mergeRoadPatches, convexRoadPatch, patchOverlapsChunk, type RoadPatch, type RoadDrapeCollector, type RoadExclusion } from './roadDrape.ts';
 
@@ -657,7 +658,8 @@ export function createRoadLayer(
   input: readonly RoadPolyline[] | CampusRoadsAsset,
   heights: HeightSampler,
   madeGround?: MadeGroundPlan,
-): ChunkLayer {
+  decorateGroundMaterial?: (material: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial)=>void,
+): ChunkLayer & { readonly warmupMaterials: readonly WarmupMaterialSpec[] } {
   const roads: readonly RoadPolyline[] = isCampusRoadsAsset(input) ? input.roads : input;
   const lotCuts:RoadExclusion[]=(madeGround?.lotRings??[]).flatMap(ring=>THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]).map(t=>roadExclusion(t.map(i=>[ring[i][0],ring[i][1]] as [number,number]))));
 
@@ -696,6 +698,14 @@ export function createRoadLayer(
     polygonOffsetUnits: -2,
   });
 
+  for(const material of [asphaltMat,shoulderMat,gravelMat,markingMat])decorateGroundMaterial?.(material);
+  const markingColor = markingMat.color.clone();
+  let markingWet = 0, markingSnow = 0;
+  const updateMarking = () => markingMat.color.copy(markingColor).multiplyScalar(1 - 0.34 * markingWet).lerp(snowColor, markingSnow * 0.28);
+  const roadWeatherMaterials = [asphaltMat, shoulderMat, gravelMat].map(material => ({
+    material, color: material.color.clone(), roughness: material.roughness,
+  }));
+  const snowColor = new THREE.Color(0.82, 0.87, 0.91);
   const mounted = new Map<string, MountedChunk>();
   // Keep only bounded CPU-side templates for resident chunks in stride 4.
   // GPU geometries still dispose immediately, and unmount releases the cache.
@@ -850,6 +860,7 @@ export function createRoadLayer(
 
   return {
     id: 'roads',
+    warmupMaterials: [{ material: markingMat }, ...[asphaltMat, shoulderMat, gravelMat].map(material => ({ material, receiveShadow: true }))],
 
     mount(chunk: ChunkContext): THREE.Object3D | null {
       if(![...candidates(patchGrid,chunk)].some(p=>patchOverlapsChunk(p.patch.p,chunk))&&![...candidates(jointGrid,chunk)].some(p=>patchOverlapsChunk(p.points,chunk)))return null;
@@ -921,8 +932,16 @@ export function createRoadLayer(
       mounted.delete(chunkId);
     },
 
+    setWeatherWetness(wet, snow): void {
+      markingWet = wet; markingSnow = snow; updateMarking();
+      for (const { material, color, roughness } of roadWeatherMaterials) {
+        material.color.copy(color).multiplyScalar(1 - 0.34 * wet).lerp(snowColor, snow * 0.28);
+        material.roughness = THREE.MathUtils.lerp(roughness, 0.42, wet);
+      }
+    },
+
     setLight({ roadPaint }): void {
-      markingMat.color.set(roadPaint);
+      markingColor.set(roadPaint); updateMarking();
     },
 
     dispose(): void {
