@@ -152,6 +152,7 @@ export function createSignsLayerFromParts(
   rangeM: number,
   parodies: readonly ParodySignRecord[] = [],
   profile: QualityProfile = 'desktop',
+  hostLevel: (id:string)=>'near'|'far'|null = ()=>null,
 ): SignsLayer {
   const parodyMaterial = parodies.length ? new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85, metalness:0}) : null;
   const parodyMounted = new Map<string,{sign:ParodySignRecord,near:THREE.Mesh,far:THREE.Mesh|null}[]>();
@@ -183,6 +184,7 @@ export function createSignsLayerFromParts(
       if(group&&parodyMaterial){
         const mountedHere=hereParody.map(sign=>{
           const near=new THREE.Mesh(makeParodyMeshGeometry(sign,'near'),parodyMaterial);near.name=sign.id+':near';
+          if(sign.parody.hostBuildingId)near.visible=false;
           const far=sign.parody.far.position.length?new THREE.Mesh(makeParodyMeshGeometry(sign,'far'),parodyMaterial):null;
           if(far){far.name=sign.id+':far';far.visible=false;group.add(far);}
           group.add(near);return{sign,near,far};
@@ -221,8 +223,11 @@ export function createSignsLayerFromParts(
       for(const here of parodyMounted.values())for(const {sign,near,far} of here){
         const distance=Math.hypot(sign.x-x,sign.z-z);
         const limit=(profile==='mobile'?sign.parody.switchDistanceMobileM:sign.parody.switchDistanceM)*viewDistanceScale;
-        near.visible=distance<=limit;
-        if(far)far.visible=distance>limit&&distance<range;
+        const host=sign.parody.hostBuildingId;
+        // Photo-backed facade signs must not remain on a different far/LoD2
+        // shell or during asynchronous near mesh loading.
+        near.visible=distance<=limit&&(!host||hostLevel(host)==='near');
+        if(far)far.visible=!host&&distance>limit&&distance<range;
       }
     },
     dispose() {
@@ -243,8 +248,8 @@ async function loadFonts(base: string): Promise<FontFace[]> {
 }
 
 /** Split committed signs into atlas entries and valid parody meshes; a valid replacement hides its old sign. */
-export function partitionCampusSigns(all: readonly CampusSignRecord[], heights: HeightSampler): { signs: SignRecord[]; parodies: ParodySignRecord[] } {
-  const parodies = all.filter(isParody).filter((s) => validParody(s, heights));
+export function partitionCampusSigns(all: readonly CampusSignRecord[], heights: HeightSampler, detailedBuildingIds: ReadonlySet<string> = new Set()): { signs: SignRecord[]; parodies: ParodySignRecord[] } {
+  const parodies = all.filter(isParody).filter((s) => validParody(s, heights, detailedBuildingIds));
   const replacements = new Set(parodies.map((s) => s.parody.replaceSignId).filter(Boolean));
   const signs = all.filter((s): s is SignRecord => !isParody(s) && !replacements.has(s.id));
   return { signs, parodies };
@@ -256,12 +261,14 @@ export async function createSignsLayer(
   heights: HeightSampler,
   profile: QualityProfile,
   maxAnisotropy: number,
+  hostLevel: (id:string)=>'near'|'far'|null = ()=>null,
+  detailedBuildingIds: ReadonlySet<string> = new Set(),
 ): Promise<SignsLayer> {
   const base = `${assetBase}derived/signs/`;
   const [response, fonts] = await Promise.all([fetch(`${base}signs.json`), loadFonts(base)]);
   if (!response.ok) throw new Error(`Campus sign data failed to load (${response.status})`);
   const { signs:all } = parseSignsAsset(await response.json());
-  const { signs, parodies } = partitionCampusSigns(all, heights);
+  const { signs, parodies } = partitionCampusSigns(all, heights, detailedBuildingIds);
 
   const spec = ATLAS[profile];
   const canvas = document.createElement('canvas');
@@ -311,5 +318,5 @@ export async function createSignsLayer(
     emissive: new THREE.Color().setScalar(0.16), emissiveMap: texture,
   });
   const bytes = Math.round((spec.width * spec.height * 4 * 4) / 3);
-  return createSignsLayerFromParts(entries, material, bytes, spec.rangeM, parodies, profile);
+  return createSignsLayerFromParts(entries, material, bytes, spec.rangeM, parodies, profile, hostLevel);
 }

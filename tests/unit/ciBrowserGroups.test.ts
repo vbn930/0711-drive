@@ -66,7 +66,7 @@ describe('CI browser test groups', () => {
     expect(ids(next, 'browser-eti')).toEqual(ids(old, 'browser-eti'));
     const signs = playwrightList(['--grep', 'approved parody signs|missing sign data|loaded signs stop real car movement']);
     const signIds = signs.map(t => t.id).sort();
-    expect(signIds.length).toBe(4);
+    expect(signIds.length).toBe(6);
     expect(ids(next, 'browser-signs')).toEqual(signIds);
     expect(ids(next, 'browser')).toEqual([...ids(old, 'browser').filter(id => !signIds.includes(id)), ...shortHopIds].sort());
     expect(new Set(next.filter(t => t.group !== null).map(t => t.id)).size).toBe(next.filter(t => t.group !== null).length);

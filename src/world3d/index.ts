@@ -87,6 +87,9 @@ export interface PreparableWorldRuntime extends WorldRuntime {
   buildingMaterials(): readonly BuildingMaterialWarmup[];
   /** 'near' or 'far' per mounted building, null while its LoD2 body stands in. */
   buildingLevels(): Record<string, 'near' | 'far' | null>;
+  buildingLevel(id:string): 'near' | 'far' | null;
+  /** All loaded/validated replacement entries, not only currently visible chunks. */
+  readonly detailedBuildingIds: ReadonlySet<string>;
   /** The same for the parts of the S-Bahn station; null while their ground is closed. */
   stationLevels(): Record<string, StationLevel | null>;
   /** Session cache resident and distinct decoded body bytes, with each distinct asset's size. */
@@ -304,6 +307,10 @@ export async function createWorldRuntimeWithExtras(
 
     buildingLevels() {
       return buildingLayer?.shownLevels() ?? {};
+    },
+    detailedBuildingIds: new Set(buildings?.buildings.map(b=>b.id) ?? []),
+    buildingLevel(id) {
+      return buildingLayer?.shownLevel(id) ?? null;
     },
 
     stationLevels() {

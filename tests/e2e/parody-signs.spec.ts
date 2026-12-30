@@ -29,7 +29,7 @@ async function sample(page:Page,id:string){
 }
 for(const profile of ['desktop','mobile'] as const)test.describe('approved parody signs '+profile,()=>{
  if(profile==='mobile')test.use({viewport:{width:844,height:390},deviceScaleFactor:3,isMobile:true,hasTouch:true});
- test('actual near/far draw, no glow and day/night views',async({page})=>{
+ test('approved parody signs: actual near/far draw, no glow and day/night views',async({page})=>{
   await page.addInitScript(()=>{(window as any).__links=0;const p=WebGL2RenderingContext.prototype,original=p.linkProgram;p.linkProgram=function(program){(window as any).__links++;return original.call(this,program)};});
   await open(page);const start=await hook(page,g=>g.getRenderStats());const boot=await page.evaluate(()=>(window as any).__links);
   await hook(page,g=>g.setQualityMode('high'));
@@ -79,4 +79,37 @@ test('loaded signs stop real car movement at both solid footprints',async({page}
   const stopped=await hook(page,g=>g.getState());console.log('PARODY_SOLID',p.id,JSON.stringify(stopped));
   await shot(page,'solid-'+p.id);
  }
+});
+
+// Photo-backed SIGNS2 mounts. Each façade mark follows its loaded host's
+// near state, never a placeholder far/LoD2 mesh. ZWE is a grounded pylon.
+const added=[
+ {id:'parody-arena',host:'arena2036',near:{x:78,z:-541,heading:-1.667},far:{x:155,z:-537,heading:-1.633}},
+ {id:'parody-hdm-strip',host:'hdm',near:{x:-525,z:369,heading:-2.529},far:{x:-545,z:440,heading:3.093}},
+ {id:'parody-zve',host:null,near:{x:-902,z:444,heading:-2.201},far:{x:-849,z:484,heading:-2.226}},
+];
+for(const profile of ['desktop','mobile'] as const)test.describe('SIGNS2 '+profile,()=>{
+ if(profile==='mobile')test.use({viewport:{width:844,height:390},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+ test('approved parody signs: photo-backed new marks follow detailed host and stay dark',async({page})=>{
+  await open(page);const start=await hook(page,g=>g.getRenderStats());expect(start.transferBytes).toBeLessThanOrEqual((profile==='mobile'?5:6)*1024*1024);
+  await hook(page,g=>g.setQualityMode('high'));
+  for(const s of added){
+   await teleport(page,s.near.x,s.near.z,s.near.heading);await settle(page);
+   if(s.host)await expect.poll(()=>hook(page,(g,id)=>g.getBuildingLevels()[id],s.host),{timeout:20000}).toBe('near');
+   for(const time of ['day','night']){
+    await hook(page,(g,t)=>g.setTimeOfDay(t),time);await settle(page);
+    const obs=await sample(page,s.id),stats=await hook(page,g=>g.getRenderStats());
+    console.log('SIGNS2_NEAR',profile,s.id,time,JSON.stringify({obs,stats}));
+    expect(obs.draws.near).toBeGreaterThan(0);expect(obs.visible.near).toBeGreaterThan(0);
+    expect(obs.draws.far).toBe(0);expect(obs.flat).toBe(true);
+    if(profile==='mobile'){expect(stats.drawCalls).toBeLessThanOrEqual(120);expect(stats.triangles).toBeLessThanOrEqual(250000);expect(stats.worldTextureBytes).toBeLessThanOrEqual(96*1024*1024);}
+    await shot(page,profile+'-'+s.id+'-'+time);
+   }
+   await hook(page,g=>g.setTimeOfDay('day'));await teleport(page,s.far.x,s.far.z,s.far.heading);await settle(page);
+   if(s.host)await expect.poll(()=>hook(page,(g,id)=>g.getBuildingLevels()[id],s.host),{timeout:20000}).toBe('far');
+   const obs=await sample(page,s.id);console.log('SIGNS2_FAR',profile,s.id,JSON.stringify(obs));expect(obs.draws).toEqual({near:0,far:0});
+   await shot(page,profile+'-'+s.id+'-far');
+  }
+  console.log('SIGNS2_BOOT',profile,start.transferBytes);
+ });
 });
