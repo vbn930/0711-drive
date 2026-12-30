@@ -278,7 +278,7 @@ function middleFacade(mesh,far){
  }
 }
 export const louverSpan=[southTower,southMiddleA];
-// Qualitatively fitted from the built front photos: wide top edge, bottom
+// Qualitatively modeled from the built front photos: wide top edge, bottom
 // apex toward the tower, slanted right edge shared with the middle-block
 // rising front fascia. Exact blade pitch/tilt/depth and fascia angle/elevation
 // are not measured; fractions and blade count are photo-informed estimates.
