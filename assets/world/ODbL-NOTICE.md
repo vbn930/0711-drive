@@ -28,3 +28,5 @@ The hand-made models of Informatik, NWZ II, the Mensa, the Universitätsbiblioth
 The six resized facade textures from ambientCG and Poly Haven are CC0 1.0. See `../textures/textures.json` for individual credits and checksums.
 
 The fictional signs are original unofficial parodies; this project is not affiliated with the institutions.
+
+For gameplay, ground under drivable roads is levelled into a continuous road bed derived from smoothed DGM1 centreline heights. A small named local refinement separates the parking-aisle slope from its neighbouring building foundations. This modified terrain is not a survey of real road grades. See `scripts/world/STEEP-ROADS.md`.

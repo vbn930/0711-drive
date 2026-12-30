@@ -314,6 +314,8 @@ export interface GroundPlan {
   covers(x: number, z: number): boolean;
   /** Inside a car park whose aisles merge with the ground around them. */
   isLot(x: number, z: number): boolean;
+  /** World rings of the same authored lot surfaces, for exact road clipping. */
+  lotRings?: readonly (readonly (readonly [number,number])[])[];
 }
 
 export function createGroundPlan(ground: readonly GroundEntry[]): GroundPlan {
@@ -331,5 +333,6 @@ export function createGroundPlan(ground: readonly GroundEntry[]): GroundPlan {
   return {
     covers: (x, z) => areaAt(x, z) !== undefined,
     isLot: (x, z) => areaAt(x, z)?.lots.some((lot) => insidePolygon(lot, x, z)) ?? false,
+    lotRings: areas.flatMap(a=>a.lots),
   };
 }

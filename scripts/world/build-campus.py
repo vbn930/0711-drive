@@ -48,6 +48,7 @@ from common import (  # noqa: E402
     utm_to_lonlat,
     write_json,
 )
+from steep_ground import apply_correction  # noqa: E402
 from overlaps import (  # noqa: E402
     EXCLUDED_BUILDINGS,
     assert_no_unreviewed_overlaps,
@@ -458,6 +459,9 @@ def main() -> int:
         "landmarks": "landmarks.json",
         "chunks": entries,
     })
+
+    # Apply the reproducible gameplay road-bed correction after exact source generation.
+    apply_correction(out,terrain)
 
     # Override root `.gitattributes` (`assets/world/** text eol=lf`) so binary payloads
     # are never CRLF/LF-mangled by Git on commit or checkout.

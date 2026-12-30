@@ -12,6 +12,7 @@ import {
   createEdgeNotice,
   createFastTravelMenu,
   createZoneTracker,
+  createZoneBanner,
   EDGE_NOTICE_COOLDOWN_MS,
   EDGE_NOTICE_MS,
   EDGE_NOTICE_TEXT,
@@ -99,6 +100,28 @@ describe('district tracker (U2 & U5)', () => {
     off();
     t.reset(...INFO, 50_000);
     expect(events).toHaveLength(3);
+  });
+
+  it('refreshes the visual same-zone arrival label without creating an entry or moving the cooldown',()=>{
+    vi.useFakeTimers();
+    const dom=createFakeDom(),t=createZoneTracker(CAMPUS_ZONES,roads),events:string[]=[];
+    t.onEnter(e=>events.push(e.id+':'+e.firstVisit));
+    const banner=createZoneBanner(dom.hostEl,CAMPUS_ZONES,t);
+    expect(t.reset(...MENSA,0)?.firstVisit).toBe(true);
+    vi.advanceTimersByTime(BANNER_MS);
+    const root=dom.host.children[0];
+    expect(root.classList.contains('is-visible')).toBe(false);
+    expect(t.reset(...MENSA,6000)).toBeNull();
+    banner.refresh(t.current!);
+    expect(root.classList.contains('is-visible')).toBe(true);
+    expect(root.children[0].textContent).toBe('Mensa Vaihingen');
+    expect(events).toEqual(['mensa:true']);
+    t.reset(...INFO,10000);
+    // The driving cooldown still uses the original entry at t=0, not the
+    // visual refresh at t=6000; no additional achievement event was emitted.
+    expect(t.reset(...MENSA,20000)?.firstVisit).toBe(false);
+    expect(events).toEqual(['mensa:true','informatik:true','mensa:false']);
+    banner.dispose();
   });
 
   it('announces the v0.2 and v0.3 landmark places and resolves overlaps by priority (U5)', () => {
@@ -225,7 +248,7 @@ describe('fast travel (U3 & U5)', () => {
     m.menu.open();
     await expect(m.menu.travel('mensa')).resolves.toBe(true);
     expect(m.deps.find).toHaveBeenCalledWith(FAST_TRAVEL_POINTS[3].seed, 2.1, 25);
-    expect(m.deps.ensureLoaded).toHaveBeenCalledWith(-446, -245);
+    expect(m.deps.ensureLoaded).toHaveBeenCalledWith(-446, -245, expect.any(AbortSignal));
     expect(m.deps.place).toHaveBeenCalledWith({ x: -446, z: -245, heading: 2.51 });
     expect(m.menu.isOpen).toBe(false);
     expect(m.onOpen.mock.calls).toEqual([[true], [false]]);
@@ -235,12 +258,13 @@ describe('fast travel (U3 & U5)', () => {
     const seed = FAST_TRAVEL_POINTS[3].seed;
     const initial = { ...seed, x: seed.x + 1 };
     const arrival = { ...seed, x: seed.x + 2 };
-    const find = vi.fn().mockReturnValueOnce(initial).mockReturnValueOnce(arrival);
+    const find = vi.fn().mockReturnValueOnce(initial).mockReturnValue(arrival);
     const m = setupMenu({ find });
     m.menu.open();
     await expect(m.menu.travel('mensa')).resolves.toBe(true);
-    expect(m.deps.ensureLoaded).toHaveBeenCalledWith(initial.x, initial.z);
-    expect(find).toHaveBeenCalledTimes(2);
+    expect(m.deps.ensureLoaded).toHaveBeenCalledWith(initial.x, initial.z, expect.any(AbortSignal));
+    expect(find).toHaveBeenCalledTimes(3);
+    expect(m.deps.ensureLoaded).toHaveBeenCalledWith(arrival.x,arrival.z, expect.any(AbortSignal));
     expect(m.deps.place).toHaveBeenCalledWith(arrival);
     expect(m.deps.place).not.toHaveBeenCalledWith(initial);
   });
@@ -275,6 +299,31 @@ describe('fast travel (U3 & U5)', () => {
     finish();
     await expect(first).resolves.toBe(false);
     expect(m.deps.place).not.toHaveBeenCalled();
+  });
+
+  it('aborts a loading trip on close and starts a second trip immediately', async () => {
+    let firstSignal: AbortSignal | undefined;
+    const ensureLoaded = vi.fn((_x: number, _z: number, signal?: AbortSignal) => {
+      if (!firstSignal) {
+        firstSignal = signal;
+        return new Promise<void>((_, reject) => {
+          signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+        });
+      }
+      return Promise.resolve();
+    });
+    const m = setupMenu({ ensureLoaded });
+    m.menu.open();
+    const first = m.menu.travel('sbahn');
+    await flush();
+    expect(firstSignal?.aborted).toBe(false);
+    m.menu.close();
+    expect(firstSignal?.aborted).toBe(true);
+    await expect(first).resolves.toBe(false);
+    expect(m.deps.place).not.toHaveBeenCalled();
+    m.menu.open();
+    await expect(m.menu.travel('mensa')).resolves.toBe(true);
+    expect(m.deps.place).toHaveBeenCalledTimes(1);
   });
 
   it('supports keys 1-9 for the primary nine and arrow keys / click for all 14 (U5)', async () => {

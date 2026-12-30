@@ -1628,51 +1628,96 @@ def decode_heights_chunk_independent(raw: bytes, hp: dict, idx: int, width: int,
     raise ValueError(f"unsupported heights encoding {encoding!r}")
 
 
-def _edge_normals(grid: np.ndarray, spacing: float) -> dict:
-    """Production terrain.ts computeHeightfieldNormal at every vertex (clamped at tile edges)."""
+def _seam_grid_height(heights: dict, ix: int, iy: int, col: int, row: int):
+    grid = heights.get((ix, iy))
+    if grid is None:
+        return None
     h, w = grid.shape
-    dx = np.empty_like(grid, dtype=float)
-    dz = np.empty_like(grid, dtype=float)
-    # central differences, clamped edges
-    for c in range(w):
-        cl, cr = max(0, c - 1), min(w - 1, c + 1)
-        dx[:, c] = (grid[:, cr] - grid[:, cl]) / ((cr - cl) * spacing)
-    for r in range(h):
-        ru, rd = max(0, r - 1), min(h - 1, r + 1)
-        dz[r, :] = (grid[rd, :] - grid[ru, :]) / ((rd - ru) * spacing)
-    nx, ny, nz = -dx, np.ones_like(dx), -dz
-    ln = np.hypot(np.hypot(nx, ny), nz)
-    return {"nx": nx / ln, "ny": ny / ln, "nz": nz / ln}
+    if 0 <= col < w and 0 <= row < h:
+        return float(grid[row, col])
+    if col < 0:
+        dc, lc = -1, (w - 1) + col
+    elif col >= w:
+        dc, lc = 1, col - (w - 1)
+    else:
+        dc, lc = 0, col
+    if row < 0:
+        dr, lr = 1, (h - 1) + row
+    elif row >= h:
+        dr, lr = -1, row - (h - 1)
+    else:
+        dr, lr = 0, row
+    other = heights.get((ix + dc, iy + dr))
+    if other is None:
+        return None
+    oh, ow = other.shape
+    if not (0 <= lc < ow and 0 <= lr < oh):
+        return None
+    return float(other[lr, lc])
+
+
+def _seam_normal_at(heights: dict, ix: int, iy: int, col: int, row: int, spacing: float):
+    """Production terrain.ts computeHeightfieldNormal with cross-tile seam derivatives."""
+    grid = heights[(ix, iy)]
+    h, w = grid.shape
+
+    def sample(c, r):
+        if 0 <= c < w and 0 <= r < h:
+            return float(grid[r, c])
+        return _seam_grid_height(heights, ix, iy, c, r)
+
+    c_l = col - 1
+    h_l = sample(c_l, row)
+    if h_l is None:
+        c_l = max(0, col - 1)
+        h_l = float(grid[row, c_l])
+    c_r = col + 1
+    h_r = sample(c_r, row)
+    if h_r is None:
+        c_r = min(w - 1, col + 1)
+        h_r = float(grid[row, c_r])
+    r_u = row - 1
+    h_u = sample(col, r_u)
+    if h_u is None:
+        r_u = max(0, row - 1)
+        h_u = float(grid[r_u, col])
+    r_d = row + 1
+    h_d = sample(col, r_d)
+    if h_d is None:
+        r_d = min(h - 1, row + 1)
+        h_d = float(grid[r_d, col])
+    dhdx = (h_r - h_l) / ((c_r - c_l) * spacing)
+    dhdz = (h_d - h_u) / ((r_d - r_u) * spacing)
+    nx, ny, nz = -dhdx, 1.0, -dhdz
+    ln = math.hypot(math.hypot(nx, ny), nz) or 1.0
+    return nx / ln, ny / ln, nz / ln
 
 
 def _seam_normal_diagnostic(heights: dict, spacing: float) -> dict:
-    norms = {}
-    for key, grid in heights.items():
-        norms[key] = _edge_normals(grid, spacing)
     max_deg = 0.0
-    count = 0
     over_01 = 0
     pairs = 0
     for (ix, iy), grid in heights.items():
         h, w = grid.shape
         if (ix + 1, iy) in heights:
-            n1, n2 = norms[(ix, iy)], norms[(ix + 1, iy)]
-            dot = n1["nx"][:, -1] * n2["nx"][:, 0] + n1["ny"][:, -1] * n2["ny"][:, 0] + n1["nz"][:, -1] * n2["nz"][:, 0]
-            ang = np.degrees(np.arccos(np.clip(dot, -1, 1)))
-            pairs += len(ang)
-            over_01 += int(np.sum(ang > 0.1))
-            count += int(np.sum(ang > 0.1))
-            max_deg = max(max_deg, float(np.max(ang)))
+            for r in range(h):
+                n1 = _seam_normal_at(heights, ix, iy, w - 1, r, spacing)
+                n2 = _seam_normal_at(heights, ix + 1, iy, 0, r, spacing)
+                dot = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2]
+                ang = math.degrees(math.acos(max(-1.0, min(1.0, dot))))
+                pairs += 1
+                over_01 += int(ang > 0.1)
+                max_deg = max(max_deg, ang)
         if (ix, iy + 1) in heights:
-            # chunk iy has north row r=0; chunk iy+1 has south row r=h-1; shared world z
-            n1, n2 = norms[(ix, iy)], norms[(ix, iy + 1)]
-            dot = n1["nx"][0, :] * n2["nx"][h - 1, :] + n1["ny"][0, :] * n2["ny"][h - 1, :] + n1["nz"][0, :] * n2["nz"][h - 1, :]
-            ang = np.degrees(np.arccos(np.clip(dot, -1, 1)))
-            pairs += len(ang)
-            over_01 += int(np.sum(ang > 0.1))
-            count += int(np.sum(ang > 0.1))
-            max_deg = max(max_deg, float(np.max(ang)))
-    return {"checkedPairs": pairs, "pairedVerticesOver0.1deg": over_01, "maxAngleDeg": round(max_deg, 3)}
+            for c in range(w):
+                n1 = _seam_normal_at(heights, ix, iy, c, 0, spacing)
+                n2 = _seam_normal_at(heights, ix, iy + 1, c, h - 1, spacing)
+                dot = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2]
+                ang = math.degrees(math.acos(max(-1.0, min(1.0, dot))))
+                pairs += 1
+                over_01 += int(ang > 0.1)
+                max_deg = max(max_deg, ang)
+    return {"checkedPairs": pairs, "pairedVerticesOver0.1deg": over_01, "maxAngleDeg": round(max_deg, 6)}
 
 
 def _osm_corridor_tree_hits(trees: list[tuple[float, float, float]]) -> dict:
@@ -1832,10 +1877,18 @@ def _outer_barrier_checks(rect: dict, colliders: dict, roads: dict, n_tiles: int
     # Separate rail polylines on the same side must jointly cover the side with gaps <= 0.5 m.
     checks.append(("guard_rail_continuity", not rail_errors, f"{len(rails)} guard rail span(s); " + ("continuous on outer boundary" if not rail_errors else "; ".join(rail_errors[:4]))))
     # edge barriers: every clipped road point on the boundary has an outward barrier within 6 m along the edge.
+    # PR14's two interior tunnel-portal closures (kind "unmodeled-tunnel", non-axis normals) are
+    # validated by the steep-road gate and must be present here too.
     barriers = roads.get("edgeBarriers", [])
+    portal = [b for b in barriers if b.get("kind") == "unmodeled-tunnel"]
+    edge_barriers = [b for b in barriers if b.get("kind") != "unmodeled-tunnel"]
+    steep_meta = load_json(ROOT / "scripts/world/steep-ground.json", {})
+    expected_portals = len(steep_meta.get("closures", [])) if isinstance(steep_meta, dict) else 0
     normals = {(-1, 0): "W", (1, 0): "E", (0, -1): "N", (0, 1): "S"}
     barrier_errors = []
-    for bi, b in enumerate(barriers):
+    if len(portal) != expected_portals:
+        barrier_errors.append(f"tunnel portal closures {len(portal)} != pinned {expected_portals}")
+    for bi, b in enumerate(edge_barriers):
         nx, nz = int(round(b.get("nx", 0))), int(round(b.get("nz", 0)))
         if (nx, nz) not in normals:
             barrier_errors.append(f"barrier {bi}: non-axis normal")
@@ -1860,12 +1913,12 @@ def _outer_barrier_checks(rect: dict, colliders: dict, roads: dict, n_tiles: int
             elif abs(z - rect["maxZ"]) < 0.01: crossings.append(("S", 0, 1, x, rd.get("name")))
     missing_crossings = []
     for side, nx, nz, coord, name in crossings:
-        ok = any(int(round(b.get("nx", 0))) == nx and int(round(b.get("nz", 0))) == nz and abs((float(b["x"]) if nz != 0 else float(b["z"])) - coord) <= 6.0 for b in barriers)
+        ok = any(int(round(b.get("nx", 0))) == nx and int(round(b.get("nz", 0))) == nz and abs((float(b["x"]) if nz != 0 else float(b["z"])) - coord) <= 6.0 for b in edge_barriers)
         if not ok:
             missing_crossings.append(f"{side} {name or 'road'} at {coord:.1f}")
     if missing_crossings:
         barrier_errors.append(f"{len(missing_crossings)} boundary road endpoints lack an edge barrier: {missing_crossings[:4]}")
-    checks.append(("edge_barrier_continuity", not barrier_errors, f"{len(barriers)} barriers, {len(crossings)} boundary road crossings; " + ("all covered" if not barrier_errors else "; ".join(barrier_errors[:4]))))
+    checks.append(("edge_barrier_continuity", not barrier_errors, f"{len(edge_barriers)} edge barriers, {len(portal)} tunnel portal closures, {len(crossings)} boundary road crossings; " + ("all covered" if not barrier_errors else "; ".join(barrier_errors[:4]))))
     return checks
 
 
@@ -2110,13 +2163,9 @@ def perform_check(scope: Path, world_root: Path, *, full: bool = False, rebuild:
             normal_stats = _seam_normal_diagnostic(decoded_heights, spacing)
             normal_ok = normal_stats["maxAngleDeg"] <= 0.1 and normal_stats["pairedVerticesOver0.1deg"] == 0
             if normal_ok:
-                add("seam_normals", True, f"coincident terrain mesh normals agree over {normal_stats['checkedPairs']} paired seam vertices (max {normal_stats['maxAngleDeg']} deg)")
+                add("seam_normals", True, f"coincident terrain mesh normals agree over {normal_stats['checkedPairs']} paired seam vertices with continuous cross-tile derivatives (max {normal_stats['maxAngleDeg']} deg)")
             else:
-                detail = f"production terrain normals are per-tile (map-east review finding 3): {normal_stats['pairedVerticesOver0.1deg']}/{normal_stats['checkedPairs']} paired seam vertices differ >0.1 deg, max {normal_stats['maxAngleDeg']} deg; PR14 seam-normal integration pending; not a pass"
-                if strict_normals:
-                    add("seam_normals", False, detail)
-                else:
-                    external_notes.append({"name": "seam_normals", "status": "not_checked", "detail": detail, "dependency": "pending PR14 / terrain normals integration (src/world3d/terrain.ts cross-tile derivatives)"})
+                add("seam_normals", False, f"{normal_stats['pairedVerticesOver0.1deg']}/{normal_stats['checkedPairs']} paired seam vertices differ >0.1 deg, max {normal_stats['maxAngleDeg']} deg (limit 0.1 deg)")
     else:
         add("scope_tile_coverage", False, "manifest missing or chunks empty")
         heights_ok = False
@@ -2249,8 +2298,36 @@ def perform_check(scope: Path, world_root: Path, *, full: bool = False, rebuild:
     dist_manifest = ROOT / "dist/world/campus/manifest.json"
     dist_matches = dist_manifest.is_file() and manifest_path.is_file() and sha256_file(dist_manifest) == sha256_file(manifest_path) and world_root.resolve() == (ROOT / "assets/world").resolve()
     if full or do_full_ci:
+        steep_out = scope / "check-steep-roads"
+        st_cmd = ["node", str(ROOT / "scripts/world/check-steep-roads.mjs"), "--check", "--out", str(steep_out)]
+        st = run_command("check-steep-roads", st_cmd, cwd=ROOT, log=scope / "check-steep-roads.log")
+        st_report = load_json(steep_out.with_suffix(".json"), {})
+        add("existing_steep_roads", st["exitCode"] == 0 and st_report.get("acceptanceStatus") == "pass", f"exit {st['exitCode']} in {st['seconds']} s; acceptance={st_report.get('acceptanceStatus')} newPlaces={len(st_report.get('newPlaces', []))} violatingCenterLength={st_report.get('violatingCenterLength')} violatingLength={st_report.get('violatingLength')}", command=" ".join(st_cmd))
+        rg_out = scope / "check-road-ground"
+        rg_cmd = ["node", str(ROOT / "scripts/world/check-road-ground.mjs"), "--check", "--out", str(rg_out)]
+        rg = run_command("check-road-ground", rg_cmd, cwd=ROOT, log=scope / "check-road-ground.log")
+        add("existing_road_ground", rg["exitCode"] == 0, f"exit {rg['exitCode']} in {rg['seconds']} s; {tail(rg['output'], 2)}", command=" ".join(rg_cmd))
+        rbc_out = scope / "check-road-bed-contacts"
+        rbc_cmd = [sys.executable, "-I", "-X", "utf8", str(ROOT / "scripts/world/check-road-bed-contacts.py"), "--out", str(rbc_out)]
+        rbc = run_command("check-road-bed-contacts", rbc_cmd, cwd=ROOT, log=scope / "check-road-bed-contacts.log")
+        add("existing_road_bed_contacts", rbc["exitCode"] == 0, f"exit {rbc['exitCode']} in {rbc['seconds']} s; {tail(rbc['output'], 3)}", command=" ".join(rbc_cmd))
+        try:
+            osm_for_grade = str(resolve_osm_xml())
+            rgs_cmd = ["node", str(ROOT / "scripts/world/road-grade-sources.mjs"), "--check", "--osm", osm_for_grade]
+            rgs = run_command("road-grade-sources", rgs_cmd, cwd=ROOT, log=scope / "check-road-grade-sources.log")
+            add("existing_road_grade_sources", rgs["exitCode"] == 0, f"exit {rgs['exitCode']} in {rgs['seconds']} s; {tail(rgs['output'], 2)}", command=" ".join(rgs_cmd))
+        except Exception as error:  # noqa: BLE001
+            add("existing_road_grade_sources", None, f"pinned OSM XML unavailable: {error}", status="not_checked")
+        rbt_cmd = ["node", "--test", "scripts/world/road-bed-gate.test.mjs", "scripts/world/road-ground-bound.test.mjs", "scripts/world/road-footprint.test.mjs"]
+        rbt = run_command("road-bed-tests", rbt_cmd, cwd=ROOT, log=scope / "check-road-bed-tests.log")
+        add("existing_road_bed_tests", rbt["exitCode"] == 0, f"exit {rbt['exitCode']} in {rbt['seconds']} s; {tail(rbt['output'], 3)}", command=" ".join(rbt_cmd))
+        ar_cmd = ["node", str(ROOT / "scripts/world/check-road-arrival.mjs"), "--out", str(scope / "check-road-arrival.json")]
+        ar = run_command("road-arrival", ar_cmd, cwd=ROOT, log=scope / "check-road-arrival.log")
+        add("existing_road_arrival", ar["exitCode"] == 0, f"exit {ar['exitCode']} in {ar['seconds']} s; {tail(ar['output'], 2)}", command=" ".join(ar_cmd))
         ci = run_command("ci-build", ["node", "scripts/ci/run.mjs", "build"], cwd=ROOT, env={"CI_REUSE_DEPS": "1"}, log=scope / "check-ci-build.log")
         add("existing_ci_build", ci["exitCode"] == 0, f"CI_REUSE_DEPS=1 node scripts/ci/run.mjs build exit {ci['exitCode']} in {ci['seconds']} s; {tail(ci['output'], 3)}", command="CI_REUSE_DEPS=1 node scripts/ci/run.mjs build")
+        vd = run_command("verify-dist", ["node", str(ROOT / "scripts/world-placement/verify-dist.mjs")], cwd=ROOT, log=scope / "check-verify-dist.log")
+        add("existing_verify_dist", vd["exitCode"] == 0, f"exit {vd['exitCode']} in {vd['seconds']} s; {tail(vd['output'], 2)}", command="node scripts/world-placement/verify-dist.mjs")
         dist_manifest = ROOT / "dist/world/campus/manifest.json"
         dist_matches = dist_manifest.is_file() and manifest_path.is_file() and sha256_file(dist_manifest) == sha256_file(manifest_path) and world_root.resolve() == (ROOT / "assets/world").resolve()
     if dist_matches:
@@ -2264,6 +2341,7 @@ def perform_check(scope: Path, world_root: Path, *, full: bool = False, rebuild:
             "tests/world/heightsPackIntegrity.test.ts",
             "tests/world/colliders.test.ts",
             "tests/world/heightSampler.test.ts",
+            "tests/world/seamNormals.test.ts",
             "tests/scenery/vegetation.test.ts",
             "tests/integration/mapEast.test.ts",
         ]
@@ -2271,6 +2349,10 @@ def perform_check(scope: Path, world_root: Path, *, full: bool = False, rebuild:
         vt_cmd = ["node", "node_modules/vitest/vitest.mjs", "run", "--maxWorkers=2", "--minWorkers=1", *existing]
         vt = run_command("vitest-focused", vt_cmd, cwd=ROOT, log=scope / "check-vitest-focused.log")
         add("existing_focused_vitest", vt["exitCode"] == 0, f"exit {vt['exitCode']} in {vt['seconds']} s over {len(existing)} files; {tail(vt['output'], 4)}", command=" ".join(vt_cmd))
+        if full:
+            full_vt_cmd = ["node", "node_modules/vitest/vitest.mjs", "run", "--maxWorkers=2", "--minWorkers=1"]
+            fvt = run_command("vitest-full", full_vt_cmd, cwd=ROOT, log=scope / "check-vitest-full.log")
+            add("existing_full_vitest", fvt["exitCode"] == 0, f"exit {fvt['exitCode']} in {fvt['seconds']} s; {tail(fvt['output'], 5)}", command=" ".join(full_vt_cmd))
     else:
         add("existing_focused_vitest", None, "not requested; run with --tests or --full to execute existing focused Vitest files", status="not_checked")
     if rebuild:
@@ -2724,6 +2806,27 @@ def cmd_selftest(args) -> int:
             write_compact_json(w / "campus/manifest.json", m)
         cases.append(("height_rehashed_stale", "interior terrain vertex changed +0.01 m; heights.bin size/bytes, pack SHA, slice SHA, min/max updated -> hash-only checks pass, --against-source must fail", mutate_height_rehashed))
 
+        # 4b. seam normal regression: one tile seam vertex differs by 0.01 m (within the 0.011 m
+        # height seam limit) with recomputed hashes; cross-tile normals must report >0.1 deg.
+        def mutate_seam_normals(w: Path):
+            local_grids = [g.copy() for g in grids]
+            m = load_json(w / "campus/manifest.json")
+            coords = {(c["ix"], c["iy"]): i for i, c in enumerate(m["chunks"])}
+            idx = next(i for i, c in enumerate(m["chunks"]) if (c["ix"] + 1, c["iy"]) in coords)
+            local_grids[idx][50, -1] = np.int16(int(local_grids[idx][50, -1]) + 1)
+            blob = bc.encode_heights_blob([x.astype("<i2") for x in local_grids])
+            (w / "campus/heights.bin").write_bytes(blob)
+            t = m["chunks"][idx]["terrain"]
+            raw_slice = local_grids[idx].astype("<i2").tobytes()
+            t["sha256"] = sha256_bytes(raw_slice)
+            values = local_grids[idx].astype(np.float64) * t["scale"] + t["offset"]
+            t["minY"] = round(float(values.min()), 2)
+            t["maxY"] = round(float(values.max()), 2)
+            m["heightsPack"]["sha256"] = sha256_bytes(blob)
+            m["heightsPack"]["bytes"] = len(blob)
+            write_compact_json(w / "campus/manifest.json", m)
+        cases.append(("broken_seam_normals", "one internal seam vertex differs by 0.01 m (within the 0.011 m height limit), pack/chunk hashes and min/max updated -> seam_normals must fail", mutate_seam_normals))
+
         # 5. road regression: extend a boundary road endpoint outside the terrain/scope.
         def mutate_road(w: Path):
             r = load_json(w / "roads.json")
@@ -2839,7 +2942,9 @@ def cmd_selftest(args) -> int:
     after_assets = asset_manifest(src_world)
     after_pinned = pinned_snapshot()
     originals_unchanged = after_assets["digest"] == orig_assets["digest"] and after_pinned == orig_pinned
-    ok = originals_unchanged and all(c["expectedFailure"] for c in cases_report) and len(cases_report) == 9
+    seam_case = next((c for c in cases_report if c["case"] == "broken_seam_normals"), None)
+    seam_caught = bool(seam_case and any(f["name"] == "seam_normals" for f in seam_case.get("failedChecks", [])))
+    ok = originals_unchanged and all(c["expectedFailure"] for c in cases_report) and len(cases_report) == 10 and seam_caught
     report = {
         "schema": "map-expansion-selftest/1",
         "command": "selftest",

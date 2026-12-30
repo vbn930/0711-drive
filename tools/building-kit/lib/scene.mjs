@@ -51,7 +51,7 @@ const clean = (v) => (Math.round(v * 100) / 100).toFixed(2);
 const pt = (p) => `${clean(p[0])}, ${clean(p[1])}, ${clean(p[2])}`;
 
 // ---------- scene data ----------
-const buildSegments = (roads, route) => {
+export const sceneSegments = (roads, route) => {
   const out = [];
   for (const road of roads) {
     const pts = road.points;
@@ -84,7 +84,7 @@ export function loadGameScene() {
   const buildings = parseBuildingsData(buildingsRaw);
   const roads = JSON.parse(fs.readFileSync(path.join(REPO, 'assets/world/roads.json'), 'utf8')).roads ?? [];
   const route = JSON.parse(fs.readFileSync(path.join(REPO, 'assets/world/campus/route.json'), 'utf8'));
-  cachedScene = { buildings, segments: buildSegments(roads, route) };
+  cachedScene = { buildings, segments: sceneSegments(roads, route) };
   return cachedScene;
 }
 

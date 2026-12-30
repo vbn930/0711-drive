@@ -126,7 +126,7 @@ test('exact original local envelope and collision bytes remain intact',()=>{
  assert.deepEqual(collision.colliders.outlines.splice(-2),entryPostColliders);
  // The sole addition is one small footprint per visible support post; the
  // open 2.53 m gap between them stays clear. This verifies every original byte.
- assert.equal(createHash('sha256').update(JSON.stringify(collision,null,2)+'\n').digest('hex'),'dfe4b05ac4fe6b66093eef9ea5471b02f16a3367ae099cef31086f923541f52e');
+ assert.equal(createHash('sha256').update(JSON.stringify(collision,null,2)+'\n').digest('hex'),'104d8a5d4fc715fcedca735ce18efc875f4caead99a0508f81633b8ab16b0fe4');
 });
 
 // Independent continuous triangle/collider audit of delivered geometry, including

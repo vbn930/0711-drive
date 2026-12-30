@@ -1,0 +1,26 @@
+{
+  "schema": "street-furniture-source-fixes/1",
+  "remove": {},
+  "move": {
+    "osm-1290320910-bench": {
+      "x": -1194.64,
+      "z": -356.87,
+      "reason": "shifted 0.50 m; bench hull clears tree trunk at -1194.80,-356.20 by 0.018 m (center 0.69 m from trunk)"
+    },
+    "osm-11662728158-cycleRack-x-30969-z-54273": {
+      "x": -309.69,
+      "z": -542.78,
+      "reason": "shifted 0.05 m; rack hull clears tree trunk at -309.80,-542.30 by 0.015 m"
+    },
+    "osm-14232794177-bench": {
+      "x": -55.75,
+      "z": -282.37,
+      "reason": "shifted 0.25 m west of source off LoD2 footprint/wall DEBW_5221000c6Kt"
+    },
+    "osm-14232811236-bench": {
+      "x": -56.17,
+      "z": -276.04,
+      "reason": "shifted 0.05 m west of source off LoD2 footprint/wall DEBW_5221000c6Kt"
+    }
+  }
+}

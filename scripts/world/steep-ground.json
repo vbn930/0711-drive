@@ -1,0 +1,102 @@
+{
+  "schema": "road-bed/2",
+  "originalPackSha256": "78c0bab093b3a64a3a1e06777d6aacb6e1ccd26c9687968722b066405c46c7ec",
+  "originalRoadsSha256": "efcc9c4ba53b88c7e641829e0c79d8fea51388ba1b0c9b800fd12435b486651f",
+  "osmSha256": "ccb8486fa82897b803ceb9664492ea95291c1b34bb4dff21f9fed0176173c9bc",
+  "fineDgmSourceSha256": {
+    "507-5398": "115cffc65cc685144b9453635c217a14224a08e5e85f025010212c208903ad22",
+    "505-5398": "8de90b2bd90fdd6b8b04a2421c4b97a3a73c3ae4890b959286724a39f4289fe6",
+    "507-5400": "6196472efc21fb96a4d1c9fdc063b343262e68494e9d5e4e370023790d202852",
+    "505-5400": "c883a563fac8b3bbc1396589abf77b5443141fffaa98c85658c5679630bf85bf"
+  },
+  "closures": [
+    {
+      "wayId": "14009835",
+      "tunnelWayId": "22734672",
+      "road": 31,
+      "endpoint": "start",
+      "original": [
+        202.6,
+        53.2
+      ],
+      "inset": [
+        207.4,
+        49.6
+      ]
+    },
+    {
+      "wayId": "160037232",
+      "tunnelWayId": "22734672",
+      "road": 300,
+      "endpoint": "end",
+      "original": [
+        68.6,
+        106.7
+      ],
+      "inset": [
+        64,
+        112.3
+      ]
+    }
+  ],
+  "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert); © OpenStreetMap contributors (ODbL 1.0)",
+  "license": "DL-DE/BY-2.0 (height data), ODbL 1.0 (source road references)",
+  "round1PackSha256": "c810ee6fb8e9d193e7fdd5bec002d2b42e2ea2bc27fc32f42d8a9b3a55f8a9dd",
+  "correctedPackSha256": "859e6cdc3bf0d74d4c102f7d25943bbc5474530a62fa77f0fa49ce972ac9bf3b",
+  "method": "Smoothed DGM1 centreline and bounded crossfall, shared grid triangle constraints, constrained building and station contact, outside-road transition.",
+  "round2Residuals": [
+    {
+      "wayId": "24815982",
+      "segment": 7,
+      "reason": "S-Bahn exit fixed model contact; narrow edge sliver outside road centre.",
+      "stationRange": [
+        160.9,
+        162.8
+      ],
+      "bounds": [
+        -185,
+        -15,
+        -180,
+        -10
+      ],
+      "maxProjectedM": 1.5
+    },
+    {
+      "wayId": "1299946847",
+      "segment": 0,
+      "reason": "Meluner Straße 2 and Büsnauer Straße 91: 0.544 m default-strip/LoD2 overlap and 0.875 m opposite-side support gap; ground contact conflicts with the 2.5 m grid.",
+      "stationRange": [
+        12,
+        25
+      ],
+      "bounds": [
+        -1215,
+        584,
+        -1202,
+        593
+      ],
+      "maxProjectedM": 15
+    }
+  ],
+  "detailChunk": "c_2027_21593",
+  "detailSha256": "11c68bccce643e9aac4fba6d227dc3bb1086e0e6ee6022bc9da8d2bbe2adcf48",
+  "namedTransition": {
+    "wayId": "1495776626",
+    "region": [
+      -345,
+      7.5,
+      -310,
+      25
+    ],
+    "center": [
+      -325,
+      15
+    ],
+    "gaussianSigmaM": [
+      5,
+      3
+    ],
+    "maxBlend": 0.5,
+    "reason": "Restore measured off-road crest outside the road strip without changing the grade gate."
+  }
+}

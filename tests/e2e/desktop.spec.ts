@@ -100,6 +100,67 @@ test('E3 a building stops the car; reverse out and R recovers', async ({ page },
   await page.keyboard.up('KeyA');
 });
 
+test('E4b reset and car switch on a loaded place never show loading; an unloaded teleport waits', async ({ page }) => {
+  await page.addInitScript(() => {
+    const toggle = DOMTokenList.prototype.toggle;
+    DOMTokenList.prototype.toggle = function (token: string, force?: boolean) {
+      if (token === 'hidden' && force === false && this === document.getElementById('loading-overlay')?.classList) {
+        (window as any).__loadingShows = ((window as any).__loadingShows ?? 0) + 1;
+      }
+      return toggle.call(this, token, force as any);
+    };
+  });
+  await open(page);
+  await settle(page);
+  await page.evaluate(() => { (window as any).__loadingShows = 0; });
+  const shows = () => page.evaluate(() => (window as any).__loadingShows ?? 0);
+  const overlayHidden = () => page.locator('#loading-overlay').evaluate((el) => el.classList.contains('hidden'));
+
+  await page.keyboard.press('KeyR');
+  await page.waitForTimeout(200);
+  expect(await shows(), 'reset on a loaded place').toBe(0);
+  expect(await overlayHidden()).toBe(true);
+  expect(await hook(page, (g) => g.getPaused())).toBe(false);
+
+  await page.keyboard.press('KeyE');
+  await page.waitForTimeout(200);
+  expect((await hook(page, (g) => g.getFleet())).activeId).toBe('ember');
+  expect(await shows(), 'car switch on a loaded place').toBe(0);
+  expect(await overlayHidden()).toBe(true);
+  expect(await hook(page, (g) => g.getPaused())).toBe(false);
+
+  await teleport(page, -1475, -1225, 0);
+  expect(await shows(), 'teleport to an unloaded place').toBeGreaterThan(0);
+  expect(await overlayHidden()).toBe(true);
+});
+
+test('E4c a load error or a second trip during the first does not leave loading hanging', async ({ page, problems }) => {
+  await open(page);
+  await page.route('**/world/campus/chunks/**', async (route) => {
+    await new Promise((r) => setTimeout(r, 200));
+    await route.continue();
+  });
+  const first = hook(page, (g) => g.teleport(-1475, -1225, 0));
+  await page.waitForTimeout(20);
+  const second = hook(page, (g) => g.teleport(-1200, -900, 0));
+  await Promise.all([first, second]);
+  expect(await page.locator('#loading-overlay').evaluate((el) => el.classList.contains('hidden'))).toBe(true);
+  expect(await hook(page, (g) => g.getPaused())).toBe(false);
+  const st = await state(page);
+  expect(Math.hypot(st.x + 1200, st.z + 900)).toBeLessThan(25);
+  await page.unroute('**/world/campus/chunks/**');
+  await teleport(page, -145, -66, 0);
+  await settle(page);
+
+  await page.route('**/chunks/*/buildings.json', (route) => route.fulfill({ status: 404, body: 'missing' }));
+  await hook(page, (g) => g.teleport(100, 700, 0));
+  await expect(page.locator('#error-overlay')).toBeVisible();
+  await expect(page.locator('#loading-overlay')).toBeHidden();
+  expect(problems.length).toBeGreaterThan(0);
+  expect(problems.every((p) => p.startsWith('404 ') || p.startsWith('console: Failed to load resource: the server responded with a status of 404'))).toBe(true);
+  problems.length = 0;
+});
+
 test('E4 E switches and returns; C and mouse drag move the camera', async ({ page }, info) => {
   await open(page);
   const fleet = () => hook(page, (g) => g.getFleet());
@@ -168,6 +229,22 @@ test('E4 E switches and returns; C and mouse drag move the camera', async ({ pag
   await page.waitForTimeout(5000);
   await page.keyboard.up('KeyW');
   expect(Math.abs((await hook(page, (g) => g.getCamera())).yaw)).toBeLessThan(0.05);
+});
+
+test('E5 explicit same-zone arrival refreshes its toast after the loading fade', async ({page})=>{
+  await open(page);
+  // Start close to the station and let the first district announcement expire.
+  await teleport(page,-185,-45,0);
+  await expect.poll(()=>hook(page,g=>g.getDistrict()),{timeout:60_000}).toBe('sbahn');
+  await expect(page.locator('.district-banner.is-visible')).toBeHidden({timeout:60_000});
+  // Observe the actual menu arrival in the same promise continuation, not a
+  // later software-rendered frame after the 3s toast might expire again.
+  const result=await hook(page,async g=>{
+    const arrived=await g.fastTravel('sbahn');
+    return {arrived,district:g.getDistrict(),label:document.querySelector('.district-banner.is-visible .district-banner-title')?.textContent,
+      faded:document.querySelector<HTMLElement>('.fast-travel-overlay')?.hidden};
+  });
+  expect(result).toEqual({arrived:true,district:'sbahn',label:'S-Bahn Universität',faded:true});
 });
 
 test('E5 fast travel reaches the eight core points via 1-8 shortcuts', async ({ page }, info) => {

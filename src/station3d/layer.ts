@@ -59,7 +59,7 @@ export interface StationLayer extends ChunkLayer {
   /** Call once per frame with the camera position; mark actual spawn/teleport, not a pending request. */
   updateView(x: number, z: number, arrived?: boolean): void;
   /** Resolves when the parts seen from a destination are ready or have failed. Never rejects. */
-  ensureLoaded(x: number, z: number): Promise<void>;
+  ensureLoaded(x: number, z: number, signal?: AbortSignal): Promise<void>;
   setPreparer(preparer: GpuPreparer | null): void;
   setProfile(profile: QualityProfile): void;
   setViewDistanceScale(scale: number): void;
@@ -306,8 +306,8 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
       refresh();
     },
 
-    ensureLoaded(x, z) {
-      if (disposed) return Promise.resolve();
+    ensureLoaded(x, z, signal) {
+      if (disposed || signal?.aborted) return Promise.resolve();
       const pin = { x, z };
       pins.add(pin);
       camera ??= pin;
@@ -315,6 +315,7 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
       return new Promise<void>((resolve) => {
         const finish = () => {
           clearTimeout(timer);
+          signal?.removeEventListener('abort', finish);
           waiters.delete(check);
           pins.delete(pin);
           resolve();
@@ -333,6 +334,7 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
           finish();
         };
         const timer = setTimeout(finish, ENSURE_TIMEOUT_MS);
+        signal?.addEventListener('abort', finish, { once: true });
         waiters.add(check);
         check();
       });

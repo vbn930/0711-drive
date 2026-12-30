@@ -2,34 +2,24 @@
 // Only geometry that could intersect a car-height band is kept. No photo data.
 // Run after build.mjs; --check compares exact deterministic JSON (CRLF tolerated).
 import fs from 'node:fs';
+import {loadGameTerrain} from '../../../scripts/world/game-terrain.mjs';
 import { fileURLToPath } from 'node:url';
 import { readGlb } from '../../../tools/building-kit/lib/glb.mjs';
 import { triangles } from '../../../tools/building-kit/lib/geometry.mjs';
 import {makeFrame,toXZ} from '../../v04-mensa/src/frame.js';
-import {decodeHeightsPackI16} from '../../../src/world3d/heightsCodec.ts';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const dir = new URL('../glb/', import.meta.url);
 const card = JSON.parse(fs.readFileSync(new URL('iz.json',dir),'utf8'));
 const model = readGlb(fileURLToPath(new URL('iz.glb',dir)));
 if (model.moved.length) throw Error('IZ collision generator requires untransformed GLB geometry');
-const manifest = JSON.parse(fs.readFileSync(root+'assets/world/campus/manifest.json','utf8'));
-const bytes = fs.readFileSync(root+'assets/world/campus/heights.bin');
-const grids = decodeHeightsPackI16(
-  bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-  manifest.heightsPack, manifest.chunks,
-);
-const map = new Map(manifest.chunks.map(c=>[`${c.worldPosition[0]},${c.worldPosition[2]}`,c]));
-const size = manifest.chunkSize, step = 2.5;
+const {heightAt} = loadGameTerrain(root);
+const step = 2.5;
 const [ox,oy,oz] = card.worldPosition;
 const round=n=>+n.toFixed(6);
 function gridHeight(x,z) {
-  const cx = Math.floor(x/size)*size, cz = Math.floor(z/size)*size;
-  const c=map.get(`${cx},${cz}`);
-  if(!c||c.terrain.spacing!==step)throw Error('Missing matching terrain grid');
-  const t=c.terrain,i=Math.round((x-cx)/step),j=Math.round((z-cz)/step);
-  const grid=grids.get(c.id);
-  if(!grid)throw Error('Missing decoded terrain grid');
-  return t.offset+t.scale*grid[j*t.width+i];
+  const h=heightAt(x,z);
+  if(h===null)throw Error('Missing matching terrain grid');
+  return h;
 }
 // A 3m halo (larger than the car-disc radius plus a physics substep) and
 // complete DGM triangle-cell vertex range ensure pruning is conservative.

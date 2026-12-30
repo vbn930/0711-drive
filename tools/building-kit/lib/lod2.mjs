@@ -1,20 +1,12 @@
 // The LoD2 body and the terrain of the game world, read in Node.
 import fs from 'node:fs';
+import {loadGameTerrain} from '../../../scripts/world/game-terrain.mjs';
 import path from 'node:path';
 import { REPO } from './config.mjs';
-import { decodeHeightsPackI16 } from '../../../src/world3d/heightsCodec.ts';
 
 const campus = path.join(REPO, 'assets/world/campus');
-let manifest = null, heights = null;
+let manifest = null, gameTerrain = null;
 const load = () => { manifest ??= JSON.parse(fs.readFileSync(path.join(campus, 'manifest.json'), 'utf8')); return manifest; };
-const loadHeights = () => {
-  heights ??= (() => {
-    const m = load();
-    const raw = fs.readFileSync(path.join(campus, m.heightsPack.file));
-    return decodeHeightsPackI16(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), m.heightsPack, m.chunks);
-  })();
-  return heights;
-};
 
 /** Surfaces of the given LoD2 ids in world coordinates: [{ kind, rings: [[[x, y, z], ...], ...] }]. */
 export function lod2Surfaces(ids) {
@@ -35,17 +27,8 @@ export function lod2Surfaces(ids) {
 }
 
 export function terrainAt(x, z) {
-  const decoded = loadHeights();
-  const size = load().chunkSize, c = manifest.chunks.find(({ worldPosition: [cx, , cz] }) => x >= cx && x <= cx + size && z >= cz && z <= cz + size);
-  if (!c) return NaN;
-  const t = c.terrain, fx = (x - c.worldPosition[0]) / t.spacing, fz = (z - c.worldPosition[2]) / t.spacing;
-  const ix = Math.min(t.width - 2, Math.floor(fx)), iz = Math.min(t.height - 2, Math.floor(fz)), u = fx - ix, v = fz - iz;
-  const grid = decoded.get(c.id);
-  if (!grid) return NaN;
-  const h = (i, k) => grid[k * t.width + i] * t.scale + t.offset;
-  const nw = h(ix, iz), ne = h(ix + 1, iz), sw = h(ix, iz + 1), se = h(ix + 1, iz + 1);
-  // Same SW–NE diagonal as the production terrain mesh.
-  return u + v <= 1 ? nw + u * (ne - nw) + v * (sw - nw) : se + (1 - u) * (sw - se) + (1 - v) * (ne - se);
+  gameTerrain ??= loadGameTerrain(REPO);
+  return gameTerrain.heightAt(x, z) ?? NaN;
 }
 
 /** Highest surface per cell of a plan grid. `polygons` are lists of rings; a triangle is one ring of three points. */

@@ -84,7 +84,7 @@ export interface BuildingLayer extends ChunkLayer {
   /** Call once per frame with the camera position. */
   updateView(x: number, z: number): void;
   /** Resolves when the buildings around a destination are ready or have failed. Never rejects. */
-  ensureLoaded(x: number, z: number): Promise<void>;
+  ensureLoaded(x: number, z: number, signal?: AbortSignal): Promise<void>;
   /** Game startup: optional replacement models must not delay the first playable frame. */
   deferStart(): void;
   /** Called after the first interactive paint; resumes without waiting for car motion. */
@@ -479,7 +479,8 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
       }
     },
 
-    ensureLoaded(x, z) {
+    ensureLoaded(x, z, signal) {
+      if (signal?.aborted) return Promise.resolve();
       const pin = { x, z };
       pins.add(pin);
       if (startPoint === undefined) startPoint = pin;
@@ -492,6 +493,7 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
       return new Promise<void>((resolve) => {
         const finish = () => {
           clearTimeout(timer);
+          signal?.removeEventListener('abort', finish);
           waiters.delete(check);
           pins.delete(pin);
           // Nothing of the new place has been seen yet, so its ground need not fade in.
@@ -511,6 +513,7 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
           finish();
         };
         const timer = setTimeout(finish, ENSURE_TIMEOUT_MS);
+        signal?.addEventListener('abort', finish, { once: true });
         waiters.add(check);
         check();
       });

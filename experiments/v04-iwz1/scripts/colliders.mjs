@@ -1,27 +1,13 @@
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {coreGrid,hallOutline,origin,rotationDeg,lod2Ids,rectangles,specialOutlines} from './model.mjs';
-import {sampleTerrainHeight} from '../../../src/world3d/terrain.ts';
-import {decodeHeightsPackI16} from '../../../src/world3d/heightsCodec.ts';
 import {turn} from '../../../tools/building-kit/lib/views.js';
 
 const root=fileURLToPath(new URL('../../../',import.meta.url));
 const file=fileURLToPath(new URL('../colliders.json',import.meta.url));
 export const canonicalColliderText=text=>text.replace(/\r\n/g,'\n');
-// Use the runtime DGM decoder/sampler rather than the kit's older bilinear
-// terrainAt, so the generated collision report is identical with or without
-// the optional KITREVIEW patch.
-const manifest=JSON.parse(fs.readFileSync(root+'assets/world/campus/manifest.json','utf8'));
-const packed=fs.readFileSync(root+'assets/world/campus/heights.bin');
-const decoded=decodeHeightsPackI16(packed.buffer.slice(packed.byteOffset,packed.byteOffset+packed.byteLength),manifest.heightsPack,manifest.chunks);
-export function terrainAt(x,z){
- const c=manifest.chunks.find(({worldPosition:[cx,,cz]})=>x>=cx&&x<=cx+manifest.chunkSize&&z>=cz&&z<=cz+manifest.chunkSize);
- if(!c)return NaN;
- const t=c.terrain;
- const grid=decoded.get(c.id);
- if(!grid)return NaN;
- return sampleTerrainHeight(Float32Array.from(grid,v=>v*t.scale+t.offset),t.width,t.height,t.spacing,x-c.worldPosition[0],z-c.worldPosition[2]);
-}
+import {terrainAt} from '../../../tools/building-kit/lib/lod2.mjs';
+export {terrainAt};
 const d=JSON.parse(fs.readFileSync(root+'assets/world/colliders.json','utf8'));
 export const round=(n)=>+n.toFixed(3);
 export const local=(x,z)=>{const [a,,b]=turn([x-origin[0],0,z-origin[2]],-rotationDeg);return [round(a),round(b)];};

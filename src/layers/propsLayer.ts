@@ -285,6 +285,20 @@ export const createPropsLayer = (
       dummy.position.set(barrier.x, y, barrier.z);
       dummy.rotation.set(0, Math.atan2(barrier.nx, barrier.nz), 0);
       dummy.scale.set(barrier.width, 1, 1);
+      if (barrier.kind === 'unmodeled-tunnel') {
+        // Seat both ends on exact shared terrain, not a floating flat beam.
+        const n = Math.hypot(barrier.nx, barrier.nz);
+        const dx = barrier.nz / n * barrier.width / 2;
+        const dz = -barrier.nx / n * barrier.width / 2;
+        const left = heights.heightAt(barrier.x-dx, barrier.z-dz);
+        const right = heights.heightAt(barrier.x+dx, barrier.z+dz);
+        if (left !== null && right !== null) {
+          dummy.position.y = (left+right)/2;
+          const rise = right-left;
+          dummy.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.atan2(rise,barrier.width)));
+          dummy.scale.x = Math.hypot(barrier.width,rise);
+        }
+      }
       dummy.updateMatrix();
       inst.setMatrixAt(i, dummy.matrix);
     }

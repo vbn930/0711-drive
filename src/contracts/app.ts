@@ -42,6 +42,19 @@ export interface ChunkContext {
   size: number;
   /** 1 = 2.5 m terrain, 4 = 10 m terrain. */
   stride: 1 | 4;
+  /** Optional local detail rectangle, in chunk-local coordinates. */
+  terrainDetail?: {x:number; z:number; spacing:number; width:number; height:number};
+}
+
+/** Optional CPU preparation of a higher-detail layer, never attached until commit.
+ * One step is scheduled per frame across all waiting tiles. Cancel must release
+ * uncommitted geometry; the existing far representation remains mounted. */
+export interface ChunkLayerPreparation {
+  step(): { done: boolean; work: number };
+  /** Ready-but-unmounted meshes; optional per-object GPU upload before swap. */
+  uploadObjects?(): readonly THREE.Object3D[];
+  commit(): void;
+  cancel(): void;
 }
 
 export interface ChunkLayer {
@@ -52,12 +65,16 @@ export interface ChunkLayer {
   /** Returned object uses world coordinates. The layer owns and disposes its GPU resources. */
   mount(chunk: ChunkContext): THREE.Object3D | null;
   setStride(chunk: ChunkContext): void;
+  prepareStride?(chunk: ChunkContext): ChunkLayerPreparation | null;
   unmount(chunkId: string): void;
   /** Adjusts what shines by itself to the time of day. */
   setLight?(light: LightPreset): void;
   setWeatherWetness?(wet: number, snow: number): void;
   dispose(): void;
 }
+
+/** Current planar driving velocity in metres per second. */
+export interface StreamMotion { vx: number; vz: number }
 
 export interface WorldRuntime {
   /** Scene root holding terrain, buildings and every layer object. */
@@ -67,9 +84,9 @@ export interface WorldRuntime {
   readonly footprints: readonly BuildingFootprint[];
   addLayer(layer: ChunkLayer): void;
   /** Call once per frame with the car position. */
-  update(x: number, z: number): void;
+  update(x: number, z: number, motion?: StreamMotion): void;
   /** Resolves when every chunk within highDetailRadiusM of (x, z) is mounted. */
-  ensureLoaded(x: number, z: number): Promise<void>;
+  ensureLoaded(x: number, z: number, signal?: AbortSignal): Promise<void>;
   setProfile(profile: QualityProfile): void;
   /** Building meshes for camera obstruction tests. */
   occluders(): THREE.Object3D[];
@@ -116,10 +133,11 @@ export interface RoadPolyline {
 export interface RoadEdgeBarrier {
   x: number;
   z: number;
-  /** Outward unit normal pointing toward the world edge. */
+  /** Outward unit normal toward the world edge or omitted underground portal. */
   nx: number;
   nz: number;
   width: number;
+  kind?: 'unmodeled-tunnel';
 }
 
 export interface RoadGuardRail {
@@ -231,7 +249,7 @@ export interface FastTravelPoint {
 
 export interface FastTravelDeps {
   find: ClearPoseFinder;
-  ensureLoaded(x: number, z: number): Promise<void>;
+  ensureLoaded(x: number, z: number, signal?: AbortSignal): Promise<void>;
   /** Places the active car (zero velocity, inputs cleared, camera snapped). */
   place(pose: Pose2D): void;
   activeHalfLength(): number;

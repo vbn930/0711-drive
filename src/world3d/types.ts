@@ -11,6 +11,16 @@ export type Vec2 = [number, number];
 export type Vec3 = [number, number, number];
 export type Bounds4 = [number, number, number, number];
 
+/** Local refinement aligned to the coarse grid; border heights interpolate
+ * the adjacent coarse edge exactly. Millimetres preserve 0.5 cm midpoints. */
+export interface TerrainDetailMeta {
+  x: number;
+  z: number;
+  spacing: number;
+  width: number;
+  height: number;
+  heightsMm: number[];
+}
 export interface TerrainMeta {
   file: string;
   encoding: 'int16-le';
@@ -24,6 +34,7 @@ export interface TerrainMeta {
   maxY: number;
   bytes: number;
   sha256: string;
+  detail?: TerrainDetailMeta;
 }
 
 export interface OrthoLevel {
