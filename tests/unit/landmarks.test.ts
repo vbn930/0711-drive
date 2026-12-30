@@ -204,7 +204,7 @@ describe('Campus landmarks and OSM building multipolygons (issue 8)', () => {
     // campus-extract.json above still reproduces campus-map.json byte-for-byte).
     expect(sourceMeta.license).toBe('ODbL 1.0');
     expect(sourceMeta.rawXmlSha256).toBe(
-      '7B518C1A26DCFA49BACF708DD9D861415CE785B6E476E8C602EB9655689C91B6'
+      'CCB8486FA82897B803CEB9664492EA95291C1B34BB4DFF21F9FED0176173C9BC'
     );
   });
 

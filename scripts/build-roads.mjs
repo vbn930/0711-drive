@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
  * Deterministically builds `assets/world/roads.json` (schema `campus-roads/0.1`)
- * from the pinned v0.3 OSM raw XML extract and the 56-chunk terrain pack.
+ * from the pinned v0.3 OSM raw XML extract and the campus terrain pack.
  *
  * Includes:
  *   - Paved vehicular roads (`surface: 'road'`) and forest tracks / wide forest paths (`surface: 'gravel'`)
  *   - Closed `amenity=parking` polygons (`parkingAreas`)
- *   - World-edge road exit barriers 4 m inside the 7x8 perimeter (`edgeBarriers`)
+ *   - World-edge road exit barriers 4 m inside the west/north/south edges and at
+ *     the east guard rail (`edgeBarriers`)
  * Excludes:
  *   - `steps`, `footway`, `pedestrian`, `trunk`/`trunk_link`, `motorway`/`motorway_link`
  *   - `indoor=yes`, `access=private`/`no`, subterranean `layer < 0` tunnels (retaining surface `tunnel=building_passage`)
@@ -19,6 +20,10 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { BLOCKING } from '../src/contracts/world.ts';
+import { WORLD_ORIGIN_UTM } from '../src/world/worldBounds.ts';
+import { decodeHeightsPackI16 } from '../src/world3d/heightsCodec.ts';
+import { osmCachePath } from './world/osm-cache.mjs';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_JSON_PATH = path.join(ROOT_DIR, 'data', 'osm', 'SOURCE.json');
@@ -32,8 +37,7 @@ const BRIDGE_DROP_LIMIT_M = 1.5;
 const EDGE_BARRIER_INSET_M = 4.0;
 const SIMPLIFY_EPS_M = 0.2;
 
-const REGION_ORIGIN_UTM_E = 508000.0;
-const REGION_ORIGIN_UTM_N = 5399000.0;
+const [REGION_ORIGIN_UTM_E, REGION_ORIGIN_UTM_N] = WORLD_ORIGIN_UTM;
 
 function round2(v) {
   const r = Math.round(v * 100) / 100;
@@ -45,13 +49,8 @@ function round1(v) {
   return Object.is(r, -0) ? 0 : r;
 }
 
-function cacheOsmPath() {
-  const base = process.env.VD_GEODATA_CACHE || path.join(os.homedir(), '.cache', 'vaihingen-drive-geodata');
-  return path.join(base, 'osm', 'campus-v03-raw.osm.xml');
-}
-
 function resolveOsmXmlPath(explicitPath) {
-  const candidates = [explicitPath, process.env.OSM_RAW_XML, LOCAL_OSM_XML, cacheOsmPath()].filter(Boolean);
+  const candidates = [explicitPath, process.env.OSM_RAW_XML, LOCAL_OSM_XML, osmCachePath()].filter(Boolean);
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
   }
@@ -264,16 +263,18 @@ function loadHeightsSampler(campusDir, manifest) {
   const spacing = pack.spacing;
   const scale = pack.scale;
   const offset = pack.offset;
-  const strideBytes = gw * gh * 2;
+  const grids = decodeHeightsPackI16(
+    buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
+    pack,
+    manifest.chunks,
+  );
 
   const byOrigin = new Map();
-  const chunkById = new Map(manifest.chunks.map((c) => [c.id, c]));
-  for (let i = 0; i < pack.chunkOrder.length; i++) {
-    const ch = chunkById.get(pack.chunkOrder[i]);
-    if (!ch) continue;
+  for (const ch of manifest.chunks) {
+    const view = grids.get(ch.id);
+    if (!view) continue;
     const ox = Math.round(ch.worldPosition[0]);
     const oz = Math.round(ch.worldPosition[2]);
-    const view = new Int16Array(buf.buffer, buf.byteOffset + i * strideBytes, gw * gh);
     byOrigin.set(`${ox},${oz}`, { ox, oz, view });
   }
 
@@ -544,6 +545,15 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
     if (oz + chunkSize > maxZ) maxZ = oz + chunkSize;
   }
 
+  // The eastern guard rail beam is 0.10 m thick; its inner (west) face sits on the
+  // exact perimeter stop plane so a stopped car body touches the visible rail.
+  const EAST_RAIL_HALF_THICKNESS_M = 0.05;
+  const EAST_RAIL_INNER_X = maxX - BLOCKING.perimeterInsetM;
+  const EAST_RAIL_CENTER_X = round2(EAST_RAIL_INNER_X + EAST_RAIL_HALF_THICKNESS_M);
+  // Road-end barrier collision plane sits 0.06 m in front of the rail face; its
+  // 0.12 m deep beam then touches the rail while the car body stays <= 0.15 m away.
+  const EAST_BARRIER_X = round2(EAST_RAIL_INNER_X - 0.06);
+
   const heightAt = loadHeightsSampler(campusDir, manifest);
   const { nodes, ways, relations } = parseOsmXml(rawXmlBuffer.toString('utf8'));
 
@@ -665,9 +675,10 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
 
     const { chains, crossings } = clipPolylineToRect(pts, minX, maxX, minZ, maxZ);
     for (const cr of crossings) {
-      // Place barrier 4 m inside the boundary along the inward normal
-      const bx = round2(cr.x - cr.nx * EDGE_BARRIER_INSET_M);
-      const bz = round2(cr.z - cr.nz * EDGE_BARRIER_INSET_M);
+      // 4 m inside other edges; the east edge barrier stands at the guard rail.
+      const onEastEdge = cr.nx > 0.99;
+      const bx = onEastEdge ? EAST_BARRIER_X : round2(cr.x - cr.nx * EDGE_BARRIER_INSET_M);
+      const bz = round2(cr.z - (onEastEdge ? 0 : cr.nz * EDGE_BARRIER_INSET_M));
       rawBarriers.push({
         x: bx,
         z: bz,
@@ -734,6 +745,18 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
     }
   }
 
+  // Continuous border guard rail whose inner face is the physical east stop; the
+  // red-white road-end barriers stand on it at road crossings.
+  const railX = EAST_RAIL_CENTER_X;
+  const guardRails = [
+    {
+      points: [
+        [railX, round2(minZ + 1)],
+        [railX, round2(maxZ - 1)],
+      ],
+    },
+  ];
+
   const output = {
     schema: ROADS_SCHEMA,
     attribution: '© OpenStreetMap contributors',
@@ -742,6 +765,7 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
     roads,
     parkingAreas,
     edgeBarriers,
+    guardRails,
   };
 
   const json = JSON.stringify(output) + '\n';
@@ -762,6 +786,7 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
     gravelCount: roads.filter((r) => r.surface === 'gravel').length,
     parkingAreaCount: parkingAreas.length,
     edgeBarrierCount: edgeBarriers.length,
+    guardRailSpanCount: guardRails.length,
     skippedBridges,
   };
   return { output, json, bytes, stats };

@@ -4,7 +4,7 @@ The campus road topology, forest tracks, parking lot polygons, building footprin
 
 - **Attribution**: © OpenStreetMap contributors (`https://www.openstreetmap.org/copyright`)
 - **License**: Open Database License (ODbL) 1.0 (`https://opendatacommons.org/licenses/odbl/1-0/`)
-- **Source acquisition**: Recorded in `data/osm/SOURCE.json` (URL, UTC timestamp, bounding box `9.0870, 48.7363, 9.1136, 48.7561`, byte size, SHA-256 checksum). The raw XML (`data/osm/campus-raw.osm.xml`) stays git-ignored and can be verified with `python -I -X utf8 scripts/world/fetch-osm.py --verify-only`.
-- **Reproducible build**: Run `node scripts/build-roads.mjs` and `node scripts/build-vegetation.mjs` to regenerate the v0.3 OSM-derived world assets from the pinned raw XML extract, or `npm run map:build` (`node scripts/build-map-data.mjs`) to regenerate `src/data/campus-map.json`.
+- **Source acquisition**: Recorded in `data/osm/SOURCE.json` (URL, UTC timestamp, bounding box `9.0870, 48.7363, 9.1170, 48.7561`, byte size, SHA-256 checksum). The raw XML (`data/osm/campus-raw.osm.xml`) stays git-ignored and can be verified with `python -I -X utf8 scripts/world/fetch-osm.py --verify-only`.
+- **Reproducible build**: Run `npm run world:build` to regenerate the campus tiles, roads, colliders, vegetation and street furniture from the pinned raw XML extract and cached LGL sources, or `npm run map:build` (`node scripts/build-map-data.mjs`) to regenerate `src/data/campus-map.json`.
 
 All original game source code, shaders, vehicle models, UI, and procedural 3D art in this repository are separate from the OpenStreetMap geodata extract.

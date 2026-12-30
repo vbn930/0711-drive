@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {
   HeightSampler,
   SegmentCollider,
@@ -9,6 +10,7 @@ import type {
   ChunkLayer,
   CreatePropsLayer,
   RoadEdgeBarrier,
+  RoadGuardRail,
   VegetationBundle,
 } from '../contracts/app.ts';
 import type {
@@ -140,6 +142,7 @@ export const createPropsLayer = (
   map: CampusMapData,
   heights: HeightSampler,
   edgeBarriers: readonly RoadEdgeBarrier[] = [],
+  guardRails: readonly RoadGuardRail[] = [],
 ): PropsLayerBundle => {
   // Only the physical Allmandring gate is kept (branch-closure boundaries are removed in v0.2)
   const gates: BranchClosureData[] = map.branchClosures.filter((bc) => bc.kind === 'gate');
@@ -152,6 +155,11 @@ export const createPropsLayer = (
       Number.isFinite(b.width) &&
       b.width > 0,
   );
+  const validGuardRails = guardRails
+    .map((rail) => ({
+      points: rail.points.filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1])),
+    }))
+    .filter((rail) => rail.points.length >= 2);
 
   // Build static colliders at boot
   const colliders: StaticCollider[] = [];
@@ -194,6 +202,9 @@ export const createPropsLayer = (
     colliders.push(seg);
   }
 
+  // Border guard rails are visual; the collision perimeter and road-end
+  // barriers remain the authoritative blockers at the world edge.
+
   // Shared materials
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.5 });
   const stripeTex = makeStripeTexture();
@@ -204,6 +215,12 @@ export const createPropsLayer = (
     vertexColors: true,
     roughness: 0.45,
     metalness: 0.12,
+    flatShading: true,
+  });
+  const guardRailMat = new THREE.MeshStandardMaterial({
+    color: 0x9aa3a7,
+    roughness: 0.5,
+    metalness: 0.45,
     flatShading: true,
   });
 
@@ -219,6 +236,7 @@ export const createPropsLayer = (
     metalMat,
     barrierBeamMat,
     edgeBarrierMat,
+    guardRailMat,
   ];
 
   const mounted = new Map<string, MountedPropsChunk>();
@@ -275,16 +293,135 @@ export const createPropsLayer = (
     return inst;
   }
 
+  function clipSegmentToChunk(
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+    chunk: ChunkContext,
+  ): [number, number, number, number] | null {
+    const dx = bx - ax;
+    const dz = bz - az;
+    let t0 = 0;
+    let t1 = 1;
+    const edges: Array<[number, number]> = [
+      [-dx, ax - chunk.originX],
+      [dx, chunk.originX + chunk.size - ax],
+      [-dz, az - chunk.originZ],
+      [dz, chunk.originZ + chunk.size - az],
+    ];
+    for (const [p, q] of edges) {
+      if (Math.abs(p) < 1e-9) {
+        if (q < 0) return null;
+        continue;
+      }
+      const r = q / p;
+      if (p < 0) {
+        if (r > t1) return null;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return null;
+        if (r < t1) t1 = r;
+      }
+    }
+    return [ax + dx * t0, az + dz * t0, ax + dx * t1, az + dz * t1];
+  }
+
+  function buildGuardRailMesh(
+    chunk: ChunkContext,
+    rails: readonly RoadGuardRail[],
+  ): THREE.Mesh | null {
+    const parts: THREE.BufferGeometry[] = [];
+    const forward = new THREE.Vector3(0, 0, 1);
+    const dir = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const addPost = (x: number, y: number, z: number) => {
+      // Same 0.10 m depth as the W-beam so the visible inner face is the stop plane.
+      const post = new THREE.BoxGeometry(0.10, 1.05, 0.16);
+      post.translate(x, y + 0.42, z); // extends 0.10 m below terrain
+      parts.push(post);
+    };
+    const addBeam = (
+      ax: number,
+      ay: number,
+      az: number,
+      bx: number,
+      by: number,
+      bz: number,
+      height: number,
+      thickness: number,
+      lift: number,
+    ) => {
+      dir.set(bx - ax, by - ay, bz - az);
+      const length = dir.length();
+      if (length < 0.05) return;
+      const beam = new THREE.BoxGeometry(thickness, height, length);
+      quat.setFromUnitVectors(forward, dir.normalize());
+      beam.applyQuaternion(quat);
+      beam.translate((ax + bx) / 2, (ay + by) / 2 + lift, (az + bz) / 2);
+      parts.push(beam);
+    };
+    for (const rail of rails) {
+      for (let s = 1; s < rail.points.length; s++) {
+        const clipped = clipSegmentToChunk(
+          rail.points[s - 1][0],
+          rail.points[s - 1][1],
+          rail.points[s][0],
+          rail.points[s][1],
+          chunk,
+        );
+        if (!clipped) continue;
+        const [ax, az, bx, bz] = clipped;
+        const length = Math.hypot(bx - ax, bz - az);
+        if (length < 0.05) continue;
+        const steps = Math.max(1, Math.ceil(length / 4));
+        const stations: Array<{ x: number; y: number; z: number }> = [];
+        for (let k = 0; k <= steps; k++) {
+          const t = k / steps;
+          const x = ax + (bx - ax) * t;
+          const z = az + (bz - az) * t;
+          const y = heights.heightAt(x, z);
+          if (y === null || !Number.isFinite(y)) continue;
+          stations.push({ x, y, z });
+        }
+        for (let k = 0; k < stations.length; k++) {
+          addPost(stations[k].x, stations[k].y, stations[k].z);
+          if (k === 0) continue;
+          const a = stations[k - 1];
+          const b = stations[k];
+          addBeam(a.x, a.y, a.z, b.x, b.y, b.z, 0.30, 0.10, 0.68); // W-beam
+          addBeam(a.x, a.y, a.z, b.x, b.y, b.z, 0.10, 0.07, 0.42); // lower rail
+        }
+      }
+    }
+    if (parts.length === 0) return null;
+    const merged = mergeGeometries(parts);
+    for (const part of parts) part.dispose();
+    if (!merged) return null;
+    merged.computeBoundingSphere();
+    const mesh = new THREE.Mesh(merged, guardRailMat);
+    mesh.name = `guard-rails:${chunk.id}`;
+    return mesh;
+  }
+
   const layer: ChunkLayer = {
     id: 'props',
 
     mount(chunk: ChunkContext): THREE.Object3D | null {
       const chunkGates = gates.filter((g) => pointInChunk(g.position[0], g.position[1], chunk));
       const chunkBarriers = validEdgeBarriers.filter((b) => pointInChunk(b.x, b.z, chunk));
+      const chunkRails = validGuardRails.filter((rail) =>
+        rail.points.some(([px, pz], i) => {
+          if (pointInChunk(px, pz, chunk)) return true;
+          if (i === 0) return false;
+          return clipSegmentToChunk(rail.points[i - 1][0], rail.points[i - 1][1], px, pz, chunk) !== null;
+        }),
+      );
 
       if (
         chunkGates.length === 0 &&
-        chunkBarriers.length === 0
+        chunkBarriers.length === 0 &&
+        chunkRails.length === 0
       ) {
         return null;
       }
@@ -307,6 +444,13 @@ export const createPropsLayer = (
         if (inst) {
           group.add(inst);
           instancedMeshes.push(inst);
+        }
+      }
+      if (chunkRails.length > 0) {
+        const rails = buildGuardRailMesh(chunk, chunkRails);
+        if (rails) {
+          group.add(rails);
+          geometries.push(rails.geometry);
         }
       }
 
@@ -343,6 +487,7 @@ export const createPropsLayer = (
     { material: metalMat },
     { material: barrierBeamMat },
     { material: edgeBarrierMat, instanced: true },
+    { material: guardRailMat },
   ];
 
   return { layer, colliders, warmupMaterials };

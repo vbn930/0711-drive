@@ -56,6 +56,19 @@ EXCLUDED_BUILDINGS: dict[str, str] = {
         "ALKIS 53001_1800 bridge-deck solid anomaly (1.0 m height) on B 14 overpass ramp "
         "at world (103.4, 377.8); not a building."
     ),
+    "DEBW_B010000BUW8": (
+        "ALKIS 53001_1800 bridge-deck solid anomaly (1.0 m height) over Dachswaldweg "
+        "(way/160035329, 42.7 m, lanes=1) at world (314.2, -6.7); not a building."
+    ),
+    "DEBW_B010000BV0S": (
+        "ALKIS 53001_1800 bridge-deck solid anomaly (1.0 m height) on Weiße Brücke service bridge "
+        "(way/23512754, 60.3 m, layer=1) at world (412.6, 523.4); not a building."
+    ),
+    "DEBW_B010000BV50": (
+        "ALKIS 53001_1800 bridge-deck solid anomaly (1.0 m height) on Friedrich-Wertz-Weg bridge "
+        "(way/22823898, 62.8 m, width 4 m, layer=1, bridge-ref 7220 583) at world (493.3, -936.0); "
+        "not a building."
+    ),
 }
 
 # Audited public-road pass-throughs opened in colliders.json and route.json.
@@ -110,7 +123,7 @@ PASS_THROUGH_DEFS: list[dict] = [
     },
 ]
 
-# Audited public-surface overlaps inside the 56 chunks intentionally kept solid.
+# Audited public-surface overlaps inside the world chunks intentionally kept solid.
 # Every entry was verified against 0.2 m DOP20 imagery and OSM tags.
 REVIEWED_KEEP_SOLID: dict[tuple[str, str], str] = {
     ("DEBW_5221000QyEi", "1071040665"): (
@@ -123,6 +136,23 @@ REVIEWED_KEEP_SOLID: dict[tuple[str, str], str] = {
     ("DEBW_5221000Qwo2", "504000790"): "0.25 m dead-end service way endpoint snap against facade",
     ("DEBW_5221000QxmU", "249466301"): "0.25 m dead-end service way endpoint snap against facade",
     ("DEBW_5221000R0ho", "519523192"): "0.25 m dead-end service way endpoint snap against facade",
+    ("DEBW_5221000QaZg", "1222968176"): (
+        "Untagged 119.8 m service way crosses the 10.12 m high, 295 m2 university building "
+        "(Pfaffenwaldring, FKFS area) for 10.0 m; solid building, no drivable passage in LoD2/DOP20."
+    ),
+    ("DEBW_5221000QlGh", "9246159"): (
+        "Zusestraße 30 multi-storey P+R car park (31001_2461, 10.85 m high, 4,053.5 m2): "
+        "269.0 m internal parking ramp, maxheight 1.9 m."
+    ),
+    ("DEBW_5221000QlGh", "9246161"): (
+        "Zusestraße 30 multi-storey P+R car park: 15.3 m internal ramp connector inside the solid car park."
+    ),
+    ("DEBW_5221000QlGh", "1421425522"): (
+        "Zusestraße 30 multi-storey P+R car park: 5.0 m internal parking ramp, maxheight 1.9 m."
+    ),
+    ("DEBW_5221000QlGh", "1421425523"): (
+        "Zusestraße 30 multi-storey P+R car park: 4.5 m internal parking ramp, maxheight 1.9 m."
+    ),
 }
 
 
@@ -354,7 +384,7 @@ def build_pass_through_specs(ways: list[dict], loop_world_xz: np.ndarray | None 
 
 
 def assert_no_unreviewed_overlaps(buildings: list[dict], ways: list[dict]) -> list[dict]:
-    """Fail the build if ANY public-road overlap inside the 56 chunks is unreviewed."""
+    """Fail the build if ANY public-road overlap inside the world chunks is unreviewed."""
     reviewed_pt: set[tuple[str, str]] = {
         (spec["buildingId"], wid)
         for spec in PASS_THROUGH_DEFS
@@ -402,7 +432,7 @@ def main() -> int:
     if args.check:
         hits = assert_no_unreviewed_overlaps(buildings, ways)
         pub_56 = [h for h in hits if h["publicSurface"] and h["in56Chunks"]]
-        print(f"Overlap gate PASS: {len(pub_56)} public-surface overlaps inside 56 chunks, all reviewed.")
+        print(f"Overlap gate PASS: {len(pub_56)} public-surface overlaps inside the world chunks, all reviewed.")
     else:
         hits = find_overlaps(buildings, ways, step_m=1.0, only_inside_world=not args.all_4_cells)
         pub = [h for h in hits if h["publicSurface"]]

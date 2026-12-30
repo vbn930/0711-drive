@@ -1,8 +1,17 @@
 /** Resolves a placement rule to a clear spot and facing, using open map data only. */
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { latLonToWorld } from '../build-roads.mjs';
 import { FAST_TRAVEL_SEEDS, PARKED_CARS, gameToWorld } from './obstacles.mjs';
 
-export const WORLD_BOUNDS = { minX: -1500, maxX: 250, minZ: -1250, maxZ: 750 };
+const grid = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../../data/world-bounds.json', import.meta.url)), 'utf8'));
+const [E0, N0] = grid.regionOriginUtm;
+export const WORLD_BOUNDS = {
+  minX: grid.chunkIxMin * grid.chunkSize - E0,
+  maxX: (grid.chunkIxMax + 1) * grid.chunkSize - E0,
+  minZ: N0 - (grid.chunkIyMax + 1) * grid.chunkSize,
+  maxZ: N0 - grid.chunkIyMin * grid.chunkSize,
+};
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const len = (v) => Math.hypot(v[0], v[1]);

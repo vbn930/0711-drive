@@ -16,7 +16,7 @@
       "required": ["file", "encoding", "chunkCount", "gridWidth", "gridHeight", "spacing", "scale", "offset", "chunkOrder", "bytes", "sha256"],
       "properties": {
         "file": { "const": "heights.bin" },
-        "encoding": { "const": "int16-le" },
+        "encoding": { "enum": ["int16-le", "int16-le-gradient-zigzag-split"] },
         "chunkCount": { "type": "integer", "minimum": 1 },
         "gridWidth": { "type": "integer", "minimum": 2 },
         "gridHeight": { "type": "integer", "minimum": 2 },

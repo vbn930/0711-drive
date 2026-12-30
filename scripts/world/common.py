@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -21,27 +22,31 @@ from PIL import Image
 from pyproj import Transformer
 
 WORLD_SCRIPTS_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(WORLD_SCRIPTS_DIR))
+from osm_cache import cache_dir, cache_osm_path  # noqa: E402
+
 REPO_ROOT = WORLD_SCRIPTS_DIR.parent.parent
 
 Image.MAX_IMAGE_PIXELS = 40_000_000
 
+# Tile grid limits live in one shared JSON constant (also read by src/world/worldBounds.ts).
+WORLD_BOUNDS_DOC = json.loads((REPO_ROOT / "data/world-bounds.json").read_text(encoding="utf-8"))
+
 # Region anchor (identical to v0.2 campus-tile/0.1)
-E0, N0, H0 = 508_000.0, 5_399_000.0, 450.0
-CHUNK_SIZE = 250
+E0, N0 = (float(v) for v in WORLD_BOUNDS_DOC["regionOriginUtm"])
+H0 = 450.0
+CHUNK_SIZE = int(WORLD_BOUNDS_DOC["chunkSize"])
 
-# Clean 7 x 8 rectangle = 56 chunks (1,750 m E-W x 2,000 m N-S = 3.50 km^2)
-# World X: -1500 .. +250 (UTM E: 506,500 .. 508,250) -> ix = 2026 .. 2032
-# World Z: -1250 .. +750 (UTM N: 5,398,250 .. 5,400,250) -> iy = 21593 .. 21600
-CHUNK_IX_MIN, CHUNK_IX_MAX = 2026, 2032
-CHUNK_IY_MIN, CHUNK_IY_MAX = 21593, 21600
+CHUNK_IX_MIN, CHUNK_IX_MAX = int(WORLD_BOUNDS_DOC["chunkIxMin"]), int(WORLD_BOUNDS_DOC["chunkIxMax"])
+CHUNK_IY_MIN, CHUNK_IY_MAX = int(WORLD_BOUNDS_DOC["chunkIyMin"]), int(WORLD_BOUNDS_DOC["chunkIyMax"])
 
-WORLD_MIN_X = CHUNK_IX_MIN * CHUNK_SIZE - E0  # -1500.0
-WORLD_MAX_X = (CHUNK_IX_MAX + 1) * CHUNK_SIZE - E0  # +250.0
-WORLD_MIN_Z = N0 - (CHUNK_IY_MAX + 1) * CHUNK_SIZE  # -1250.0
-WORLD_MAX_Z = N0 - CHUNK_IY_MIN * CHUNK_SIZE  # +750.0
+WORLD_MIN_X = CHUNK_IX_MIN * CHUNK_SIZE - E0
+WORLD_MAX_X = (CHUNK_IX_MAX + 1) * CHUNK_SIZE - E0
+WORLD_MIN_Z = N0 - (CHUNK_IY_MAX + 1) * CHUNK_SIZE
+WORLD_MAX_Z = N0 - CHUNK_IY_MIN * CHUNK_SIZE
 
 # 3 km x 3 km active mosaic spanning all 4 LGL 2 km cells (505-5398, 507-5398, 505-5400, 507-5400)
-# Covers E 506,000..509,000 and N 5,398,000..5,401,000 (with generous margin around the 56 chunks).
+# Covers E 506,000..509,000 and N 5,398,000..5,401,000 (with generous margin around the tile grid).
 ACTIVE_TILE_KEYS: list[tuple[int, int]] = [
     (ek, nk)
     for ek in (506, 507, 508)
@@ -67,17 +72,12 @@ _to_utm = Transformer.from_crs("EPSG:4326", "EPSG:25832", always_xy=True)
 _to_wgs = Transformer.from_crs("EPSG:25832", "EPSG:4326", always_xy=True)
 
 
-def cache_dir() -> Path:
-    override = os.environ.get("VD_GEODATA_CACHE")
-    return Path(override) if override else Path.home() / ".cache" / "vaihingen-drive-geodata"
-
-
 def resolve_osm_xml(explicit: Path | None = None) -> Path:
     candidates = [
         explicit,
         Path(os.environ["OSM_RAW_XML"]) if os.environ.get("OSM_RAW_XML") else None,
         REPO_ROOT / "data" / "osm" / "campus-raw.osm.xml",
-        cache_dir() / "osm" / "campus-v03-raw.osm.xml",
+        cache_osm_path(),
     ]
     for p in candidates:
         if p is not None and p.is_file():
@@ -108,7 +108,7 @@ def cell_for_1km(ek: int, nk: int) -> str:
 
 
 def chunk_grid() -> list[tuple[int, int]]:
-    """Canonical 56-chunk order: north-to-south (iy desc), west-to-east (ix asc)."""
+    """Canonical chunk order: north-to-south (iy desc), west-to-east (ix asc)."""
     return [
         (ix, iy)
         for iy in range(CHUNK_IY_MAX, CHUNK_IY_MIN - 1, -1)
@@ -170,7 +170,7 @@ def densify(line: np.ndarray, step: float) -> np.ndarray:
 
 
 class Terrain:
-    """3 km x 3 km DGM1 mosaic covering all 56 v0.3 chunks across 4 LGL cells.
+    """3 km x 3 km DGM1 mosaic covering all world chunks across 4 LGL cells.
 
     Row 0 is north (MOSAIC_N - 0.5); col 0 is west (MOSAIC_W + 0.5).
     """

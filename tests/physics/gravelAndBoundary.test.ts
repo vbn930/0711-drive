@@ -13,6 +13,7 @@ import { createCollisionWorld, withRoadSurface } from '../../src/physics/index.t
 import { GameSimulation } from '../../src/sim/simulation.ts';
 import { OFFROAD_SURFACE, VEHICLE_CONFIG } from '../../src/sim/vehicle.ts';
 import { createPropsLayer } from '../../src/layers/propsLayer.ts';
+import { CAMPUS_WORLD_BOUNDS as B } from '../../src/world/worldBounds.ts';
 import { createFlatHeightSampler, createRampHeightSampler } from '../helpers/fakeWorld.ts';
 import { BRAKE, NEUTRAL, THROTTLE, run, setup, worldMap } from './setup.ts';
 
@@ -32,11 +33,14 @@ function makeUniformSurfaceRoadInfo(kind: SurfaceKind): RoadInfo {
 /** Synthetic v0.3-scale CampusRoadsAsset (~3x road area: ~6,000 segments + 127 parking lots). */
 function makeSyntheticV03RoadsAsset(): CampusRoadsAsset {
   const roads: CampusRoadsAsset['roads'] = [];
-  // 25 E-W roads + 25 N-S roads across x [-1500, 250], z [-1250, 750], each with 60 segments
+  const spanX = B.maxX - B.minX;
+  const spanZ = B.maxZ - B.minZ;
+  // 25 E-W roads + 25 N-S roads across the shared world bounds, each with 60 segments
   for (let i = 0; i < 25; i++) {
-    const z = -1200 + i * 80;
+    const z = B.minZ + 50 + i * ((spanZ - 100) / 24);
     const pts: [number, number][] = [];
-    for (let k = 0; k <= 60; k++) pts.push([-1490 + k * 28.8, z]);
+    const stepX = (spanX - 20) / 60;
+    for (let k = 0; k <= 60; k++) pts.push([B.minX + 10 + k * stepX, z]);
     roads.push({
       name: i % 3 === 0 ? `Forest Track EW ${i}` : `Campus Road EW ${i}`,
       halfWidth: i % 3 === 0 ? 1.75 : 3.5,
@@ -46,9 +50,10 @@ function makeSyntheticV03RoadsAsset(): CampusRoadsAsset {
     });
   }
   for (let i = 0; i < 25; i++) {
-    const x = -1450 + i * 70;
+    const x = B.minX + 50 + i * ((spanX - 100) / 24);
     const pts: [number, number][] = [];
-    for (let k = 0; k <= 60; k++) pts.push([x, -1240 + k * 33]);
+    const stepZ = (spanZ - 20) / 60;
+    for (let k = 0; k <= 60; k++) pts.push([x, B.minZ + 10 + k * stepZ]);
     roads.push({
       name: i % 3 === 0 ? `Forest Track NS ${i}` : `Campus Road NS ${i}`,
       halfWidth: i % 3 === 0 ? 1.75 : 3.0,
@@ -60,8 +65,8 @@ function makeSyntheticV03RoadsAsset(): CampusRoadsAsset {
   // 127 parking lots scattered across campus
   const parkingAreas: number[][] = [];
   for (let i = 0; i < 127; i++) {
-    const cx = -1350 + (i % 13) * 120;
-    const cz = -1100 + Math.floor(i / 13) * 170;
+    const cx = B.minX + 150 + (i % 13) * ((spanX - 240) / 12);
+    const cz = B.minZ + 150 + Math.floor(i / 13) * ((spanZ - 300) / 9);
     parkingAreas.push([cx - 12, cz - 8, cx + 12, cz - 8, cx + 12, cz + 8, cx - 12, cz + 8]);
   }
   return {
@@ -72,10 +77,10 @@ function makeSyntheticV03RoadsAsset(): CampusRoadsAsset {
     roads,
     parkingAreas,
     edgeBarriers: [
-      { x: -1496, z: -200, nx: -1, nz: 0, width: 7 },
-      { x: 246, z: 120, nx: 1, nz: 0, width: 7 },
-      { x: -300, z: -1246, nx: 0, nz: -1, width: 4 },
-      { x: -800, z: 746, nx: 0, nz: 1, width: 7 },
+      { x: B.minX + 4, z: -200, nx: -1, nz: 0, width: 7 },
+      { x: B.maxX - 4, z: 120, nx: 1, nz: 0, width: 7 },
+      { x: -300, z: B.minZ + 4, nx: 0, nz: -1, width: 4 },
+      { x: -800, z: B.maxZ - 4, nx: 0, nz: 1, width: 7 },
     ],
   };
 }
@@ -345,14 +350,14 @@ describe('Track C — Gravel & Off-Road Physics (P6)', () => {
   });
 });
 
-describe('Track C — Rectangular 7x8 Perimeter & Edge Barriers (B1)', () => {
-  const V03_BOUNDS = { minX: -1500, maxX: 250, minZ: -1250, maxZ: 750 };
+describe('Track C — Rectangular world Perimeter & Edge Barriers (B1)', () => {
+  const V03_BOUNDS = B;
 
   const edges = [
-    { name: 'West (x = -1500)', startX: -1492, startZ: -200, inwardHeading: rad(-90), check: (x: number, _z: number) => x >= V03_BOUNDS.minX + BLOCKING.perimeterInsetM + BODY_DISC_RADIUS - 0.05 },
-    { name: 'East (x = +250)', startX: 242, startZ: 120, inwardHeading: rad(90), check: (x: number, _z: number) => x <= V03_BOUNDS.maxX - BLOCKING.perimeterInsetM - BODY_DISC_RADIUS + 0.05 },
-    { name: 'North (z = -1250)', startX: -300, startZ: -1242, inwardHeading: rad(180), check: (_x: number, z: number) => z >= V03_BOUNDS.minZ + BLOCKING.perimeterInsetM + BODY_DISC_RADIUS - 0.05 },
-    { name: 'South (z = +750)', startX: -800, startZ: 742, inwardHeading: rad(0), check: (_x: number, z: number) => z <= V03_BOUNDS.maxZ - BLOCKING.perimeterInsetM - BODY_DISC_RADIUS + 0.05 },
+    { name: `West (x = ${B.minX})`, startX: B.minX + 8, startZ: -200, inwardHeading: rad(-90), check: (x: number, _z: number) => x >= B.minX + BLOCKING.perimeterInsetM + BODY_DISC_RADIUS - 0.05 },
+    { name: `East (x = ${B.maxX})`, startX: B.maxX - 8, startZ: 120, inwardHeading: rad(90), check: (x: number, _z: number) => x <= B.maxX - BLOCKING.perimeterInsetM - BODY_DISC_RADIUS + 0.05 },
+    { name: `North (z = ${B.minZ})`, startX: -300, startZ: B.minZ + 8, inwardHeading: rad(180), check: (_x: number, z: number) => z >= B.minZ + BLOCKING.perimeterInsetM + BODY_DISC_RADIUS - 0.05 },
+    { name: `South (z = ${B.maxZ})`, startX: -800, startZ: B.maxZ - 8, inwardHeading: rad(0), check: (_x: number, z: number) => z <= B.maxZ - BLOCKING.perimeterInsetM - BODY_DISC_RADIUS + 0.05 },
   ] as const;
 
   for (const edge of edges) {
@@ -390,9 +395,11 @@ describe('Track C — Rectangular 7x8 Perimeter & Edge Barriers (B1)', () => {
 
   it('road-end edge barriers at 4 m inside boundary stop/slide cleanly without trapping the car', () => {
     const heights = createFlatHeightSampler({ bounds: V03_BOUNDS });
+    const eastBarrierX = B.maxX - 4;
+    const westBarrierX = B.minX + 4;
     const barriers = [
-      { x: 246, z: 120, nx: 1, nz: 0, width: 7 },
-      { x: -1496, z: -200, nx: -1, nz: 0, width: 7 },
+      { x: eastBarrierX, z: 120, nx: 1, nz: 0, width: 7 },
+      { x: westBarrierX, z: -200, nx: -1, nz: 0, width: 7 },
     ];
     const props = createPropsLayer(worldMap, heights, barriers);
     const roads = makeUniformSurfaceRoadInfo('road');
@@ -400,23 +407,23 @@ describe('Track C — Rectangular 7x8 Perimeter & Edge Barriers (B1)', () => {
     world.add(props.colliders);
 
     // 1. Head-on into east road-end barrier at 55 km/h -> stops at barrier, reverses cleanly
-    const simHead = new GameSimulation({ x: 220, z: 120, heading: rad(90) }, { world, roads });
+    const simHead = new GameSimulation({ x: eastBarrierX - 26, z: 120, heading: rad(90) }, { world, roads });
     simHead.currState.vLong = VEHICLE_CONFIG.maxForwardSpeed;
     run(simHead, THROTTLE, 180);
     expect(simHead.currState.lastBarrierId).toBe('prop:edge-barrier:0');
-    expect(simHead.currState.x).toBeLessThan(246);
+    expect(simHead.currState.x).toBeLessThan(eastBarrierX);
     const stoppedX = simHead.currState.x;
     run(simHead, BRAKE, 150);
     expect(simHead.currState.x).toBeLessThan(stoppedX - 2);
 
     // 2. Glancing approach along east perimeter past barrier -> never wedges behind barrier
-    const simEdge = new GameSimulation({ x: 245, z: 100, heading: rad(10) }, { world, roads });
+    const simEdge = new GameSimulation({ x: eastBarrierX - 1, z: 100, heading: rad(10) }, { world, roads });
     simEdge.currState.vLong = 10;
     for (let i = 0; i < 240; i++) {
       simEdge.stepFixed(THROTTLE);
       const s = simEdge.currState;
       expect([s.x, s.z, s.vLong, s.vLat].every(Number.isFinite)).toBe(true);
-      expect(s.x).toBeLessThanOrEqual(250 - BLOCKING.perimeterInsetM);
+      expect(s.x).toBeLessThanOrEqual(B.maxX - BLOCKING.perimeterInsetM);
     }
     const afterEdge = { ...simEdge.currState };
     run(simEdge, BRAKE, 150);

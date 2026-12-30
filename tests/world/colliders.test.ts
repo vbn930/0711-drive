@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error Node-only input discovery helper is plain ESM
 import { rawOsmAvailable } from '../helpers/rawOsm.mjs';
 import type { SegmentCollider } from '../../src/contracts/world.ts';
+import { WORLD_CHUNK_COUNT, WORLD_SEAM_COUNT } from '../../src/world/worldBounds.ts';
 import {
+  decodeHeightsPackI16,
+  int16GridToRawBytes,
   parseCollidersFile,
   validateCollidersFile,
 } from '../../src/world3d/index.ts';
@@ -131,7 +134,7 @@ function minDistToRing(px: number, pz: number, ring: PointXZ[]): number {
   return best;
 }
 
-describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static colliders', () => {
+describe('W1-W3: v0.3 campus geodata, seams, roads, and static colliders', () => {
   const manifest = JSON.parse(
     fs.readFileSync(path.join(CAMPUS_DIR, 'manifest.json'), 'utf8'),
   ) as CampusManifest;
@@ -139,16 +142,16 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
     fs.readFileSync(path.join(CAMPUS_DIR, 'route.json'), 'utf8'),
   ) as CampusRoute;
 
-  it('W1/W2: ships 56 chunks, verified heights.bin checksums, LGL attribution, and <= 0.011 m continuity across all 97 internal seams', async () => {
+  it('W1/W2: ships every shared-grid chunk, verified heights.bin checksums, LGL attribution, and <= 0.011 m continuity across all internal seams', async () => {
     expect(manifest.schema).toBe('campus-tile/0.2');
-    expect(manifest.chunks.length).toBe(56);
+    expect(manifest.chunks.length).toBe(WORLD_CHUNK_COUNT);
     expect(manifest.license).toBe('https://www.govdata.de/dl-de/by-2-0');
     expect(manifest.attribution.some((a) => a.includes('dl-de/by-2-0'))).toBe(true);
     expect(Object.keys(manifest.sources).length).toBe(12);
 
     const hp = manifest.heightsPack;
-    expect(hp.chunkCount).toBe(56);
-    expect(hp.chunkOrder.length).toBe(56);
+    expect(hp.chunkCount).toBe(WORLD_CHUNK_COUNT);
+    expect(hp.chunkOrder.length).toBe(WORLD_CHUNK_COUNT);
     expect(hp.gridWidth).toBe(101);
     expect(hp.gridHeight).toBe(101);
 
@@ -157,17 +160,21 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
     expect(heightsBuf.byteLength).toBe(hp.bytes);
     expect(await sha256Buf(heightsBuf)).toBe(hp.sha256);
 
-    const stride = hp.gridWidth * hp.gridHeight * 2;
     const grids = new Map<string, Float32Array>();
+    const decoded = decodeHeightsPackI16(
+      heightsBuf.buffer.slice(heightsBuf.byteOffset, heightsBuf.byteOffset + heightsBuf.byteLength),
+      hp as never,
+      manifest.chunks as never,
+    );
 
     for (let i = 0; i < manifest.chunks.length; i++) {
       const ch = manifest.chunks[i];
       expect(hp.chunkOrder[i]).toBe(ch.id);
-      const slice = heightsBuf.subarray(ch.terrain.byteOffset, ch.terrain.byteOffset + stride);
-      expect(slice.byteLength).toBe(ch.terrain.bytes);
-      expect(await sha256Buf(slice)).toBe(ch.terrain.sha256);
+      const i16 = decoded.get(ch.id)!;
+      const raw = int16GridToRawBytes(i16);
+      expect(raw.byteLength).toBe(ch.terrain.bytes);
+      expect(await sha256Buf(raw)).toBe(ch.terrain.sha256);
 
-      const i16 = new Int16Array(slice.buffer, slice.byteOffset, hp.gridWidth * hp.gridHeight);
       const f32 = new Float32Array(i16.length);
       for (let k = 0; k < i16.length; k++) {
         f32[k] = i16[k] * hp.scale + hp.offset;
@@ -181,7 +188,7 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
       expect(await sha256Buf(bBuf)).toBe(ch.buildings.sha256);
     }
 
-    // Check all 97 internal seams (48 east + 49 north), including all 4 LGL cell boundaries
+    // Check all internal seams, including all 4 LGL cell boundaries
     const w = hp.gridWidth;
     const h = hp.gridHeight;
     let seamsChecked = 0;
@@ -207,7 +214,7 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
       }
     }
 
-    expect(seamsChecked).toBe(97);
+    expect(seamsChecked).toBe(WORLD_SEAM_COUNT);
     expect(maxSeamDiff).toBeLessThanOrEqual(0.011);
   });
 
@@ -221,7 +228,7 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
     expect(utf8Bytes(onDisk)).toBeLessThanOrEqual(MAX_COLLIDERS_BYTES);
   });
 
-  it('W3: includes every LoD2 building across all 56 chunks and a clean 4-edge rectangular perimeter', () => {
+  it('W3: includes every LoD2 building across all chunks and a clean 4-edge rectangular perimeter', () => {
     const raw = JSON.parse(fs.readFileSync(COLLIDERS_PATH, 'utf8')) as unknown;
     const parsed = parseCollidersFile(raw);
 
@@ -244,7 +251,7 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
     }
     expect(parsed.footprints.length).toBe(expectedGroundSurfaces);
     expect(parsed.colliders.length).toBeGreaterThan(10_000);
-    expect(parsed.perimeter.tiles.length).toBe(56);
+    expect(parsed.perimeter.tiles.length).toBe(WORLD_CHUNK_COUNT);
     expect(parsed.perimeter.edges.length).toBe(4);
   });
 
@@ -303,7 +310,7 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
     }
   });
 
-  it('W3/G2: keeps simplified wall segments and footprints within 0.05 m (bidirectional) and 1% area of LoD2 ground rings across all 1,447 buildings', () => {
+  it('W3/G2: keeps simplified wall segments and footprints within 0.05 m (bidirectional) and 1% area of LoD2 ground rings across all buildings', () => {
     const raw = JSON.parse(fs.readFileSync(COLLIDERS_PATH, 'utf8')) as unknown;
     const parsed = parseCollidersFile(raw);
 
@@ -485,7 +492,7 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
       }
     }
 
-    expect(checkedBuildings).toBe(1447);
+    expect(checkedBuildings).toBe(manifest.chunks.reduce((n, c) => n + c.buildings.count, 0));
     expect(worstFpOrigToSimp).toBeLessThanOrEqual(0.05);
     expect(worstFpSimpToOrig).toBeLessThanOrEqual(0.05);
     expect(worstSegOrigToSimp).toBeLessThanOrEqual(0.05);
@@ -505,6 +512,14 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
   it('committed roads.json stays within 260 KiB with ODbL provenance and paved + gravel roads', () => {
     const onDisk = fs.readFileSync(ROADS_PATH, 'utf8');
     expect(utf8Bytes(onDisk)).toBeLessThanOrEqual(MAX_ROADS_BYTES);
+    const roadsJson = JSON.parse(onDisk);
+    expect(roadsJson.guardRails?.length ?? 0).toBeGreaterThan(0);
+    // The old east edge at x=250 is interior now: no leftover road-end barrier there.
+    expect(
+      roadsJson.edgeBarriers.some(
+        (b: { x: number; z: number; nx: number }) => b.x > 240 && b.x < 250 && b.nx > 0.5,
+      ),
+    ).toBe(false);
 
     const osmSource = JSON.parse(fs.readFileSync(OSM_SOURCE_PATH, 'utf8')) as { rawXmlSha256: string };
     const data = JSON.parse(onDisk);

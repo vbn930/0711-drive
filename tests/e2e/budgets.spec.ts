@@ -1,4 +1,4 @@
-/** docs/v0.3-plan.md §3.4 & §6.2: B-SPOT (6 spots + 56-chunk tour) and B-PEAK (mobile fast-travel transition). */
+/** docs/v0.3-plan.md §3.4 & §6.2: B-SPOT (spots + full campus tour) and B-PEAK (mobile fast-travel transition). */
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, type Page, type Request } from '@playwright/test';
@@ -8,6 +8,8 @@ import { test } from './displayGuard.ts';
 import { ORIGIN, OUT_DIR, follow, hook, open, settle, state, stats, teleport } from './helpers.ts';
 
 const SPOT_IDS = ['spawn', 'nwz', 'underpass', 'allmandring_west', 'fraunhofer', 'pfaffenwald'] as const;
+/** New eastern column: the lane in front of the Greenteam/Racing Teams hall at Pfaffenwaldring 10/2. */
+const EXTRA_BUDGET_SPOTS = [{ name: 'greenteam_hall', x: 291, z: -651, heading: 0 }] as const;
 
 /** Places a hand-made building adds in buildings.json; it must really be drawn near there. */
 const BUILDING_SPOTS = (JSON.parse(fs.readFileSync(path.resolve('assets/world/buildings/buildings.json'), 'utf8')) as {
@@ -79,6 +81,16 @@ async function measure(page: Page, profile: 'desktop' | 'mobile') {
     spots[name] = { drawCalls: s.drawCalls, triangles: s.triangles, textureMiB: +(s.worldTextureBytes / MiB).toFixed(1) };
   }
 
+  for (const { name, x, z, heading } of EXTRA_BUDGET_SPOTS) {
+    await teleport(page, x, z, heading);
+    const s = await settle(page);
+    expect(s.profile).toBe(profile);
+    expect(s.drawCalls).toBeGreaterThan(0);
+    expect(s.triangles).toBeGreaterThan(0);
+    expect(s.worldTextureBytes / MiB).toBeLessThanOrEqual(limit.textureMiB);
+    spots[name] = { drawCalls: s.drawCalls, triangles: s.triangles, textureMiB: +(s.worldTextureBytes / MiB).toFixed(1) };
+  }
+
   for (const { name, x, z, heading, building } of BUILDING_SPOTS) {
     expect(Object.hasOwn(spots, name), `duplicate budget spot ${name}`).toBe(false);
     await teleport(page, x, z, heading);
@@ -139,7 +151,7 @@ async function measure(page: Page, profile: 'desktop' | 'mobile') {
   }
   expect.soft(playableS, 'time to playable (s)').toBeLessThanOrEqual(limit.playableS);
   expect.soft(playableMiB, 'transfer to playable (MiB)').toBeLessThanOrEqual(limit.playableMiB);
-  expect.soft(tourMiB, 'transfer after touring all 56 chunks (MiB)').toBeLessThanOrEqual(limit.tourMiB);
+  expect.soft(tourMiB, `transfer after touring all ${manifest.chunks.length} chunks (MiB)`).toBeLessThanOrEqual(limit.tourMiB);
 }
 
 /** 60 s of real keyboard driving round the loop. */
@@ -165,7 +177,7 @@ async function drive60s(page: Page) {
 }
 
 test.describe('desktop', () => {
-  test('B-SPOT: budgets at six spots and over a full 56-chunk tour', async ({ page }) => {
+  test('B-SPOT: budgets at the spots and over a full campus tour', async ({ page }) => {
     await measure(page, 'desktop');
   });
 
@@ -306,7 +318,7 @@ test.describe('desktop', () => {
 test.describe('mobile emulation (landscape 844x390)', () => {
   test.use({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 
-  test('B-SPOT: budgets at six spots and over a full 56-chunk tour', async ({ page }) => {
+  test('B-SPOT: budgets at the spots and over a full campus tour', async ({ page }) => {
     await measure(page, 'mobile');
   });
 

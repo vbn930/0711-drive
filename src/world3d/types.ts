@@ -51,9 +51,11 @@ export interface BuildingsMeta {
   sha256: string;
 }
 
+export type HeightsPackEncoding = 'int16-le' | 'int16-le-gradient-zigzag-split';
+
 export interface HeightsPackMeta {
   file: string;
-  encoding: 'int16-le';
+  encoding: HeightsPackEncoding;
   chunkCount: number;
   gridWidth: number;
   gridHeight: number;

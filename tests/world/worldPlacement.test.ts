@@ -118,6 +118,7 @@ describe('world placement overrides in isolated tree',()=>{
     const crlf=new TextDecoder().decode(read(temp,B)).replace(/\r?\n/g,'\r\n');write(temp,B,crlf);
     expect(new TextDecoder().decode(effectiveAssetBytes(temp,'building'))).toBe(crlf);
     disk.mkdirSync(path.resolve(temp,'scripts'),{recursive:true});disk.cpSync(path.resolve(project,'scripts/world-placement'),path.resolve(temp,'scripts/world-placement'),{recursive:true});
+    disk.mkdirSync(path.resolve(temp,'src/world3d'),{recursive:true});disk.cpSync(path.resolve(project,'src/world3d/heightsCodec.ts'),path.resolve(temp,'src/world3d/heightsCodec.ts'),{recursive:false});
     const b=loadState(temp).buildings.find((r:{id:string})=>r.id==='mensa');
     const cli=path.resolve(temp,'scripts/world-placement/cli.mjs');
     const run=(...args:string[])=>spawnSync(process.execPath,[cli,...args],{cwd:temp,encoding:'utf8'});
@@ -203,6 +204,13 @@ describe('world placement overrides in isolated tree',()=>{
     write(temp,colPath,JSON.stringify(col));
     expect(wall(baseSign)?.status).toBe('fail');
     expect(wall({...baseSign,parody:{...baseSign.parody,baseY:ground+5}})?.status).toBe('pass');
+    const sizeManifestPath='assets/world/campus/manifest.json';
+    const sizeManifest=JSON.parse(new TextDecoder().decode(read(temp,sizeManifestPath)));
+    const noChunkSize={...sizeManifest}; delete noChunkSize.chunkSize;
+    write(temp,sizeManifestPath,JSON.stringify(noChunkSize));
+    expect(wall(baseSign)?.status).toBe('not_checked');
+    expect(wall(baseSign)?.detail).toContain('chunkSize missing');
+    write(temp,sizeManifestPath,JSON.stringify(sizeManifest));
     write(temp,chunkFile,'{broken');
     expect(wall(baseSign)?.status).toBe('not_checked');
   });

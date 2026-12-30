@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Deterministically builds compact `assets/world/vegetation.json`
- * (schema `campus-vegetation/0.2`) across all 56 campus chunks.
+ * (schema `campus-vegetation/0.2`) across all campus chunks.
  *
  * Compact tuple format per chunk: `[x, z, radiusCm, heightDm, kindBit]`
  * where `kindBit` is `0 = broadleaf`, `1 = conifer`.
@@ -19,6 +19,8 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { osmCachePath } from './world/osm-cache.mjs';
+import { WORLD_ORIGIN_UTM } from '../src/world/worldBounds.ts';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_JSON_PATH = path.join(ROOT_DIR, 'data', 'osm', 'SOURCE.json');
@@ -33,6 +35,34 @@ export const MAX_TREES = 5500;
 export const MAX_TREES_PER_CHUNK = 240;
 export const MAX_VEGETATION_BYTES = 160 * 1024;
 export const TRUNK_RADIUS_BASE_M = 0.35;
+
+// OSM corridor widths for ways that roads.json does not contain (B14, rail, paths, ...).
+// The vegetation validator uses the same rule: width tag if present, else lanes * 3.25 m.
+export const OSM_LANE_WIDTH_M = 3.25;
+export const OSM_DEFAULT_HALF_WIDTH_M = {
+  motorway: 5.5, motorway_link: 3.5, trunk: 5.0, trunk_link: 3.25,
+  primary: 4.5, primary_link: 3.0, secondary: 4.0, secondary_link: 3.0,
+  tertiary: 3.5, tertiary_link: 2.5, unclassified: 3.0, residential: 3.0,
+  living_street: 2.5, service: 2.5, road: 3.0, busway: 3.0,
+  track: 2.0, path: 1.5, footway: 1.25, cycleway: 1.5, pedestrian: 2.0,
+  steps: 1.0, construction: 3.0, platform: 2.0,
+};
+export const OSM_RAIL_HALF_WIDTH_M = 2.5;
+export const OSM_RAIL_CLEARANCE_M = 1.0;
+
+function parseLeadingMetres(value) {
+  const m = /^(\d+(?:\.\d+)?)/.exec(String(value ?? '').trim());
+  const n = m ? Number(m[1]) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : NaN;
+}
+
+export function osmWayHalfWidth(tags) {
+  const width = parseLeadingMetres(tags.width);
+  if (Number.isFinite(width)) return width / 2;
+  const lanes = parseLeadingMetres(tags.lanes);
+  if (Number.isFinite(lanes)) return (lanes * OSM_LANE_WIDTH_M) / 2;
+  return OSM_DEFAULT_HALF_WIDTH_M[tags.highway] ?? 2.5;
+}
 
 export const EXCLUSIONS = {
   roadBufferM: 2.5,
@@ -64,17 +94,11 @@ export const FAST_TRAVEL_SEEDS = [
   [-545.6, -858.2], // pfaffenwald
 ];
 
-const REGION_ORIGIN_UTM_E = 508000.0;
-const REGION_ORIGIN_UTM_N = 5399000.0;
+const [REGION_ORIGIN_UTM_E, REGION_ORIGIN_UTM_N] = WORLD_ORIGIN_UTM;
 
 function round1(v) {
   const r = Math.round(v * 10) / 10;
   return Object.is(r, -0) ? 0 : r;
-}
-
-function cacheOsmPath() {
-  const base = process.env.VD_GEODATA_CACHE || path.join(os.homedir(), '.cache', 'vaihingen-drive-geodata');
-  return path.join(base, 'osm', 'campus-v03-raw.osm.xml');
 }
 
 export function latLonToWorld(latDeg, lonDeg) {
@@ -141,7 +165,7 @@ function hashToUnit(str) {
 }
 
 function resolveOsmXmlPath(explicitPath) {
-  const candidates = [explicitPath, process.env.OSM_RAW_XML, LOCAL_OSM_XML, cacheOsmPath()].filter(Boolean);
+  const candidates = [explicitPath, process.env.OSM_RAW_XML, LOCAL_OSM_XML, osmCachePath()].filter(Boolean);
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
   }
@@ -302,7 +326,7 @@ function isNearPolyline(px, pz, line) {
   return false;
 }
 
-/** Spatial grid index for fast bbox-based exclusion lookups across 56 chunks. */
+/** Spatial grid index for fast bbox-based exclusion lookups across all chunks. */
 function createBBoxGrid(items, cellSize = 64) {
   const buckets = new Map();
   for (const item of items) {
@@ -504,7 +528,7 @@ export function buildVegetation({
     return chunkByOrigin.get(`${ox},${oz}`) || null;
   };
 
-  // 1. Collect LoD2 building ground footprints (+ 2.0 m buffer) across all 56 chunks
+  // 1. Collect LoD2 building ground footprints (+ 2.0 m buffer) across all chunks
   const buildingPolys = [];
   for (const ch of manifest.chunks) {
     const bData = JSON.parse(fs.readFileSync(path.join(campusDir, ch.buildings.file), 'utf8'));
@@ -595,10 +619,7 @@ export function buildVegetation({
   const woodAreas = [];
 
   const FOOTWAY_HIGHWAYS = new Set(['footway', 'path', 'cycleway', 'pedestrian', 'steps']);
-  const OTHER_ROAD_HIGHWAYS = new Set([
-    'trunk', 'trunk_link', 'primary', 'secondary', 'tertiary',
-    'unclassified', 'residential', 'living_street', 'busway',
-  ]);
+  const RAILWAY_VALUES = new Set(['rail', 'light_rail', 'tram', 'narrow_gauge', 'subway', 'monorail', 'funicular']);
 
   const sortedWayIds = [...ways.keys()].sort((a, b) => Number(a) - Number(b));
   for (const wid of sortedWayIds) {
@@ -612,28 +633,30 @@ export function buildVegetation({
     }
 
     if (t.highway) {
-      if (t.highway === 'track') {
-        const pts = w.refs.map(getNodeWorld).filter(Boolean);
-        if (pts.length >= 2) {
-          footwayLines.push(makeBufferedPolyline(pts, EXCLUSIONS.trackBufferM));
+      const pts = w.refs.map(getNodeWorld).filter(Boolean);
+      if (pts.length >= 2) {
+        const half = osmWayHalfWidth(t);
+        if (t.highway === 'track') {
+          footwayLines.push(makeBufferedPolyline(pts, Math.max(EXCLUSIONS.trackBufferM, half + 1.0)));
+          roadsideCorridors.push(makeBufferedPolyline(pts, 35.0));
+        } else if (FOOTWAY_HIGHWAYS.has(t.highway)) {
+          footwayLines.push(makeBufferedPolyline(pts, Math.max(EXCLUSIONS.footwayBufferM, half + 1.0)));
+        } else if (t.highway === 'service') {
+          footwayLines.push(makeBufferedPolyline(pts, Math.max(EXCLUSIONS.serviceRoadBufferM, half + 1.0)));
+        } else {
+          // Every other carriageway, including B14/trunk/motorway and non-drivable classes.
+          roadLines.push(makeBufferedPolyline(pts, Math.max(EXCLUSIONS.otherRoadBufferM, half + EXCLUSIONS.roadBufferM)));
           roadsideCorridors.push(makeBufferedPolyline(pts, 35.0));
         }
-      } else if (FOOTWAY_HIGHWAYS.has(t.highway)) {
-        const pts = w.refs.map(getNodeWorld).filter(Boolean);
-        if (pts.length >= 2) {
-          footwayLines.push(makeBufferedPolyline(pts, EXCLUSIONS.footwayBufferM));
-        }
-      } else if (t.highway === 'service') {
-        const pts = w.refs.map(getNodeWorld).filter(Boolean);
-        if (pts.length >= 2) {
-          footwayLines.push(makeBufferedPolyline(pts, EXCLUSIONS.serviceRoadBufferM));
-        }
-      } else if (OTHER_ROAD_HIGHWAYS.has(t.highway)) {
-        const pts = w.refs.map(getNodeWorld).filter(Boolean);
-        if (pts.length >= 2) {
-          roadLines.push(makeBufferedPolyline(pts, EXCLUSIONS.otherRoadBufferM));
-          roadsideCorridors.push(makeBufferedPolyline(pts, 35.0));
-        }
+      }
+    }
+
+    if (t.railway && RAILWAY_VALUES.has(t.railway)) {
+      const pts = w.refs.map(getNodeWorld).filter(Boolean);
+      if (pts.length >= 2) {
+        const widthHalf = parseLeadingMetres(t.width);
+        const half = Number.isFinite(widthHalf) ? Math.max(OSM_RAIL_HALF_WIDTH_M, widthHalf / 2) : OSM_RAIL_HALF_WIDTH_M;
+        footwayLines.push(makeBufferedPolyline(pts, half + OSM_RAIL_CLEARANCE_M));
       }
     }
 
@@ -682,7 +705,7 @@ export function buildVegetation({
     }
   }
 
-  // Build spatial grids for fast exclusion & roadside proximity checks across 56 chunks
+  // Build spatial grids for fast exclusion & roadside proximity checks across all chunks
   const roadGrid = createBBoxGrid(roadLines, 64);
   const footwayGrid = createBBoxGrid(footwayLines, 64);
   const buildingGrid = createBBoxGrid(buildingPolys, 64);
@@ -878,6 +901,32 @@ export function buildVegetation({
   fillWoodGrid(9.0, 3.0, 5.5, true, woodRoadsideTrees, 'wr');
   fillWoodGrid(13.0, 4.0, 8.0, false, woodInteriorTrees, 'wi');
 
+  // New eastern border: a deterministic wood edge inside the guard rail so the
+  // B14 corridor reads as forest/border rather than an open cut through the map.
+  const borderTrees = [];
+  {
+    const stripNear = maxX - 19;
+    const stripFar = maxX - 7;
+    const step = 7.0;
+    const gx0 = Math.ceil(stripNear / step);
+    const gx1 = Math.floor(stripFar / step);
+    const gz0 = Math.floor(minZ / step);
+    const gz1 = Math.floor(maxZ / step);
+    let idx = 0;
+    for (let gx = gx0; gx <= gx1; gx++) {
+      for (let gz = gz0; gz <= gz1; gz++) {
+        const x = (gx + 0.5) * step + (hashToUnit(`wbx:${gx}:${gz}`) - 0.5) * 4.4;
+        const z = (gz + 0.5) * step + (hashToUnit(`wbz:${gx}:${gz}`) - 0.5) * 4.4;
+        if (x < stripNear || x > stripFar) continue;
+        const ch = chunkForPoint(x, z);
+        if (!ch || isExcluded(x, z) || spatial.hasNeighborWithin(x, z, 4.5)) continue;
+        spatial.add(x, z);
+        borderTrees.push(makeTreeRecord(`wb:${idx}`, ch.id, x, z, {}, 0.18, 'woodFill'));
+        idx++;
+      }
+    }
+  }
+
   // 6. Enforce per-chunk cap (<= 240/chunk) preserving primary trees, then blended roadside/interior wood
   const sortedChunkIds = manifest.chunks.map((c) => c.id).sort();
   const byChunk = new Map(sortedChunkIds.map((cid) => [cid, []]));
@@ -895,10 +944,10 @@ export function buildVegetation({
   };
 
   addWithChunkCap(primaryTrees, (a) => hashToUnit(`cap:${a.id}`));
-  // Blend roadside (wr, ~1.5x retention weight) and deep interior (wi) so every forest chunk stays lush
+  // Blend roadside (wr, ~1.5x retention), border wood edge (wb) and deep interior (wi)
   addWithChunkCap(
-    [...woodRoadsideTrees, ...woodInteriorTrees],
-    (a) => hashToUnit(`cap:${a.id}`) * (a.id.startsWith('wr:') ? 0.65 : 1.0),
+    [...woodRoadsideTrees, ...woodInteriorTrees, ...borderTrees],
+    (a) => hashToUnit(`cap:${a.id}`) * (a.id.startsWith('wb:') ? 0.35 : a.id.startsWith('wr:') ? 0.65 : 1.0),
   );
 
   // 7. Enforce global MAX_TREES (<= 5500) by deterministically thinning woodFill trees
@@ -917,8 +966,8 @@ export function buildVegetation({
     // Weighted uniform thinning: roadside wood ~1.5x denser than deep interior, zero bald interior patches
     finalWood = [...keptWood]
       .sort((a, b) => {
-        const scoreA = hashToUnit(`keep:${a.id}`) * (a.id.startsWith('wr:') ? 0.65 : 1.0);
-        const scoreB = hashToUnit(`keep:${b.id}`) * (b.id.startsWith('wr:') ? 0.65 : 1.0);
+        const scoreA = hashToUnit(`keep:${a.id}`) * (a.id.startsWith('wb:') ? 0.35 : a.id.startsWith('wr:') ? 0.65 : 1.0);
+        const scoreB = hashToUnit(`keep:${b.id}`) * (b.id.startsWith('wb:') ? 0.35 : b.id.startsWith('wr:') ? 0.65 : 1.0);
         return scoreA - scoreB || a.id.localeCompare(b.id);
       })
       .slice(0, woodBudget);
@@ -1006,6 +1055,6 @@ if (isMain) {
     `Built ${path.relative(ROOT_DIR, outputPath)} (${(bytes / 1024).toFixed(1)} KiB): ` +
       `${output.stats.total} trees (osm=${output.stats.osmTree}, row=${output.stats.osmTreeRow}, ` +
       `wood=${output.stats.woodFill}; broadleaf=${output.stats.broadleaf}, conifer=${output.stats.conifer}; ` +
-      `maxPerChunk=${output.stats.maxPerChunk}) across ${output.stats.chunksWithTrees}/56 chunks.`,
+      `maxPerChunk=${output.stats.maxPerChunk}) across ${output.stats.chunksWithTrees}/${Object.keys(output.chunks).length} chunks.`,
   );
 }

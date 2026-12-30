@@ -1,8 +1,8 @@
-"""Build the 56-chunk v0.3 Campus Vaihingen tile set (schema campus-tile/0.2).
+"""Build the v0.3 Campus Vaihingen tile set (schema campus-tile/0.2) for the shared world grid.
 
 Outputs into assets/world/campus/ (by default):
   - manifest.json  (campus-tile/0.2, with heightsPack + optional replacements hook)
-  - heights.bin    (single packed int16-le file for all 56 chunks, 1,142,512 B)
+  - heights.bin    (single packed height file for all grid chunks)
   - route.json     (campus-tile/0.2, with multi-corridor passThrough centerlines)
   - landmarks.json (campus-tile/0.2)
   - chunks/c_<ix>_<iy>/{ortho_512.jpg, [ortho_1250.jpg], [ortho_roof.jpg], buildings.json}
@@ -58,6 +58,30 @@ from overlaps import (  # noqa: E402
 SPACING = 2.5  # 101 x 101 samples per 250 m chunk; strides 2, 4, 5, 10 divide 100 evenly
 HEIGHT_SCALE = 0.01
 SCHEMA_VERSION = "campus-tile/0.2"
+HEIGHTS_ENCODING = "int16-le-gradient-zigzag-split"
+
+
+def encode_heights_blob(chunk_grids: list[np.ndarray]) -> bytes:
+    """Lossless gradient/zigzag 16-bit coding split into one global low and high byte plane."""
+    lows: list[bytes] = []
+    highs: list[bytes] = []
+    for encoded in chunk_grids:
+        v = encoded.astype(np.int32, copy=False)
+        rows, cols = v.shape
+        pred = np.zeros_like(v)
+        pred[0, 0] = 0
+        if cols > 1:
+            pred[0, 1:] = v[0, :-1]
+        if rows > 1:
+            pred[1:, 0] = v[:-1, 0]
+            if cols > 1:
+                pred[1:, 1:] = v[:-1, 1:] + v[1:, :-1] - v[:-1, :-1]
+        diff = (v - pred) & 0xFFFF
+        signed = ((diff + 0x8000) & 0xFFFF) - 0x8000
+        zz = ((signed << 1) ^ (signed >> 15)) & 0xFFFF
+        lows.append((zz & 0xFF).astype(np.uint8).tobytes())
+        highs.append(((zz >> 8) & 0xFF).astype(np.uint8).tobytes())
+    return b"".join(lows) + b"".join(highs)
 
 LANDMARKS = [
     {"key": "nwz_i", "label": "NWZ I (Pfaffenwaldring 55)", "address": "Pfaffenwaldring 55", "osmWay": "23691950"},
@@ -199,7 +223,7 @@ def build_chunks(
     chunk_terrain_bytes = n * n * 2
 
     entries: list[dict] = []
-    packed_chunks: list[bytes] = []
+    packed_chunks: list[np.ndarray] = []
     chunk_order: list[str] = []
 
     for idx, (ix, iy) in enumerate(chunks):
@@ -215,7 +239,7 @@ def build_chunks(
         encoded = np.rint((heights - H0) / HEIGHT_SCALE).astype("<i2")
         raw_terrain = encoded.tobytes()
         assert len(raw_terrain) == chunk_terrain_bytes
-        packed_chunks.append(raw_terrain)
+        packed_chunks.append(encoded)
         chunk_order.append(cid)
 
         image = ortho.crop(west, south, east, north)
@@ -283,12 +307,13 @@ def build_chunks(
         })
 
     heights_bin_path = out / "heights.bin"
-    heights_blob = b"".join(packed_chunks)
+    heights_blob = encode_heights_blob(packed_chunks)
+    assert len(heights_blob) == len(packed_chunks) * chunk_terrain_bytes
     heights_bin_path.write_bytes(heights_blob)
 
     heights_pack = {
         "file": "heights.bin",
-        "encoding": "int16-le",
+        "encoding": HEIGHTS_ENCODING,
         "chunkCount": len(entries),
         "gridWidth": n,
         "gridHeight": n,

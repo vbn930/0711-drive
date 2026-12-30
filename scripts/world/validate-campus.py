@@ -1,6 +1,6 @@
-"""Validate the v0.3 56-chunk campus world and derived assets.
+"""Validate the v0.3 campus world and derived assets.
 
-  python -I -X utf8 scripts/world/validate-campus.py                   schema, checksums, 97 seams, caps, clearances, licences
+  python -I -X utf8 scripts/world/validate-campus.py                   schema, checksums, seams, caps, clearances, licences
   python -I -X utf8 scripts/world/validate-campus.py --against-source  also verify heights.bin against cached 4-cell DGM1
   python -I -X utf8 scripts/world/validate-campus.py --rebuild         also rebuild campus + derived assets and check byte-identical determinism
 
@@ -13,9 +13,11 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
@@ -27,8 +29,29 @@ REPO_ROOT = WORLD_SCRIPTS_DIR.parent.parent
 CAMPUS_DIR = REPO_ROOT / "assets" / "world" / "campus"
 SCHEMA_PATH = WORLD_SCRIPTS_DIR / "schema" / "campus-tile-0.2.schema.json"
 
-EXPECTED_CHUNKS = 56
-EXPECTED_SEAMS = 97  # 7 cols x 8 rows: 6*8 east seams (48) + 7*7 north seams (49) = 97
+sys.path.insert(0, str(WORLD_SCRIPTS_DIR))
+from common import (  # noqa: E402
+    CHUNK_IX_MAX,
+    CHUNK_IX_MIN,
+    CHUNK_IY_MAX,
+    CHUNK_IY_MIN,
+    CHUNK_SIZE,
+    E0,
+    N0,
+    WORLD_BOUNDS_DOC,
+    lonlat_to_utm,
+    resolve_osm_xml,
+)
+
+GRID_COLS = CHUNK_IX_MAX - CHUNK_IX_MIN + 1
+GRID_ROWS = CHUNK_IY_MAX - CHUNK_IY_MIN + 1
+EXPECTED_CHUNKS = GRID_COLS * GRID_ROWS
+EXPECTED_SEAMS = (GRID_COLS - 1) * GRID_ROWS + GRID_COLS * (GRID_ROWS - 1)
+EXPECTED_CROSS_CELL_SEAMS = sum(
+    GRID_ROWS for ix in range(CHUNK_IX_MIN, CHUNK_IX_MAX + 1) if (ix + 1) * CHUNK_SIZE == 507_000
+) + sum(
+    GRID_COLS for iy in range(CHUNK_IY_MIN, CHUNK_IY_MAX + 1) if (iy + 1) * CHUNK_SIZE == 5_400_000
+)
 MAX_COLLIDERS_BYTES = 650 * 1024
 MAX_ROADS_BYTES = 260 * 1024
 MAX_VEGETATION_BYTES = 160 * 1024
@@ -117,6 +140,127 @@ def _undirected_edge_key(a: tuple[float, float], b: tuple[float, float]) -> tupl
     return (a, b) if a <= b else (b, a)
 
 
+OSM_LANE_WIDTH_M = 3.25
+OSM_DEFAULT_HALF_WIDTH_M = {
+    "motorway": 5.5, "motorway_link": 3.5, "trunk": 5.0, "trunk_link": 3.25,
+    "primary": 4.5, "primary_link": 3.0, "secondary": 4.0, "secondary_link": 3.0,
+    "tertiary": 3.5, "tertiary_link": 2.5, "unclassified": 3.0, "residential": 3.0,
+    "living_street": 2.5, "service": 2.5, "road": 3.0, "busway": 3.0,
+    "track": 2.0, "path": 1.5, "footway": 1.25, "cycleway": 1.5,
+    "pedestrian": 2.0, "steps": 1.0, "construction": 3.0, "platform": 2.0,
+}
+OSM_RAIL_HALF_WIDTH_M = 2.5
+
+
+def _leading_metres(value: str | None) -> float | None:
+    if not value:
+        return None
+    match = re.match(r"^(\d+(?:\.\d+)?)", value.strip())
+    if not match:
+        return None
+    number = float(match.group(1))
+    return number if number > 0 else None
+
+
+def osm_way_half_width(tags: dict) -> float:
+    width = _leading_metres(tags.get("width"))
+    if width is not None:
+        return width * 0.5
+    lanes = _leading_metres(tags.get("lanes"))
+    if lanes is not None:
+        return lanes * OSM_LANE_WIDTH_M * 0.5
+    return OSM_DEFAULT_HALF_WIDTH_M.get(tags.get("highway", ""), 2.5)
+
+
+def osm_corridor_hits(trees: list[tuple[float, float, float]]) -> list[str]:
+    """Trees whose trunk disc touches an OSM carriageway or rail track (width-aware)."""
+    xml_path = resolve_osm_xml()
+    nodes: dict[str, tuple[float, float]] = {}
+    ways: list[tuple[list[str], dict[str, str]]] = []
+    for _, elem in ET.iterparse(xml_path, events=("end",)):
+        if elem.tag == "node":
+            nid = elem.attrib.get("id")
+            lat, lon = elem.attrib.get("lat"), elem.attrib.get("lon")
+            if nid and lat and lon:
+                nodes[nid] = (float(lat), float(lon))
+            elem.clear()
+        elif elem.tag == "way":
+            tags = {t.attrib.get("k", ""): t.attrib.get("v", "") for t in elem.findall("tag")}
+            if tags.get("highway") or tags.get("railway") in (
+                "rail", "light_rail", "tram", "narrow_gauge", "subway", "monorail", "funicular"
+            ):
+                ways.append(([nd.attrib.get("ref", "") for nd in elem.findall("nd")], tags))
+            elem.clear()
+    # Group segments in 128 m cells; half widths are at most ~10 m.
+    cell = 128.0
+    grid: dict[tuple[int, int], list[tuple[float, float, float, float, float]]] = {}
+    for refs, tags in ways:
+        coords = [nodes[r] for r in refs if r in nodes]
+        if len(coords) < 2:
+            continue
+        lats = np.array([c[0] for c in coords], dtype=float)
+        lons = np.array([c[1] for c in coords], dtype=float)
+        east, north = lonlat_to_utm(lons, lats)
+        xs = np.asarray(east, dtype=float) - E0
+        zs = np.asarray(N0, dtype=float) - np.asarray(north, dtype=float)
+        if tags.get("highway"):
+            half = osm_way_half_width(tags)
+        else:
+            width_half = _leading_metres(tags.get("width"))
+            half = max(OSM_RAIL_HALF_WIDTH_M, width_half / 2) if width_half is not None else OSM_RAIL_HALF_WIDTH_M
+        for i in range(1, len(xs)):
+            ax, az, bx, bz = float(xs[i - 1]), float(zs[i - 1]), float(xs[i]), float(zs[i])
+            x0, x1 = sorted((ax, bx))
+            z0, z1 = sorted((az, bz))
+            reach = half + 0.7  # include the largest tree trunk radius in candidate cells
+            for gx in range(int((x0 - reach) // cell), int((x1 + reach) // cell) + 1):
+                for gz in range(int((z0 - reach) // cell), int((z1 + reach) // cell) + 1):
+                    grid.setdefault((gx, gz), []).append((ax, az, bx, bz, half))
+    hits: list[str] = []
+    for x, z, radius in trees:
+        segments = grid.get((int(x // cell), int(z // cell)), [])
+        for ax, az, bx, bz, half in segments:
+            dx, dz = bx - ax, bz - az
+            length_sq = dx * dx + dz * dz
+            t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / length_sq)) if length_sq > 1e-12 else 0.0
+            distance = float(np.hypot(x - (ax + t * dx), z - (az + t * dz)))
+            if distance <= half + radius:
+                hits.append(f"({x:.1f},{z:.1f}) d={distance:.2f} half={half:.2f}")
+                break
+    return hits
+
+
+def decode_heights_chunk(raw: bytes, hp: dict, idx: int, width: int, height: int) -> tuple[bytes, np.ndarray]:
+    """Decode one chunk to its raw int16 little-endian bytes and signed grid."""
+    encoding = hp.get("encoding")
+    if encoding == "int16-le":
+        stride = width * height * 2
+        start = idx * stride
+        chunk_raw = raw[start : start + stride]
+        return chunk_raw, np.frombuffer(chunk_raw, dtype="<i2").reshape(height, width)
+    if encoding == "int16-le-gradient-zigzag-split":
+        n = width * height
+        total = n * int(hp["chunkCount"])
+        if len(raw) != total * 2:
+            raise ValueError(f"split heights length {len(raw)} != {total * 2}")
+        planes = np.frombuffer(raw, dtype=np.uint8)
+        lo = planes[idx * n : (idx + 1) * n].reshape(height, width).astype(np.int32)
+        hi = planes[total + idx * n : total + (idx + 1) * n].reshape(height, width).astype(np.int32)
+        zz = lo | (hi << 8)
+        delta = (zz >> 1) ^ -(zz & 1)
+        values = np.empty((height, width), dtype=np.int32)
+        values[0] = np.cumsum(delta[0], dtype=np.int32) & 0xFFFF
+        for r in range(1, height):
+            prev = values[r - 1]
+            inc = np.empty(width, dtype=np.int32)
+            inc[0] = prev[0] + delta[r, 0]
+            inc[1:] = (prev[1:] - prev[:-1]) + delta[r, 1:]
+            values[r] = np.cumsum(inc, dtype=np.int32) & 0xFFFF
+        signed = np.where(values >= 0x8000, values - 0x10000, values).astype("<i2")
+        return signed.tobytes(), signed
+    raise ValueError(f"unsupported heights encoding {encoding!r}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--campus", type=Path, default=CAMPUS_DIR)
@@ -145,16 +289,19 @@ def main() -> int:
     # 1. Chunk count & grid geometry
     chunks = manifest["chunks"]
     check(len(chunks) == EXPECTED_CHUNKS, f"expected {EXPECTED_CHUNKS} chunks, got {len(chunks)}")
+    check(manifest["chunkSize"] == CHUNK_SIZE, "manifest chunkSize matches shared bounds")
+    check(manifest["regionOriginUtm"] == [float(v) for v in WORLD_BOUNDS_DOC["regionOriginUtm"]], "manifest regionOriginUtm matches shared bounds")
     check(manifest["license"] == "https://www.govdata.de/dl-de/by-2-0", "manifest LGL license URL")
     check(any("dl-de/by-2-0" in a for a in manifest["attribution"]), "manifest LGL attribution")
     check(len(manifest["sources"]) == 12, f"expected 12 LGL archive sources (4 cells x 3), got {len(manifest['sources'])}")
 
     # 2. heights.bin integrity
     hp = manifest["heightsPack"]
+    check(hp["encoding"] in ("int16-le", "int16-le-gradient-zigzag-split"), f"heightsPack encoding {hp['encoding']!r}")
     heights_raw = file_check(campus, hp)
     chunk_stride = hp["gridWidth"] * hp["gridHeight"] * 2
-    check(hp["chunkCount"] == EXPECTED_CHUNKS, "heightsPack.chunkCount == 56")
-    check(len(hp["chunkOrder"]) == EXPECTED_CHUNKS, "heightsPack.chunkOrder length == 56")
+    check(hp["chunkCount"] == EXPECTED_CHUNKS, f"heightsPack.chunkCount == {EXPECTED_CHUNKS}")
+    check(len(hp["chunkOrder"]) == EXPECTED_CHUNKS, f"heightsPack.chunkOrder length == {EXPECTED_CHUNKS}")
     check(len(heights_raw) == EXPECTED_CHUNKS * chunk_stride, "heights.bin exact byte length")
 
     # Verify no duplicate individual terrain.i16 files exist
@@ -185,9 +332,9 @@ def main() -> int:
         t = chunk["terrain"]
         expected_offset = idx * chunk_stride
         check(t["file"] == "heights.bin" and t.get("byteOffset") == expected_offset, f"{cid} terrain pack offset")
-        slice_raw = heights_raw[expected_offset : expected_offset + chunk_stride]
-        check(len(slice_raw) == t["bytes"] and sha256_bytes(slice_raw) == t["sha256"], f"{cid} terrain slice sha256")
-        grid = np.frombuffer(slice_raw, dtype="<i2").reshape(t["height"], t["width"]) * t["scale"] + t["offset"]
+        raw_slice, decoded = decode_heights_chunk(heights_raw, hp, idx, t["width"], t["height"])
+        check(len(raw_slice) == t["bytes"] and sha256_bytes(raw_slice) == t["sha256"], f"{cid} decoded terrain slice sha256")
+        grid = decoded.astype(np.float64) * t["scale"] + t["offset"]
         check(abs(float(grid.min()) - t["minY"]) < 0.006 and abs(float(grid.max()) - t["maxY"]) < 0.006, f"{cid} min/max Y")
         heights[(chunk["ix"], chunk["iy"])] = grid
 
@@ -240,7 +387,7 @@ def main() -> int:
     for kind, (good, total) in facing.items():
         check(good >= 0.995 * total, f"{kind} winding: {good}/{total}")
 
-    # 3. All 97 internal seams (including cross-cell boundaries: 507-5398 <-> 505-5398 / 507-5400 / 505-5400)
+    # 3. All internal seams (including cross-cell boundaries: 507-5398 <-> 505-5398 / 507-5400 / 505-5400)
     seams_checked = 0
     max_seam_diff = 0.0
     cross_cell_seams = 0
@@ -261,7 +408,7 @@ def main() -> int:
                 cross_cell_seams += 1
 
     check(seams_checked == EXPECTED_SEAMS, f"expected {EXPECTED_SEAMS} seams, checked {seams_checked}")
-    check(cross_cell_seams == 15, f"expected 15 cross-cell seams (8 E=507000 + 7 N=5400000), got {cross_cell_seams}")
+    check(cross_cell_seams == EXPECTED_CROSS_CELL_SEAMS, f"expected {EXPECTED_CROSS_CELL_SEAMS} cross-cell seams, got {cross_cell_seams}")
 
     # 4. Landmarks & route
     for mark in landmarks["landmarks"]:
@@ -282,7 +429,7 @@ def main() -> int:
     colliders = load_json(colliders_path)
     check(colliders_bytes <= MAX_COLLIDERS_BYTES, f"colliders.json {colliders_bytes} B > {MAX_COLLIDERS_BYTES} B")
     check(len(colliders["ids"]) == total_buildings, f"colliders building count {len(colliders['ids'])} != {total_buildings}")
-    check(len(colliders["perimeter"]["tiles"]) == EXPECTED_CHUNKS, "colliders perimeter tiles == 56")
+    check(len(colliders["perimeter"]["tiles"]) == EXPECTED_CHUNKS, f"colliders perimeter tiles == {EXPECTED_CHUNKS}")
     check(len(colliders["perimeter"]["edges"]) == 4, f"expected 4 rectangular perimeter edges, got {len(colliders['perimeter']['edges'])}")
     check(len(colliders["corridors"]) == len(route["passThrough"]), "colliders corridors match passThrough")
 
@@ -424,12 +571,22 @@ def main() -> int:
     check(veg["schema"] == "campus-vegetation/0.2", "vegetation schema v2")
     check(veg["license"] == "ODbL 1.0", "vegetation license")
     check(str(veg["sourceSha256"]).upper() == expected_osm_sha, "vegetation sourceSha256 matches SOURCE.json")
-    check(len(veg["chunks"]) == EXPECTED_CHUNKS, "vegetation chunk keys == 56")
+    check(len(veg["chunks"]) == EXPECTED_CHUNKS, f"vegetation chunk keys == {EXPECTED_CHUNKS}")
     total_trees = sum(len(v) for v in veg["chunks"].values())
     max_per_chunk = max((len(v) for v in veg["chunks"].values()), default=0)
     check(total_trees == veg["stats"]["total"], "vegetation stats.total exact match")
     check(0 < total_trees <= MAX_TREES_TOTAL, f"vegetation total {total_trees} outside 1..{MAX_TREES_TOTAL}")
     check(max_per_chunk <= MAX_TREES_PER_CHUNK, f"vegetation maxPerChunk {max_per_chunk} > {MAX_TREES_PER_CHUNK}")
+    tree_records = [
+        (float(t[0]), float(t[1]), float(t[2]) / 100.0)
+        for trees in veg["chunks"].values()
+        for t in trees
+    ]
+    road_hits = osm_corridor_hits(tree_records)
+    check(
+        len(road_hits) == 0,
+        f"vegetation on OSM carriageways/rail tracks: {len(road_hits)} hits {road_hits[:5]}",
+    )
 
     for notice_path in (REPO_ROOT / "data/osm/ODbL-NOTICE.md", world_dir / "ODbL-NOTICE.md"):
         text = notice_path.read_text(encoding="utf-8")
@@ -511,6 +668,7 @@ def main() -> int:
         "vegetationBytes": veg_bytes,
         "treesTotal": total_trees,
         "treesMaxPerChunk": max_per_chunk,
+        "treesOnRoadsOrTracks": len(road_hits),
     }
     print(json.dumps(summary, indent=2))
     print(f"{passed} checks passed, {len(failures)} failed")

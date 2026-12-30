@@ -1,0 +1,8 @@
+{
+  "chunkSize": 250,
+  "chunkIxMin": 2026,
+  "chunkIxMax": 2033,
+  "chunkIyMin": 21593,
+  "chunkIyMax": 21600,
+  "regionOriginUtm": [508000.0, 5399000.0]
+}

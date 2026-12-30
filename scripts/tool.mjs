@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { listIds, loadConfig } from '../tools/building-kit/lib/config.mjs';
 import { quietUntil } from '../tools/building-kit/lib/quiet.mjs';
+import { osmCachePath } from './world/osm-cache.mjs';
 import { formatSummary } from './tool-report.mjs';
 
 if(process.argv[2]==='gpu'){
@@ -186,7 +187,7 @@ async function regeneration(){
   }
   if(fs.existsSync(path.join(root,'scripts/build-street-furniture.mjs'))){
     const pinned=JSON.parse(fs.readFileSync(path.join(root,'data/osm/SOURCE.json'),'utf8'));
-    const candidates=[process.env.STREET_FURNITURE_OSM,process.env.SIGN_OSM,path.join(root,pinned.rawXmlPath||'data/osm/campus-raw.osm.xml'),path.join(process.env.VD_GEODATA_CACHE||path.join(os.homedir(),'.cache','vaihingen-drive-geodata'),'osm','campus-v03-raw.osm.xml')].filter(Boolean);
+    const candidates=[process.env.STREET_FURNITURE_OSM,process.env.SIGN_OSM,path.join(root,pinned.rawXmlPath||'data/osm/campus-raw.osm.xml'),osmCachePath()].filter(Boolean);
     const osm=candidates.find(file=>fs.existsSync(file));
     if(osm)commandResult(await run('street-furniture-regeneration',['scripts/build-street-furniture.mjs','--osm',path.resolve(osm),'--check']));
     else add('street-furniture-regeneration','not_checked','pinned OSM XML unavailable; set STREET_FURNITURE_OSM');

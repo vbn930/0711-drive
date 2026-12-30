@@ -1,4 +1,6 @@
+import { WORLD_CHUNK_SIZE } from '../world/worldBounds.ts';
 import { parseCollidersFile, type ParsedColliders } from './colliders.ts';
+import { decodeHeightsPackI16, sha256Hex, SHA256_HEX_RE } from './heightsCodec.ts';
 import { decodeTerrainI16 } from './terrain.ts';
 import {
   SUPPORTED_TEXTURES_SCHEMA,
@@ -40,8 +42,8 @@ export function validateManifest(raw: unknown): PilotManifest {
   if (m.crs !== 'EPSG:25832') {
     throw new Error(`Unsupported CRS "${String(m.crs)}"; expected "EPSG:25832"`);
   }
-  if (m.chunkSize !== 250) {
-    throw new Error(`Unsupported chunkSize "${String(m.chunkSize)}"; expected 250`);
+  if (m.chunkSize !== WORLD_CHUNK_SIZE) {
+    throw new Error(`Unsupported chunkSize "${String(m.chunkSize)}"; expected ${WORLD_CHUNK_SIZE}`);
   }
   if (!Array.isArray(m.chunks) || m.chunks.length === 0) {
     throw new Error('Manifest contains no chunks');
@@ -89,12 +91,29 @@ async function fetchArrayBuffer(
   url: string,
   fetchImpl: FetchLike,
   signal?: AbortSignal,
+  reload = false,
 ): Promise<ArrayBuffer> {
-  const res = await request(url, fetchImpl, signal);
+  const init: RequestInit = {};
+  if (signal) init.signal = signal;
+  if (reload) init.cache = 'reload';
+  const res = await fetchImpl(url, Object.keys(init).length ? init : undefined);
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} loading ${url}`);
   }
   return res.arrayBuffer();
+}
+
+/** SHA-256 of a response body, using WebCrypto when available (about 1 ms for 1.3 MB). */
+export async function sha256HexAsync(buffer: ArrayBuffer): Promise<string> {
+  const subtle = globalThis.crypto?.subtle;
+  if (subtle?.digest) {
+    const digest = await subtle.digest('SHA-256', buffer);
+    const bytes = new Uint8Array(digest);
+    let hex = '';
+    for (let i = 0; i < bytes.length; i++) hex += bytes[i].toString(16).padStart(2, '0');
+    return hex;
+  }
+  return sha256Hex(new Uint8Array(buffer));
 }
 
 export interface PilotBootstrap {
@@ -193,48 +212,17 @@ export function decodeHeightsPack(
   buffer: ArrayBuffer,
   pack: HeightsPackMeta,
   chunks: readonly ChunkManifest[],
+  options: { skipDigestCheck?: boolean } = {},
 ): Map<string, Float32Array> {
-  const fail = (reason: string): never => {
-    throw new Error(`Invalid heights pack ${pack.file}: ${reason}`);
-  };
-  if (pack.encoding !== 'int16-le') fail(`unsupported encoding "${String(pack.encoding)}"`);
-  if (!Number.isFinite(pack.scale) || !Number.isFinite(pack.offset)) {
-    fail('scale and offset must be finite');
-  }
-  const order = pack.chunkOrder;
-  if (!Array.isArray(order) || order.length !== pack.chunkCount) {
-    fail('chunkOrder does not list chunkCount chunks');
-  }
-  if (order.length !== chunks.length || new Set(order).size !== order.length) {
-    fail(`expected each of the ${chunks.length} manifest chunks exactly once`);
-  }
-  const byId = new Map(chunks.map((c) => [c.id, c]));
-  const recordBytes = pack.gridWidth * pack.gridHeight * 2;
-  const expected = recordBytes * order.length;
-  if (buffer.byteLength !== expected || pack.bytes !== expected) {
-    fail(`expected ${expected} bytes, got ${buffer.byteLength} (manifest says ${pack.bytes})`);
-  }
-
-  const grid = {
-    width: pack.gridWidth,
-    height: pack.gridHeight,
-    scale: pack.scale,
-    offset: pack.offset,
-  };
+  const grids = decodeHeightsPackI16(buffer, pack, chunks, options);
+  const scale = pack.scale;
+  const offset = pack.offset;
   const result = new Map<string, Float32Array>();
-  order.forEach((id, i) => {
-    const chunk = byId.get(id);
-    if (!chunk) fail(`unknown chunk "${id}"`);
-    const { width, height, spacing } = chunk!.terrain;
-    if (width !== pack.gridWidth || height !== pack.gridHeight || spacing !== pack.spacing) {
-      fail(`chunk ${id} has a different terrain grid`);
-    }
-    const stated = recordOffset(chunk!.terrain);
-    if (stated !== undefined && stated !== i * recordBytes) {
-      fail(`chunk ${id} states byteOffset ${stated}, chunkOrder puts it at ${i * recordBytes}`);
-    }
-    result.set(id, decodeTerrainI16(buffer.slice(i * recordBytes, (i + 1) * recordBytes), grid));
-  });
+  for (const [id, i16] of grids) {
+    const heights = new Float32Array(i16.length);
+    for (let i = 0; i < i16.length; i++) heights[i] = i16[i] * scale + offset;
+    result.set(id, heights);
+  }
   return result;
 }
 
@@ -247,9 +235,35 @@ export async function loadBootTerrains(
 ): Promise<Map<string, Float32Array>> {
   const pack = manifest.heightsPack;
   if (!pack) return loadAllTerrains(manifestUrl, manifest.chunks, fetchImpl, signal);
+  const expected = String(pack.sha256).toLowerCase();
+  if (!SHA256_HEX_RE.test(expected)) {
+    throw new Error(`Invalid heights pack ${pack.file}: manifest sha256 is missing or invalid`);
+  }
   const url = resolveRelativeUrl(manifestUrl, pack.file);
-  const buffer = await fetchArrayBuffer(url, fetchImpl, signal);
-  return decodeHeightsPack(buffer, pack, manifest.chunks);
+  const first = await fetchArrayBuffer(url, fetchImpl, signal);
+  const firstDigest = await sha256HexAsync(first);
+  if (firstDigest !== expected) {
+    // One retry beyond the browser cache, with the expected digest in the URL.
+    const retryUrl = `${url}${url.includes('?') ? '&' : '?'}v=${expected}`;
+    let retry: ArrayBuffer;
+    try {
+      retry = await fetchArrayBuffer(retryUrl, fetchImpl, signal, true);
+    } catch (error) {
+      throw new Error(
+        `Heights pack ${pack.file} failed SHA-256 check (expected ${expected}, got ${firstDigest}); ` +
+          `reload failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    const retryDigest = await sha256HexAsync(retry);
+    if (retryDigest !== expected) {
+      throw new Error(
+        `Heights pack ${pack.file} failed SHA-256 check after reload: expected ${expected}, ` +
+          `got ${retryDigest} (first response ${firstDigest})`,
+      );
+    }
+    return decodeHeightsPack(retry, pack, manifest.chunks, { skipDigestCheck: true });
+  }
+  return decodeHeightsPack(first, pack, manifest.chunks, { skipDigestCheck: true });
 }
 
 export interface LoadedChunkPayload {

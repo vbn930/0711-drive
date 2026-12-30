@@ -4,32 +4,34 @@
  "attribution": "© OpenStreetMap contributors; terrain & building outlines: LGL, www.lgl-bw.de, dl-de/by-2-0",
  "attributionUrl": "https://www.openstreetmap.org/copyright",
  "sources": {
-  "osmAcquisitionUrl": "https://api.openstreetmap.org/api/0.6/map?bbox=9.087,48.7363,9.1136,48.7561",
-  "osmFetchedAtUtc": "2026-12-28T20:28:35Z",
-  "osmXmlSha256": "7B518C1A26DCFA49BACF708DD9D861415CE785B6E476E8C602EB9655689C91B6",
+  "osmAcquisitionUrl": "https://api.openstreetmap.org/api/0.6/map?bbox=9.087,48.7363,9.117,48.7561",
+  "osmFetchedAtUtc": "2026-12-30T11:49:32Z",
+  "osmXmlSha256": "CCB8486FA82897B803CEB9664492EA95291C1B34BB4DFF21F9FED0176173C9BC",
   "terrain": "assets/world/campus/heights.bin (DGM1)",
   "buildings": "assets/world/colliders.json (LGL LoD2 footprints)",
   "roads": "assets/world/roads.json"
  },
  "stats": {
-  "totalPlacements": 784,
-  "occupiedZones": 42,
+  "totalPlacements": 871,
+  "occupiedZones": 48,
   "byKind": {
-   "205": 38,
-   "206": 2,
-   "239": 32,
-   "240": 50,
-   "260": 11,
-   "274.1": 7,
-   "bench": 90,
-   "bin": 60,
+   "205": 52,
+   "206": 3,
+   "239": 34,
+   "240": 59,
+   "250": 1,
+   "260": 12,
+   "301": 2,
+   "274.1": 8,
+   "bench": 93,
+   "bin": 68,
    "cycleRack": 243,
-   "pedestrianLamp": 72,
+   "pedestrianLamp": 77,
    "postBollard": 34,
-   "roadLamp": 145
+   "roadLamp": 185
   },
-  "movedCount": 97,
-  "omittedCount": 90
+  "movedCount": 126,
+  "omittedCount": 116
  },
  "zones": {
   "c_2026_21593": [
@@ -7657,6 +7659,904 @@
     "heading": -0.171,
     "headingEstimated": true,
     "osmNodeId": "2943624953"
+   }
+  ],
+  "c_2033_21593": [
+   {
+    "kind": "205",
+    "x": 257.98,
+    "y": -7.36,
+    "z": 744.79,
+    "heading": -1.431,
+    "headingEstimated": false,
+    "osmNodeId": "1720776470",
+    "movedM": 4.77,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "bin",
+    "x": 303.94,
+    "y": -8.28,
+    "z": 747.74,
+    "heading": -0.435,
+    "headingEstimated": true,
+    "osmNodeId": "1720785978",
+    "movedM": 0.82,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "205",
+    "x": 259.64,
+    "y": -7.03,
+    "z": 726.23,
+    "heading": -2.356,
+    "headingEstimated": false,
+    "osmNodeId": "1720785979",
+    "movedM": 3.77,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "205",
+    "x": 293.97,
+    "y": -8.63,
+    "z": 714.32,
+    "heading": 2.234,
+    "headingEstimated": false,
+    "osmNodeId": "1720785986",
+    "movedM": 4.79,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "205",
+    "x": 383.75,
+    "y": -14.97,
+    "z": 626.76,
+    "heading": 2.932,
+    "headingEstimated": false,
+    "osmNodeId": "2092870856",
+    "movedM": 2.46,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "240",
+    "x": 438.91,
+    "y": -15.69,
+    "z": 604.73,
+    "heading": -2.007,
+    "headingEstimated": false,
+    "osmNodeId": "3102756538"
+   },
+   {
+    "kind": "206",
+    "x": 417.74,
+    "y": -15.82,
+    "z": 598.42,
+    "heading": 2.339,
+    "headingEstimated": false,
+    "osmNodeId": "3102756539",
+    "movedM": 4.98,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "260",
+    "x": 431.05,
+    "y": -16.12,
+    "z": 596.92,
+    "heading": -0.716,
+    "headingEstimated": false,
+    "osmNodeId": "3102756540"
+   },
+   {
+    "kind": "240",
+    "x": 417.72,
+    "y": -15.11,
+    "z": 581.13,
+    "heading": 2.339,
+    "headingEstimated": false,
+    "osmNodeId": "3102774599"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 257.66,
+    "y": -7.02,
+    "z": 733.21,
+    "heading": -0.183,
+    "headingEstimated": true,
+    "osmNodeId": "5514344635",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 306.97,
+    "y": -8.36,
+    "z": 738.84,
+    "heading": -0.435,
+    "headingEstimated": true,
+    "osmNodeId": "5514344637",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 325.24,
+    "y": -10.8,
+    "z": 684.99,
+    "heading": 2.342,
+    "headingEstimated": true,
+    "osmNodeId": "5514344638",
+    "kindEstimated": true,
+    "movedM": 7.89,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 312.42,
+    "y": -8.87,
+    "z": 721.46,
+    "heading": 2.342,
+    "headingEstimated": true,
+    "osmNodeId": "5514344639",
+    "kindEstimated": true,
+    "movedM": 9.04,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 279.02,
+    "y": -7.81,
+    "z": 712.23,
+    "heading": -1.354,
+    "headingEstimated": true,
+    "osmNodeId": "5514344640",
+    "kindEstimated": true
+   },
+   {
+    "kind": "240",
+    "x": 291.84,
+    "y": -8.71,
+    "z": 705.53,
+    "heading": 0.785,
+    "headingEstimated": false,
+    "osmNodeId": "5514344641"
+   },
+   {
+    "kind": "240",
+    "x": 317.31,
+    "y": -8.45,
+    "z": 730.66,
+    "heading": -2.339,
+    "headingEstimated": false,
+    "osmNodeId": "5514344642"
+   },
+   {
+    "kind": "240",
+    "x": 308.68,
+    "y": -8.1,
+    "z": 749.64,
+    "heading": -0.593,
+    "headingEstimated": false,
+    "osmNodeId": "5514344643",
+    "movedM": 0.67,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "240",
+    "x": 256.29,
+    "y": -7.2,
+    "z": 739.5,
+    "heading": 0.087,
+    "headingEstimated": false,
+    "osmNodeId": "5514344644"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 400.22,
+    "y": -15.52,
+    "z": 610.74,
+    "heading": 2.342,
+    "headingEstimated": true,
+    "osmNodeId": "5516501040",
+    "kindEstimated": true,
+    "movedM": 7.7,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 379.4,
+    "y": -14.21,
+    "z": 642.19,
+    "heading": -0.775,
+    "headingEstimated": true,
+    "osmNodeId": "5516501041",
+    "kindEstimated": true,
+    "movedM": 0.41,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 354.1,
+    "y": -12.11,
+    "z": 667.79,
+    "heading": -0.799,
+    "headingEstimated": true,
+    "osmNodeId": "5516501042",
+    "kindEstimated": true
+   },
+   {
+    "kind": "240",
+    "x": 251.74,
+    "y": -6.68,
+    "z": 729.38,
+    "heading": 2.409,
+    "headingEstimated": false,
+    "osmNodeId": "5516501050"
+   },
+   {
+    "kind": "239",
+    "x": 251.15,
+    "y": -6.63,
+    "z": 728.99,
+    "heading": 2.409,
+    "headingEstimated": false,
+    "osmNodeId": "5516501051"
+   },
+   {
+    "kind": "bin",
+    "x": 261.87,
+    "y": -6.92,
+    "z": 713.45,
+    "heading": -2.389,
+    "headingEstimated": true,
+    "osmNodeId": "5516501052"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 468.17,
+    "y": -15.22,
+    "z": 627.28,
+    "heading": -2.381,
+    "headingEstimated": true,
+    "osmNodeId": "5516526177",
+    "kindEstimated": true,
+    "movedM": 0.47,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 453.63,
+    "y": -14.75,
+    "z": 612.24,
+    "heading": -2.338,
+    "headingEstimated": true,
+    "osmNodeId": "5516526178",
+    "kindEstimated": true,
+    "movedM": 1.02,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 437.81,
+    "y": -15.41,
+    "z": 597.56,
+    "heading": -1.849,
+    "headingEstimated": true,
+    "osmNodeId": "5516526179",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 432.15,
+    "y": -17.08,
+    "z": 625.18,
+    "heading": -2.357,
+    "headingEstimated": true,
+    "osmNodeId": "5726779606",
+    "kindEstimated": true,
+    "movedM": 1,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 463.45,
+    "y": -19.26,
+    "z": 656.54,
+    "heading": -2.357,
+    "headingEstimated": true,
+    "osmNodeId": "5726779607",
+    "kindEstimated": true,
+    "movedM": 0.45,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 494.57,
+    "y": -21.46,
+    "z": 688.06,
+    "heading": -2.363,
+    "headingEstimated": true,
+    "osmNodeId": "5726779608",
+    "kindEstimated": true
+   },
+   {
+    "kind": "240",
+    "x": 492.34,
+    "y": -18.14,
+    "z": 733.26,
+    "heading": 0.297,
+    "headingEstimated": false,
+    "osmNodeId": "6113003450"
+   },
+   {
+    "kind": "240",
+    "x": 425.36,
+    "y": -11.36,
+    "z": 647.72,
+    "heading": -0.733,
+    "headingEstimated": false,
+    "osmNodeId": "6113003453"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 435.15,
+    "y": -11.95,
+    "z": 664.91,
+    "heading": 0.913,
+    "headingEstimated": true,
+    "osmNodeId": "6113003455",
+    "kindEstimated": true
+   },
+   {
+    "kind": "bin",
+    "x": 469.71,
+    "y": -14.81,
+    "z": 632.84,
+    "heading": 2.402,
+    "headingEstimated": true,
+    "osmNodeId": "12161511426"
+   },
+   {
+    "kind": "bin",
+    "x": 435.14,
+    "y": -12.1,
+    "z": 657.88,
+    "heading": -2.327,
+    "headingEstimated": true,
+    "osmNodeId": "12304652743",
+    "movedM": 1.03,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 406.67,
+    "y": -15.19,
+    "z": 600.02,
+    "heading": 2.319,
+    "headingEstimated": true,
+    "osmNodeId": "13443871828",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 422.4,
+    "y": -16.39,
+    "z": 615.82,
+    "heading": -2.357,
+    "headingEstimated": true,
+    "osmNodeId": "13444835591",
+    "kindEstimated": true
+   }
+  ],
+  "c_2033_21595": [
+   {
+    "kind": "bench",
+    "x": 297.37,
+    "y": -51.5,
+    "z": 102.23,
+    "heading": 1.303,
+    "headingEstimated": true,
+    "osmNodeId": "315491961"
+   },
+   {
+    "kind": "bin",
+    "x": 393.47,
+    "y": -64.18,
+    "z": 121.88,
+    "heading": 1.926,
+    "headingEstimated": true,
+    "osmNodeId": "9794987803"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 266.18,
+    "y": -38.82,
+    "z": 2.31,
+    "heading": -1.047,
+    "headingEstimated": false,
+    "osmNodeId": "11581807541",
+    "kindEstimated": true
+   }
+  ],
+  "c_2033_21596": [
+   {
+    "kind": "205",
+    "x": 330.13,
+    "y": -44.71,
+    "z": -0.96,
+    "heading": -0.436,
+    "headingEstimated": false,
+    "osmNodeId": "1720970463",
+    "movedM": 0.35,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 341.48,
+    "y": -3.15,
+    "z": -188.67,
+    "heading": -2.492,
+    "headingEstimated": true,
+    "osmNodeId": "5869476894",
+    "kindEstimated": true
+   },
+   {
+    "kind": "205",
+    "x": 361.57,
+    "y": -4.81,
+    "z": -159.17,
+    "heading": -0.611,
+    "headingEstimated": false,
+    "osmNodeId": "5869476895",
+    "movedM": 3.6,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "bench",
+    "x": 253.66,
+    "y": -7.74,
+    "z": -68.61,
+    "heading": -1.903,
+    "headingEstimated": true,
+    "osmNodeId": "10926749474"
+   },
+   {
+    "kind": "bin",
+    "x": 250.14,
+    "y": -7.23,
+    "z": -74.53,
+    "heading": -2.356,
+    "headingEstimated": true,
+    "osmNodeId": "10926759613"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 293.7,
+    "y": -40.82,
+    "z": -10.54,
+    "heading": -1.222,
+    "headingEstimated": false,
+    "osmNodeId": "11581807540",
+    "kindEstimated": true,
+    "movedM": 0.55,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "bin",
+    "x": 253.3,
+    "y": -7.57,
+    "z": -72.95,
+    "heading": -2.807,
+    "headingEstimated": true,
+    "osmNodeId": "11835820320"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 335.31,
+    "y": -1.25,
+    "z": -220.92,
+    "heading": 2.92,
+    "headingEstimated": true,
+    "osmNodeId": "12246496261",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 393.1,
+    "y": -6.45,
+    "z": -172.53,
+    "heading": -1.082,
+    "headingEstimated": true,
+    "osmNodeId": "12246499634",
+    "kindEstimated": true,
+    "movedM": 1.45,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "pedestrianLamp",
+    "x": 291.03,
+    "y": -4.89,
+    "z": -119.81,
+    "heading": 0,
+    "headingEstimated": true,
+    "osmNodeId": "12246500731",
+    "kindEstimated": true
+   },
+   {
+    "kind": "pedestrianLamp",
+    "x": 273,
+    "y": -6.13,
+    "z": -96.97,
+    "heading": 0,
+    "headingEstimated": true,
+    "osmNodeId": "12246502971",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 341.73,
+    "y": -5.09,
+    "z": -154.24,
+    "heading": -1.28,
+    "headingEstimated": true,
+    "osmNodeId": "12246514077",
+    "kindEstimated": true,
+    "movedM": 0.51,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 254.34,
+    "y": -7.36,
+    "z": -74.76,
+    "heading": -2.559,
+    "headingEstimated": true,
+    "osmNodeId": "12246514968",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 298.68,
+    "y": -3.58,
+    "z": -140.35,
+    "heading": -0.488,
+    "headingEstimated": true,
+    "osmNodeId": "12246515410",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 365.73,
+    "y": -5.06,
+    "z": -168.98,
+    "heading": -1.8,
+    "headingEstimated": true,
+    "osmNodeId": "12246531633",
+    "kindEstimated": true,
+    "movedM": 0.46,
+    "moveReason": "nudged off road lane"
+   }
+  ],
+  "c_2033_21597": [
+   {
+    "kind": "205",
+    "x": 361.96,
+    "y": -0.24,
+    "z": -284.4,
+    "heading": 2.321,
+    "headingEstimated": false,
+    "osmNodeId": "245578706",
+    "movedM": 3.79,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "205",
+    "x": 421.91,
+    "y": 0.91,
+    "z": -458.61,
+    "heading": -0.611,
+    "headingEstimated": false,
+    "osmNodeId": "476324416"
+   },
+   {
+    "kind": "301",
+    "x": 297.08,
+    "y": 1.07,
+    "z": -279.53,
+    "heading": 2.269,
+    "headingEstimated": false,
+    "osmNodeId": "1687700591"
+   },
+   {
+    "kind": "205",
+    "x": 292.35,
+    "y": 0.81,
+    "z": -267.89,
+    "heading": -2.653,
+    "headingEstimated": false,
+    "osmNodeId": "1687700594"
+   },
+   {
+    "kind": "205",
+    "x": 319.14,
+    "y": -0.39,
+    "z": -284.42,
+    "heading": 0.384,
+    "headingEstimated": false,
+    "osmNodeId": "1687700601"
+   },
+   {
+    "kind": "205",
+    "x": 332.11,
+    "y": 0.36,
+    "z": -281.34,
+    "heading": -0.454,
+    "headingEstimated": false,
+    "osmNodeId": "1687700602"
+   },
+   {
+    "kind": "205",
+    "x": 337.94,
+    "y": 0.67,
+    "z": -303.13,
+    "heading": 0.436,
+    "headingEstimated": false,
+    "osmNodeId": "1687700629"
+   },
+   {
+    "kind": "205",
+    "x": 309.71,
+    "y": -0.89,
+    "z": -306.82,
+    "heading": -2.827,
+    "headingEstimated": false,
+    "osmNodeId": "1687700631"
+   },
+   {
+    "kind": "205",
+    "x": 277.78,
+    "y": 1.8,
+    "z": -314.08,
+    "heading": 2.059,
+    "headingEstimated": false,
+    "osmNodeId": "1687700632",
+    "movedM": 2.16,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "274.1",
+    "x": 368.91,
+    "y": -0.32,
+    "z": -288.37,
+    "heading": -0.855,
+    "headingEstimated": false,
+    "osmNodeId": "3444326017"
+   },
+   {
+    "kind": "301",
+    "x": 333.43,
+    "y": 0.75,
+    "z": -302.39,
+    "heading": -0.908,
+    "headingEstimated": false,
+    "osmNodeId": "5423478855"
+   },
+   {
+    "kind": "239",
+    "x": 277.95,
+    "y": 1.77,
+    "z": -285.21,
+    "heading": 0.803,
+    "headingEstimated": false,
+    "osmNodeId": "7569379422"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 267.55,
+    "y": 3.22,
+    "z": -324.48,
+    "heading": -1.716,
+    "headingEstimated": true,
+    "osmNodeId": "10183430201",
+    "kindEstimated": true,
+    "movedM": 0.95,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 493.12,
+    "y": -0.94,
+    "z": -486.62,
+    "heading": -0.96,
+    "headingEstimated": false,
+    "osmNodeId": "11561258404",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 346.48,
+    "y": -0.35,
+    "z": -250.69,
+    "heading": 0.269,
+    "headingEstimated": true,
+    "osmNodeId": "12246427597",
+    "kindEstimated": true,
+    "movedM": 0.65,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "pedestrianLamp",
+    "x": 390.79,
+    "y": -0.96,
+    "z": -305.41,
+    "heading": 0,
+    "headingEstimated": true,
+    "osmNodeId": "12246441785",
+    "kindEstimated": true
+   },
+   {
+    "kind": "pedestrianLamp",
+    "x": 414.45,
+    "y": -1.08,
+    "z": -335.01,
+    "heading": 0,
+    "headingEstimated": true,
+    "osmNodeId": "12246507943",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 368.04,
+    "y": -0.25,
+    "z": -285.82,
+    "heading": 2.268,
+    "headingEstimated": true,
+    "osmNodeId": "12246512529",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 428.16,
+    "y": -2.02,
+    "z": -394.36,
+    "heading": 3.05,
+    "headingEstimated": true,
+    "osmNodeId": "12246556393",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 424.39,
+    "y": -1.37,
+    "z": -361.68,
+    "heading": 2.908,
+    "headingEstimated": true,
+    "osmNodeId": "12246558639",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 467.35,
+    "y": -0.7,
+    "z": -472.56,
+    "heading": -1.065,
+    "headingEstimated": true,
+    "osmNodeId": "12246559082",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 448.17,
+    "y": -0.72,
+    "z": -460.33,
+    "heading": -1.065,
+    "headingEstimated": true,
+    "osmNodeId": "12246559762",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 431.33,
+    "y": -2,
+    "z": -422.49,
+    "heading": 2.963,
+    "headingEstimated": true,
+    "osmNodeId": "12246561215",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 308.42,
+    "y": 0.22,
+    "z": -305.45,
+    "heading": -1.854,
+    "headingEstimated": true,
+    "osmNodeId": "12367639028",
+    "kindEstimated": true,
+    "movedM": 6.24,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 332.19,
+    "y": 0.78,
+    "z": -298.88,
+    "heading": -1.744,
+    "headingEstimated": true,
+    "osmNodeId": "12367651026",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 297.62,
+    "y": 1.27,
+    "z": -289.3,
+    "heading": 1.428,
+    "headingEstimated": true,
+    "osmNodeId": "12367653280",
+    "kindEstimated": true
+   },
+   {
+    "kind": "pedestrianLamp",
+    "x": 265.16,
+    "y": 2.06,
+    "z": -294.76,
+    "heading": 0,
+    "headingEstimated": true,
+    "osmNodeId": "12367661869",
+    "kindEstimated": true
+   },
+   {
+    "kind": "roadLamp",
+    "x": 338.08,
+    "y": 0.29,
+    "z": -279.46,
+    "heading": 1.357,
+    "headingEstimated": true,
+    "osmNodeId": "12367666428",
+    "kindEstimated": true
+   },
+   {
+    "kind": "bin",
+    "x": 267.55,
+    "y": 3.22,
+    "z": -324.48,
+    "heading": 3.028,
+    "headingEstimated": true,
+    "osmNodeId": "13444816384",
+    "movedM": 2.24,
+    "moveReason": "nudged off road lane"
+   },
+   {
+    "kind": "roadLamp",
+    "x": 346.3,
+    "y": 0.21,
+    "z": -287.3,
+    "heading": -1.784,
+    "headingEstimated": true,
+    "osmNodeId": "13444871147",
+    "kindEstimated": true,
+    "movedM": 3.33,
+    "moveReason": "nudged off road lane"
+   }
+  ],
+  "c_2033_21598": [
+   {
+    "kind": "250",
+    "x": 332.26,
+    "y": 12.14,
+    "z": -716.82,
+    "heading": 3.072,
+    "headingEstimated": false,
+    "osmNodeId": "3471611765"
+   }
+  ],
+  "c_2033_21599": [
+   {
+    "kind": "bench",
+    "x": 461.06,
+    "y": 3.45,
+    "z": -917.05,
+    "heading": -2.845,
+    "headingEstimated": false,
+    "osmNodeId": "1695460871"
    }
   ]
  }

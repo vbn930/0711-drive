@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 import { CAMPUS_ZONES } from '../../src/explore/districts.ts';
+import { CAMPUS_WORLD_BOUNDS as B } from '../../src/world/worldBounds.ts';
 import { follow, guard, hook, open, settle, shot, state, stats, teleport, test } from './helpers.ts';
+import { EXPECTED_MAP_EAST_TILE_IDS } from '../helpers/expectedMapEast.ts';
 
 /** Start poses found on the committed terrain and colliders (world frame). */
 const GRASS = { x: -364.1, z: 86.7, heading: -3.642 }; // on the road, open slope ahead
@@ -200,11 +202,13 @@ test('E5 fast travel reaches the eight core points via 1-8 shortcuts', async ({ 
   }
 });
 
-test('E6-v03 a full 56-chunk campus tour loads and unloads chunks without leaking', async ({ page }) => {
+test('E6-v03 a full campus tour loads and unloads chunks without leaking', async ({ page }) => {
   const manifest = JSON.parse(
     (await import('node:fs')).readFileSync((await import('node:path')).resolve('assets/world/campus/manifest.json'), 'utf8'),
   ) as { chunks: { id: string; worldPosition: [number, number, number] }[] };
-  expect(manifest.chunks).toHaveLength(56);
+  const expectedChunks = manifest.chunks.length;
+  expect(expectedChunks).toBe(64);
+  expect(manifest.chunks.map((chunk) => chunk.id).sort()).toEqual([...EXPECTED_MAP_EAST_TILE_IDS]);
 
   await open(page);
   const start = await state(page);
@@ -238,22 +242,22 @@ test('E6-v03 a full 56-chunk campus tour loads and unloads chunks without leakin
 
   // Pass 1 visits every chunk + new destinations (also warms frustum-culled shared boot geometries/textures).
   const afterFirst = await runTour();
-  // Pass 2 repeats the full 56-chunk tour and must leak neither geometries nor textures.
+  // Pass 2 repeats the full campus tour and must leak neither geometries nor textures.
   const after = await runTour();
   console.log(
     `E6-v03 chunks: cold ${cold.chunksLoaded}, spawn ${before.chunksLoaded} -> ${afterFirst.chunksLoaded} -> ${after.chunksLoaded}, ` +
-      `far corner ${far.chunksLoaded}, max ${most} of 56; geometries cold ${cold.geometries}, ${before.geometries} -> ${afterFirst.geometries} -> ` +
+      `far corner ${far.chunksLoaded}, max ${most} of ${expectedChunks}; geometries cold ${cold.geometries}, ${before.geometries} -> ${afterFirst.geometries} -> ` +
       `${after.geometries}; textures cold ${cold.textures}, ${before.textures} -> ${afterFirst.textures} -> ${after.textures}`,
   );
   expect(after.chunkIds).toEqual(before.chunkIds);
-  expect(most).toBeLessThan(56);
+  expect(most).toBeLessThan(expectedChunks);
   expect(far.chunksLoaded).toBeLessThan(most);
   expect(far.geometries).toBeLessThan(after.geometries);
   expect(after.chunksFailed).toBe(0);
-  // Bounded one-time upload of shared boot-time assets across all 56 chunks on pass 1:
+  // Bounded one-time upload of shared boot-time assets across all chunks on pass 1:
   expect(afterFirst.geometries - before.geometries).toBeLessThanOrEqual(12);
   expect(afterFirst.textures - before.textures).toBeLessThanOrEqual(4);
-  // Steady-state full 56-chunk tour (pass 2 vs pass 1) must stay within 5% (typically 0 delta):
+  // Steady-state full campus tour (pass 2 vs pass 1) must stay within 5% (typically 0 delta):
   expect(Math.abs(after.geometries - afterFirst.geometries)).toBeLessThanOrEqual(afterFirst.geometries * 0.05);
   expect(Math.abs(after.textures - afterFirst.textures)).toBeLessThanOrEqual(afterFirst.textures * 0.05);
 });
@@ -409,10 +413,10 @@ test('E8 pause quality control switches Low, High and Auto and survives reload',
 test('E9 boundary driving stops cleanly at all four edges and shows the edge notice', async ({ page }, info) => {
   await open(page);
   const edges = [
-    { name: 'west', x: -1482, z: -400, heading: -Math.PI / 2 },
-    { name: 'north', x: -360, z: -1232, heading: Math.PI },
-    { name: 'east-se', x: 232, z: 390, heading: Math.PI / 2 },
-    { name: 'south', x: -1380, z: 732, heading: 0 },
+    { name: 'west', x: B.minX + 18, z: -400, heading: -Math.PI / 2 },
+    { name: 'north', x: -360, z: B.minZ + 18, heading: Math.PI },
+    { name: 'east-se', x: B.maxX - 3.5, z: 390, heading: Math.PI / 2 },
+    { name: 'south', x: -1380, z: B.maxZ - 18, heading: 0 },
   ];
   for (const edge of edges) {
     await teleport(page, edge.x, edge.z, edge.heading);
@@ -429,10 +433,10 @@ test('E9 boundary driving stops cleanly at all four edges and shows the edge not
     await page.keyboard.up('KeyW');
     const s = await state(page);
     expect(s.lastBarrierId, edge.name).toBe('perimeter');
-    expect(s.x, edge.name).toBeGreaterThanOrEqual(-1499);
-    expect(s.x, edge.name).toBeLessThanOrEqual(249);
-    expect(s.z, edge.name).toBeGreaterThanOrEqual(-1249);
-    expect(s.z, edge.name).toBeLessThanOrEqual(749);
+    expect(s.x, edge.name).toBeGreaterThanOrEqual(B.minX + 1);
+    expect(s.x, edge.name).toBeLessThanOrEqual(B.maxX - 1);
+    expect(s.z, edge.name).toBeGreaterThanOrEqual(B.minZ + 1);
+    expect(s.z, edge.name).toBeLessThanOrEqual(B.maxZ - 1);
     if (edge.name === 'west') {
       await expect(page.locator('.edge-notice.is-visible')).toHaveText('Campus boundary');
       await shot(page, `${info.project.name}-e9-west-edge`);

@@ -33,16 +33,17 @@ const NOWHERE = [-1600, -1600] as const;
 afterEach(() => vi.useRealTimers());
 
 describe('district tracker (U2 & U5)', () => {
-  it('has all twelve districts and eighteen banner zones', () => {
+  it('has all fourteen districts and twenty-one banner zones', () => {
     const expectedIds: DistrictId[] = [
       'sbahn', 'universitaetsstrasse', 'pfaffenwaldring', 'mensa',
       'informatik', 'allmandring', 'campuswald',
       'nwz', 'bibliothek', 'guesthouse',
       'fraunhofer', 'hdm', 'hlrs', 'dlr_mpa',
       'arena2036', 'sportzentrum', 'iswa_bandtaele', 'pfaffenwald_west',
+      'greenteam', 'fkfs', 'dachswald',
     ];
-    expect(new Set(CAMPUS_DISTRICTS.map((z) => z.id)).size).toBe(12);
-    expect(new Set(CAMPUS_ZONES.map((z) => z.id)).size).toBe(18);
+    expect(new Set(CAMPUS_DISTRICTS.map((z) => z.id)).size).toBe(14);
+    expect(new Set(CAMPUS_ZONES.map((z) => z.id)).size).toBe(21);
     expect(new Set(CAMPUS_ZONES.map((z) => z.id))).toEqual(new Set(expectedIds));
     for (const z of CAMPUS_ZONES) {
       expect(z.title.length, z.id).toBeGreaterThan(0);
@@ -126,6 +127,10 @@ describe('district tracker (U2 & U5)', () => {
     expect(t.reset(-1200, -600, 11)?.id).toBe('pfaffenwald_west');
     // Pfaffenwald North falls into Campuswald (5).
     expect(t.reset(-476, -809, 12)?.id).toBe('campuswald');
+    // New eastern column: Greenteam hall, FKFS/Rennteam and Dachswald.
+    expect(t.reset(291, -651, 13)?.id).toBe('greenteam');
+    expect(t.reset(424, -695, 14)?.id).toBe('fkfs');
+    expect(t.reset(430, 120, 15)?.id).toBe('dachswald');
   });
 
   it('shows the banner for 3 s for both v0.2 and new v0.3 zones', () => {

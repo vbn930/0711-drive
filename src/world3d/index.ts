@@ -37,6 +37,7 @@ export * from './buildings.ts';
 export * from './colliders.ts';
 export * from './coords.ts';
 export * from './heightSampler.ts';
+export * from './heightsCodec.ts';
 export * from './horizon.ts';
 export * from './loader.ts';
 export * from './materials.ts';

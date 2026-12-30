@@ -206,8 +206,8 @@ class DriveApp {
       }),
     ]);
     if (stale()) return;
-    const props = createPropsLayer(worldMap, runtime.heights, campusRoads.edgeBarriers);
-    const roadLayer = createRoadLayer(campusRoads, runtime.heights, runtime.groundPlan ?? undefined,groundHeadlights.decorate);
+    const props = createPropsLayer(worldMap, runtime.heights, campusRoads.edgeBarriers, campusRoads.guardRails);
+    const roadLayer = createRoadLayer(campusRoads, runtime.heights, runtime.groundPlan ?? undefined, groundHeadlights.decorate);
     runtime.addLayer(roadLayer);
     runtime.addLayer(vegetation.layer);
     stagedLayers.delete(vegetation.layer);

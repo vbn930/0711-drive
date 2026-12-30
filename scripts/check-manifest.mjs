@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const WORLD_BOUNDS = JSON.parse(
+  readFileSync(new URL('../data/world-bounds.json', import.meta.url), 'utf8'),
+);
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const nonemptyString = (value) => typeof value === 'string' && value.trim().length > 0;
 const positiveInt = (value) => Number.isSafeInteger(value) && value > 0;
@@ -22,12 +25,13 @@ export function manifestProblem(body) {
   // CRS/chunk-size and record checks aligned with world3d/loader.ts. The launcher
   // supports Node 18, so it cannot import the TypeScript runtime directly.
   if (manifest.crs !== 'EPSG:25832') return 'CRS가 EPSG:25832가 아닙니다.';
-  if (manifest.chunkSize !== 250) return 'chunkSize가 250이 아닙니다.';
+  if (manifest.chunkSize !== WORLD_BOUNDS.chunkSize) return `chunkSize가 ${WORLD_BOUNDS.chunkSize}이 아닙니다.`;
   if (!nonemptyString(manifest.route) || !nonemptyString(manifest.landmarks)) return 'route 또는 landmarks 경로가 없습니다.';
   if (!Array.isArray(manifest.chunks) || manifest.chunks.length === 0) return '청크 목록이 비어 있습니다.';
   const pack = manifest.heightsPack;
+  if (!object(pack) || typeof pack.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(pack.sha256)) return 'heightsPack sha256 digest missing or invalid';
   if (!object(pack) || !nonemptyString(pack.file)) return 'heightsPack.file 경로가 없습니다.';
-  if (pack.encoding !== 'int16-le' || !Number.isFinite(pack.scale) || !Number.isFinite(pack.offset)) return 'heightsPack 인코딩/스케일이 올바르지 않습니다.';
+  if (!['int16-le', 'int16-le-gradient-zigzag-split'].includes(pack.encoding) || !Number.isFinite(pack.scale) || !Number.isFinite(pack.offset)) return 'heightsPack 인코딩/스케일이 올바르지 않습니다.';
   if (!positiveInt(pack.gridWidth) || !positiveInt(pack.gridHeight) || !Number.isFinite(pack.spacing) || pack.spacing <= 0) return 'heightsPack 그리드가 올바르지 않습니다.';
   if (!Array.isArray(pack.chunkOrder) || pack.chunkOrder.length !== pack.chunkCount || pack.chunkCount !== manifest.chunks.length ||
       !pack.chunkOrder.every(nonemptyString) || new Set(pack.chunkOrder).size !== pack.chunkOrder.length) return 'heightsPack 청크 순서가 올바르지 않습니다.';

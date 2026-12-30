@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Deterministically builds static building wall/footprint colliders and outer
- * loaded-world perimeter data from the 56 campus chunks in
+ * loaded-world perimeter data from the campus chunks in
  * `assets/world/campus/`.
  *
  * Output: `assets/world/colliders.json` (<= 650 KiB, deterministic).
