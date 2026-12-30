@@ -1,0 +1,214 @@
+{
+  "id": "east-b001",
+  "name": "P+R Österfeld (Zusestraße 30)",
+  "kind": "parts",
+  "lod2": [
+    "DEBW_5221000QlGh"
+  ],
+  "near": "experiments/v04-east-b001/glb/east-b001.glb",
+  "far": "experiments/v04-east-b001/glb/east-b001-far.glb",
+  "position": [
+    347.2,
+    0,
+    714.73
+  ],
+  "rotationDeg": 44.772,
+  "axesDeg": 44.772,
+  "build": [
+    "node",
+    "experiments/v04-east-b001/scripts/build.mjs"
+  ],
+  "tests": [
+    [
+      "node",
+      "--test",
+      "experiments/v04-east-b001/scripts/model.test.mjs"
+    ]
+  ],
+  "flatNormals": true,
+  "closed": [
+    "near",
+    "far"
+  ],
+  "accepted": {},
+  "ground": {
+    "bottom": -14.12,
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        90.6867,
+        0.0001
+      ],
+      [
+        90.6866,
+        10.5212
+      ],
+      [
+        91.1106,
+        10.5195
+      ],
+      [
+        91.0954,
+        24.2947
+      ],
+      [
+        90.8754,
+        24.3026
+      ],
+      [
+        90.867,
+        30.9847
+      ],
+      [
+        90.8431,
+        71.2191
+      ],
+      [
+        60.1259,
+        71.2143
+      ],
+      [
+        60.1288,
+        30.987
+      ],
+      [
+        -0.0037,
+        30.9853
+      ]
+    ]
+  },
+  "views": {
+    "rail-se": {
+      "eye": [
+        -28,
+        10,
+        125
+      ],
+      "look": [
+        44,
+        -8,
+        28
+      ],
+      "fov": 48,
+      "neighbours": false
+    },
+    "near-end": {
+      "eye": [
+        104,
+        -5,
+        53
+      ],
+      "look": [
+        84,
+        -7,
+        26
+      ],
+      "fov": 60,
+      "neighbours": false
+    },
+    "road-nw": {
+      "eye": [
+        38,
+        -5,
+        -40
+      ],
+      "look": [
+        45,
+        -8,
+        14
+      ],
+      "fov": 62,
+      "neighbours": false
+    }
+  },
+  "note": "LGL LoD2 source-derived geometry, photo-informed exterior parking structure. No interior driving or actual lights inferred.",
+  "photos": {
+    "rail-1993": {
+      "file": "z02A.jpg",
+      "width": 900,
+      "height": 588,
+      "camera": {
+        "eye": [
+          -130,
+          -15,
+          125
+        ],
+        "look": [
+          -35.571,
+          -47.877,
+          123.477
+        ],
+        "fov": 60
+      },
+      "neighbours": false,
+      "fog": [
+        200,
+        1500
+      ]
+    },
+    "end-1993": {
+      "file": "z03A.jpg",
+      "width": 900,
+      "height": 595,
+      "camera": {
+        "eye": [
+          -6,
+          -7.77,
+          -4
+        ],
+        "look": [
+          20,
+          -6.37,
+          -4
+        ],
+        "fov": 60
+      },
+      "neighbours": false
+    },
+    "end-2023": {
+      "file": "z03B.jpg",
+      "width": 900,
+      "height": 595,
+      "camera": {
+        "eye": [
+          -6,
+          -7.77,
+          -4
+        ],
+        "look": [
+          20,
+          -6.37,
+          -4
+        ],
+        "fov": 60
+      },
+      "neighbours": false
+    },
+    "station-2008": {
+      "file": "2008.jpg",
+      "width": 2641,
+      "height": 1896,
+      "camera": {
+        "eye": [
+          -150,
+          -16,
+          115
+        ],
+        "look": [
+          -55.898,
+          -41.708,
+          93.001
+        ],
+        "fov": 60
+      },
+      "neighbours": false,
+      "fog": [
+        250,
+        1700
+      ]
+    }
+  }
+}
