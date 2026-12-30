@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { MeshCollector, triangulatePolygonXZ, signedAreaXZ } from '../../../tools/building-kit/parts/mesh-builder.js';
-import { box, makeFrame, paint, face, prismAlongU, toXZ, beam } from '../../../tools/building-kit/parts/frame.js';
+import { box, makeFrame, paint, face, prismAlongD, prismAlongU, toXZ, beam } from '../../../tools/building-kit/parts/frame.js';
 import { slabEdge } from '../../../tools/building-kit/parts/slab-edge.js';
 import { createIwzFacade, ribbonBand } from '../../../tools/building-kit/parts/iwz-facade.js';
 import { packToGlb } from '../../../tools/building-kit/parts/glb-writer.js';
@@ -29,18 +29,27 @@ export const groundAt = (x,z) => {
 };
 const F = makeFrame(0,0);
 const concrete = paint('concrete_precast','#b2b0a7');
-const core = paint('concrete_precast','#aeaca4');
-const silver = paint('concrete_precast','#a0a3a6');
+const balconyEdge = paint('concrete_precast','#bcbab2');
+const core = paint('concrete_precast','#b9b8b2');
+const silver = paint('concrete_precast','#afb2b4');
 const roof = paint('concrete_precast','#77796e');
 const grey = paint('concrete_precast','#b6b6b6');
 const glass = paint('glass','#384954',.55);
 const farGlass = paint('far_windows','#384954',.55);
 const frame = paint('window_frame','#55595a');
 const blind = paint('window_frame','#767b7a',.45);
-const metal = paint('metal_panel','#a0a3a6');
-const corrugated = paint('metal_corrugated','#a0a3a6');
-const rail = paint('metal_panel','#a4a6a6');
-const vestibuleGlass = paint('glass_roof','#718c87',1);
+const metal = paint('metal_panel','#91979b');
+const corrugated = paint('metal_corrugated','#afb2b4');
+const rail = paint('metal_panel','#aeb1b0');
+const canopyFrame = paint('window_frame','#a5aba8');
+const vestibuleGlass = paint('glass_roof','#82958e',1);
+// ETI II reference details (IKR/INT photos): opaque white inserts, narrow steel
+// maintenance galleries with light metal guardrails, and a dark unlit entry glass
+// (alpha 0 keeps the verified night projection unchanged).
+const whitePanel = paint('window_frame','#e8eae8');
+const galleryDeck = paint('metal_panel','#6f7477');
+const galleryRail = paint('metal_panel','#b9bcbb');
+const entranceGlass = paint('glass','#384954',0);
 const {windowStrip} = createIwzFacade({grade:1.2,glass,frame,blind,railColor:'#a4a6a6'});
 
 // Exact LoD2 boundary segments; the photo assignment is a zoned visual estimate,
@@ -66,6 +75,25 @@ export function spans() {
 export const forecourt = (() => {
   const s=spans().find(s=>s.ri===0&&s.i===52), f=s.f, L=s.length;
   return {s,f,L,u0:2.2,u1:L-1.6,d0:.24,d1:3.45,posts:5,nearD:3.92,farD:7.65};
+})();
+
+/** ETI II east main entrance: a recessed bay carved inside the existing wall
+ * envelope. Its north edge abuts the clean start of the untouched east lower
+ * window strip; width, depth, height and ramp profile are estimates, not a
+ * survey. Everything lies inside span 5 so the car colliders (outer ring and
+ * facade strips) stay unchanged. */
+export const eti2Entrance = (() => {
+  const s = spans().find(s => s.ri === 0 && s.i === 5);
+  const east = decorSpans().find(s => s.ri === 0 && s.i === 3);
+  const oldStripU0 = east.length * .14, oldStripU1 = east.length * .86;
+  const z0 = east.f.oz + east.f.tz * oldStripU0;
+  const z1 = z0 - 7.6;
+  const u0 = (z0 - s.f.oz) / s.f.tz, u1 = (z1 - s.f.oz) / s.f.tz;
+  // Depth stays under the 0.40 m scene wall/collider tolerance so the existing
+  // outer-ring collider still has visible car-height geometry at the opening.
+  const y0 = 1.32, y1 = 5.0, depth = 0.38;
+  if (!(u0 > 1 && u1 < s.length - 1 && u1 > u0 + 4)) throw Error('ETI II entrance position invalid');
+  return {s, east, oldStripU0, oldStripU1, z0, z1, u0, u1, y0, y1, depth};
 })();
 
 const round6 = n => Math.round(n*1e6)/1e6;
@@ -120,6 +148,22 @@ function orientedFace(mesh, paint, corners, normal) {
   const ordered = dot3(n, normal) >= 0 ? corners : [corners[0], ...corners.slice(1).reverse()];
   // face() takes [model x (u), model z (d), y] for the world-axis frame F.
   face(mesh, F, paint, ordered.map(([x, y, z]) => [x, z, y]));
+}
+/** Closed hexahedron between two axis-aligned cross-sections in the wall
+ * frame, each with its own depth range. Used for the east lower strip so the
+ * old far-end corner keeps the approved collider while the new entrance end
+ * tucks inside the wall footprint (no new car-height collider strip). */
+function taperedBox(mesh, f, p, uA, y0, uB, y1, dA0, dA1, dB0, dB1) {
+  const P = (u, y, d) => { const [x, z] = toXZ(f, u, d); return [x, y, z]; };
+  const back = [P(uA, y0, dA0), P(uB, y0, dB0), P(uB, y1, dB0), P(uA, y1, dA0)];
+  const front = [P(uA, y0, dA1), P(uB, y0, dB1), P(uB, y1, dB1), P(uA, y1, dA1)];
+  const t = [f.tx, 0, f.tz], nt = [-f.tx, 0, -f.tz], n = [f.nx, 0, f.nz];
+  orientedFace(mesh, p, back, [-n[0], 0, -n[2]]);
+  orientedFace(mesh, p, front, n);
+  orientedFace(mesh, p, [back[0], front[0], front[1], back[1]], [0, -1, 0]);
+  orientedFace(mesh, p, [back[3], front[3], front[2], back[2]], [0, 1, 0]);
+  orientedFace(mesh, p, [back[0], back[3], front[3], front[0]], nt);
+  orientedFace(mesh, p, [back[1], front[1], front[2], back[2]], t);
 }
 function passageCrosses(span) {
   return span.ri === 0 && (span.i === 22 || span.i === 28);
@@ -271,7 +315,7 @@ export function decorSpans() {
 export const floors = [[6.5,10.6],[10.6,14.7],[14.7,18.73]];
 export const bands = floors.map(([a,b])=>ribbonBand(a,b));
 const slabLevels = floors.map(([a])=>a+.28);
-function solid(mesh,clay) {
+function solid(mesh,clay,detailed=false) {
   // Hole-aware cap triangulation against the exact outer + courtyard rings.
   const cap=triangulatePolygonXZ(rings[0],rings.slice(1));
   for(let i=0;i<cap.indices.length;i+=3){
@@ -282,6 +326,32 @@ function solid(mesh,clay) {
   for(const s of spans()){
     const color=clay?grey:s.type==='metal'?silver:s.type==='plain'?core:concrete;
     const {a,b}=s;
+    if(detailed&&s.ri===0&&s.i===5){
+      // Conforming wall quad around a rectangular opening, then the concave
+      // recess lining. The four outer wall edges remain single edges matching
+      // the neighbouring spans; only the new hole edges are shared.
+      const {u0,u1,y0,y1,depth}=eti2Entrance, f=s.f;
+      const P=(u,y,d)=>{const [x,z]=toXZ(f,u,d);return [x,y,z];};
+      const nOut=[f.nx,0,f.nz], tDir=[f.tx,0,f.tz];
+      const OBL=[b[0],bottom,b[1]], OTL=[b[0],top,b[1]];
+      const OBR=[a[0],bottom,a[1]], OTR=[a[0],top,a[1]];
+      // The hole boundary sits 2 mm inside the footprint plane so the
+      // car-height vertex check sees it inside the existing outer outline.
+      const hd=-.002;
+      const HBL=P(u0,y0,hd), HTL=P(u0,y1,hd), HBR=P(u1,y0,hd), HTR=P(u1,y1,hd);
+      orientedFace(mesh,color,[OBL,OTL,HTL,HBL],nOut);
+      orientedFace(mesh,color,[OTL,OTR,HTR,HTL],nOut);
+      orientedFace(mesh,color,[OBR,HBR,HTR,OTR],nOut);
+      orientedFace(mesh,color,[OBL,HBL,HBR,OBR],nOut);
+      const BBL=P(u0,y0,-depth), BTL=P(u0,y1,-depth);
+      const BBR=P(u1,y0,-depth), BTR=P(u1,y1,-depth);
+      orientedFace(mesh,core,[HBL,HBR,BBR,BBL],[0,1,0]);
+      orientedFace(mesh,core,[HTL,BTL,BTR,HTR],[0,-1,0]);
+      orientedFace(mesh,core,[HBL,HTL,BTL,BBL],tDir);
+      orientedFace(mesh,core,[HBR,BBR,BTR,HTR],[-tDir[0],0,-tDir[2]]);
+      orientedFace(mesh,core,[BBL,BBR,BTR,BTL],nOut);
+      continue;
+    }
     if(!passageCrosses(s)){
       face(mesh,F,color,[[a[0],a[1],bottom],[a[0],a[1],top],[b[0],b[1],top],[b[0],b[1],bottom]]);
       continue;
@@ -326,7 +396,7 @@ function simpleRibbon(mesh,s,far) {
 function slabAndRails(mesh,s,detail) {
   const f=s.f, length=s.length, margin=1.04;
   for(const y of slabLevels) {
-    const opts={d0:.02,d1:.86,top:y,thickness:.26,paint:concrete};
+    const opts={d0:.02,d1:.86,top:y,thickness:.26,paint:balconyEdge};
     if(passageCrosses(s)&&y<passage.ceilingY){
       for(const [a,b] of outsideRanges(margin,length-margin,passageFrameCut(s)))
         slabEdge(mesh,f,{...opts,u0:a,u1:b});
@@ -338,8 +408,96 @@ function slabAndRails(mesh,s,detail) {
       box(mesh,f,rail,[u-.018,u+.018],[.80,.84],[y+.008,y+.83]);
     }
     for(const dy of [.42,.86])box(mesh,f,rail,[margin+.03,length-margin-.03],[.845,.882],[y+dy,y+dy+.035]);
+    // On the photographed balcony runs the guardrail turns back at the slab ends.
+    for(const u of [margin+.08,length-margin-.08]){
+      for(const dy of [.42,.86])box(mesh,f,rail,[u-.017,u+.017],[.18,.795],[y+dy,y+dy+.035]);
+    }
   }
 }
+// Opaque white panel inserts seen in the IKR SE-corner and INT east-entrance
+// photos. Only the documented east long wall (merged span 3) and the south
+// return (span 6) receive them; the unphotographed north/west walls keep their
+// existing continuous ribbons. Module rhythm is representative, not measured.
+function metalWhiteInserts(mesh,s) {
+  if(s.ri!==0||![3,6].includes(s.i))return;
+  const {f,length}=s,[u0,u1]=windowRange(s),pitch=2.75;
+  const n=Math.max(1,Math.round((u1-u0)/pitch));
+  // Runs of opaque white panels (about 3-4 modules wide), not a module checker.
+  const selected=(i,seed)=>((i+seed)%11)<(seed===2||seed===5?3:4);
+  for(let level=0;level<bands.length;level++){
+    const [lo,hi]=bands[level], seed=level*3+(s.i===3?1:2);
+    for(let i=0;i<n;i++){
+      if(!selected(i,seed))continue;
+      const a=u0+(u1-u0)*i/n+.058, b=u0+(u1-u0)*(i+1)/n-.058;
+      // Opaque insert fills the lower half of each tall storey band; the upper
+      // continuous ribbon glass stays visible across the whole wall.
+      box(mesh,f,whitePanel,[a,b],[.079,.095],[lo+.05,lo+(hi-lo)*.56]);
+    }
+  }
+  if(s.i!==3)return; // the return's spandrels stay ribbed silver behind its galleries
+  const spandrel=(y0,y1,seed)=>{
+    for(let i=0;i<n;i++){
+      if(!selected(i,seed))continue;
+      const a=u0+(u1-u0)*i/n+.045, b=u0+(u1-u0)*(i+1)/n-.045;
+      box(mesh,f,whitePanel,[a,b],[.047,.052],[y0,y1]);
+    }
+  };
+  spandrel(5.32,7.06,4);
+  spandrel(bands[0][1]+.06,bands[1][0]-.06,7);
+  spandrel(bands[1][1]+.06,bands[2][0]-.06,9);
+}
+
+// Three levels of narrow projecting steel maintenance galleries with light
+// metal guardrails on the short south return (span 6), confirmed by IKR and
+// the INT history corner photo. Depths, post spacing and bracket form are
+// estimated; the unphotographed returns keep no invented galleries.
+function metalGalleries(mesh,s) {
+  if(s.ri!==0||s.i!==6)return;
+  const {f,length}=s,u0=.78,u1=length-.12;
+  const postCount=Math.max(2,Math.round((u1-u0)/1.55));
+  const bracketCount=Math.max(2,Math.round((u1-u0)/2.8));
+  for(const y of slabLevels){
+    box(mesh,f,galleryDeck,[u0,u1],[.06,.80],[y-.10,y]);
+    box(mesh,f,galleryDeck,[u0,u1],[.80,.86],[y-.16,y+.015]);
+    for(let k=0;k<=bracketCount;k++){
+      const u=u0+(u1-u0)*k/bracketCount;
+      beam(mesh,f,galleryDeck,[u,.09,y-.88],[u,.58,y-.14],.05,.07);
+    }
+    for(let k=0;k<=postCount;k++){
+      const u=u0+(u1-u0)*k/postCount;
+      box(mesh,f,galleryRail,[u-.02,u+.02],[.735,.765],[y+.004,y+.90]);
+    }
+    box(mesh,f,galleryRail,[u0,u1],[.77,.805],[y+.90,y+.95]);
+    box(mesh,f,galleryRail,[u0,u1],[.77,.80],[y+.42,y+.46]);
+    for(const u of [u0,u1]){
+      box(mesh,f,galleryRail,[u-.02,u+.02],[.06,.72],[y+.90,y+.95]);
+      box(mesh,f,galleryRail,[u-.02,u+.02],[.06,.72],[y+.42,y+.46]);
+    }
+  }
+}
+
+// Recessed ramp entrance detail inside the span-5 wall recess: a concrete ramp
+// wedge, dark thin-frame glazed entry and an estimated module grid. All parts
+// are set behind the outer wall plane (inside the footprint).
+function eti2EntranceDetail(mesh) {
+  const {s,u0,u1,y0,y1,depth}=eti2Entrance, f=s.f, dBack=-depth;
+  const ramp=[[-.03,y0],[-depth+.02,y0],[-depth+.02,y0+.14],[-.03,y0+.02]];
+  prismAlongU(mesh,f,concrete,ramp,u0+.08,u1-.08);
+  const n=6, a0=u0+.28, a1=u1-.28, yG0=y0+.18, yG1=y1-.18;
+  for(let i=0;i<n;i++){
+    const a=a0+(a1-a0)*i/n, b=a0+(a1-a0)*(i+1)/n;
+    box(mesh,f,entranceGlass,[a+.055,b-.055],[dBack+.03,dBack+.075],[yG0,yG1]);
+  }
+  for(let i=0;i<=n;i++){
+    const u=a0+(a1-a0)*i/n;
+    box(mesh,f,frame,[u-.045,u+.045],[dBack+.015,dBack+.105],[yG0+.04,yG1-.04]);
+  }
+  box(mesh,f,frame,[a0-.04,a1+.04],[dBack+.015,dBack+.105],[yG0-.05,yG0+.04]);
+  box(mesh,f,frame,[a0-.04,a1+.04],[dBack+.015,dBack+.105],[yG1-.04,yG1+.05]);
+  const yT=yG0+(yG1-yG0)*.62;
+  box(mesh,f,frame,[a0+.04,a1-.04],[dBack+.08,dBack+.102],[yT-.035,yT+.035]);
+}
+
 function nearFacade(mesh) {
   for(const s of decorSpans()){
     if(s.type==='plain')continue;
@@ -347,8 +505,15 @@ function nearFacade(mesh) {
     if(s.type==='courtyard'){ simpleRibbon(mesh,s,false); continue; }
     const detail=s.type==='concrete'&&[51,52,60].includes(s.i);
     if(s.type==='concrete'){
-      for(const [lo,hi] of bands)clippedStrip(mesh,s,margin,length-margin,lo,hi,
-        {pitch:2.6,blinds:true,slatted:detail});
+      for(const [lo,hi] of bands){
+        clippedStrip(mesh,s,margin,length-margin,lo,hi,{pitch:2.6,blinds:true,slatted:detail});
+        // The photos show a continuous lower sash line beneath the blind field.
+        // Keep the glazing and blind luminance inputs intact for far projection.
+        if(detail){
+          const transom=lo+(hi-lo)*.21;
+          box(mesh,f,frame,[margin,length-margin],[.066,.099],[transom-.023,transom+.023]);
+        }
+      }
       slabAndRails(mesh,s,detail);
       // The reference forecourt shows lower glazing and exposed frame below
       // the balcony belts; avoid extending it onto unseen faces.
@@ -374,10 +539,28 @@ function nearFacade(mesh) {
       for(const [lo,hi] of bands){
         clippedStrip(mesh,s,u0,u1,lo,hi,{pitch:2.75,blinds:false,mullions:true});
         clippedBox(mesh,s,metal,[margin,length-margin],[.053,.082],[lo-.14,lo-.075]);
+        if(s.i===3){
+          const transom=lo+(hi-lo)*.49;
+          box(mesh,f,frame,[u0,u1],[.066,.099],[transom-.023,transom+.023]);
+        }
       }
-      if([3,5,6,13].includes(s.i))clippedBox(mesh,s,glass,[length*.14,length*.86],[.028,.08],[3.3,4.9]);
+      metalWhiteInserts(mesh,s);
+      if([3,5,6,13].includes(s.i)){
+        if(s.i===3){
+          // Exposed lower window strip: one crisp horizontal rectangle right
+          // of the recessed entrance. Its old north corner keeps the approved
+          // collider; its new entrance end tucks inside the wall footprint so
+          // no extra car-height collider is added. The old south corner is
+          // retained by the slim tapered entrance jamb trim left of the bay.
+          const e=eti2Entrance, uA=Math.max(e.oldStripU0+1.0,(e.z1-f.oz)/f.tz+.30), uB=e.oldStripU1;
+          prismAlongD(mesh,f,entranceGlass,[[e.oldStripU0,1.32],[e.oldStripU0,5.0],[e.oldStripU0+.08,5.0]],.028,.08);
+          taperedBox(mesh,f,glass,uA,3.3,uB,4.9,-.008,-.004,.028,.08);
+        } else clippedBox(mesh,s,glass,[length*.14,length*.86],[.028,.08],[3.3,4.9]);
+      }
+      if(s.i===6&&s.ri===0)metalGalleries(mesh,s);
     }
   }
+  eti2EntranceDetail(mesh);
 }
 
 function farFacade(mesh) {
@@ -405,7 +588,7 @@ function vestibule(mesh) {
   }
   for(let i=0;i<=n;i++){
     const u=u0+(u1-u0)*i/n;
-    box(mesh,f,frame,[u-.035,u+.035],[d1-.075,d1+.075],[base,eave]);
+    box(mesh,f,canopyFrame,[u-.035,u+.035],[d1-.075,d1+.075],[base,eave]);
   }
   // Ends and the back attachment, with simple framed panels instead of copying imagery.
   for(const u of [u0,u1])box(mesh,f,vestibuleGlass,[u-.045,u+.045],[d0,d1-.13],[base+.13,eave-.075]);
@@ -417,10 +600,12 @@ function vestibule(mesh) {
   for(let i=0;i<=n;i++){
     const u=u0+(u1-u0)*i/n;
     for(const [a,b,ya,yb] of [[d0,mid-.08,eave,ridge],[mid+.08,d1,ridge,eave]])
-      beam(mesh,f,frame,[u,a,ya+.15],[u,b,yb+.15],.055);
+      beam(mesh,f,canopyFrame,[u,a,ya+.15],[u,b,yb+.15],.055);
   }
   // Frame the ridge without coplanar glTF planes.
-  box(mesh,f,frame,[u0-.08,u1+.08],[mid-.035,mid+.035],[ridge+.035,ridge+.15]);
+  box(mesh,f,canopyFrame,[u0-.08,u1+.08],[mid-.035,mid+.035],[ridge+.035,ridge+.15]);
+  // The eave is a continuous metal edge above the glazing and door heads.
+  box(mesh,f,canopyFrame,[u0-.055,u1+.055],[d1-.069,d1+.069],[eave+.004,eave+.081]);
   // Forecourt pergola: clear opening between isolated 28cm posts, no simulated road collision.
   const py=grade+3.45;
   for(let k=0;k<posts;k++){
@@ -436,10 +621,21 @@ function vestibule(mesh) {
 export function generate(lod,{clay=false}={}) {
   if(!['near','far'].includes(lod))throw Error('unknown LOD');
   const mesh=new MeshCollector();
-  solid(mesh,clay);
+  solid(mesh,clay,lod==='near');
   if(!clay){
     if(lod==='near'){nearFacade(mesh);vestibule(mesh);}
     else farFacade(mesh);
   }
-  return packToGlb('ETI I / II '+lod,mesh.finalize());
+  const model=mesh.finalize();
+  // The shared sheet texture runs vertically by default. ETI II's ribs run
+  // horizontally, so rotate only these panels' UVs without a new material.
+  const sheet=model.parts.find(part=>part.material===corrugated.material);
+  if(sheet){
+    for(let i=0;i<sheet.uv.length;i+=2){
+      const u=sheet.uv[i];
+      sheet.uv[i]=sheet.uv[i+1];
+      sheet.uv[i+1]=-u;
+    }
+  }
+  return packToGlb('ETI I / II '+lod,model);
 }
