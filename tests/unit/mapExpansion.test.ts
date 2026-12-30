@@ -163,6 +163,104 @@ describe('map expansion preview and evidence validators', () => {
     expect(c.comparisonsValidation.errors.join(' ')).toContain('rmsPx');
   });
 
+  it('rejects empty reference and comparison documents instead of passing', () => {
+    const scope = path.join(tmp, 'east');
+    const emptyRefs = path.join(tmp, 'empty-refs.json');
+    const emptyComp = path.join(tmp, 'empty-comp.json');
+    disk.writeFileSync(emptyRefs, JSON.stringify({ references: [] }));
+    disk.writeFileSync(emptyComp, JSON.stringify({ comparisons: [] }));
+    const r = run(['compare', '--scope', scope, '--references', emptyRefs, '--comparisons', emptyComp]);
+    expect(r.code).toBe(1);
+    const c = readJson(path.join(scope, 'compare.json'));
+    expect(c.status).toBe('fail');
+    expect(c.referencesValidation.count).toBe(0);
+    expect(c.comparisonsValidation.count).toBe(0);
+    expect(c.referencesValidation.errors.join(' ')).toContain('empty');
+    expect(c.comparisonsValidation.errors.join(' ')).toContain('empty');
+  });
+
+  it('requires reference local_file to be absolute, existing, and sha256-verified', () => {
+    const scope = path.join(tmp, 'east');
+    const evidenceDir = path.join(root, 'output/map-expansion/test-evidence');
+    disk.mkdirSync(evidenceDir, { recursive: true });
+    disk.writeFileSync(path.join(evidenceDir, 'model.png'), 'x');
+    disk.writeFileSync(path.join(evidenceDir, 'blend.png'), 'x');
+    disk.writeFileSync(path.join(evidenceDir, 'ref-good.jpg'), 'x'); // sha256("x")
+    const goodHash = '2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881';
+    const comp = path.join(tmp, 'comp-local.json');
+    disk.writeFileSync(comp, JSON.stringify({
+      comparisons: [{
+        buildingId: 'DEBW_TEST', view: 'south', photo: 'https://example.test/photo.jpg', model: 'output/map-expansion/test-evidence/model.png',
+        blend: 'output/map-expansion/test-evidence/blend.png', fit: { status: 'accepted', rmsPx: 4.2, maxPx: 8.1, eyeClearanceM: 1.6 },
+        residuals: ['ridge 12 px residual documented'],
+      }],
+    }));
+    const baseRef = {
+      buildingId: 'map-input', evidence_kind: 'reference_link_only', status: 'seen', proves: 'facade rhythm reference',
+      date: '2026-12-30', scale: 'unscaled', orientation: 'south', license: { access: 'view_only', licence: 'reference only' },
+    };
+    const goodRefs = path.join(tmp, 'refs-local-good.json');
+    disk.writeFileSync(goodRefs, JSON.stringify({
+      references: [{ ...baseRef, id: 'local-good', local_file: path.join(evidenceDir, 'ref-good.jpg'), sha256: goodHash }],
+    }));
+    const ok = run(['compare', '--scope', scope, '--references', goodRefs, '--comparisons', comp]);
+    expect(ok.code).toBe(0);
+    expect(readJson(path.join(scope, 'compare.json')).status).toBe('pass');
+
+    const badRefs = path.join(tmp, 'refs-local-bad.json');
+    disk.writeFileSync(badRefs, JSON.stringify({
+      references: [
+        { ...baseRef, id: 'local-relative', local_file: 'DOC/photos/nonexistent.jpg' },
+        { ...baseRef, id: 'local-missing', local_file: path.join(tmp, 'does-not-exist.jpg'), sha256: goodHash },
+        { ...baseRef, id: 'local-no-sha', local_file: path.join(evidenceDir, 'ref-good.jpg') },
+        { ...baseRef, id: 'local-bad-sha', local_file: path.join(evidenceDir, 'ref-good.jpg'), sha256: '0'.repeat(64) },
+        { ...baseRef, id: 'local-in-repo', local_file: path.join(root, 'package.json'), sha256: '0'.repeat(64) },
+      ],
+    }));
+    const bad = run(['compare', '--scope', scope, '--references', badRefs, '--comparisons', comp]);
+    expect(bad.code).toBe(1);
+    const c = readJson(path.join(scope, 'compare.json'));
+    expect(c.status).toBe('fail');
+    const errors = c.referencesValidation.errors.join(' ');
+    expect(errors).toContain('relative path rejected');
+    expect(errors).toContain('local file missing');
+    expect(errors).toContain('valid 64-hex sha256');
+    expect(errors).toContain('sha256 mismatch');
+    expect(errors).toContain('inside Git checkout');
+  });
+
+  it('rejects empty or partial browser-budget evidence and accepts a complete verified payload', () => {
+    const scope = path.join(tmp, 'east');
+    disk.writeFileSync(path.join(scope, 'build.json'), JSON.stringify({ assetManifest: { digest: 'a'.repeat(64) } }));
+    const evDir = path.join(scope, 'evidence');
+    disk.mkdirSync(evDir, { recursive: true });
+    disk.writeFileSync(path.join(evDir, 'budgets-desktop.json'), '{}');
+    disk.writeFileSync(path.join(evDir, 'budgets-mobile.json'), JSON.stringify({ playableMiB: 4 }));
+    const bad = run(['external-evidence', '--scope', scope]);
+    expect(bad.code).toBe(1);
+    const badDoc = readJson(path.join(scope, 'external-evidence.json'));
+    expect(badDoc.status).toBe('fail');
+    expect(badDoc.browserBudget).toHaveLength(2);
+    expect(badDoc.browserBudget.every((x: { status: string }) => x.status === 'fail')).toBe(true);
+    expect(badDoc.browserBudget.map((x: { detail: string }) => x.detail).join(' ')).toContain('spots');
+
+    const digest = 'a'.repeat(64);
+    disk.writeFileSync(path.join(evDir, 'budgets-desktop.json'), JSON.stringify({
+      profile: 'desktop', assetDigest: digest, playableMiB: 5.1, tourMiB: 12.6, playableS: 2.4,
+      spots: { spawn: { drawCalls: 50, triangles: 160000, textureMiB: 80 } },
+    }));
+    disk.writeFileSync(path.join(evDir, 'budgets-mobile.json'), JSON.stringify({
+      profile: 'mobile', assetDigest: digest, playableMiB: 4.2, tourMiB: 12.4, playableS: 4.6,
+      spots: { spawn: { drawCalls: 42, triangles: 92000, textureMiB: 60 } },
+    }));
+    const ok = run(['external-evidence', '--scope', scope]);
+    expect(ok.code).toBe(0);
+    const okDoc = readJson(path.join(scope, 'external-evidence.json'));
+    expect(okDoc.status).toBe('pass');
+    expect(okDoc.counts).toEqual({ pass: 2, fail: 0, not_checked: 0 });
+    expect(okDoc.browserBudget.every((x: { status: string }) => x.status === 'pass')).toBe(true);
+  });
+
   it('validates filled classification rows and rejects GPU/notes as photo alignment evidence', () => {
     const scope = path.join(tmp, 'east');
     const r = run(['classify', '--scope', scope]);

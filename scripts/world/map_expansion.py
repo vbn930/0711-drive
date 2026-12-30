@@ -1274,6 +1274,8 @@ def validate_references_doc(doc: dict, targets: dict | None = None) -> dict:
     refs = doc.get("references") if isinstance(doc, dict) else None
     if not isinstance(refs, list):
         return {"ok": False, "errors": ["references document must contain a references array"], "count": 0}
+    if not refs:
+        errors.append("references array is empty; missing provenance evidence is not a pass")
     if targets:
         ref_ids = {str(r.get("buildingId") or r.get("id") or "") for r in refs if isinstance(r, dict)}
         for bid in sorted(targets.get("required", [])):
@@ -1321,17 +1323,25 @@ def validate_references_doc(doc: dict, targets: dict | None = None) -> dict:
         source = r.get("url") or r.get("source") or r.get("local_file")
         if not source:
             errors.append(f"reference {rid or i}: missing url/source/local_file")
-        if r.get("local_file") and not r.get("url"):
-            lf = Path(str(r["local_file"]))
-            if lf.is_absolute() and lf.resolve().is_relative_to(ROOT) and not lf.resolve().is_relative_to(ROOT / "output"):
-                errors.append(f"reference {rid or i}: local source photo/reference inside Git checkout is not allowed: {lf}")
-            if lf.is_file():
-                if not r.get("sha256"):
-                    errors.append(f"reference {rid or i}: local file needs sha256 provenance")
-                elif r.get("sha256") and sha256_file(lf) != r.get("sha256"):
-                    errors.append(f"reference {rid or i}: local file sha256 mismatch")
-            elif r.get("sha256"):
-                errors.append(f"reference {rid or i}: local file missing: {lf}")
+        if r.get("local_file") is not None and str(r.get("local_file")).strip():
+            raw_lf = str(r["local_file"])
+            lf = Path(raw_lf)
+            if not lf.is_absolute():
+                errors.append(f"reference {rid or i}: local_file must be an absolute path outside Git (relative path rejected: {raw_lf})")
+            else:
+                resolved = lf.resolve()
+                if resolved.is_relative_to(ROOT) and not resolved.is_relative_to(ROOT / "output"):
+                    errors.append(f"reference {rid or i}: local source photo/reference inside Git checkout is not allowed (only output/ may be referenced): {raw_lf}")
+                if not resolved.is_file():
+                    errors.append(f"reference {rid or i}: local file missing: {raw_lf}")
+                else:
+                    digest = str(r.get("sha256") or "").strip()
+                    if not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
+                        errors.append(f"reference {rid or i}: local file needs a valid 64-hex sha256 provenance")
+                    elif sha256_file(resolved).lower() != digest.lower():
+                        errors.append(f"reference {rid or i}: local file sha256 mismatch")
+        elif r.get("local_file") is not None:
+            errors.append(f"reference {rid or i}: local_file is empty")
         if kind == "lod2_only" and str(r.get("proves") or "").lower().find("photo") >= 0:
             errors.append(f"reference {rid or i}: lod2_only must not claim photo alignment")
     ok = not errors
@@ -1343,6 +1353,8 @@ def validate_comparisons_doc(doc: dict, targets: dict | None = None) -> dict:
     comps = doc.get("comparisons") if isinstance(doc, dict) else None
     if not isinstance(comps, list):
         return {"ok": False, "errors": ["comparisons document must contain a comparisons array"], "count": 0}
+    if not comps:
+        errors.append("comparisons array is empty; missing comparison evidence is not a pass")
     if targets:
         required = set(targets.get("required", []))
         covers: dict[str, list[str]] = {}
@@ -1916,6 +1928,50 @@ def _static_transfer_budget(world_root: Path) -> tuple[bool, str, dict]:
     return ok, f"static gzip-9 sum of {count} served world assets = {total / 1048576:.2f} MiB <= strictest tour limit {limit} MiB (conservative proxy; browser byte/FPS budgets are separate evidence)", {"bytes": total, "files": count, "limitMiB": limit, "basis": "sum of gzip-9 compressed world files under assets/world excluding notices/readme"}
 
 
+def _is_finite_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+
+
+def _validate_browser_budget_payload(data, profile: str, build_digest: str | None) -> list[str]:
+    """Require a complete, build-bound browser budget payload; empty/partial evidence is rejected."""
+    errors: list[str] = []
+    lim = EXPECTED_BUDGET_LIMITS[profile]
+    if not isinstance(data, dict) or not data:
+        return ["budget evidence must be a non-empty JSON object"]
+    if data.get("profile") is not None and data.get("profile") != profile:
+        errors.append(f"profile {data.get('profile')!r} != {profile!r}")
+    for key in ("playableMiB", "tourMiB", "playableS"):
+        value = data.get(key)
+        if not _is_finite_number(value):
+            errors.append(f"missing or invalid numeric {key}")
+        elif value < 0:
+            errors.append(f"{key} {value} is negative")
+        elif value > lim[key]:
+            errors.append(f"{key} {value} > {lim[key]}")
+    spots = data.get("spots")
+    if not isinstance(spots, dict) or not spots:
+        errors.append("missing non-empty spots object")
+    else:
+        for name, spot in spots.items():
+            if not isinstance(spot, dict):
+                errors.append(f"spot {name} is not an object")
+                continue
+            for key, limit_key in (("drawCalls", "drawCalls"), ("triangles", "triangles"), ("textureMiB", "textureMiB")):
+                value = spot.get(key)
+                if not _is_finite_number(value):
+                    errors.append(f"spot {name} missing or invalid numeric {key}")
+                elif value < 0:
+                    errors.append(f"spot {name} {key} is negative")
+                elif value > lim[limit_key]:
+                    errors.append(f"spot {name} {key} {value} > {lim[limit_key]}")
+    digest = data.get("assetDigest")
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        errors.append("missing or invalid assetDigest (64-hex sha256 required)")
+    elif build_digest and digest != build_digest:
+        errors.append("evidence assetDigest does not match current build")
+    return errors
+
+
 def _external_evidence(scope: Path, proposed: dict, build_digest: str | None) -> dict:
     items = []
     ev_dir = scope / "evidence"
@@ -1925,17 +1981,16 @@ def _external_evidence(scope: Path, proposed: dict, build_digest: str | None) ->
         if p.is_file():
             try:
                 data = load_json(p)
-                errors = []
-                for key in ("playableMiB", "tourMiB", "playableS"):
-                    if isinstance(data.get(key), (int, float)) and data[key] > lim[key]:
-                        errors.append(f"{key} {data[key]} > {lim[key]}")
-                for name, s in (data.get("spots") or {}).items():
-                    if s.get("drawCalls", 0) > lim["drawCalls"]: errors.append(f"spot {name} drawCalls")
-                    if s.get("triangles", 0) > lim["triangles"]: errors.append(f"spot {name} triangles")
-                    if s.get("textureMiB", 0) > lim["textureMiB"]: errors.append(f"spot {name} textureMiB")
-                if build_digest and data.get("assetDigest") and data["assetDigest"] != build_digest:
-                    errors.append("evidence assetDigest does not match current build")
-                items.append({"name": f"browser_budget_{profile}", "status": "pass" if not errors else "fail", "detail": "checked against existing limits" if not errors else "; ".join(errors[:5]), "artifact": rel_root(p)})
+                errors = _validate_browser_budget_payload(data, profile, build_digest)
+                items.append({
+                    "name": f"browser_budget_{profile}",
+                    "status": "pass" if not errors else "fail",
+                    "detail": (
+                        f"verified browser budget payload: playableMiB={data['playableMiB']}, tourMiB={data['tourMiB']}, playableS={data['playableS']}, spots={len(data['spots'])}, assetDigest={data['assetDigest'][:12]}...; limits unchanged"
+                        if not errors else "budget evidence rejected: " + "; ".join(errors[:6])
+                    ),
+                    "artifact": rel_root(p),
+                })
             except Exception as error:  # noqa: BLE001
                 items.append({"name": f"browser_budget_{profile}", "status": "fail", "detail": f"unreadable evidence: {error}", "artifact": rel_root(p)})
         else:
@@ -2064,7 +2119,8 @@ def perform_check(scope: Path, world_root: Path, *, full: bool = False, rebuild:
                     external_notes.append({"name": "seam_normals", "status": "not_checked", "detail": detail, "dependency": "pending PR14 / terrain normals integration (src/world3d/terrain.ts cross-tile derivatives)"})
     else:
         add("scope_tile_coverage", False, "manifest missing or chunks empty")
-        add("heights_integrity", False, "manifest missing; cannot verify heights")
+        heights_ok = False
+        heights_detail = "manifest missing; cannot verify heights"
     add("heights_integrity", heights_ok, heights_detail or "heights not checked")
     # per-chunk files and manifests
     file_errors = []
@@ -2226,6 +2282,9 @@ def perform_check(scope: Path, world_root: Path, *, full: bool = False, rebuild:
     build_digest = build_doc.get("assetManifest", {}).get("digest") if isinstance(build_doc, dict) else None
     external = _external_evidence(scope, proposed, build_digest)
     external["items"] = external_notes + external["items"]
+    budget_fails = [x for x in external["items"] if x.get("name", "").startswith("browser_budget_") and x.get("status") == "fail"]
+    if budget_fails:
+        add("browser_budget_evidence", False, "; ".join(f"{x['name']}: {x['detail']}" for x in budget_fails)[:600])
     deferred = json.loads(json.dumps(doc.get("approvals", {})))
     for key, val in deferred.items():
         external["items"].append({"name": f"human_{key}", "status": val.get("status"), "detail": val.get("note")})
@@ -2262,6 +2321,43 @@ def cmd_check(args) -> int:
     world_root = world_root_from(args)
     payload, code = perform_check(scope, world_root, full=bool(args.full), rebuild=bool(args.rebuild), tests=bool(args.tests), strict_normals=bool(args.strict_normals))
     print(json.dumps({"ok": payload.get("ok"), "verdict": payload.get("verdict"), "exitCode": code, "counts": payload.get("counts"), "scope": rel_root(scope / "scope.json"), "unavailable": len(payload.get("unavailableChecks", []))}, ensure_ascii=False))
+    return code
+
+
+def cmd_external_evidence(args) -> int:
+    """Validate optional browser-budget evidence files under <scope>/evidence without running a browser."""
+    scope = scope_dir(args.scope)
+    doc = load_json(scope / "scope.json")
+    if not isinstance(doc, dict):
+        print(json.dumps({"ok": False, "status": "fail", "reason": "missing scope; run preview first"}, ensure_ascii=False))
+        return 1
+    scope.mkdir(parents=True, exist_ok=True)
+    build_doc = load_json(scope / "build.json", {})
+    build_digest = build_doc.get("assetManifest", {}).get("digest") if isinstance(build_doc, dict) else None
+    external = _external_evidence(scope, doc.get("proposed", {}), build_digest)
+    browser = [x for x in external["items"] if x.get("name", "").startswith("browser_budget_")]
+    fails = [x for x in browser if x.get("status") == "fail"]
+    missing = [x for x in browser if x.get("status") != "pass"]
+    if fails:
+        status, code = "fail", 1
+    elif missing:
+        status, code = "not_checked", 2
+    else:
+        status, code = "pass", 0
+    payload = {
+        "schema": "map-expansion-external-evidence/1",
+        "command": "external-evidence",
+        "ok": code == 0,
+        "status": status,
+        "exitCode": code,
+        "createdUtc": now_utc(),
+        "buildDigest": build_digest,
+        "browserBudget": browser,
+        "items": external["items"],
+        "counts": {k: sum(1 for x in browser if x.get("status") == k) for k in ("pass", "fail", "not_checked")},
+    }
+    write_json(scope / "external-evidence.json", payload)
+    print(json.dumps({"ok": payload["ok"], "status": status, "exitCode": code, "counts": payload["counts"], "browserBudget": [{"name": x["name"], "status": x["status"], "detail": x["detail"][:160]} for x in browser]}, ensure_ascii=False))
     return code
 
 
@@ -2336,7 +2432,16 @@ def cmd_compare(args) -> int:
                 errors.extend(comp_result["errors"][:20])
     if errors:
         status = "fail"
-    elif args.references and args.comparisons:
+    elif (
+        args.references
+        and args.comparisons
+        and ref_result
+        and comp_result
+        and ref_result.get("ok")
+        and comp_result.get("ok")
+        and ref_result.get("count", 0) > 0
+        and comp_result.get("count", 0) > 0
+    ):
         status = "pass"
     else:
         status = "not_checked"
@@ -2816,6 +2921,10 @@ def main() -> int:
     p.add_argument("--references")
     p.add_argument("--comparisons")
     p.set_defaults(func=cmd_compare)
+
+    p = sub.add_parser("external-evidence")
+    add_scope(p)
+    p.set_defaults(func=cmd_external_evidence)
 
     p = sub.add_parser("pipeline")
     add_scope(p)

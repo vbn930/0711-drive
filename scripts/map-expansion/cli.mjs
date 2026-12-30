@@ -2,7 +2,6 @@
 // Local development-only entrypoint for the map-expansion preview/verification pipeline.
 // It never ships in the game bundle; the Python implementation reuses scripts/world/common.py
 // for the production coordinate conversion and the existing world build/validation scripts.
-import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +28,4 @@ const result = spawnSync(python[0], pythonArgs, {
   env: { ...process.env, MAP_EXPANSION_ROOT: root, PYTHONUTF8: '1' },
 });
 if (result.error) console.error(String(result.error));
-if (fs.existsSync(path.join(root, 'output'))) {
-  // output/ is git-ignored; nothing else is written by the launcher itself.
-}
 process.exit(result.status ?? 1);
