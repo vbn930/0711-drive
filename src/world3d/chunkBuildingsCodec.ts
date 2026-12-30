@@ -16,13 +16,29 @@ export type EncodedBuildingsFile = Omit<BuildingsFile, 'buildings'> & {
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
+function assertFiniteMetadata(value: unknown, message: string): void {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error(message);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) assertFiniteMetadata(item, message);
+    return;
+  }
+  if (value && typeof value === 'object') {
+    for (const item of Object.values(value as Record<string, unknown>)) {
+      assertFiniteMetadata(item, message);
+    }
+  }
+}
+
 /** Expand a legacy or indexed-tuples-v1 chunk buildings payload. */
 export function expandChunkBuildings(doc: unknown): BuildingsFile {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
     throw new Error('Invalid chunk buildings payload');
   }
   const input = doc as Record<string, unknown>;
-  if (!('geometryEncoding' in input) || input.geometryEncoding === undefined) {
+  if (!('geometryEncoding' in input)) {
     return doc as BuildingsFile;
   }
   if (input.geometryEncoding !== CHUNK_GEOMETRY_ENCODING) {
@@ -64,8 +80,9 @@ export function expandChunkBuildings(doc: unknown): BuildingsFile {
       if (!Array.isArray(rings)) {
         throw new Error('Invalid indexed surface');
       }
+      const kind = KINDS[kindIndex === 0 ? 0 : kindIndex];
       return {
-        kind: KINDS[kindIndex],
+        kind,
         rings: rings.map((ring) => {
           if (!Array.isArray(ring) || ring.length < 3) {
             throw new Error('Invalid indexed ring');
@@ -81,7 +98,7 @@ export function expandChunkBuildings(doc: unknown): BuildingsFile {
             ) {
               throw new Error('Invalid vertex index');
             }
-            const base = index * 3;
+            const base = (index === 0 ? 0 : index) * 3;
             flat[3 * i] = vertices[base];
             flat[3 * i + 1] = vertices[base + 1];
             flat[3 * i + 2] = vertices[base + 2];
@@ -90,9 +107,13 @@ export function expandChunkBuildings(doc: unknown): BuildingsFile {
         }),
       };
     });
+    assertFiniteMetadata(rest, 'Invalid indexed building metadata');
     return { ...rest, surfaces: expanded } as BuildingData;
   });
   const { geometryEncoding: _encoding, ...rest } = input;
+  for (const [key, value] of Object.entries(rest)) {
+    if (key !== 'buildings') assertFiniteMetadata(value, 'Invalid chunk buildings metadata');
+  }
   return { ...rest, buildings } as BuildingsFile;
 }
 
@@ -111,12 +132,18 @@ export function encodeChunkBuildings(doc: BuildingsFile): EncodedBuildingsFile {
   if (!doc || typeof doc !== 'object' || !Array.isArray(doc.buildings)) {
     throw new Error('Invalid chunk buildings payload');
   }
+  const topMetadata = Object.fromEntries(Object.entries(doc).filter(([key]) => key !== 'buildings'));
+  assertFiniteMetadata(topMetadata, 'Invalid chunk buildings metadata');
   const buildings = doc.buildings.map((raw): EncodedBuilding => {
     const vertices: number[] = [];
     const seen = new Map<string, number>();
     if (!raw || typeof raw !== 'object' || !Array.isArray(raw.surfaces)) {
       throw new Error('Invalid building payload');
     }
+    const rawMetadata = Object.fromEntries(
+      Object.entries(raw).filter(([key]) => key !== 'vertices' && key !== 'surfaces'),
+    );
+    assertFiniteMetadata(rawMetadata, 'Invalid building metadata');
     const surfaces = raw.surfaces.map((surface): EncodedSurface => {
       if (!surface || typeof surface !== 'object' || !Array.isArray(surface.rings)) {
         throw new Error('Invalid surface metadata for indexed encoding');

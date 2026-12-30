@@ -16,11 +16,13 @@ from __future__ import annotations
 
 import json
 import math
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 GEOMETRY_ENCODING = "indexed-tuples-v1"
 SURFACE_KINDS = ("ground", "wall", "roof")
+_MAX_SAFE_JS_INTEGER = 9007199254740992
 
 
 def _parse_json_int(token: str) -> int | float:
@@ -31,37 +33,107 @@ def _parse_json_int(token: str) -> int | float:
     return int(token)
 
 
+def _reject_json_constant(token: str) -> None:
+    raise ValueError(f"Invalid JSON constant {token}")
+
+
 def parse_buildings_json(text: str) -> Any:
-    """Parse chunk buildings JSON without losing signed zeros."""
-    return json.loads(text, parse_int=_parse_json_int)
+    """Parse strict JSON for chunk buildings without losing signed zeros."""
+    return json.loads(text, parse_int=_parse_json_int, parse_constant=_reject_json_constant)
+
+
+def _is_finite_number(value: Any) -> bool:
+    """True for finite numeric values representable in IEEE-754 double range."""
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        try:
+            return math.isfinite(float(value))
+        except OverflowError:
+            return False
+    if isinstance(value, float):
+        return math.isfinite(value)
+    return False
+
+
+def _integral_number(value: Any) -> int | None:
+    """Return the mathematical integer for an integral JSON number, else None."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value) or not value.is_integer():
+            return None
+        return int(value)
+    return None
+
+
+def _validate_finite_metadata(value: Any, message: str) -> None:
+    if value is None or isinstance(value, (str, bool)):
+        return
+    if isinstance(value, (int, float)):
+        if not _is_finite_number(value):
+            raise ValueError(message)
+        return
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            _validate_finite_metadata(item, message)
+        return
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ValueError(message)
+            _validate_finite_metadata(item, message)
+        return
+    raise ValueError(message)
+
+
+def _number_text_float(value: float) -> str:
+    if not math.isfinite(value):
+        raise ValueError("non-finite JSON number")
+    if value == 0.0:
+        # Signed-zero coordinates stay signed; canonical JS writers use rawJSON -0.
+        return "-0" if math.copysign(1.0, value) < 0 else "0"
+    sign = "-" if value < 0 else ""
+    decimal_value = Decimal(repr(abs(value)))
+    digits_tuple = decimal_value.as_tuple()
+    raw_digits = "".join(str(digit) for digit in digits_tuple.digits)
+    exponent = int(digits_tuple.exponent)
+    digits = raw_digits.rstrip("0")
+    if not digits:
+        digits = "0"
+    exponent += len(raw_digits) - len(digits)
+    k = len(digits)
+    n = exponent + k
+    if k <= n <= 21:
+        body = digits + "0" * (n - k)
+    elif 0 < n <= 21:
+        body = digits[:n] + "." + digits[n:]
+    elif -6 < n <= 0:
+        body = "0." + "0" * (-n) + digits
+    else:
+        mantissa = digits[0] + ("." + digits[1:] if k > 1 else "")
+        exponent_text = n - 1
+        body = f"{mantissa}e{'+' if exponent_text >= 0 else '-'}{abs(exponent_text)}"
+    return sign + body
 
 
 def _number_text(value: Any) -> str:
     if isinstance(value, bool):
         raise ValueError("boolean is not a JSON number")
     if isinstance(value, int):
-        return str(value)
+        if abs(value) <= _MAX_SAFE_JS_INTEGER:
+            return str(value)
+        try:
+            converted = float(value)
+        except OverflowError:
+            raise ValueError("JSON number outside supported finite double range") from None
+        if not math.isfinite(converted):
+            raise ValueError("JSON number outside supported finite double range")
+        return _number_text_float(converted)
     if isinstance(value, float):
-        if not math.isfinite(value):
-            raise ValueError("non-finite JSON number")
-        if value == 0.0:
-            return "-0" if math.copysign(1.0, value) < 0 else "0"
-        if value.is_integer():
-            return str(int(value))
-        text = repr(value)
-        if "e" in text or "E" in text:
-            mantissa, exponent = text.lower().split("e")
-            exponent_value = int(exponent)
-            if 1e-6 <= abs(value) < 1e21:
-                from decimal import Decimal
-
-                text = format(Decimal(text), "f")
-                if "." in text:
-                    text = text.rstrip("0").rstrip(".")
-            else:
-                sign = "+" if exponent_value >= 0 else "-"
-                text = f"{mantissa}e{sign}{abs(exponent_value)}"
-        return text
+        return _number_text_float(value)
     raise ValueError(f"unsupported JSON value {type(value).__name__}")
 
 
@@ -108,9 +180,7 @@ def dumps_buildings_json(payload: Any) -> str:
 def _vertex_key(point: list[Any]) -> tuple[Any, ...]:
     key = []
     for value in point:
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ValueError("Invalid indexed vertex")
-        if not math.isfinite(value):
+        if not _is_finite_number(value):
             raise ValueError("Invalid indexed vertex")
         sign = 1
         if isinstance(value, float) and value == 0.0:
@@ -123,6 +193,10 @@ def encode_buildings_payload(doc: dict[str, Any]) -> dict[str, Any]:
     """Return a deep-enough copy of ``doc`` encoded as indexed-tuples-v1."""
     if not isinstance(doc, dict) or not isinstance(doc.get("buildings"), list):
         raise ValueError("Invalid chunk buildings payload")
+    _validate_finite_metadata(
+        {key: value for key, value in doc.items() if key != "buildings"},
+        "Invalid chunk buildings metadata",
+    )
     result = dict(doc)
     result["geometryEncoding"] = GEOMETRY_ENCODING
     encoded_buildings = []
@@ -133,6 +207,10 @@ def encode_buildings_payload(doc: dict[str, Any]) -> dict[str, Any]:
         surfaces = building.get("surfaces")
         if not isinstance(surfaces, list):
             raise ValueError("Invalid building surfaces")
+        _validate_finite_metadata(
+            {key: value for key, value in raw.items() if key not in ("vertices", "surfaces")},
+            "Invalid building metadata",
+        )
         vertices: list[Any] = []
         seen: dict[tuple[Any, ...], int] = {}
         encoded_surfaces = []
@@ -190,7 +268,7 @@ def decode_buildings_payload(doc: Any) -> dict[str, Any]:
         if not isinstance(vertices, list) or len(vertices) % 3 != 0:
             raise ValueError("Invalid indexed vertices")
         for value in vertices:
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            if not _is_finite_number(value):
                 raise ValueError("Invalid indexed vertices")
         vertex_count = len(vertices) // 3
         surfaces = raw.get("surfaces")
@@ -201,7 +279,8 @@ def decode_buildings_payload(doc: Any) -> dict[str, Any]:
             if not isinstance(surface, list) or len(surface) != 2:
                 raise ValueError("Invalid indexed surface")
             kind_index, rings = surface
-            if isinstance(kind_index, bool) or not isinstance(kind_index, int) or not 0 <= kind_index < len(SURFACE_KINDS):
+            kind_integral = _integral_number(kind_index)
+            if kind_integral is None or not 0 <= kind_integral < len(SURFACE_KINDS):
                 raise ValueError("Invalid indexed surface")
             if not isinstance(rings, list):
                 raise ValueError("Invalid indexed surface")
@@ -211,17 +290,21 @@ def decode_buildings_payload(doc: Any) -> dict[str, Any]:
                     raise ValueError("Invalid indexed ring")
                 flat: list[Any] = []
                 for index in ring:
-                    if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < vertex_count:
+                    index_integral = _integral_number(index)
+                    if index_integral is None or not 0 <= index_integral < vertex_count:
                         raise ValueError("Invalid vertex index")
-                    base = index * 3
+                    base = index_integral * 3
                     flat.append(vertices[base])
                     flat.append(vertices[base + 1])
                     flat.append(vertices[base + 2])
                 expanded_rings.append(flat)
-            expanded_surfaces.append({"kind": SURFACE_KINDS[kind_index], "rings": expanded_rings})
+            expanded_surfaces.append({"kind": SURFACE_KINDS[kind_integral], "rings": expanded_rings})
         building = {key: value for key, value in raw.items() if key not in ("vertices", "surfaces")}
+        _validate_finite_metadata(building, "Invalid indexed building metadata")
         building["surfaces"] = expanded_surfaces
         expanded_buildings.append(building)
+    top_metadata = {key: value for key, value in doc.items() if key not in ("geometryEncoding", "buildings")}
+    _validate_finite_metadata(top_metadata, "Invalid chunk buildings metadata")
     result = {key: value for key, value in doc.items() if key != "geometryEncoding"}
     result["buildings"] = expanded_buildings
     return result
