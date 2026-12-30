@@ -66,6 +66,7 @@ export interface StationLayer extends ChunkLayer {
   occluders(): THREE.Object3D[];
   /** What is drawn of each part; null means closed ground. */
   shownLevels(): Record<string, StationLevel | null>;
+  shownLevel(id: string): StationLevel | null;
   readonly pending: number;
 }
 
@@ -351,6 +352,10 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
 
     occluders: () => parts.flatMap((p) => (p.shown && p.walls ? [p.walls] : [])),
 
+    shownLevel: id => {
+      for (const part of parts) if (part.data.id === id) return part.shown;
+      return null;
+    },
     shownLevels: () => Object.fromEntries(parts.map((p) => [p.data.id, p.shown])),
 
     get pending() {

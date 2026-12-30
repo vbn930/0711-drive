@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-const job=process.argv[2],known=['build','unit','regeneration','campus-data','browser'];
+const job=process.argv[2],known=['build','unit','regeneration','campus-data','browser','browser-weather','browser-eti'];
 if(!known.includes(job))throw Error('Unknown CI job');
 const folder=path.resolve('output/ci/logs',job);
 fs.mkdirSync(folder,{recursive:true});
@@ -31,6 +31,34 @@ function nodeTests(name,files){
  for(const [,s,t] of r.stdout.matchAll(/^(not ok|ok) \d+ - (.+)$/gm)){n++;const status=s==='not ok'?'fail':/# (SKIP|TODO)/.test(t)?'not_checked':'pass';if(status==='fail')f++;add(t,status,name);}
  if(!n||r.code!==0&&!f)add(name,'fail',`exit ${r.code}, no corresponding assertion`);
 }
+function sceneChecks(){
+ const r=use('scene-check',process.execPath,['scripts/scene-checks.mjs','all','--json']);
+ try{
+  const j=JSON.parse(r.stdout);if(!Array.isArray(j.results))throw Error(j.error??'no scene results');
+  let n=0;
+  for(const b of j.results)for(const c of b.checks){
+   const status={'pass':'pass','fail':'fail','not_checked':'not_checked','not checked':'not_checked'}[c.result];
+   if(!status)throw Error('unknown scene status '+c.result);
+   n++;add(`${b.id} ${c.name}`,status,c.detail);
+  }
+  if(!n)add('scene-check','fail','no scene results');
+  else if(r.code!==0&&!j.results.some(b=>b.checks.some(c=>c.result==='fail')))add('scene-check','fail',`exit ${r.code}, no failed scene check`);
+ }catch(e){add('scene-check','fail',String(e));}
+}
+function modelChecks(){
+ const r=use('model-checks',process.execPath,['scripts/model-checks.mjs','all','--json']);
+ try{
+  const j=JSON.parse(r.stdout);if(!Array.isArray(j.results))throw Error(j.error??'no model check results');
+  let n=0;
+  for(const b of j.results)for(const c of b.checks){
+   const status={'pass':'pass','fail':'fail','not_checked':'not_checked','not checked':'not_checked'}[c.result];
+   if(!status)throw Error('unknown model check status '+c.result);
+   n++;add(`${b.id} ${c.name}`,status,c.detail);
+  }
+  if(!n)add('model-checks','fail','no model check results');
+  else if(r.code!==0&&!j.results.some(b=>b.checks.some(c=>c.result==='fail')))add('model-checks','fail',`exit ${r.code}, no failed model check`);
+ }catch(e){add('model-checks','fail',String(e));}
+}
 function regen(){
  node('building-shared-materials',['experiments/v04-buildings/scripts/build-materials.mjs','--check']);
  node('building-delivery',['scripts/buildings/build-buildings.mjs','--check']);
@@ -42,6 +70,7 @@ function regen(){
  if(process.env.SCULTA||fs.existsSync('.tools/sculta-0.6.0/sculta.exe'))node('sculta-source-models',['experiments/v04-buildings/scripts/build-models.mjs','--check']);
  else missing('sculta-source-models','Sculta0.6.0 not installed; committed delivery still checked');
  missing('sign-source-regeneration','private research and independently pinned OSM unavailable; committed sign assets still tested');
+ if(fs.existsSync('data/signs/parody/placements.json'))node('approved-parody-regeneration',['scripts/build-signs.mjs','--parody-only','--check']);
  if(fs.existsSync('tools/building-kit/test')){
   const files=fs.readdirSync('tools/building-kit/test').filter(f=>f.endsWith('.test.mjs')).map(f=>'tools/building-kit/test/'+f);
   nodeTests('building-kit',files);
@@ -53,21 +82,33 @@ function regen(){
  }
  for(const id of ['v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve']){const f='experiments/'+id+'/scripts/model.test.mjs';if(fs.existsSync(f))nodeTests(id+'-model',[f]);}
  if(fs.existsSync('experiments/v04-mensa/test'))nodeTests('mensa-model',fs.readdirSync('experiments/v04-mensa/test').filter(f=>f.endsWith('.test.mjs')).map(f=>'experiments/v04-mensa/test/'+f));
+ if(fs.existsSync('scripts/scene-checks.mjs'))sceneChecks();
+ if(fs.existsSync('scripts/model-checks.mjs'))modelChecks();
 }
-const grep='E1 cold start|E8 without WebGL2|E8 focus loss|E8 pause quality|M1 the touch UI|M5 the mobile profile|M7 R3 pause|touch multiline district banner|shows the models, switches near and far|keeps the LoD2 buildings and the game|starts without the buildings file|starts without the campus signs|settling ignores a short idle gap|settling waits for resident chunk IDs|shows the station near and far|starts without the station file|the Mensa switches between far and near';
+const grep='E1 cold start|E8 without WebGL2|E8 focus loss|E8 pause quality|M1 the touch UI|M5 the mobile profile|M7 R3 pause|touch multiline district banner|shows the models, switches near and far|keeps the LoD2 buildings and the game|starts without the buildings file|starts without the campus signs|settling ignores a short idle gap|settling waits for resident chunk IDs|shows the station near and far|starts without the station file|the Mensa switches between far and near|approved parody signs|missing sign data|loaded signs stop real car movement';
+const weatherGrep='weather/time: real campus 15 states|weather/time phone: manual settings|weather/time: offline startup';
+const etiGrep='weather/time: new ETI near passage';
+const browserGroups={browser:grep,'browser-weather':weatherGrep,'browser-eti':etiGrep};
 function browser(){
  missing('Frame time / FPS / performance budgets','software renderer is not representative; explicitly not checked');
  if(!process.env.CI_CHROMIUM_PATH&&!node('playwright-install',['node_modules/playwright/cli.js','install','--with-deps','chromium'])){missing('browser functions','browser install failed');return;}
  if(!step('build','npm',['run','build'])){missing('browser functions','build failed');return;}
  const cli=['node_modules/playwright/cli.js','test','--config','playwright.ci.config.ts','--project','chromium-swiftshader','--workers=1'];
  const list=use('browser-list',process.execPath,[...cli,'--list','--reporter=json']);
- const run=use('browser-functional',process.execPath,[...cli,'--grep',grep,'--reporter=json']);
- const flatten=(suites)=>suites.flatMap(s=>[...(s.specs??[]).flatMap(p=>p.tests.map(t=>({name:p.title,expected:t.expectedStatus,status:t.status,results:t.results}))),...flatten(s.suites??[])]);
+ const run=use('browser-functional',process.execPath,[...cli,'--grep',browserGroups[job],'--reporter=json']);
+ const flatten=(suites)=>suites.flatMap(s=>[...(s.specs??[]).flatMap(p=>p.tests.map(t=>({id:p.id+':'+t.projectId,name:p.title,expected:t.expectedStatus,status:t.status,results:t.results}))),...flatten(s.suites??[])]);
  try{
   const full=flatten(JSON.parse(list.stdout).suites),selected=flatten(JSON.parse(run.stdout).suites);
   if(!selected.length)throw Error('No selected browser tests');
-  const chosen=new Set(selected.map(t=>t.name));let failures=0;
-  for(const t of full)if(!chosen.has(t.name))missing(t.name,'outside software functional allowlist');
+  const chosen=new Set(selected.map(t=>t.id));let failures=0;
+  for(const t of full){
+   const groups=Object.entries(browserGroups).filter(([,pattern])=>new RegExp(pattern).test(t.name)).map(([key])=>key);
+   if(groups.length>1)throw Error('Overlapping browser partition: '+t.name);
+   const owner=groups[0];
+   if(owner===job&&!chosen.has(t.id))throw Error('Selected browser case missing from results: '+t.name);
+   if(owner!==job&&chosen.has(t.id))throw Error('Unexpected browser case selected: '+t.name);
+   if(!chosen.has(t.id))missing(t.name,owner?'covered by independent '+owner+' job; not checked in this job':'outside software functional allowlist');
+  }
   for(const t of selected){const status=t.status==='expected'&&t.expected==='passed'?'pass':t.status==='skipped'?'not_checked':'fail';if(status==='fail')failures++;add(t.name,status,JSON.stringify(t.results.map(r=>({status:r.status,error:r.error?.message,duration:r.duration}))));}
   if(run.code!==0&&!failures)add('browser process','fail',`exit ${run.code}`);
   if(list.code!==0)add('browser inventory','fail',`exit ${list.code}`);
@@ -85,7 +126,7 @@ try{
   }
   if(job==='unit')unit();
   if(job==='regeneration')regen();
-  if(job==='browser')browser();
+  if(Object.hasOwn(browserGroups,job))browser();
  }else missing(job+' checks','npm ci failed');
 }catch(e){add(job,'fail',String(e.stack??e));}
 const counts=Object.fromEntries(['pass','fail','not_checked'].map(k=>[k,results.filter(x=>x.status===k).length]));

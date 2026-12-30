@@ -94,6 +94,7 @@ export interface BuildingLayer extends ChunkLayer {
   occluders(): THREE.Object3D[];
   /** Level drawn for each mounted building; null while the LoD2 body stands in. */
   shownLevels(): Record<string, Level | null>;
+  shownLevel(id: string): Level | null;
   readonly pending: number;
   readonly gpuTextureBytes: number;
 }
@@ -543,6 +544,10 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
       return out;
     },
 
+    shownLevel: id => {
+      const slot = slots.get(id);
+      return slot?.group.parent?.parent?.visible ? slot.shown : null;
+    },
     shownLevels: () => Object.fromEntries([...slots].map(([id, slot]) => [id, slot.shown])),
 
     get pending() {

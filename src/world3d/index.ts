@@ -70,6 +70,9 @@ export interface PreparableWorldRuntime extends WorldRuntime {
    * the layers are added; the caller sets lights, sky and fog.
    */
   setLight(light: LightPreset): void;
+  setWeatherWetness(wet: number, snow: number): void;
+  prepareEnvironmentSkies(skies: readonly LightPreset['sky'][]): void;
+  weatherCoverMask(): number;
   /** Call once per frame with the camera position; mark actual spawn/teleport. */
   updateView(x: number, z: number, arrived?: boolean): void;
   deferOptionalBuildingsAtStart(): void;
@@ -83,6 +86,12 @@ export interface PreparableWorldRuntime extends WorldRuntime {
   buildingLevels(): Record<string, 'near' | 'far' | null>;
   /** The same for the parts of the S-Bahn station; null while their ground is closed. */
   stationLevels(): Record<string, StationLevel | null>;
+  /** Session cache resident and distinct decoded body bytes, with each distinct asset's size. */
+  assetCacheStats(): {
+    residentBytes: number;
+    distinctBytes: number;
+    assets: { url: string; bytes: number }[];
+  };
 }
 
 /**
@@ -174,7 +183,11 @@ export async function createWorldRuntimeWithExtras(
       createChunkOrthoTexture(url, profile, maxAnisotropy, signal, imageIO),
     managedReplacements: buildings?.buildings,
     correctBuildings: station ? (chunk, list) => correctLod2Roofs(station.lod2Fixes, chunk, list) : undefined,
-    onChunkBuilt: (chunk) => buildingLayer?.chunkBuilt(chunk),
+    onChunkBuilt: (chunk) => {
+      buildingLayer?.chunkBuilt(chunk);
+      // Made-ground installs its patch first; decorate the final terrain material.
+      options.decorateGroundMaterial?.(chunk.terrainMaterial);
+    },
   });
   if (buildings && buildingsUrl) {
     buildingMaterials = createSharedMaterials({
@@ -183,6 +196,7 @@ export async function createWorldRuntimeWithExtras(
       profile: options.profile,
       maxAnisotropy: options.maxAnisotropy,
       loadImage,
+      decorateGroundMaterial: options.decorateGroundMaterial,
     });
     buildingLayer = createBuildingLayer({
       data: buildings,
@@ -236,7 +250,10 @@ export async function createWorldRuntimeWithExtras(
     groundPlan: buildings ? createGroundPlan(buildings.ground) : null,
 
     addLayer(layer: ChunkLayer): void {
+      if ((layer.staticColliders?.length || layer.staticFootprints?.length) && collisionWorld) throw Error('Static layer geometry must register before physics');
       streamer.addLayer(layer);
+      if (layer.staticColliders) solid.colliders.push(...layer.staticColliders);
+      if (layer.staticFootprints) solid.footprints.push(...layer.staticFootprints);
     },
 
     update(x: number, z: number): void {
@@ -283,6 +300,14 @@ export async function createWorldRuntimeWithExtras(
       return stationLayer?.shownLevels() ?? {};
     },
 
+    assetCacheStats() {
+      return {
+        residentBytes: assets.sizeBytes,
+        distinctBytes: assets.distinctBytes,
+        assets: assets.assetSizes(),
+      };
+    },
+
     setProfile(profile: QualityProfile): void {
       streamer.setProfile(profile);
       buildingLayer?.setProfile(profile);
@@ -293,6 +318,23 @@ export async function createWorldRuntimeWithExtras(
       streamer.setGpuPreparer(preparer);
       buildingLayer?.setPreparer(preparer);
       stationLayer?.setPreparer(preparer);
+    },
+
+    setWeatherWetness(wet: number, snow: number): void {
+      buildingMaterials?.setWeatherWetness(wet, snow);
+      streamer.setWeatherWetness(wet, snow);
+    },
+
+    prepareEnvironmentSkies(skies: readonly LightPreset['sky'][]): void {
+      buildingMaterials?.prepareEnvironmentSkies(skies);
+    },
+
+    weatherCoverMask(): number {
+      const plaza = stationLayer?.shownLevel('plaza');
+      return (buildingLayer?.shownLevel('mensa') ? 1 : 0) |
+        (plaza === 'near' ? 2 : plaza === 'far' ? 4 : 0) |
+        (buildingLayer?.shownLevel('iz') ? 8 : 0) |
+        (buildingLayer?.shownLevel('eti') ? 16 : 0);
     },
 
     setLight(light: LightPreset): void {

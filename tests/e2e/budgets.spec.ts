@@ -1,9 +1,11 @@
 /** docs/v0.3-plan.md §3.4 & §6.2: B-SPOT (6 spots + 56-chunk tour) and B-PEAK (mobile fast-travel transition). */
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
+import { SESSION_ASSET_CACHE_BYTES } from '../../src/world3d/sessionAssetCache.ts';
+import { repeatedWorldAssetTransfers, type AssetTransfer } from './assetTransfers.ts';
 import { test } from './displayGuard.ts';
-import { OUT_DIR, follow, hook, open, settle, state, stats, teleport } from './helpers.ts';
+import { ORIGIN, OUT_DIR, follow, hook, open, settle, state, stats, teleport } from './helpers.ts';
 
 const SPOT_IDS = ['spawn', 'nwz', 'underpass', 'allmandring_west', 'fraunhofer', 'pfaffenwald'] as const;
 
@@ -29,6 +31,29 @@ async function measure(page: Page, profile: 'desktop' | 'mobile') {
     // Playwright disables the browser HTTP cache while request routing is active.
     await page.route('**/*', (route) => route.continue());
   }
+  const transfers: AssetTransfer[] = [];
+  const pendingSizes: Promise<void>[] = [];
+  const onRequestFinished = (request: Request) => {
+    pendingSizes.push((async () => {
+      try {
+        const sizes = await request.sizes();
+        const response = await request.response();
+        transfers.push({
+          url: request.url(),
+          completed: true,
+          status: response?.status() ?? 0,
+          bodyBytes: sizes.responseBodySize,
+        });
+      } catch {
+        // The page closed while reading sizes; no completed transfer to count.
+      }
+    })());
+  };
+  const onRequestFailed = (request: Request) => {
+    transfers.push({ url: request.url(), completed: false, status: 0, bodyBytes: 0 });
+  };
+  page.on('requestfinished', onRequestFinished);
+  page.on('requestfailed', onRequestFailed);
   await open(page);
   const playableS = (await page.evaluate(() => performance.now())) / 1000;
   const playableMiB = await transferred();
@@ -72,6 +97,31 @@ async function measure(page: Page, profile: 'desktop' | 'mobile') {
   }
   const tourMiB = await transferred();
   expect((await stats(page)).chunksFailed).toBe(0);
+  page.off('requestfinished', onRequestFinished);
+  page.off('requestfailed', onRequestFailed);
+  await Promise.all(pendingSizes);
+  const repeated = repeatedWorldAssetTransfers(transfers, ORIGIN);
+  expect(
+    repeated,
+    `world assets whose full body crossed the network more than once in a tour: ${repeated.join(', ')}`,
+  ).toEqual([]);
+
+  const cacheStats = (await hook(page, (g) => g.getAssetCacheStats())) as {
+    distinctBytes: number;
+    assets: { url: string; bytes: number }[];
+  };
+  const cacheLimitBytes = SESSION_ASSET_CACHE_BYTES - 4 * MiB;
+  const largest = [...cacheStats.assets]
+    .sort((a, b) => b.bytes - a.bytes)
+    .slice(0, 5)
+    .map(({ url, bytes }) => `${url} ${(bytes / MiB).toFixed(2)} MiB`)
+    .join(', ');
+  expect(
+    cacheStats.distinctBytes,
+    `session cache distinct tour assets ${(cacheStats.distinctBytes / MiB).toFixed(2)} MiB exceed ` +
+      `${(cacheLimitBytes / MiB).toFixed(2)} MiB of the ${(SESSION_ASSET_CACHE_BYTES / MiB).toFixed(0)} MiB cap; ` +
+      `largest: ${largest}`,
+  ).toBeLessThanOrEqual(cacheLimitBytes);
 
   const result = {
     profile,

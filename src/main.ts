@@ -7,13 +7,19 @@ import { adoptBootResource } from './app/bootOwnership.ts';
 import { createQualityController, type QualityLevelSpec, type QualityMode } from './app/quality.ts';
 import { collectRenderStats, type RenderStats } from './app/renderStats.ts';
 import { warmupSceneShaders } from './app/shaderWarmup.ts';
-import { initialTimeOfDay, LIGHT, type TimeOfDay } from './app/timeOfDay.ts';
+import { type TimeOfDay } from './app/timeOfDay.ts';
+import { getSolarState, type SolarMode } from './app/liveTime.ts';
+import { createLiveWeatherClient, type WeatherCondition } from './app/liveWeather.ts';
+import { createWeatherEffects } from './weatherEffects/index.ts';
+import { initialEnvironment, isEnvironmentTestMode, manualCondition, mountWeatherControls, saveEnvironment,
+  TIME_MODES, WEATHER_MODES, type EnvironmentSettings, type WeatherMode } from './ui/weatherControls.ts';
 import { QUALITY, mergeControls, type ChunkLayer, type FastTravelId } from './contracts/app.ts';
 import { toWorldMap } from './geo/coords.ts';
+import { createGroundHeadlights } from './render/groundHeadlights.ts';
 import { createWorldRuntime, createGpuPreparer, type PreparableWorldRuntime } from './world3d/index.ts';
 import { createPropsLayer, createRoadLayer, createVegetation, loadCampusRoads } from './layers/index.ts';
 import { createSignsLayer } from './signs/signsLayer.ts';
-import { createStreetFurnitureLayer, setStreetFurnitureNightGlow } from './streetFurniture/layer.ts';
+import { createStreetFurnitureLayer, getStreetFurnitureNightGlow, setStreetFurnitureNightGlow } from './streetFurniture/layer.ts';
 import { createCollisionWorld, createRoadInfo, isPoseClear, withRoadSurface } from './physics/index.ts';
 import { KeyboardInputManager } from './sim/input.ts';
 import { GameSimulation } from './sim/simulation.ts';
@@ -156,8 +162,10 @@ class DriveApp {
       : String(gl.getParameter(gl.RENDERER));
 
     const assetBase = new URL('world/', document.baseURI).href;
+    const groundHeadlights=createGroundHeadlights();
     const runtime: PreparableWorldRuntime = await createWorldRuntime({
       assetBase,
+      decorateGroundMaterial:groundHeadlights.decorate,
       manifestRel: 'campus/manifest.json',
       buildingsRel: 'derived/buildings/buildings.json',
       stationRel: 'derived/station/station.json',
@@ -199,7 +207,8 @@ class DriveApp {
     ]);
     if (stale()) return;
     const props = createPropsLayer(worldMap, runtime.heights, campusRoads.edgeBarriers);
-    runtime.addLayer(createRoadLayer(campusRoads, runtime.heights, runtime.groundPlan ?? undefined));
+    const roadLayer = createRoadLayer(campusRoads, runtime.heights, runtime.groundPlan ?? undefined,groundHeadlights.decorate);
+    runtime.addLayer(roadLayer);
     runtime.addLayer(vegetation.layer);
     stagedLayers.delete(vegetation.layer);
     runtime.addLayer(props.layer);
@@ -238,19 +247,84 @@ class DriveApp {
     scene.add(sunLight);
     scene.add(sunLight.target);
     this.disposers.push(() => sunLight.shadow.dispose());
-    const setTimeOfDay = (time: TimeOfDay) => {
-      const light = LIGHT[time];
-      background.set(light.background);
-      fog.color.set(light.fog);
+    const testEnvironment = isEnvironmentTestMode(window.location.hostname, navigator.webdriver, window.location.search);
+    let storage: Storage | null = null;
+    try { storage = window.localStorage; } catch { /* private browsing */ }
+    let environment = initialEnvironment(window.location.search, storage, testEnvironment);
+    const client = createLiveWeatherClient({ testMode: testEnvironment });
+    this.disposers.push(() => client.dispose());
+    const weather = createWeatherEffects(scene);
+    this.disposers.push(() => weather.dispose());
+    weather.setProfile(profile);
+    let solar = getSolarState(Date.now(), environment.time);
+    let reading = client.snapshot();
+    let weatherTarget: WeatherCondition | null = null;
+    let lastSolarSample = -Infinity, lastWeatherSample = -Infinity;
+    let shadowEnabled = quality.shadows;
+    const overcastSky = new THREE.Color(0x9cabb6);
+    const overcastFog = new THREE.Color(0xa6b2be);
+    const tintedBackground = new THREE.Color();
+    const updateTime = (now: number, force = false) => {
+      if (!force && now - lastSolarSample < 5000) return;
+      lastSolarSample = now;
+      const previousLight = solar.light;
+      solar = getSolarState(Date.now(), environment.time);
+      if (force || previousLight !== solar.light) runtime.setLight(solar.light);
+    };
+    const updateLiveWeather = (now: number, force = false) => {
+      if (!force && now - lastWeatherSample < 1000) return;
+      lastWeatherSample = now;
+      reading = client.tick({ enabled: environment.weather === 'live', visible: !document.hidden, online: navigator.onLine });
+      const target = environment.weather === 'live' ? reading : manualCondition(environment.weather);
+      if (target.kind !== weatherTarget?.kind || target.intensity !== weatherTarget.intensity) {
+        weatherTarget = target;
+        weather.set(target);
+      }
+    };
+    // Quality governs shadow pass availability. Overcast only modifies uniform
+    // brightness; neither a weather transition nor a clock change alters shaders.
+    let lastAppearanceLight: typeof solar.light | null = null;
+    let lastCloud = -1, lastWet = -1, lastSnow = -1, lastHeadlights = -1;
+    const applyAppearance = () => {
+      const light = solar.light, appearance = weather.appearance();
+      const cloud = appearance.overcast;
+      if (appearance.wet !== lastWet || appearance.snow !== lastSnow) {
+        runtime.setWeatherWetness(appearance.wet, appearance.snow);
+        lastWet = appearance.wet;
+        lastSnow = appearance.snow;
+      }
+      if (light === lastAppearanceLight && cloud === lastCloud && solar.headlights === lastHeadlights) return;
+      lastAppearanceLight = light;
+      lastCloud = cloud;
+      lastHeadlights = solar.headlights;
+      // Tint in proportion to daylight, so a cloudy night never has a bright gray sky.
+      const daylight = Math.max(0, Math.min(1, (light.sun.intensity - 0.4) / 1.25));
+      const tint = cloud * daylight * 0.8;
+      tintedBackground.set(light.background).lerp(overcastSky, tint);
+      fog.color.set(light.fog).lerp(overcastFog, tint);
+      weather.setBackgroundBase(tintedBackground);
       skyLight.color.set(light.hemisphere.sky);
       skyLight.groundColor.set(light.hemisphere.ground);
-      skyLight.intensity = light.hemisphere.intensity;
+      skyLight.intensity = light.hemisphere.intensity * (1 - cloud * 0.08);
       sunLight.color.set(light.sun.color);
-      sunLight.intensity = light.sun.intensity;
-      runtime.setLight(light);
-      setStreetFurnitureNightGlow(light.windows > 0 ? 1 : 0);
+      sunLight.intensity = light.sun.intensity * (1 - cloud * 0.65);
+      sunLight.shadow.intensity = shadowEnabled ? 1 - cloud * 0.65 : 0;
+      weather.setLight(Math.max(0.25, 1 - cloud * 0.25 - solar.headlights * 0.5));
+      // Preserve the integrated street-furniture glow hook, driven by the
+      // same smooth sun-height factor as headlights (uniform-only).
+      setStreetFurnitureNightGlow(solar.headlights);
     };
-    setTimeOfDay(initialTimeOfDay(window.location.search));
+    updateTime(performance.now(), true);
+    applyAppearance();
+    // No network wait at boot: the first forecast tick happens in the running
+    // frame loop (or an explicit setting/visibility change after mount).
+    const sunDistance = Math.hypot(55, 92, 38);
+    const placeSun = (state: { x: number; y: number; z: number }) => {
+      const [x, y, z] = solar.renderDirection;
+      sunLight.position.set(state.x + x * sunDistance, state.y + y * sunDistance, state.z + z * sunDistance);
+      sunLight.target.position.set(state.x, state.y, state.z);
+      sunLight.target.updateMatrixWorld();
+    };
 
     // --- v0.3 render & quality wiring ---
     const qualityCtrl = createQualityController({ profile });
@@ -262,12 +336,13 @@ class DriveApp {
       if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
       if (quality.shadows) {
         // Skip the shadow pass and zero shadow intensity without toggling shadowMap.enabled (zero shader recompile).
-        sunLight.shadow.intensity = spec.shadows ? 1 : 0;
+        shadowEnabled = spec.shadows;
+        sunLight.shadow.intensity = spec.shadows ? 1 - weather.appearance().overcast * 0.65 : 0;
         renderer.shadowMap.autoUpdate = spec.shadows;
         renderer.shadowMap.needsUpdate = spec.shadows;
       }
-      fog.near = spec.fogNearM;
-      fog.far = spec.fogFarM;
+      weather.setFogBase(spec.fogNearM, spec.fogFarM);
+      weather.setQuality(spec.level);
       runtime.setViewDistanceScale(spec.viewDistanceScale);
     };
     applyQuality(qualityCtrl.getActiveSettings());
@@ -301,6 +376,33 @@ class DriveApp {
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       for (const material of materials) material.dispose();
     }));
+
+    const weatherSlot = document.getElementById('pause-weather-slot')!;
+    const weatherDisplay = document.getElementById('hud-environment')!;
+    const setEnvironment = (settings: EnvironmentSettings, persist: boolean) => {
+      environment = settings;
+      if (persist) saveEnvironment(environment, storage, testEnvironment);
+      const now = performance.now();
+      updateTime(now, true);
+      updateLiveWeather(now, true);
+      carRig.setHeadlights(solar.headlights);
+      applyAppearance();
+      controls.sync(environment, solar, reading);
+    };
+    const controls = mountWeatherControls(weatherSlot, weatherDisplay, testEnvironment, (field, value) => {
+      if (field === 'time' && TIME_MODES.some(mode => mode === value)) {
+        setEnvironment({ ...environment, time: value as SolarMode }, true);
+      } else if (field === 'weather' && WEATHER_MODES.some(mode => mode === value)) {
+        setEnvironment({ ...environment, weather: value as WeatherMode }, true);
+      }
+    });
+    controls.sync(environment, solar, reading);
+    this.disposers.push(() => controls.dispose());
+    carRig.setHeadlights(solar.headlights);
+    // Keep the historical day/night test hook; manual test overrides do not persist.
+    const setTimeOfDay = (time: TimeOfDay) => {
+      if (time === 'day' || time === 'night') setEnvironment({ ...environment, time }, false);
+    };
 
     const cam = createCameraController(window.innerWidth / Math.max(1, window.innerHeight)) as ExploreCameraController;
     this.disposers.push(cam.attach(renderer.domElement));
@@ -479,8 +581,13 @@ class DriveApp {
     this.disposers.push(() => listeners.abort());
     document.addEventListener('visibilitychange', () => {
       qualityCtrl.setSuspended('visibility', document.hidden, performance.now());
+      updateTime(performance.now(), true);
+      updateLiveWeather(performance.now(), true);
       if (document.hidden) pauseGame(true);
     }, { signal });
+    const refreshWeather = () => updateLiveWeather(performance.now(), true);
+    window.addEventListener('online', refreshWeather, { signal });
+    window.addEventListener('offline', refreshWeather, { signal });
     window.addEventListener('blur', () => pauseGame(true), { signal });
     window.addEventListener(
       'resize',
@@ -497,15 +604,18 @@ class DriveApp {
     await runtime.ensureLoaded(sim.currState.x, sim.currState.z);
     if (stale()) return;
     snapView(true);
-    const spawnState = sim.currState;
-    sunLight.position.set(spawnState.x + 55, spawnState.y + 92, spawnState.z + 38);
-    sunLight.target.position.set(spawnState.x, spawnState.y, spawnState.z);
-    sunLight.target.updateMatrixWorld();
+    placeSun(sim.currState);
+    await runtime.prepareEnvironmentSkies((['day', 'dusk', 'night'] as const).map(mode =>
+      getSolarState(Date.now(), mode).light.sky));
+    if (stale()) return;
+    await weather.prepare(renderer, cam.camera);
+    if (stale()) return;
     await warmupSceneShaders(renderer, scene, cam.camera, {
       primeShadowPass: quality.shadows && !qualityCtrl.getActiveSettings().shadows,
       extraMaterials: [
         ...runtime.sharedMaterials().map((material) => ({ material })),
         ...runtime.buildingMaterials(),
+        ...roadLayer.warmupMaterials,
         ...props.warmupMaterials,
         ...(signs?.warmupMaterials ?? []),
         ...(streetFurniture?.warmupMaterials ?? []),
@@ -518,6 +628,8 @@ class DriveApp {
       return { ...stats, worldTextureBytes: stats.worldTextureBytes + (signs?.textureBytes ?? 0) };
     };
     let firstFrame: (() => void) | undefined;
+    let weatherTestFrame: (() => void) | undefined;
+    let weatherPixelFrame: (() => void) | undefined;
     const ready = new Promise<void>((resolve) => { firstFrame = resolve; });
     this.installTestHook({
       ready,
@@ -545,8 +657,43 @@ class DriveApp {
       },
       getRenderStats: renderStats,
       setTimeOfDay,
+      getEnvironment: () => ({ ...environment, solar, reading, appearance: { ...weather.appearance() }, streetFurnitureGlow: getStreetFurnitureNightGlow(), weatherCoverMask: runtime.weatherCoverMask() }),
+      setSolarMode: (mode: SolarMode) => {
+        if (TIME_MODES.includes(mode)) setEnvironment({ ...environment, time: mode }, false);
+      },
+      setWeatherMode: (mode: WeatherMode) => {
+        if (WEATHER_MODES.includes(mode)) setEnvironment({ ...environment, weather: mode }, false);
+      },
+      // Only exposed by the localhost test hook. Drive the real capped weather
+      // integrator for eight simulated seconds on its next rendered frame;
+      // do not accelerate the car, world streamer, solar clock, or RAF clock.
+      advanceWeatherForTest: () => new Promise<void>((resolve, reject) => {
+        if (weatherTestFrame) { reject(new Error('Weather test frame already pending')); return; }
+        weatherTestFrame = resolve;
+      }),
+      // Localhost diagnostics only. Sample the actual completed default
+      // framebuffer before the browser discards it, avoiding PNG encoding and
+      // decoding on the software-rendered CI host. Coordinates are CSS pixels
+      // of the deliberately fixed 1280×720 desktop verification framebuffer.
+      captureWeatherRegionsForTest: (regions: readonly [number, number, number, number][]) => new Promise<Uint8Array[]>((resolve,reject) => {
+        if (weatherPixelFrame) { reject(new Error('Weather pixel frame already pending')); return; }
+        weatherPixelFrame = () => {
+          try {
+            const gl = renderer.getContext();
+            if (gl.drawingBufferWidth !== 1280 || gl.drawingBufferHeight !== 720 || renderer.getRenderTarget() !== null) throw Error(`Unexpected ETI verification framebuffer ${gl.drawingBufferWidth}×${gl.drawingBufferHeight}`);
+            resolve(regions.map(([x,y,w,h]) => {
+              if (![x,y,w,h].every(Number.isInteger) || x<0 || y<0 || w<=0 || h<=0 || x+w>1280 || y+h>720) throw Error('Invalid weather verification region');
+              const pixels = new Uint8Array(w*h*4);
+              gl.readPixels(x,720-y-h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+              if (gl.getError() !== gl.NO_ERROR) throw Error('Weather framebuffer read failed');
+              return pixels;
+            }));
+          } catch (error) { reject(error); }
+        };
+      }),
       getBuildingLevels: () => runtime.buildingLevels(),
       getStationLevels: () => runtime.stationLevels(),
+      getAssetCacheStats: () => runtime.assetCacheStats(),
       getStreetFurnitureStats: () => streetFurniture?.stats() ?? null,
       /** What a ray from a metre above the ground meets first, null = a hole down to the sky. */
       probeGround: (x: number, z: number) => {
@@ -587,10 +734,14 @@ class DriveApp {
       signs?.update(renderState.x, renderState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
       streetFurniture?.update(renderState.x, renderState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
 
-      // Keep the sun shadow frustum centred on the player vehicle.
-      sunLight.position.set(renderState.x + 55, renderState.y + 92, renderState.z + 38);
-      sunLight.target.position.set(renderState.x, renderState.y, renderState.z);
-      sunLight.target.updateMatrixWorld();
+      const refreshDisplay = now - lastWeatherSample >= 1000;
+      updateTime(now);
+      updateLiveWeather(now);
+      carRig.setHeadlights(solar.headlights);
+      groundHeadlights.update(renderState,fleet.halfLength,solar.headlights,collision);
+      // Keep the shadow frustum centred on the player vehicle, with a cached
+      // Stuttgart sun direction; manual day retains the original offset.
+      placeSun(renderState);
 
       if (!sim.paused) tracker.update(renderState.x, renderState.z, now);
       const snapCam = sim.cameraSnapRequested;
@@ -598,10 +749,19 @@ class DriveApp {
       cam.update(renderState, Math.min(0.05, dtSec), snapCam, runtime.heights, runtime.occluders());
       runtime.updateView(cam.camera.position.x, cam.camera.position.z);
       streetFurniture?.update(sim.currState.x, sim.currState.z, qualityCtrl.getActiveSettings().viewDistanceScale);
+      weather.setCoverActive(runtime.weatherCoverMask());
+      weather.update(dtSec, cam.camera.position, Math.abs(renderState.speedKmh) / 3.6);
+      if (weatherTestFrame) {
+        for (let i = 0; i < 32; i++) weather.update(.25, cam.camera.position, Math.abs(renderState.speedKmh) / 3.6);
+      }
+      applyAppearance();
+      if (refreshDisplay) controls.sync(environment, solar, reading);
 
       updateHUD(renderState);
       renderer.info.reset();
       renderer.render(scene, cam.camera);
+      if (weatherTestFrame) { const finished = weatherTestFrame; weatherTestFrame = undefined; finished(); }
+      if (weatherPixelFrame) { const capture = weatherPixelFrame; weatherPixelFrame = undefined; capture(); }
       if (!sim.paused && !orientationGuard.isBlocked) orientationGuard.markStarted();
       if (firstFrame) {
         qualityCtrl.setSuspended('loading', false, now);

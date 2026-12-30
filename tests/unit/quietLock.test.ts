@@ -79,6 +79,29 @@ describe('overlapping processes', () => {
   it('rejects a busy open browser', () => {
     expect(run([p(50, 2, 'chrome.exe', '', 1000)], [p(50, 2, 'chrome.exe', '', 2500)]).reasons.join()).toContain('open browser');
   });
+  it('ignores a heavy-run wrapper that only waits with a test name in its command line', () => {
+    for (const script of [
+      'C:/work/skills/heavy-run/run.mjs',
+      'C:\\work\\skills\\heavy-run\\run.mjs',
+    ]) {
+      const wrapper = p(80, 3, 'node.exe', `node ${script} -- npx vitest tests/unit/example.test.ts`);
+      const result = run([wrapper]);
+      expect(result.reasons, script).toEqual([]);
+      expect(result.overlaps, script).toEqual([]);
+    }
+  });
+  it.each([
+    ['vitest', 'node C:/work/skills/heavy-run/run.mjs -- npx vitest tests/unit/example.test.ts',
+      p(81, 80, 'node.exe', 'node node_modules/vitest/vitest.mjs run')],
+    ['playwright', 'node C:\\work\\skills\\heavy-run\\run.mjs -- npx playwright test',
+      p(81, 80, 'node.exe', 'node playwright/cli.js test')],
+  ])('never ignores the real %s child started by a heavy-run wrapper', (kind, wrapperCmd, child) => {
+    const wrapper = p(80, 3, 'node.exe', wrapperCmd);
+    const result = run([wrapper, child]);
+    expect(result.valid).toBe(false);
+    expect(result.reasons.join()).toContain(kind);
+    expect(result.overlaps).toEqual([expect.objectContaining({ kind, pid: 81, invalid: true })]);
+  });
   it('rejects missing evidence and passes lock problems on', () => {
     expect(evaluateQuietEvidence([], 11, ['lock gone']).reasons).toEqual(['lock gone', expect.stringContaining('never read')]);
   });

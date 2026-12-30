@@ -308,6 +308,10 @@ export class ChunkStreamer {
     }
   }
 
+  setWeatherWetness(wet: number, snow: number): void {
+    for (const layer of this.layers) layer.setWeatherWetness?.(wet, snow);
+  }
+
   setLight(light: LightPreset): void {
     for (const layer of this.layers) layer.setLight?.(light);
   }

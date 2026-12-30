@@ -8,7 +8,7 @@ export interface Finish {
   metalness: number;
   emissive?: number;
   /** Lamp channel driven at runtime; emissive parts without one stay lit. */
-  lamp?: 'tail' | 'reverse';
+  lamp?: 'tail' | 'reverse' | 'head';
 }
 
 export interface MeshPart {
@@ -27,6 +27,7 @@ export interface CarRig {
   frontWheelPivots: [THREE.Object3D, THREE.Object3D];
   /** Transform-only nodes; the four wheels are drawn by one instanced mesh. */
   wheelSpinMeshes: THREE.Object3D[];
+  headLightMat: LampState;
   tailLightMat: LampState;
   reverseLightMat: LampState;
   updateFromState: (state: VehicleState) => void;
@@ -56,7 +57,7 @@ export function mergeParts(parts: readonly MeshPart[]): THREE.BufferGeometry {
       piece.setAttribute(name, new THREE.BufferAttribute(data, 3));
     };
     fill('color', new THREE.Color(finish.color).toArray() as [number, number, number]);
-    fill('aSurface', [finish.roughness, finish.metalness, finish.lamp === 'tail' ? 1 : finish.lamp === 'reverse' ? 2 : 0]);
+    fill('aSurface', [finish.roughness, finish.metalness, finish.lamp === 'tail' ? 1 : finish.lamp === 'reverse' ? 2 : finish.lamp === 'head' ? 3 : 0]);
     fill('aGlow', new THREE.Color(finish.emissive ?? 0).toArray() as [number, number, number]);
     return piece;
   });
@@ -70,9 +71,11 @@ export function mergeParts(parts: readonly MeshPart[]): THREE.BufferGeometry {
 export function createPartsMaterial(flatShading = true) {
   const tail = { value: 0.35 };
   const reverse = { value: 0 };
+  const head = { value: 1 };
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTailGlow = tail;
+    shader.uniforms.uHeadGlow = head;
     shader.uniforms.uReverseGlow = reverse;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
@@ -86,13 +89,14 @@ vGlow = aGlow;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform float uTailGlow;
+uniform float uHeadGlow;
 uniform float uReverseGlow;
 varying vec3 vSurface;
 varying vec3 vGlow;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurface.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurface.y;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += vGlow * (vSurface.z > 1.5 ? uReverseGlow : vSurface.z > 0.5 ? uTailGlow : 1.0);`);
+totalEmissiveRadiance += vGlow * (vSurface.z > 2.5 ? uHeadGlow : vSurface.z > 1.5 ? uReverseGlow : vSurface.z > 0.5 ? uTailGlow : 1.0);`);
   };
   material.customProgramCacheKey = () => 'car-parts';
   const lamp = (uniform: { value: number }): LampState => ({
@@ -103,14 +107,14 @@ totalEmissiveRadiance += vGlow * (vSurface.z > 1.5 ? uReverseGlow : vSurface.z >
       uniform.value = value;
     },
   });
-  return { material, tail: lamp(tail), reverse: lamp(reverse) };
+  return { material, tail: lamp(tail), reverse: lamp(reverse), head: lamp(head) };
 }
 
 const PAINT: Finish = { color: 0x2563eb, roughness: 0.36, metalness: 0.22 }; // cobalt hatchback
 const ROOF: Finish = { color: 0xe2e8f0, roughness: 0.42, metalness: 0.15 };
 const TRIM: Finish = { color: 0x1e293b, roughness: 0.78, metalness: 0.1 };
 const GLASS: Finish = { color: 0x1e293b, roughness: 0.15, metalness: 0.55 };
-const HEADLIGHT: Finish = { color: 0xfffbeb, roughness: 0.2, metalness: 0, emissive: 0xfef3c7 };
+const HEADLIGHT: Finish = { color: 0xfffbeb, roughness: 0.2, metalness: 0, emissive: 0xfef3c7, lamp: 'head' };
 const TAIL: Finish = { color: 0x991b1b, roughness: 0.25, metalness: 0, emissive: 0xdc2626, lamp: 'tail' };
 const REVERSE: Finish = { color: 0xcbd5e1, roughness: 0.25, metalness: 0, emissive: 0xffffff, lamp: 'reverse' };
 const TIRE: Finish = { color: 0x111827, roughness: 0.88, metalness: 0.05 };
@@ -265,6 +269,7 @@ export function createCarRig(options: CarRigOptions = {}): CarRig {
     bodyGroup,
     frontWheelPivots,
     wheelSpinMeshes,
+    headLightMat: paint.head,
     tailLightMat: paint.tail,
     reverseLightMat: paint.reverse,
     updateFromState,

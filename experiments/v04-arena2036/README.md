@@ -1,6 +1,6 @@
 # ARENA2036 Forschungsfabrik — Pfaffenwaldring 19
 
-An independently authored exterior candidate, not an architectural survey or a production replacement. Scope is the sole committed LGL building object `DEBW_522JR00002C`; no game runtime registration, manifest or collider changes. **No ARENA2036 logo, graphic wordmark, or long-side art lettering.** The east sign field is intentionally blank, and no public reference photo or drawing is embedded or redistributed. All model materials are existing shared project materials; no new textures.
+An independently authored exterior model integrated into the game, not an architectural survey. Scope is the sole committed LGL building object `DEBW_522JR00002C`; standard game registry and car-height wall collider replace only that body. **No ARENA2036 logo, graphic wordmark, or long-side art lettering.** The east sign field is intentionally blank, and no public reference photo or drawing is embedded or redistributed. All model materials are existing shared project materials; no new textures.
 
 ## Reproduce
 
@@ -31,7 +31,13 @@ The optional grey build writes to ignored `output/arena2036-grey`. Uses existing
 
 ## Verification
 
-- Near 9,052 triangles / 4 material draws / 607,324 bytes. Far 720 triangles / 2 draws / 52,012 bytes. Zero embedded pictures or textures; shared materials only.
+- Near 9,036 triangles / 4 material draws / 606,220 bytes. Far 720 triangles / 2 draws / 52,012 bytes. Zero embedded pictures or textures; shared materials only.
 - Kit numerical checks: 28 mesh + 8 world passes, zero waivers; best roof position shift (0,0), 23,736 / 23,828 roof cells covered (99.6%), mean roof height difference 0.62 m (documented sawtooth, whereas LoD2 is flat), modeled uppermost point 24.13 m including small rooftop arrays. Far and near bounds differ by at most 0.14 m. Foundation minimum 0.19 m in the kit; denser independent 698 samples give 0.177 m minimum; no threshold weakening.
 - Seven Node model tests exercise byte identity, all kit mesh/world checks, actual exported seven-slope ray profiles at three depths per LOD, flat ends, foundation, the continuous southern band and divided northern bands, actual vertical folded faces, 18 sails with physical gaps over glass, recessed lobby/blank sign area, and the windowless west incision.
-- Not checked: survey-level roof pitch/height offsets, exact facade panel dimensions/counts and reflective/transmission properties, complete roof installation survey, inaccessible interiors, loading gate operation, legal access, production collision/runtime, mobile/actual GPU performance. Exact roof clerestory construction is not reconstructed. Camera-fit comparison with original photographs is not automated; the synthetic previews are for exterior review, not photo reproductions.
+- Not checked: survey-level roof pitch/height offsets, exact facade panel dimensions/counts and reflective/transmission properties, complete roof installation survey, inaccessible interiors, loading gate operation, legal access, physical-device mobile/actual GPU performance. Exact roof clerestory construction is not reconstructed. Camera-fit comparison with original photographs is not automated; the synthetic previews are for exterior review, not photo reproductions.
+
+## Game integration
+
+- Registry: 90 m desktop / 55 m mobile switch, deferred GLB fetch, compressed near 129,046 B and far 10,921 B. Only the stated LoD2 body is replaced. Single car-height wall outline; near/far alpha and geometry use opaque non-lamp wall frames, textile shades and solar frames. No lower rib protrudes into the open east lobby.
+- Independent geometry/lifecycle/pose/real-car collision tests: nine pass, including actual near/far wall probes, original fallback difference, open east/west full vehicle-width approaches. A 34,001-point audit per LOD found zero mismatches; narrow recessed probes are not claimed car-width routes.
+- Desktop and emulated phone: four near/far/fallback visible-draw tests pass. Pinned OSM full furniture regeneration and deterministic check are byte-identical to base (no added omissions or moves).

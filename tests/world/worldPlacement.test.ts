@@ -6,6 +6,7 @@ const process = (globalThis as unknown as {process:{pid:number;platform:string;e
 const hostname = (os as unknown as {hostname():string}).hostname;
 const spawnSync = nodeSpawnSync as unknown as (file:string,args:string[],options?:{cwd?:string;encoding:'utf8'})=>{pid:number;status:number|null;stdout:string;stderr:string};
 import {afterEach,beforeEach,describe,expect,it} from 'vitest';
+import {heights} from '../integration/realWorld.ts';
 // @ts-expect-error CLI and Vite plugin are plain ESM, not browser code.
 import {loadState,effectiveAssetBytes,setOverride,resetOverride,unlockStale} from '../../scripts/world-placement/overrides.mjs';
 // @ts-expect-error plain Node ESM
@@ -167,5 +168,42 @@ describe('world placement overrides in isolated tree',()=>{
     expect(run('building',b,{...b,switchDistanceM:200}).some(c=>c.check==='switch_distance'&&c.status==='fail')).toBe(true);
     expect(run('building',b,{...b,colliders:{outlines:[[[0,0],[1,1],[0,0]]],circles:[]}}).some(c=>c.check==='geometry'&&c.status==='fail')).toBe(true);
     expect(run('building',b,{...b,colliders:{...b.colliders,surfaces:[[[0,0,0],[1,1,1],[2,2,2]]]}}).some(c=>c.check==='geometry'&&c.status==='fail')).toBe(true);
+  });
+  it('non-solid wall sign fixture: good, 0.5 m gap, inside, beside, ground, passage, missing wall data',()=>{
+    const manifestPath='assets/world/campus/manifest.json';
+    const manifest=JSON.parse(new TextDecoder().decode(read(temp,manifestPath)));
+    const chunk=manifest.chunks.find((c:{buildings?:{count?:number};terrain?:unknown;worldPosition?:number[]})=>c.buildings?.count&&c.terrain&&Array.isArray(c.worldPosition));
+    expect(chunk).toBeDefined();
+    const ox=chunk.worldPosition[0],oz=chunk.worldPosition[2],lx=200,lz=200;
+    const signX=ox+lx,wallZ=oz+lz;
+    const groundY=heights.heightAt(signX,wallZ);
+    expect(groundY).not.toBeNull();
+    const ground=groundY as number,wallBottom=ground-2,wallTop=ground+12,fxId='FIXTURE_WALL';
+    const chunkFile='assets/world/campus/'+chunk.buildings.file;
+    const data=JSON.parse(new TextDecoder().decode(read(temp,chunkFile)));
+    data.buildings.push({id:fxId,addresses:[],function:null,measuredHeight:14,baseY:wallBottom,surfaces:[
+      {kind:'ground',rings:[[lx-20,wallBottom,lz-20,lx+20,wallBottom,lz-20,lx+20,wallBottom,lz,lx-20,wallBottom,lz]]},
+      {kind:'wall',rings:[[lx-10,wallTop,lz,lx+10,wallTop,lz,lx+10,wallBottom,lz,lx-10,wallBottom,lz]]},
+    ]});
+    write(temp,chunkFile,JSON.stringify(data));
+    const baseSign:any={id:'fixture-wall',type:'parody_mesh',x:signX,z:wallZ+.05,yaw:0,facing:'estimated',mount:'facade',width:4,height:1.2,totalHeight:1.2,colours:{},position:{method:'fixture',accuracyM:0},panels:[],
+      parody:{sourceSha256:'0'.repeat(64),baseY:ground+2,near:{position:[-2,0,0,2,0,0,2,1.2,0,-2,1.2,0],normal:[],color:[]},far:{position:[],normal:[],color:[]},footprint:[],switchDistanceM:60,switchDistanceMobileM:40}};
+    const state=loadState(temp);
+    const results=(effective:any)=>checkPlacement({root:temp,type:'sign',original:baseSign,effective,buildings:state.buildings,signs:state.signs}) as {check:string;status:string;detail:string}[];
+    const wall=(effective:any)=>results(effective).find(c=>c.check==='wall');
+    expect(results(baseSign).filter(c=>c.status==='fail')).toEqual([]);
+    expect(wall(baseSign)?.status).toBe('pass');
+    expect(wall({...baseSign,z:wallZ+.5})?.status).toBe('fail');
+    expect(wall({...baseSign,z:wallZ-.05})?.status).toBe('fail');
+    expect(wall({...baseSign,x:signX+14})?.status).toBe('fail');
+    expect(wall({...baseSign,parody:{...baseSign.parody,baseY:ground-.5}})?.status).toBe('fail');
+    const colPath='assets/world/colliders.json';
+    const col=JSON.parse(new TextDecoder().decode(read(temp,colPath)));
+    col.corridors.push({buildingId:fxId,halfWidthM:2,assumedClearanceM:4,centerline:[[signX,wallZ-5],[signX,wallZ+5]]});
+    write(temp,colPath,JSON.stringify(col));
+    expect(wall(baseSign)?.status).toBe('fail');
+    expect(wall({...baseSign,parody:{...baseSign.parody,baseY:ground+5}})?.status).toBe('pass');
+    write(temp,chunkFile,'{broken');
+    expect(wall(baseSign)?.status).toBe('not_checked');
   });
 });
