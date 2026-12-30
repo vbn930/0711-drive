@@ -8,22 +8,24 @@ export const footprintWorld=[[273.34,-633.96],[273.77,-642.01],[277.13,-641.98],
 export const footprint=footprintWorld.map(([x,z])=>[+(x-origin[0]).toFixed(4),+(z-origin[2]).toFixed(4)]);
 const [a,b,c,d,e,f,g,h]=footprint;
 const southAt=x=>[x,a[1]+(h[1]-a[1])*(x-a[0])/(h[0]-a[0])];
-export const qWest=southAt(c[0]), qEast=southAt(f[0]);
+export const qWest=southAt(c[0]);
+// DOP20 roof seam measured on the licensed annotated crop: x~=528.5 px,
+// relative to x=331.5 (273.34m) and x=683.5 (308.34m). Rounded to 0.1m.
+export const splitX=2.9; // local X = world X 292.9
+const along=(a,b,x)=>[x,a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])];
+export const northCut=along(d,e,splitX),qEast=southAt(splitX);
 const base=lod2.baseNHN-450;
 const roofVertices=lod2.surfaces.filter(s=>s.kind==='RoofSurface').flatMap(s=>s.ring);
 const relative=points=>points.reduce((s,p)=>s+p[1],0)/points.length-base;
-// LoD2 roof is a single sloping proxy, not the actual set of flat roof plates.
-// Use observed low east eaves, west eaves and notch shoulder, source crest.
-export const roof={
-  low: +(relative(roofVertices.filter(p=>p[0]>300))).toFixed(3),
-  west: +(relative(roofVertices.filter(p=>p[0]<275))).toFixed(3),
-  high: +(relative(roofVertices.filter(p=>p[0]>277.4&&p[0]<277.6))).toFixed(3),
-  crest:lod2.measuredHeight,
-};
+// The city model approximates a sloping roof: west eaves 466.419/466.431,
+// main notch 467.510/467.511, east eaves 464.041--464.043, crest 469.218.
+// P5 high/low facade heights 269/160 px => high 5.93m at low 3.527m.
+// R3/R4 show a continuous level roof, so use the west source eave for both.
+export const sourceRoof={low:+relative(roofVertices.filter(p=>p[0]>300)).toFixed(3),west:+relative(roofVertices.filter(p=>p[0]<275)).toFixed(3),notch:+relative(roofVertices.filter(p=>p[0]>277.4&&p[0]<277.6)).toFixed(3),crest:lod2.measuredHeight};
+export const roof={low:sourceRoof.low,west:sourceRoof.west,high:sourceRoof.west,crest:sourceRoof.crest};
 export const tiers=[
-  {id:'west-shoulder',ring:[a,b,c,qWest],height:roof.west,green:true},
-  {id:'main-west',ring:[qWest,c,d,e,f,qEast],height:roof.high,green:true},
-  {id:'east-low',ring:[qEast,f,g,h],height:roof.low,green:false}
+ {id:'continuous-west',ring:[a,b,c,d,northCut,qEast],height:roof.high,green:true},
+ {id:'east-low',ring:[northCut,e,f,g,h,qEast],height:roof.low,green:false}
 ];
 export const gridOrigin=[dgm.firstWorldXZ[0]-origin[0],dgm.firstWorldXZ[1]-origin[2]];
 export const sample=(i,j)=>{

@@ -5,6 +5,7 @@ import {createSharedMaterials} from '../../v04-buildings/viewer/shared-materials
 import source from '../source/dgm1-extract.json';
 const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});
 R.setPixelRatio(1);R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.06;
+R.localClippingEnabled=true; // optional standalone historical-frontage diagnostic only
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 document.body.prepend(R.domElement);
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(54,1,.05,250),controls=new OrbitControls(camera,R.domElement);
@@ -35,6 +36,9 @@ const views={
  R3:{eye:[-21.7,2.65,-13.6],look:[-11.9,3.8,-4.75],fov:49},
  R4:{eye:[-12.0,2.48,-15.0],look:[-11.9,2.65,-5.0],fov:56},
  P5:{eye:[.85,2.75,-32.0],look:[.85,3.0,-.8],fov:49},
+ // Historical P5 predates today's parked van/container/flags. This optional
+ // diagnostic keeps its exact same pose but clips the model foreground only.
+ 'P5-facade':{eye:[.85,2.75,-32.0],look:[.85,3.0,-.8],fov:49,clipForeground:true},
  roof:{eye:[0,34,4],look:[0,1.3,0],fov:58},
  north:{eye:[6,5,-27],look:[0,3,-2],fov:52},
  south:{eye:[0,6,26],look:[0,3,0],fov:54}
@@ -51,7 +55,13 @@ function set(change={}){
  shared.setTime(t);
  // viewer-only shadow/lighting, no runtime registration.
  for(const l of Object.keys(models))models[l].visible=l===state.lod;
- const v=views[state.view];camera.position.fromArray(v.eye);controls.target.fromArray(v.look);camera.fov=v.fov;camera.updateProjectionMatrix();controls.update();
+ const v=views[state.view];
+ // Keep terrain and exact asset/camera; clip only model fragments in front of
+ // Z=-7.3 m. This removes historical-photo foreground clutter without
+ // revealing a cut-open foundation or changing the delivered GLBs.
+ const clipping=v.clipForeground?[new THREE.Plane(new THREE.Vector3(0,0,1),7.3)]:null;
+ for(const m of shared.materials.values()){m.clippingPlanes=clipping;m.needsUpdate=true;}
+ camera.position.fromArray(v.eye);controls.target.fromArray(v.look);camera.fov=v.fov;camera.updateProjectionMatrix();controls.update();
  for(const k of Object.keys(state))document.getElementById(k).value=state[k];
  R.render(scene,camera);
 }

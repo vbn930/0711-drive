@@ -1,21 +1,30 @@
 import {MeshCollector,triangulatePolygonXZ} from '../../../tools/building-kit/parts/mesh-builder.js';
 import {box,beam,face,makeFrame,paint,prismAlongD,prismAlongU,toXZ} from '../../../tools/building-kit/parts/frame.js';
 import {packToGlb} from '../../../tools/building-kit/parts/glb-writer.js';
-import {origin,footprint as P,footprintWorld,tiers,roof,bottom,qWest,qEast,edge,frameOf,terrainAt,ground,rect} from './site.mjs';
-import {chosen,wordStrokes,icons} from './marks.mjs';
+import {origin,footprint as P,footprintWorld,tiers,roof,bottom,qWest,qEast,northCut,edge,frameOf,terrainAt,ground,rect} from './site.mjs';
+import {chosen,wordStrokes,wordPolygons,solidIcons} from './marks.mjs';
 
-const silver=paint('metal_corrugated','#b9bec4'), dark=paint('window_frame','#33383d'), steel=paint('window_frame','#a5abaf'), light=paint('window_frame','#d8d8d1'), black=paint('window_frame','#292a2b'), pale=paint('window_frame','#d3cfc4'), blue=paint('window_frame','#244271'), purple=paint('window_frame','#70569d'), green=paint('window_frame','#4c8a67'), white=paint('window_frame','#e3e7e5'), orange=paint('window_frame','#b37432');
-const glass=(glow=.52)=>paint('glass','#4d666b',glow);
+const silver=paint('metal_corrugated_sharp','#c1c5c8'), dark=paint('window_frame','#33383d'), steel=paint('window_frame','#a5abaf'), light=paint('window_frame','#d8d8d1'), black=paint('window_frame','#292a2b'), pale=paint('window_frame','#d3cfc4'), blue=paint('window_frame','#244271'), purple=paint('window_frame',chosen.racing.color), green=paint('window_frame',chosen.electric.color), white=paint('window_frame','#e3e7e5'), orange=paint('window_frame','#b37432');
+const glass=(glow=.52)=>paint('glass','#9caaa8',glow);
+const polished=paint('metal_polished','#e1e4e6'), panel=paint('window_frame','#b9c9cc');
 const greenRoof=paint('window_frame','#676c48'), gravel=paint('window_frame','#716c62'), rootF=makeFrame(0,0);
 const p=(f,u,d,y)=>{const [x,z]=toXZ(f,u,d);return [x,y,z];};
-const V=(mesh,f,pnt,u0,u1,d,y0,y1)=>face(mesh,f,pnt,[[u0,d,y0],[u1,d,y0],[u1,d,y1],[u0,d,y1]]);
+function V(mesh,f,pnt,u0,u1,d,y0,y1){
+ // The common glass texture includes louvre lines. These photographed panes
+ // are not louvred: sample a narrow neutral strip of that same shared map,
+ // retaining the shared reflective shader and per-pane night emission.
+ if(pnt.material==='glass'){
+  const a=p(f,u0,d,y0),b=p(f,u1,d,y0),c=p(f,u1,d,y1),e=p(f,u0,d,y1);
+  mesh.addQuad(pnt.material,a,b,c,e,[f.nx,0,f.nz],[[.281,.10],[.284,.10],[.284,.90],[.281,.90]],pnt.color);
+ }else face(mesh,f,pnt,[[u0,d,y0],[u1,d,y0],[u1,d,y1],[u0,d,y1]]);
+}
 const cap=(mesh,mat,ring,y,up=true)=>{
  const tr=triangulatePolygonXZ(ring);
  for(let i=0;i<tr.indices.length;i+=3){let vv=tr.indices.slice(i,i+3).map(k=>[...tr.vertices[k],y]);
  if(!up)vv=vv.reverse();face(mesh,rootF,mat,vv);}
 };
 // Horizontal ribbing uses 90-degree UV rotation of existing 256px sheet;
-// 125mm repeat, no extra texture or face geometry.
+// 142.9mm repeat, sharp bright ribs/dark troughs in shared 256px material; no extra face geometry.
 function sheet(mesh,f,L,y0,y1,mat=silver){
  const a=p(f,0,0,y0),b=p(f,L,0,y0),c=p(f,L,0,y1),d=p(f,0,0,y1);
  mesh.addQuad(mat.material,a,b,c,d,[f.nx,0,f.nz],[[y0/2,0],[y0/2,L/2],[y1/2,L/2],[y1/2,0]],mat.color);
@@ -26,10 +35,9 @@ function shell(mesh,far){
  const [a,b,c,d,e,f,g,h]=P;
  cap(mesh,steel,[a,b,c,d,e,f,g,h],bottom,false);
  for(const t of tiers)cap(mesh,t.green?greenRoof:gravel,t.ring,t.height);
- for(const [v,w,top] of [[a,b,roof.west],[b,c,roof.west],[c,d,roof.high],[d,e,roof.high],[e,f,roof.high],[f,g,roof.low],[g,h,roof.low],[h,qEast,roof.low],[qEast,qWest,roof.high],[qWest,a,roof.west]])W(mesh,v,w,bottom,top,silver);
- // Flat-roof step risers, as dictated by source tiers.
- W(mesh,qWest,c,roof.west,roof.high,silver);
- W(mesh,f,qEast,roof.low,roof.high,silver);
+ for(const [v,w,top] of [[a,b,roof.high],[b,c,roof.high],[c,d,roof.high],[d,northCut,roof.high],[northCut,e,roof.low],[e,f,roof.low],[f,g,roof.low],[g,h,roof.low],[h,qEast,roof.low],[qEast,a,roof.high]])W(mesh,v,w,bottom,top,silver);
+ // One actual visible roof riser; the west notch no longer has a fictitious lower annex.
+ W(mesh,northCut,qEast,roof.low,roof.high,silver);
  // roof-edge coping strips, no high rail above verified crest.
  if(!far)for(const t of tiers)for(let i=0;i<t.ring.length;i++){
    const {f,L}=frameOf(t.ring[i],t.ring[(i+1)%t.ring.length]);if(L>.35)box(mesh,f,steel,[.025,L-.025],[-.12,.025],[t.height-.10,t.height+.025]);
@@ -41,41 +49,50 @@ function window(mesh,f,u0,u1,y0,y1,near,glow=.52,divider=false){
   V(mesh,f,glass(glow),u0+.09,u1-.09,.092,y0+.09,y1-.09);
   if(divider)box(mesh,f,dark,[(u0+u1)/2-.035,(u0+u1)/2+.035],[.092,.12],[y0+.07,y1-.07]);
   box(mesh,f,steel,[u0-.035,u1+.035],[.024,.12],[y0-.025,y0+.015]);
- }else{V(mesh,f,dark,u0,u1,.023,y0,y1);V(mesh,f,glass(glow),u0+.065,u1-.065,.031,y0+.07,y1-.07);}
+ }else{V(mesh,f,dark,u0,u1,.023,y0,y1);V(mesh,f,glass(glow),u0+.065,u1-.065,.031,y0+.07,y1-.07);if(divider)V(mesh,f,dark,(u0+u1)/2-.035,(u0+u1)/2+.035,.038,y0+.07,y1-.07);}
 }
 function door(mesh,f,u0,u1,y0,y1,near){
  window(mesh,f,u0,u1,y0,y1,near,.29,true);
  if(near)for(const u of [(u0+u1)/2-.12,(u0+u1)/2+.12])box(mesh,f,steel,[u-.015,u+.015],[.13,.185],[y0+.87,y0+1.15]);
 }
+// P5 north facade: 10 openings, east to west. E/F is a real plan notch,
+// so fit the regular rhythm on its two faces (the first door keeps the exact
+// ramp collider and position); identical lintel and width on all ten.
+const eNorth=edge(5),wNorth=edge(3),entrySpan=[.52,2.30],entryY=Math.max(ground(eNorth.f,1.3,0)+.07,.42);
+const commonLintel=entryY+2.12;
+export const northOpenings=Array.from({length:10},(_,i)=>({
+ edge:i<5?5:3,center:i<5?1.41+i*2.9:2.30+(i-5)*3.10,
+ kind:i%3===0?'door':'window',width:1.78,top:commonLintel,
+}));
+export const ribbon={start:.035,end:frameOf(P[3],northCut).L-.035,bottom:roof.low+.035,top:roof.high-.99,modules:5};
 function upper(mesh,near){
- // North face of two-storey main tier; photo-informed window rhythm.
- const {f,L}=edge(3);const u0=.16,u1=L-.22,y0=3.92,y1=6.22;
- // Same broad band in both LODs, separated glazing strips.
- // Primary authority's frontal winter photo shows alternating silver areas
- // and dark panes; five glazed modules with narrower wing lights.
- for(let i=0;i<5;i++){const a=u0+(u1-u0)*i/5,b=u0+(u1-u0)*(i+1)/5;
-   window(mesh,f,a+.22,b-.73,y0,y1,near,[.57,.18,.70,.25,.48][i],true);}
- // Lower floor continuous door/window rhythm seen in the same frontal photo.
- for(let i=0;i<5;i++){const u=.42+i*(L-.84)/5,yy=Math.max(.65,ground(f,u,0)+.03);
-  if(i===1||i===4)door(mesh,f,u,u+1.50,yy,yy+2.10,near);
-  else window(mesh,f,u,u+1.28,yy+.12,yy+2.03,near,.32+.1*(i%3));}
- // West shoulder recessed north entry and balcony. Dark vertical strip in
- // real plan setback, not a fictional new opening on the unseen side.
+ const {f}=frameOf(P[3],northCut),{start,end,bottom:y0,top:y1,modules}=ribbon;
+ // A single continuous anthracite frame. Every module has a pale infill,
+ // broad reflective clear-looking pane and narrow operable wing, separated
+ // by dark mullions. Opaque reflection proxy, no unobserved interiors.
+ V(mesh,f,dark,start,end,.025,y0,y1);
+ const length=(end-start-.10)/modules;
+ for(let i=0;i<modules;i++){
+  const a=start+.05+i*length,b=a+length,py=y0+.055,pt=y1-.055;
+  V(mesh,f,panel,a+.01,a+length*.28,.039,py,pt);
+  V(mesh,f,glass([.57,.18,.70,.25,.48][i]),a+length*.30,a+length*.73,.039,py,pt);
+  V(mesh,f,glass([.31,.10,.53,.17,.35][i]),a+length*.76,b-.055,.039,py,pt);
+  if(near)box(mesh,f,dark,[a+length*.73,a+length*.76],[.032,.067],[py,pt]);
+ }
+ // Recessed west entry/balcony visible in R3/R4. No invented rear windows.
  const recess=edge(1);const r=recess.f,rr=recess.L;
- V(mesh,r,dark,.24,rr-.20,.018,.30,roof.west-.31);
- window(mesh,r,.56,rr-.58,3.40,5.55,near,.52,true);
- door(mesh,r,.65,rr-.62,.43,2.65,near);
- // South windows are not directly photographed. Retain compact upper bars
- // on main visible mass, no asserted measured module rhythm.
- const s=frameOf(qEast,qWest);for(let i=0;i<4;i++){const u=(i+.18)/4*s.L;window(mesh,s.f,u,u+s.L*.17,4.0,5.82,near,.26+.12*i);}
+ V(mesh,r,dark,.24,rr-.20,.018,.30,roof.high-.31);
+ window(mesh,r,.56,rr-.58,3.54,4.94,near,.52,true);
+ door(mesh,r,.65,rr-.62,.43,commonLintel,near);
 }
-const eNorth=edge(5),entrySpan=[.52,2.30],entryY=Math.max(ground(eNorth.f,1.3,0)+.07,.42);
 function lower(mesh,near){
- const {f,L}=eNorth;
- door(mesh,f,entrySpan[0],entrySpan[1],entryY,entryY+2.12,near);
- for(const u of [3.6,6.1,11.3])if(u+1.17<L-.12)window(mesh,f,u,u+1.17,entryY+.16,entryY+2.06,near,.34+.04*(u%2));
- if(8.7+1.48<L-.12)door(mesh,f,8.7,10.18,entryY,entryY+2.12,near);
+ for(const o of northOpenings){const {f}=edge(o.edge),u0=o.center-o.width/2,u1=o.center+o.width/2;
+  const y=Math.min(commonLintel-.8,Math.max(entryY,ground(f,o.center,0)+.04));
+  if(o.kind==='door')door(mesh,f,u0,u1,y,o.top,near);
+  else window(mesh,f,u0,u1,y+.06,o.top,near,.35+.08*(o.center%2));
+ }
 }
+
 const colliders=[];
 const addCollider=(id,ring,kind='solid')=>{if(!colliders.some(c=>c.id===id))colliders.push({id,kind,ring});};
 const reg=(id,f,u0,u1,d0,d1,kind)=>addCollider(id,rect(f,u0,u1,d0,d1),kind);
@@ -88,9 +105,9 @@ function ramp(mesh,near){
 }
 function rail(mesh,far){
  // Low east roof galvanised rail, all above ground and supported at rim.
- const t=tiers[2];for(let i=0;i<t.ring.length;i++){
+ const t=tiers[1];for(let i=0;i<t.ring.length;i++){
   // Boundary with taller main wall needs no duplicate railing.
-  if(i===0)continue;const {f,L}=frameOf(t.ring[i],t.ring[(i+1)%t.ring.length]),hh=t.height;
+  if(i===t.ring.length-1)continue;const {f,L}=frameOf(t.ring[i],t.ring[(i+1)%t.ring.length]),hh=t.height;
   const d=-.12,span=[.14,L-.14];
   if(span[1]<=span[0])continue;
   if(far){V(mesh,f,steel,span[0],span[1],d,hh+.90,hh+.95);
@@ -110,7 +127,7 @@ function cylinder(mesh,mat,cx,cz,y0,y1,r,n){
   face(mesh,rootF,mat,[[cx,cz,y0],[x,z,y0],[xx,zz,y0]]);
  }
 }
-function chimney(mesh,far){cylinder(mesh,steel,-10.65,-4.82,roof.high-.05,roof.crest,.115,far?5:12);}
+function chimney(mesh,far){cylinder(mesh,polished,-12.05,-2.80,roof.high-.05,roof.crest,.155,far?8:24);}
 function balcony(mesh,far){
  const {f,L}=edge(1),u0=.48,u1=L-.45,d0=.02,d1=1.0,top=3.44;
  box(mesh,f,dark,[u0,u1],[d0,d1],[top-.14,top]);
@@ -136,16 +153,34 @@ function stroke(mesh,f,mat,[x0,y0,x1,y1],width,point){
  face(mesh,f,mat,q.map(([x,y])=>point(x,y)));
 }
 function word(mesh,f,mat,name,w,h,point,sw=.035){for(const s of wordStrokes(name,w,h))stroke(mesh,f,mat,s,sw,point);}
-function icon(mesh,f,mat,type,w,h,point,sw=.045){
- for(const [a,b,c,d] of icons[type])stroke(mesh,f,mat,[a*w,b*h,c*w,d*h],sw,point);
+// Filled original polygons: triangulate the face in the same orientation as
+// the existing wall frame; no texture/font assets or actual company logos.
+function fill(mesh,f,mat,poly,point){
+ const t=triangulatePolygonXZ(poly.map(([u,y])=>[u,-y]));
+ for(let i=0;i<t.indices.length;i+=3){const q=t.indices.slice(i,i+3).map(k=>[t.vertices[k][0],-t.vertices[k][1]]);face(mesh,f,mat,q.map(([u,y])=>point(u,y)));}
 }
+function solidWord(mesh,f,mat,name,w,h,point){for(const poly of wordPolygons(name,w,h))fill(mesh,f,mat,poly,point);}
+function solidIcon(mesh,f,mat,type,w,h,point){for(const poly of solidIcons[type])fill(mesh,f,mat,poly.map(([u,y])=>[u*w,y*h]),point);}
+export const bannerFraction=.40;
 function banner(mesh,far){
- const {f,L}=edge(6),u0=1.28,u1=L-1.28,d=.11,y0=1.63,y1=2.75;
- if(far)V(mesh,f,white,u0,u1,d,y0,y1);else box(mesh,f,white,[u0,u1],[.045,d],[y0,y1]);
- const pt=(x,y)=>[u0+.25+x,d+.003,y0+.15+y];
- icon(mesh,f,blue,chosen.racing.symbol,.74,.72,pt,.052);
- word(mesh,f,blue,chosen.racing.name,u1-u0-1.45,.80,(x,y)=>[u0+1.16+x,d+.004,y0+.15+y],.075);
+ const {f,L}=edge(6),u1=L-.52,u0=u1-L*bannerFraction,y0=1.63,y1=2.75,depth=.082;
+ // A dark solid door is to the left of the white cloth, as R1 shows it.
+ if(far)V(mesh,f,dark,.87,2.36,.075,.35,2.47);else box(mesh,f,dark,[.87,2.36],[.012,.075],[.35,2.47]);
+ const fold=(u,y)=>far?depth:depth+.022*Math.sin(u*8.3)+.018*Math.cos(y*13+u*2.9);
+ const point=(u,y,offset=0)=>[u,fold(u,y)+offset,y];
+ const n=far?1:5,m=far?1:3;
+ for(let i=0;i<n;i++)for(let j=0;j<m;j++){
+  const a=u0+(u1-u0)*i/n,b=u0+(u1-u0)*(i+1)/n,c=y0+(y1-y0)*j/m,d=y0+(y1-y0)*(j+1)/m;
+  const clothTint=!far&&(i+j)%3===1?paint('window_frame','#f3f0e8'):white;
+  face(mesh,f,clothTint,[point(a,c),point(b,c),point(b,d)]);
+  face(mesh,f,clothTint,[point(a,c),point(b,d),point(a,d)]);
+ }
+ // Small offset over the shallow wrinkles keeps all bold lettering legible.
+ const mark=(x,y)=>point(u0+.15+x,y0+.20+y,far?.007:.058);
+ solidIcon(mesh,f,purple,chosen.racing.symbol,.63,.69,mark);
+ solidWord(mesh,f,purple,chosen.racing.name,u1-u0-.99,.70,(x,y)=>point(u0+.85+x,y0+.20+y,far?.007:.058));
 }
+
 function fixedBox(mesh,id,f,w,l,h,mat,far){
  const u0=-w/2,u1=w/2,d0=-l/2,d1=l/2;
  const y=Math.min(...rect(f,u0,u1,d0,d1).map(([x,z])=>terrainAt(x,z)))-.03;
@@ -188,24 +223,21 @@ function van(mesh,far){
 }
 function flag(mesh,far,id,f,mat,selected){
  const y=ground(f,0,0)-.02,d=0;
- const poly=far?[[.04,y+1.02],[.04,y+3.72],[.34,y+4.13],[.78,y+4.26],[1.04,y+4.13],[1.04,y+.97],[.48,y+.89]]:[[.04,y+1.02],[.04,y+3.48],[.08,y+3.74],[.18,y+3.94],[.34,y+4.13],[.55,y+4.22],[.78,y+4.26],[.95,y+4.21],[1.04,y+4.13],[1.04,y+.97],[.76,y+.91],[.48,y+.89],[.24,y+.94]];
- const pr=(x,h)=>[x,d,h];
- const tr=triangulatePolygonXZ(poly.map(([x,h])=>[x,-h]));
- for(let i=0;i<tr.indices.length;i+=3){
-  const cs=tr.indices.slice(i,i+3).map(k=>[tr.vertices[k][0],-tr.vertices[k][1]]);
-  face(mesh,f,mat,cs.map(([u,h])=>pr(u,h)));
-  face(mesh,f,mat,cs.slice().reverse().map(([u,h])=>[u,d-.010,h]));
+ // Broad feather (up to 1.39m), curved leading edge and pointed top.
+ // Exact previous collision envelopes stay: cloth slight overhang <0.40m.
+ const shape=[[.04,.94],[.04,3.25],[.10,3.62],[.25,3.96],[.51,4.19],[.88,4.31],[1.39,4.42],[1.22,3.98],[1.24,2.81],[1.39,1.40],[1.07,1.29],[.65,1.16],[.27,1.03]];
+ const poly=(far?shape.filter((_,i)=>![2,4,7,10].includes(i)):shape).map(([u,h])=>[u,y+h]);
+ const pr=(x,h)=>[x,d,h],tr=triangulatePolygonXZ(poly.map(([x,h])=>[x,-h]));
+ for(let i=0;i<tr.indices.length;i+=3){const cs=tr.indices.slice(i,i+3).map(k=>[tr.vertices[k][0],-tr.vertices[k][1]]);face(mesh,f,mat,cs.map(([u,h])=>pr(u,h)));face(mesh,f,mat,cs.slice().reverse().map(([u,h])=>[u,d-.010,h]));}
+ if(far)V(mesh,f,steel,-.023,.023,d,y,y+3.45);else{
+  for(let i=0;i<6;i++){const a=i===0?[0,0]:shape[i-1],b=shape[i];beam(mesh,f,steel,[a[0],d,y+a[1]],[b[0],d,y+b[1]],.035);}
  }
- if(far)V(mesh,f,steel,-.023,.023,d,y,y+3.75);else{
-  beam(mesh,f,steel,[0,d,y],[0,d,y+3.74],.036);
-  beam(mesh,f,steel,[0,d,y+3.74],[.33,d,y+4.13],.036);
-  beam(mesh,f,steel,[.33,d,y+4.13],[.78,d,y+4.26],.035);
- }
- const pose=(x,h)=>[.81-h,d+.005,y+1.22+x]; // rotated letterforms along cloth
- word(mesh,f,white,selected.name,2.20,.50,pose,.038);
- icon(mesh,f,white,selected.symbol,.32,.45,(x,h)=>[.80-h,d+.006,y+3.56+x],.033);
+ const pose=(x,h)=>[1.13-h,d+.005,y+1.75+x];
+ solidWord(mesh,f,white,selected.name,2.18,.80,pose);
+ solidIcon(mesh,f,white,selected.symbol,.32,.49,(x,h)=>[1.02-h,d+.006,y+1.35+x]);
  reg(id,f,-.04,1.07,-.04,.04,'thin-flag');
 }
+
 const flagsFrame=makeFrame(-10.6,-8.2,Math.PI);
 function signage(mesh,far){
  const f=flagsFrame;

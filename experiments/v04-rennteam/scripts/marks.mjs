@@ -3,7 +3,11 @@ export const drafts={
  racing:[{name:'RUNDTRUPP',symbol:'lap-gate'},{name:'KURVENTRUpp'.toUpperCase(),symbol:'switchback'},{name:'RENNSCHICHT',symbol:'split-pennant'}],
  electric:[{name:'GRÜNTRUPP',symbol:'leaf-spark'},{name:'SPARKTRUPP',symbol:'four-point-spark'},{name:'STROMSTAFFEL',symbol:'linked-diamond'}]
 };
-export const chosen={racing:drafts.racing[0],electric:drafts.electric[0]};
+// Owner-selected identities; edit either single row to replace name, symbol and colour together.
+export const chosen={
+ racing:{name:'RENNDREAM',symbol:'lap-gate',color:'#70569d'},
+ electric:{name:'GREENDREAM',symbol:'leaf-spark',color:'#4c8a67'},
+};
 const font={
  A:[[0,0,0,1],[0,1,.5,1.35],[.5,1.35,1,1],[1,1,1,0],[0,.58,1,.58]],
  D:[[0,0,0,1.35],[0,1.35,.72,1.35],[.72,1.35,1,1.05],[1,1.05,1,.30],[1,.30,.72,0],[.72,0,0,0]],
@@ -41,4 +45,30 @@ export const icons={
  'leaf-spark':[[.13,.18,.13,.62],[.13,.62,.52,.85],[.52,.85,.9,.75],[.9,.75,.78,.32],[.78,.32,.13,.18],[.13,.18,.72,.68],[.50,.42,.44,.73]],
  'four-point-spark':[[.5,.05,.62,.39],[.62,.39,.95,.5],[.95,.5,.62,.61],[.62,.61,.5,.95],[.5,.95,.38,.61],[.38,.61,.05,.5],[.05,.5,.38,.39],[.38,.39,.5,.05]],
  'linked-diamond':[[.05,.5,.35,.84],[.35,.84,.65,.5],[.65,.5,.35,.16],[.35,.16,.05,.5],[.35,.5,.65,.84],[.65,.84,.95,.5],[.95,.5,.65,.16],[.65,.16,.35,.5]],
+};
+
+// Original heavy block capitals, independent of the actual team lettering.
+// Shapes are non-overlapping filled polygons, not outline strokes. A single
+// oblique transform slants every letter. Coordinates in a 1 x 1.35 em box.
+const bar=(x0,y0,x1,y1)=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+const bold={
+ R:[bar(0,0,.26,1.35),bar(.26,1.08,.94,1.35),bar(.68,.74,.94,1.08),bar(.26,.64,.94,.87),[[.34,.64],[.63,.64],[1,0],[.69,0]]],
+ E:[bar(0,0,.26,1.35),bar(.26,1.09,1,1.35),bar(.26,.55,.88,.79),bar(.26,0,1,.26)],
+ N:[bar(0,0,.26,1.35),bar(.74,0,1,1.35),[[.26,1.35],[.48,1.35],[.74,0],[.52,0]]],
+ D:[bar(0,0,.26,1.35),[[.26,1.35],[.78,1.35],[1,1.08],[.68,1.08],[.26,1.08]],bar(.74,.27,1,1.08),[[.26,0],[.78,0],[1,.27],[.68,.27],[.26,.27]]],
+ A:[[[0,0],[.27,0],[.62,1.35],[.36,1.35]],[[.38,1.35],[.65,1.35],[1,0],[.73,0]],[[.24,.39],[.76,.39],[.70,.63],[.30,.63]]],
+ M:[bar(0,0,.25,1.35),bar(.75,0,1,1.35),[[.25,1.35],[.45,1.35],[.56,.64],[.38,.42]],[[.55,1.35],[.75,1.35],[.62,.42],[.44,.64]]],
+ G:[bar(0,.25,.26,1.10),bar(0,1.10,1,1.35),bar(0,0,1,.25),bar(.74,.25,1,.70),bar(.48,.62,1,.86)],
+};
+// Fit by width and height independently: wide letter proportions, bold bars,
+// slanted capitals (a positive 0.21 lean); avoid z-fighting from outline text.
+export function wordPolygons(name,width,height){
+ if([...name].some(c=>!bold[c]))throw Error('Missing solid glyph for '+name);
+ const lean=.21,advance=1.11,extent=(name.length-1)*advance+1+lean*1.35;
+ const sx=width/extent,sy=Math.min(height/1.35,sx*1.55),off=(height-1.35*sy)/2;
+ return [...name].flatMap((c,i)=>bold[c].map(poly=>poly.map(([x,y])=>[(i*advance+x+lean*y)*sx,off+y*sy])));
+}
+export const solidIcons={
+ 'lap-gate':[[[.07,.15],[.35,.15],[.35,.67],[.71,.67],[.71,.91],[.07,.91]],[[.46,.44],[.91,.73],[.91,.15]]],
+ 'leaf-spark':[[[.09,.12],[.10,.60],[.37,.86],[.92,.88],[.78,.40],[.38,.13]],[[.40,.27],[.43,.44],[.71,.67],[.60,.38]]],
 };
