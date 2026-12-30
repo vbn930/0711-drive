@@ -10,6 +10,7 @@ import {
   HORIZON_EXTENT_M,
   HORIZON_LIP_M,
 } from '../../src/world3d/index.ts';
+import { CAMPUS_WORLD_BOUNDS as B, WORLD_CHUNK_COUNT } from '../../src/world/worldBounds.ts';
 import { campusFixture } from './campusFixture.ts';
 import { loadAllRealTerrains, manifest } from './fixtures.ts';
 
@@ -76,16 +77,16 @@ describe('W11: horizon apron', () => {
       lipLength += normal.length() / HORIZON_LIP_M / 2;
     }
     // Two triangles per segment, so their areas add up to perimeter x depth.
-    expect(lipLength).toBeCloseTo(2 * (1750 + 2000), 0);
+    expect(lipLength).toBeCloseTo(2 * (B.maxX - B.minX + B.maxZ - B.minZ), 0);
 
     let inner = 0;
     let outer = 0;
     for (const t of list) {
       for (const v of t.p) {
         // Nothing over the tiles.
-        expect(v.x > -1500 && v.x < 250 && v.z > -1250 && v.z < 750).toBe(false);
-        const x = Math.min(Math.max(v.x, -1500), 250);
-        const z = Math.min(Math.max(v.z, -1250), 750);
+        expect(v.x > B.minX && v.x < B.maxX && v.z > B.minZ && v.z < B.maxZ).toBe(false);
+        const x = Math.min(Math.max(v.x, B.minX), B.maxX);
+        const z = Math.min(Math.max(v.z, B.minZ), B.maxZ);
         const offset = Math.max(Math.abs(v.x - x), Math.abs(v.z - z));
         if (offset === 0) {
           inner++;
@@ -101,18 +102,22 @@ describe('W11: horizon apron', () => {
     expect(outer).toBeGreaterThan(0);
 
     // Every side and every corner is covered, once.
+    const midZ = (B.minZ + B.maxZ) / 2;
     for (const [x, z] of [
       // North, east, south, west (off the 10 m edge grid), then the corners.
-      [-603, -1700], [703, -303], [-603, 1300], [-2000, -303],
-      [801, -1807], [801, 1307], [-2101, 1307], [-2101, -1807],
+      [B.minX + 897, B.minZ - 450], [B.maxX + 453, B.minZ + 947],
+      [B.minX + 897, B.maxZ + 550], [B.minX - 500, B.minZ + 947],
+      [B.maxX + 551, B.minZ - 557], [B.maxX + 551, B.maxZ + 557],
+      [B.minX - 601, B.maxZ + 557], [B.minX - 601, B.minZ - 557],
     ]) {
       expect(covering(list, x, z), `${x},${z}`).toBe(1);
     }
-    expect(covering(list, -600, -300)).toBe(0);
+    expect(covering(list, B.minX + 900, midZ - 50)).toBe(0);
 
     // The rim lies 6 m below the edge point it starts from.
-    const rim = list.flatMap((t) => t.p).find((v) => v.z === -1250 - HORIZON_EXTENT_M && v.x === -1000)!;
-    expect(rim.y).toBeCloseTo(sampler.heightAt(-1000, -1250)! - HORIZON_DROP_M, 3);
+    const rimX = B.minX + 500;
+    const rim = list.flatMap((t) => t.p).find((v) => v.z === B.minZ - HORIZON_EXTENT_M && v.x === rimX)!;
+    expect(rim.y).toBeCloseTo(sampler.heightAt(rimX, B.minZ)! - HORIZON_DROP_M, 3);
     apron.dispose();
   });
 
@@ -149,7 +154,7 @@ describe('W11: horizon apron', () => {
     );
     expect(campus.requests.filter((u) => u.endsWith('heights.bin'))).toHaveLength(1);
     expect(campus.requests.filter((u) => u.endsWith('terrain.i16'))).toHaveLength(0);
-    expect(runtime.stats().chunksTotal).toBe(56);
+    expect(runtime.stats().chunksTotal).toBe(WORLD_CHUNK_COUNT);
     expect(runtime.heights.sample(-1400, 700)).not.toBeNull();
 
     const found: THREE.Mesh[] = [];

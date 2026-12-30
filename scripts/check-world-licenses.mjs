@@ -6,6 +6,10 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 
+const worldBounds = JSON.parse(readFileSync(new URL('../data/world-bounds.json', import.meta.url), 'utf8'));
+const expectedChunks =
+  (worldBounds.chunkIxMax - worldBounds.chunkIxMin + 1) *
+  (worldBounds.chunkIyMax - worldBounds.chunkIyMin + 1);
 const root = fileURLToPath(new URL('../dist/world/', import.meta.url));
 const bundledThreeLicense = readFileSync(new URL('../dist/THREE-LICENSE.txt', import.meta.url));
 const installedThreeLicense = readFileSync(new URL('../node_modules/three/LICENSE', import.meta.url));
@@ -51,7 +55,7 @@ function register(folder, entry, license) {
 const manifest = json('campus/manifest.json');
 assert.equal(manifest.schema, 'campus-tile/0.2');
 assert.equal(manifest.license, 'https://www.govdata.de/dl-de/by-2-0');
-assert.equal(manifest.chunks.length, 56);
+assert.equal(manifest.chunks.length, expectedChunks);
 assert.ok(manifest.heightsPack, 'manifest.heightsPack missing');
 register('campus', manifest.heightsPack, lgl);
 const heightsBuf = read('campus/' + manifest.heightsPack.file);

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error Node-only input discovery helper is plain ESM
 import { rawOsmAvailable } from '../helpers/rawOsm.mjs';
 import type { SegmentCollider } from '../../src/contracts/world.ts';
+import { WORLD_CHUNK_COUNT, WORLD_SEAM_COUNT } from '../../src/world/worldBounds.ts';
 import {
   parseCollidersFile,
   validateCollidersFile,
@@ -131,7 +132,7 @@ function minDistToRing(px: number, pz: number, ring: PointXZ[]): number {
   return best;
 }
 
-describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static colliders', () => {
+describe('W1-W3: v0.3 campus geodata, seams, roads, and static colliders', () => {
   const manifest = JSON.parse(
     fs.readFileSync(path.join(CAMPUS_DIR, 'manifest.json'), 'utf8'),
   ) as CampusManifest;
@@ -139,16 +140,16 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
     fs.readFileSync(path.join(CAMPUS_DIR, 'route.json'), 'utf8'),
   ) as CampusRoute;
 
-  it('W1/W2: ships 56 chunks, verified heights.bin checksums, LGL attribution, and <= 0.011 m continuity across all 97 internal seams', async () => {
+  it('W1/W2: ships every shared-grid chunk, verified heights.bin checksums, LGL attribution, and <= 0.011 m continuity across all internal seams', async () => {
     expect(manifest.schema).toBe('campus-tile/0.2');
-    expect(manifest.chunks.length).toBe(56);
+    expect(manifest.chunks.length).toBe(WORLD_CHUNK_COUNT);
     expect(manifest.license).toBe('https://www.govdata.de/dl-de/by-2-0');
     expect(manifest.attribution.some((a) => a.includes('dl-de/by-2-0'))).toBe(true);
     expect(Object.keys(manifest.sources).length).toBe(12);
 
     const hp = manifest.heightsPack;
-    expect(hp.chunkCount).toBe(56);
-    expect(hp.chunkOrder.length).toBe(56);
+    expect(hp.chunkCount).toBe(WORLD_CHUNK_COUNT);
+    expect(hp.chunkOrder.length).toBe(WORLD_CHUNK_COUNT);
     expect(hp.gridWidth).toBe(101);
     expect(hp.gridHeight).toBe(101);
 
@@ -181,7 +182,7 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
       expect(await sha256Buf(bBuf)).toBe(ch.buildings.sha256);
     }
 
-    // Check all 97 internal seams (48 east + 49 north), including all 4 LGL cell boundaries
+    // Check all internal seams, including all 4 LGL cell boundaries
     const w = hp.gridWidth;
     const h = hp.gridHeight;
     let seamsChecked = 0;
@@ -207,7 +208,7 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
       }
     }
 
-    expect(seamsChecked).toBe(97);
+    expect(seamsChecked).toBe(WORLD_SEAM_COUNT);
     expect(maxSeamDiff).toBeLessThanOrEqual(0.011);
   });
 
@@ -221,7 +222,7 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
     expect(utf8Bytes(onDisk)).toBeLessThanOrEqual(MAX_COLLIDERS_BYTES);
   });
 
-  it('W3: includes every LoD2 building across all 56 chunks and a clean 4-edge rectangular perimeter', () => {
+  it('W3: includes every LoD2 building across all chunks and a clean 4-edge rectangular perimeter', () => {
     const raw = JSON.parse(fs.readFileSync(COLLIDERS_PATH, 'utf8')) as unknown;
     const parsed = parseCollidersFile(raw);
 
@@ -244,7 +245,7 @@ describe('W1-W3: v0.3 56-chunk campus geodata, seams, roads, and static collider
     }
     expect(parsed.footprints.length).toBe(expectedGroundSurfaces);
     expect(parsed.colliders.length).toBeGreaterThan(10_000);
-    expect(parsed.perimeter.tiles.length).toBe(56);
+    expect(parsed.perimeter.tiles.length).toBe(WORLD_CHUNK_COUNT);
     expect(parsed.perimeter.edges.length).toBe(4);
   });
 

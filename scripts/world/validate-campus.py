@@ -1,6 +1,6 @@
-"""Validate the v0.3 56-chunk campus world and derived assets.
+"""Validate the v0.3 campus world and derived assets.
 
-  python -I -X utf8 scripts/world/validate-campus.py                   schema, checksums, 97 seams, caps, clearances, licences
+  python -I -X utf8 scripts/world/validate-campus.py                   schema, checksums, seams, caps, clearances, licences
   python -I -X utf8 scripts/world/validate-campus.py --against-source  also verify heights.bin against cached 4-cell DGM1
   python -I -X utf8 scripts/world/validate-campus.py --rebuild         also rebuild campus + derived assets and check byte-identical determinism
 
@@ -27,8 +27,25 @@ REPO_ROOT = WORLD_SCRIPTS_DIR.parent.parent
 CAMPUS_DIR = REPO_ROOT / "assets" / "world" / "campus"
 SCHEMA_PATH = WORLD_SCRIPTS_DIR / "schema" / "campus-tile-0.2.schema.json"
 
-EXPECTED_CHUNKS = 56
-EXPECTED_SEAMS = 97  # 7 cols x 8 rows: 6*8 east seams (48) + 7*7 north seams (49) = 97
+sys.path.insert(0, str(WORLD_SCRIPTS_DIR))
+from common import (  # noqa: E402
+    CHUNK_IX_MAX,
+    CHUNK_IX_MIN,
+    CHUNK_IY_MAX,
+    CHUNK_IY_MIN,
+    CHUNK_SIZE,
+    WORLD_BOUNDS_DOC,
+)
+
+GRID_COLS = CHUNK_IX_MAX - CHUNK_IX_MIN + 1
+GRID_ROWS = CHUNK_IY_MAX - CHUNK_IY_MIN + 1
+EXPECTED_CHUNKS = GRID_COLS * GRID_ROWS
+EXPECTED_SEAMS = (GRID_COLS - 1) * GRID_ROWS + GRID_COLS * (GRID_ROWS - 1)
+EXPECTED_CROSS_CELL_SEAMS = sum(
+    GRID_ROWS for ix in range(CHUNK_IX_MIN, CHUNK_IX_MAX + 1) if (ix + 1) * CHUNK_SIZE == 507_000
+) + sum(
+    GRID_COLS for iy in range(CHUNK_IY_MIN, CHUNK_IY_MAX + 1) if (iy + 1) * CHUNK_SIZE == 5_400_000
+)
 MAX_COLLIDERS_BYTES = 650 * 1024
 MAX_ROADS_BYTES = 260 * 1024
 MAX_VEGETATION_BYTES = 160 * 1024
@@ -145,6 +162,8 @@ def main() -> int:
     # 1. Chunk count & grid geometry
     chunks = manifest["chunks"]
     check(len(chunks) == EXPECTED_CHUNKS, f"expected {EXPECTED_CHUNKS} chunks, got {len(chunks)}")
+    check(manifest["chunkSize"] == CHUNK_SIZE, "manifest chunkSize matches shared bounds")
+    check(manifest["regionOriginUtm"] == [float(v) for v in WORLD_BOUNDS_DOC["regionOriginUtm"]], "manifest regionOriginUtm matches shared bounds")
     check(manifest["license"] == "https://www.govdata.de/dl-de/by-2-0", "manifest LGL license URL")
     check(any("dl-de/by-2-0" in a for a in manifest["attribution"]), "manifest LGL attribution")
     check(len(manifest["sources"]) == 12, f"expected 12 LGL archive sources (4 cells x 3), got {len(manifest['sources'])}")
@@ -153,8 +172,8 @@ def main() -> int:
     hp = manifest["heightsPack"]
     heights_raw = file_check(campus, hp)
     chunk_stride = hp["gridWidth"] * hp["gridHeight"] * 2
-    check(hp["chunkCount"] == EXPECTED_CHUNKS, "heightsPack.chunkCount == 56")
-    check(len(hp["chunkOrder"]) == EXPECTED_CHUNKS, "heightsPack.chunkOrder length == 56")
+    check(hp["chunkCount"] == EXPECTED_CHUNKS, f"heightsPack.chunkCount == {EXPECTED_CHUNKS}")
+    check(len(hp["chunkOrder"]) == EXPECTED_CHUNKS, f"heightsPack.chunkOrder length == {EXPECTED_CHUNKS}")
     check(len(heights_raw) == EXPECTED_CHUNKS * chunk_stride, "heights.bin exact byte length")
 
     # Verify no duplicate individual terrain.i16 files exist
@@ -240,7 +259,7 @@ def main() -> int:
     for kind, (good, total) in facing.items():
         check(good >= 0.995 * total, f"{kind} winding: {good}/{total}")
 
-    # 3. All 97 internal seams (including cross-cell boundaries: 507-5398 <-> 505-5398 / 507-5400 / 505-5400)
+    # 3. All internal seams (including cross-cell boundaries: 507-5398 <-> 505-5398 / 507-5400 / 505-5400)
     seams_checked = 0
     max_seam_diff = 0.0
     cross_cell_seams = 0
@@ -261,7 +280,7 @@ def main() -> int:
                 cross_cell_seams += 1
 
     check(seams_checked == EXPECTED_SEAMS, f"expected {EXPECTED_SEAMS} seams, checked {seams_checked}")
-    check(cross_cell_seams == 15, f"expected 15 cross-cell seams (8 E=507000 + 7 N=5400000), got {cross_cell_seams}")
+    check(cross_cell_seams == EXPECTED_CROSS_CELL_SEAMS, f"expected {EXPECTED_CROSS_CELL_SEAMS} cross-cell seams, got {cross_cell_seams}")
 
     # 4. Landmarks & route
     for mark in landmarks["landmarks"]:
@@ -282,7 +301,7 @@ def main() -> int:
     colliders = load_json(colliders_path)
     check(colliders_bytes <= MAX_COLLIDERS_BYTES, f"colliders.json {colliders_bytes} B > {MAX_COLLIDERS_BYTES} B")
     check(len(colliders["ids"]) == total_buildings, f"colliders building count {len(colliders['ids'])} != {total_buildings}")
-    check(len(colliders["perimeter"]["tiles"]) == EXPECTED_CHUNKS, "colliders perimeter tiles == 56")
+    check(len(colliders["perimeter"]["tiles"]) == EXPECTED_CHUNKS, f"colliders perimeter tiles == {EXPECTED_CHUNKS}")
     check(len(colliders["perimeter"]["edges"]) == 4, f"expected 4 rectangular perimeter edges, got {len(colliders['perimeter']['edges'])}")
     check(len(colliders["corridors"]) == len(route["passThrough"]), "colliders corridors match passThrough")
 
@@ -424,7 +443,7 @@ def main() -> int:
     check(veg["schema"] == "campus-vegetation/0.2", "vegetation schema v2")
     check(veg["license"] == "ODbL 1.0", "vegetation license")
     check(str(veg["sourceSha256"]).upper() == expected_osm_sha, "vegetation sourceSha256 matches SOURCE.json")
-    check(len(veg["chunks"]) == EXPECTED_CHUNKS, "vegetation chunk keys == 56")
+    check(len(veg["chunks"]) == EXPECTED_CHUNKS, f"vegetation chunk keys == {EXPECTED_CHUNKS}")
     total_trees = sum(len(v) for v in veg["chunks"].values())
     max_per_chunk = max((len(v) for v in veg["chunks"].values()), default=0)
     check(total_trees == veg["stats"]["total"], "vegetation stats.total exact match")

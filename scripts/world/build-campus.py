@@ -1,8 +1,8 @@
-"""Build the 56-chunk v0.3 Campus Vaihingen tile set (schema campus-tile/0.2).
+"""Build the v0.3 Campus Vaihingen tile set (schema campus-tile/0.2) for the shared world grid.
 
 Outputs into assets/world/campus/ (by default):
   - manifest.json  (campus-tile/0.2, with heightsPack + optional replacements hook)
-  - heights.bin    (single packed int16-le file for all 56 chunks, 1,142,512 B)
+  - heights.bin    (single packed height file for all grid chunks)
   - route.json     (campus-tile/0.2, with multi-corridor passThrough centerlines)
   - landmarks.json (campus-tile/0.2)
   - chunks/c_<ix>_<iy>/{ortho_512.jpg, [ortho_1250.jpg], [ortho_roof.jpg], buildings.json}

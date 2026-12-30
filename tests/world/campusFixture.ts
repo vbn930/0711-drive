@@ -1,5 +1,5 @@
 /**
- * Synthetic 56-chunk campus in the plan section 5.1 formats (campus-tile/0.2
+ * Synthetic full-grid campus in the plan section 5.1 formats (campus-tile/0.2
  * with `heights.bin`), used until the real Track A data exists.
  */
 import type {
@@ -11,9 +11,17 @@ import type {
   PilotManifest,
   RouteFile,
 } from '../../src/world3d/index.ts';
+import {
+  WORLD_CHUNK_IX_MAX,
+  WORLD_CHUNK_IX_MIN,
+  WORLD_CHUNK_IY_MAX,
+  WORLD_CHUNK_IY_MIN,
+  WORLD_CHUNK_SIZE,
+  WORLD_ORIGIN_UTM,
+} from '../../src/world/worldBounds.ts';
 import { joinPilotPath, manifest as pilot, readBinaryFile, texturesManifest } from './fixtures.ts';
 
-export const CHUNK_SIZE = 250;
+export const CHUNK_SIZE = WORLD_CHUNK_SIZE;
 export const GRID = 101;
 export const SPACING = 2.5;
 export const SCALE = 0.01;
@@ -23,15 +31,16 @@ export function campusHeight(x: number, z: number): number {
   return Math.round((40 + 8 * Math.sin(x / 170) + 6 * Math.cos(z / 130) + 0.01 * x) * 100) / 100;
 }
 
-/** ix 2026..2032 and iy 21600..21593: x -1500..+250, z -1250..+750. */
+/** Chunks of the shared world grid, north-to-south then west-to-east. */
 export function campusChunks(): ChunkManifest[] {
   const template = pilot.chunks[0];
   const chunks: ChunkManifest[] = [];
-  for (let iy = 21600; iy >= 21593; iy--) {
-    for (let ix = 2026; ix <= 2032; ix++) {
+  const [E0, N0] = WORLD_ORIGIN_UTM;
+  for (let iy = WORLD_CHUNK_IY_MAX; iy >= WORLD_CHUNK_IY_MIN; iy--) {
+    for (let ix = WORLD_CHUNK_IX_MIN; ix <= WORLD_CHUNK_IX_MAX; ix++) {
       const id = `c_${ix}_${iy}`;
-      const x = ix * CHUNK_SIZE - 508_000;
-      const z = 5_399_000 - (iy + 1) * CHUNK_SIZE;
+      const x = ix * CHUNK_SIZE - E0;
+      const z = N0 - (iy + 1) * CHUNK_SIZE;
       chunks.push({
         ...template,
         id,

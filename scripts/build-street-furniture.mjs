@@ -411,7 +411,7 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
 
     if (!isLamp && !isBench && !isBin && !isBollard && !isCycle && !isSign) continue;
 
-    // Must fall inside the 56-chunk campus world
+    // Must fall inside the campus world
     const chunk0 = world.findChunk(node.x, node.z);
     if (!chunk0) continue;
 

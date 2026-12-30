@@ -110,7 +110,7 @@ PASS_THROUGH_DEFS: list[dict] = [
     },
 ]
 
-# Audited public-surface overlaps inside the 56 chunks intentionally kept solid.
+# Audited public-surface overlaps inside the world chunks intentionally kept solid.
 # Every entry was verified against 0.2 m DOP20 imagery and OSM tags.
 REVIEWED_KEEP_SOLID: dict[tuple[str, str], str] = {
     ("DEBW_5221000QyEi", "1071040665"): (
@@ -354,7 +354,7 @@ def build_pass_through_specs(ways: list[dict], loop_world_xz: np.ndarray | None 
 
 
 def assert_no_unreviewed_overlaps(buildings: list[dict], ways: list[dict]) -> list[dict]:
-    """Fail the build if ANY public-road overlap inside the 56 chunks is unreviewed."""
+    """Fail the build if ANY public-road overlap inside the world chunks is unreviewed."""
     reviewed_pt: set[tuple[str, str]] = {
         (spec["buildingId"], wid)
         for spec in PASS_THROUGH_DEFS
@@ -402,7 +402,7 @@ def main() -> int:
     if args.check:
         hits = assert_no_unreviewed_overlaps(buildings, ways)
         pub_56 = [h for h in hits if h["publicSurface"] and h["in56Chunks"]]
-        print(f"Overlap gate PASS: {len(pub_56)} public-surface overlaps inside 56 chunks, all reviewed.")
+        print(f"Overlap gate PASS: {len(pub_56)} public-surface overlaps inside the world chunks, all reviewed.")
     else:
         hits = find_overlaps(buildings, ways, step_m=1.0, only_inside_world=not args.all_4_cells)
         pub = [h for h in hits if h["publicSurface"]]

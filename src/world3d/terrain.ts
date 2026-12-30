@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { WORLD_CHUNK_SIZE } from '../world/worldBounds.ts';
 import type { TerrainMeta } from './types.ts';
 
 export function decodeTerrainI16(
@@ -155,7 +156,7 @@ export function buildTerrainGeometry(
   height: number,
   spacing: number,
   stride = 1,
-  chunkSize = 250,
+  chunkSize = WORLD_CHUNK_SIZE,
   skirtDepth = 3,
 ): THREE.BufferGeometry {
   const safeStride = Math.max(1, stride);

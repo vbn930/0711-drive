@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Deterministically builds `assets/world/roads.json` (schema `campus-roads/0.1`)
- * from the pinned v0.3 OSM raw XML extract and the 56-chunk terrain pack.
+ * from the pinned v0.3 OSM raw XML extract and the campus terrain pack.
  *
  * Includes:
  *   - Paved vehicular roads (`surface: 'road'`) and forest tracks / wide forest paths (`surface: 'gravel'`)

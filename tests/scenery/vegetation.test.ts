@@ -11,6 +11,7 @@ import {
 import { FAST_TRAVEL_POINTS } from '../../src/explore/fastTravel.ts';
 import type { ChunkContext } from '../../src/contracts/app.ts';
 import { toWorldMap } from '../../src/geo/coords.ts';
+import { WORLD_CHUNK_COUNT } from '../../src/world/worldBounds.ts';
 import type { CampusMapData } from '../../src/types/map.ts';
 // @ts-expect-error Node-only input discovery helper is plain ESM
 import { rawOsmAvailable } from '../helpers/rawOsm.mjs';
@@ -104,7 +105,7 @@ describe('Track A — Compact v0.3 Vegetation Builder (S2)', () => {
     expect(osmNotice).toContain('© OpenStreetMap contributors');
   });
 
-  it('respects 5,500 total cap, 240/chunk cap, chunk bounds, and road/track/building/seed clearances across all 56 chunks', () => {
+  it('respects 5,500 total cap, 240/chunk cap, chunk bounds, and road/track/building/seed clearances across all chunks', () => {
     expect(FAST_TRAVEL_SEEDS).toEqual(FAST_TRAVEL_POINTS.map((p) => [p.seed.x, p.seed.z]));
     expect(asset.stats.total).toBeGreaterThan(2000);
     expect(asset.stats.total).toBeLessThanOrEqual(MAX_TREES);
@@ -114,8 +115,8 @@ describe('Track A — Compact v0.3 Vegetation Builder (S2)', () => {
       chunkSize: number;
       chunks: Array<{ id: string; worldPosition: [number, number, number]; buildings: { file: string } }>;
     };
-    expect(manifest.chunks.length).toBe(56);
-    expect(Object.keys(asset.chunks).length).toBe(56);
+    expect(manifest.chunks.length).toBe(WORLD_CHUNK_COUNT);
+    expect(Object.keys(asset.chunks).length).toBe(WORLD_CHUNK_COUNT);
     const chunkMap = new Map(manifest.chunks.map((c) => [c.id, c]));
 
     const roadsAsset = JSON.parse(fs.readFileSync(ROADS_JSON_PATH, 'utf8')) as {
@@ -150,7 +151,7 @@ describe('Track A — Compact v0.3 Vegetation Builder (S2)', () => {
     const minLoopDist = campusMap.meta.mainRoadHalfWidth + EXCLUSIONS.roadBufferM - 0.12;
     const minSpurDist = campusMap.meta.spurRoadHalfWidth + EXCLUSIONS.roadBufferM - 0.12;
 
-    // Load all 56-chunk LoD2 ground rings
+    // Load all chunk LoD2 ground rings
     const campusDir = path.dirname(MANIFEST_PATH);
     const groundRings: Array<{ ring: [number, number][]; minX: number; maxX: number; minZ: number; maxZ: number }> = [];
     for (const ch of manifest.chunks) {

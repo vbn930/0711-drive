@@ -1,8 +1,9 @@
 import type { DistrictZone } from '../contracts/app.ts';
+import { CAMPUS_WORLD_BOUNDS as W } from '../world/worldBounds.ts';
 
 export type ZoneDef<Id extends string> = Omit<DistrictZone, 'id'> & { id: Id };
 
-/** Area districts covering the 56-chunk v0.3 Vaihingen campus (world x/z). */
+/** Area districts covering the Vaihingen campus world (world x/z). */
 export const CAMPUS_DISTRICTS: readonly DistrictZone[] = [
   {
     id: 'sbahn',
@@ -71,7 +72,7 @@ export const CAMPUS_DISTRICTS: readonly DistrictZone[] = [
     title: 'Pfaffenwald West',
     subtitle: 'Katzenbachseekanal · Waldwege',
     priority: 10,
-    shapes: [{ type: 'polygon', points: [[-1500, -1250], [-1000, -1250], [-1000, -180], [-1500, -180]] }],
+    shapes: [{ type: 'polygon', points: [[W.minX, W.minZ], [-1000, W.minZ], [-1000, -180], [W.minX, -180]] }],
   },
   {
     id: 'campuswald',
@@ -79,9 +80,9 @@ export const CAMPUS_DISTRICTS: readonly DistrictZone[] = [
     subtitle: 'Pfaffenwald',
     priority: 5,
     shapes: [
-      { type: 'polygon', points: [[-1500, -1250], [250, -1250], [250, -500], [-1500, -500]] },
+      { type: 'polygon', points: [[W.minX, W.minZ], [W.maxX, W.minZ], [W.maxX, -500], [W.minX, -500]] },
       { type: 'polygon', points: [[-423, -606], [-54, -606], [-54, -464], [-423, -464]] },
-      { type: 'polygon', points: [[150, -245], [250, -245], [250, 0], [150, 0]] },
+      { type: 'polygon', points: [[150, -245], [W.maxX, -245], [W.maxX, 0], [150, 0]] },
     ],
   },
   {
@@ -141,7 +142,7 @@ export const CAMPUS_PLACES: readonly DistrictZone[] = [
     title: 'ISWA · Bandtäle',
     subtitle: 'Siedlungswasserbau · Bandtäle 2',
     priority: 25,
-    shapes: [{ type: 'polygon', points: [[-1500, -1000], [-1250, -1000], [-1250, -680], [-1500, -680]] }],
+    shapes: [{ type: 'polygon', points: [[W.minX, -1000], [-1250, -1000], [-1250, -680], [W.minX, -680]] }],
   },
 ];
 

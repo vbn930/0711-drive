@@ -1,3 +1,4 @@
+import { WORLD_CHUNK_SIZE } from '../world/worldBounds.ts';
 import { parseCollidersFile, type ParsedColliders } from './colliders.ts';
 import { decodeTerrainI16 } from './terrain.ts';
 import {
@@ -40,8 +41,8 @@ export function validateManifest(raw: unknown): PilotManifest {
   if (m.crs !== 'EPSG:25832') {
     throw new Error(`Unsupported CRS "${String(m.crs)}"; expected "EPSG:25832"`);
   }
-  if (m.chunkSize !== 250) {
-    throw new Error(`Unsupported chunkSize "${String(m.chunkSize)}"; expected 250`);
+  if (m.chunkSize !== WORLD_CHUNK_SIZE) {
+    throw new Error(`Unsupported chunkSize "${String(m.chunkSize)}"; expected ${WORLD_CHUNK_SIZE}`);
   }
   if (!Array.isArray(m.chunks) || m.chunks.length === 0) {
     throw new Error('Manifest contains no chunks');

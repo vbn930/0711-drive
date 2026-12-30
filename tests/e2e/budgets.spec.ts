@@ -1,4 +1,4 @@
-/** docs/v0.3-plan.md §3.4 & §6.2: B-SPOT (6 spots + 56-chunk tour) and B-PEAK (mobile fast-travel transition). */
+/** docs/v0.3-plan.md §3.4 & §6.2: B-SPOT (spots + full campus tour) and B-PEAK (mobile fast-travel transition). */
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, type Page, type Request } from '@playwright/test';
@@ -139,7 +139,7 @@ async function measure(page: Page, profile: 'desktop' | 'mobile') {
   }
   expect.soft(playableS, 'time to playable (s)').toBeLessThanOrEqual(limit.playableS);
   expect.soft(playableMiB, 'transfer to playable (MiB)').toBeLessThanOrEqual(limit.playableMiB);
-  expect.soft(tourMiB, 'transfer after touring all 56 chunks (MiB)').toBeLessThanOrEqual(limit.tourMiB);
+  expect.soft(tourMiB, `transfer after touring all ${manifest.chunks.length} chunks (MiB)`).toBeLessThanOrEqual(limit.tourMiB);
 }
 
 /** 60 s of real keyboard driving round the loop. */
@@ -165,7 +165,7 @@ async function drive60s(page: Page) {
 }
 
 test.describe('desktop', () => {
-  test('B-SPOT: budgets at six spots and over a full 56-chunk tour', async ({ page }) => {
+  test('B-SPOT: budgets at the spots and over a full campus tour', async ({ page }) => {
     await measure(page, 'desktop');
   });
 
@@ -306,7 +306,7 @@ test.describe('desktop', () => {
 test.describe('mobile emulation (landscape 844x390)', () => {
   test.use({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 
-  test('B-SPOT: budgets at six spots and over a full 56-chunk tour', async ({ page }) => {
+  test('B-SPOT: budgets at the spots and over a full campus tour', async ({ page }) => {
     await measure(page, 'mobile');
   });
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Deterministically builds compact `assets/world/vegetation.json`
- * (schema `campus-vegetation/0.2`) across all 56 campus chunks.
+ * (schema `campus-vegetation/0.2`) across all campus chunks.
  *
  * Compact tuple format per chunk: `[x, z, radiusCm, heightDm, kindBit]`
  * where `kindBit` is `0 = broadleaf`, `1 = conifer`.
@@ -302,7 +302,7 @@ function isNearPolyline(px, pz, line) {
   return false;
 }
 
-/** Spatial grid index for fast bbox-based exclusion lookups across 56 chunks. */
+/** Spatial grid index for fast bbox-based exclusion lookups across all chunks. */
 function createBBoxGrid(items, cellSize = 64) {
   const buckets = new Map();
   for (const item of items) {
@@ -504,7 +504,7 @@ export function buildVegetation({
     return chunkByOrigin.get(`${ox},${oz}`) || null;
   };
 
-  // 1. Collect LoD2 building ground footprints (+ 2.0 m buffer) across all 56 chunks
+  // 1. Collect LoD2 building ground footprints (+ 2.0 m buffer) across all chunks
   const buildingPolys = [];
   for (const ch of manifest.chunks) {
     const bData = JSON.parse(fs.readFileSync(path.join(campusDir, ch.buildings.file), 'utf8'));
@@ -682,7 +682,7 @@ export function buildVegetation({
     }
   }
 
-  // Build spatial grids for fast exclusion & roadside proximity checks across 56 chunks
+  // Build spatial grids for fast exclusion & roadside proximity checks across all chunks
   const roadGrid = createBBoxGrid(roadLines, 64);
   const footwayGrid = createBBoxGrid(footwayLines, 64);
   const buildingGrid = createBBoxGrid(buildingPolys, 64);
@@ -1006,6 +1006,6 @@ if (isMain) {
     `Built ${path.relative(ROOT_DIR, outputPath)} (${(bytes / 1024).toFixed(1)} KiB): ` +
       `${output.stats.total} trees (osm=${output.stats.osmTree}, row=${output.stats.osmTreeRow}, ` +
       `wood=${output.stats.woodFill}; broadleaf=${output.stats.broadleaf}, conifer=${output.stats.conifer}; ` +
-      `maxPerChunk=${output.stats.maxPerChunk}) across ${output.stats.chunksWithTrees}/56 chunks.`,
+      `maxPerChunk=${output.stats.maxPerChunk}) across ${output.stats.chunksWithTrees}/${Object.keys(output.chunks).length} chunks.`,
   );
 }

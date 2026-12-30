@@ -12,23 +12,11 @@
 import type { CampusRoadsAsset, RoadPolyline } from '../contracts/app.ts';
 import type { CampusMapData, Vec2 } from '../types/map.ts';
 import type { VehiclePose } from '../sim/vehicle.ts';
+import { CAMPUS_V03_BOUNDS, type WorldBounds2D } from '../world/worldBounds.ts';
+
+export { CAMPUS_V03_BOUNDS, type WorldBounds2D };
 
 export type MinimapPose = Pick<VehiclePose, 'x' | 'z' | 'heading'>;
-
-export interface WorldBounds2D {
-  readonly minX: number;
-  readonly maxX: number;
-  readonly minZ: number;
-  readonly maxZ: number;
-}
-
-/** Full 56-chunk (7 x 8) v0.3 campus world rectangle in metres. */
-export const CAMPUS_V03_BOUNDS: WorldBounds2D = {
-  minX: -1500,
-  maxX: 250,
-  minZ: -1250,
-  maxZ: 750,
-};
 
 /** Visual palette constants for roads vs forest tracks so both stay readable on a phone. */
 export const MINIMAP_PALETTE = {
