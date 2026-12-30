@@ -3,7 +3,7 @@
 # x = east (0 at west join with NWZ I, 44.21 at east alley), y = north (0 at south edge of V55, 47.16 at north face), z = NHN - 450.
 # [D] LoD2 / LGL orthophoto / DGM1   [P] measured in reference photos fitted to LoD2   [A] estimated (west/south continuation).
 
-FOOT = 4.40         # below LoD2 baseY (4.51) and DGM1 terrain (5.04..5.16) [D]
+FOOT = 4.15         # footing lowered like NWZ I below LoD2 baseY (4.51) and DGM1 terrain (4.30..5.16) [D]
 PLAZA = 5.08        # mean plaza ground level [D]
 SOFFIT = 8.83       # underside of projecting dark-grey box (+3.75 m above plaza) [P]
 W1_0 = 10.43        # 1st-floor ribbon window sill [P]

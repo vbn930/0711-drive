@@ -393,11 +393,21 @@ function farModel(mesh, ctx) {
     mesh.addQuad('far_windows', [a, y0, b], [e[0], y0, e[1]], [e[0], y1, e[1]], [a, y1, b], [f.nx, 0, f.nz], [[0, t(0)], [bays / 4, t(0)], [bays / 4, t(1)], [0, t(1)]], [1, 1, 1, 1]);
   };
   const noBottom = 31;
+  // Vertical outer walls of a ground-reaching plate: enough to meet the terrain without hidden caps.
+  const groundWalls = (outline, p, y0, y1) => {
+    const area = outline.reduce((sum, a, i) => { const b = outline[(i + 1) % outline.length]; return sum + a[0] * b[1] - b[0] * a[1]; }, 0);
+    for (let i = 0; i < outline.length; i++) {
+      const a = outline[i], b = outline[(i + 1) % outline.length];
+      const corners = [[a[0], a[1], y1], [b[0], b[1], y1], [b[0], b[1], y0], [a[0], a[1], y0]];
+      face(mesh, F, p, area > 0 ? corners : corners.reverse());
+    }
+  };
   const { hall: h, kitchen: k, pier, chimney: c, cafeteria: q, span: s, spanWest: w, footbridge: b, southBox: sb, terraceSouth: ts, terraceEast: te, roofBox: r, duct } = v;
   // Kitchen and its roof.
   box(mesh, F, wall, k.u, k.v, [v.kitchenSoffit, k.top], 1 | 2 | 4 | 8 | 32);
   roofFace(mesh, F, paint('render', '#a59c90'), k.u, k.v, k.top);
   box(mesh, F, dark, [-9.4, k.u[1]], [-39.7, k.v[1]], [GROUND, v.kitchenSoffit], 15);
+  box(mesh, F, dark, [k.u[0], -9.4], [-17, k.v[1]], [GROUND, v.kitchenSoffit], 1 | 2 | 8 | 32);
   for (const [y0, y1] of [v.kitchenBands.top, v.kitchenBands.middle]) {
     const strip = (side, x, y, a, e) => { const f = sideFrame(F, side, x, y); face(mesh, f, dark, [[a, 0.04, y0], [e, 0.04, y0], [e, 0.04, y1], [a, 0.04, y1]]); };
     for (let i = 0; i < 6; i++) strip('N', k.u[1], k.v[0], 0.4 + i * 6.45, 6.4 + i * 6.45);
@@ -441,6 +451,7 @@ function farModel(mesh, ctx) {
   }));
   // South box, terraces, cafeteria with its teeth.
   for (const [side, x, y, len, n] of [['S', sb.u[0], sb.v[1], 12.9, 4], ['E', sb.u[1], sb.v[1], 6.5, 2], ['W', sb.u[0], sb.v[0], 6.5, 2]]) windows(side, x, y, len, n, 2, 0.9, L3);
+  box(mesh, F, white, sb.u, sb.v, [GROUND, 0.9], 1 | 4 | 8 | 32);
   roofFace(mesh, F, grey, sb.u, sb.v, L3);
   box(mesh, F, white, ts.u, ts.v, [ts.beamBottom, ts.parapetTop], 63);
   box(mesh, F, white, [ts.u[0] + 0.1, -4], [ts.v[0], ts.v[1] - 0.1], [GROUND, ts.wallTop], noBottom);
@@ -449,7 +460,7 @@ function farModel(mesh, ctx) {
   box(mesh, F, white, [tb.u[0], tb.u[1] + 0.02], tb.v, [L2 - 0.4, L2], 63);
   plate(mesh, F, grey, bank, GROUND, L2 - 0.004);
   plate(mesh, F, white, link, L2 - 0.396, L2 - 0.002);
-  box(mesh, F, wall, [q.u[0], 51], [q.v[0], q.v[1]], [GROUND, L2 - 0.4], 15);
+  groundWalls(v.basement, wall, GROUND, L2 - 0.4);
   windows('E', q.u[1], q.v[1], q.v[1] - q.v[0], 12, 2, L2, q.glassHead);
   windows('N', q.u[1], q.v[0], q.u[1] - q.u[0], 5, 2, L2, q.glassHead);
   windows('S', q.u[0], q.v[1], q.u[1] - q.u[0], 5, 2, L2, q.glassHead);
@@ -473,7 +484,8 @@ function farModel(mesh, ctx) {
   windows('S', -21.8, 28.2, 6.8, 2, 2, L2, L3);
   roofFace(mesh, F, grey, s.u, s.v, L3); roofFace(mesh, F, grey, w.u, w.v, L3);
   roofFace(mesh, F, grey, [s.u[1], hu[0]], [-16.6, 21.7], L3); roofFace(mesh, F, grey, [-21.8, hu[0]], [21.7, 28.2], L3);
-  box(mesh, F, white, [-24.9, hu[0]], [-16.6, 28.1], [GROUND, v.spanSoffit], noBottom);
+  box(mesh, F, white, [-24.9, hu[0]], [-16.6, 21.6], [GROUND, v.spanSoffit], noBottom);
+  box(mesh, F, white, [-21.8, hu[0]], [21.6, 28.1], [GROUND, v.spanSoffit], noBottom);
   box(mesh, F, wall, [s.u[1], hu[0] - 0.02], [-16.6, 21.7], [v.spanSoffit, L2], 63);
   for (let i = 0; i < 4; i++) for (const u of [s.u[0] + 0.2, s.u[1] - 0.2]) box(mesh, F, wall, [u - 0.2, u + 0.2], [s.v[0] + i * 12, s.v[0] + i * 12 + 0.4], [GROUND, v.spanSoffit], 15);
   box(mesh, F, white, r.u, r.v, [L3, r.top], 15);

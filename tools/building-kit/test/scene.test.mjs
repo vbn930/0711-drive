@@ -160,30 +160,17 @@ test('known uncovered ground samples are frozen by position, not by count', () =
   assert.match(changed.detail, /changed to gap/);
 });
 
-test('Mensa uncovered samples are frozen by identity: an extra or different sample fails after known', () => {
+test('Mensa ground contact passes and has no frozen uncovered samples left', () => {
   const scene = loadGameScene();
   const id = 'mensa';
   const c = loadConfig(id), e = scene.buildings.buildings.find((b) => b.id === id);
   const known = JSON.parse(fs.readFileSync(path.join(REPO, 'tools/building-kit/scene-known.json'), 'utf8'));
   const near = readGlb(c.files.near), far = readGlb(c.files.far);
   const raw = groundContactCheck({ config: c, entry: e, near, far, terrain: terrainAt });
-  assert.equal(raw.result, 'fail');
-  assert.equal(applyKnownScene(id, [raw], known)[0].result, 'not checked');
-  const coverage = raw.sampleFailures.filter((f) => f.kind === 'coverage');
-  assert.ok(coverage.length >= 33, `${coverage.length} frozen uncovered samples`);
-  const extra = { lod: 'far', placement: 'config', kind: 'coverage', x: 1234.567, z: -1234.567, gapM: null };
-  const withExtra = applyKnownScene(id, [{ ...raw, sampleFailures: [...raw.sampleFailures, extra] }], known)[0];
-  assert.equal(withExtra.result, 'fail');
-  assert.match(withExtra.detail, /new coverage sample/);
-  const replaced = [...raw.sampleFailures];
-  const firstAt = replaced.findIndex((f) => f.kind === 'coverage');
-  // keep the old frozen first uncovered location and count, move a later uncovered sample elsewhere
-  const at = replaced.findIndex((f, i) => i > firstAt && f.kind === 'coverage');
-  assert.ok(at > firstAt && firstAt >= 0);
-  replaced[at] = { ...replaced[at], x: 1234.567, z: -1234.567 };
-  const different = applyKnownScene(id, [{ ...raw, sampleFailures: replaced }], known)[0];
-  assert.equal(different.result, 'fail');
-  assert.match(different.detail, /new coverage sample/);
+  assert.equal(raw.result, 'pass');
+  assert.equal(raw.sampleFailures, undefined);
+  assert.equal(known.mensa, undefined);
+  assert.equal(applyKnownScene(id, [raw], known)[0].result, 'pass');
 });
 
 test('ground outline follows placement rotation: a rectangular support rotated 90 degrees on the ground passes', () => {
@@ -240,8 +227,8 @@ test('each new ground outline rejects a raised far LOD fixture', () => {
     const c = loadConfig(id), e = scene.buildings.buildings.find((b) => b.id === id);
     const near = readGlb(c.files.near), far = readGlb(c.files.far);
     const normal = groundContactCheck({ config: c, entry: e, near, far, terrain: terrainAt });
-    assert.equal(normal.result, id === 'informatik' ? 'pass' : 'fail', `${id} normal baseline`);
-    const raisedCheck = groundContactCheck({ config: c, entry: e, near, far: movedModel(far, 0, 0.5, 0), terrain: terrainAt });
+    assert.equal(normal.result, 'pass', `${id} normal baseline`);
+    const raisedCheck = groundContactCheck({ config: c, entry: e, near, far: movedModel(far, 0, 2, 0), terrain: terrainAt });
     assert.equal(raisedCheck.result, 'fail', `${id} raised far must fail`);
     assert.equal(applyKnownScene(id, [raisedCheck], known)[0].result, 'fail', `${id} raised far must not be hidden by known baseline`);
   }

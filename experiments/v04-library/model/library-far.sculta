@@ -1,7 +1,7 @@
 # Universitaetsbibliothek (Pfaffenwaldring 55, DEBW_5221000Qyf4) — Distant (far) model for Sculta 0.6.0.
 # Target: <= 1,500 triangles, <= 2 draw calls (concrete/shell + far_windows).
 
-FOOT = 4.40
+FOOT = 4.15
 SOFFIT = 8.83
 TOP = 16.16
 
