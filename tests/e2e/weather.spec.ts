@@ -100,12 +100,20 @@ test.describe('phone',()=>{
       await renderedShot(page,'weather-phone-'+kind);
     }
     // Actual system media preference, same scene and material programs.
+    // The media change reaches the next drawn particle frame asynchronously;
+    // wait for that rendered particle count instead of reading an earlier frame.
+    const snowAdded=report[1].triangles-clear.triangles;
     await page.emulateMedia({reducedMotion:'reduce'});
+    await page.waitForFunction(({clear,max})=>{
+      const t=(window as any).__VAIHINGEN_TEST__.getRenderStats().triangles;
+      return t>clear&&t<=clear+max;
+    },{clear:clear.triangles,max:snowAdded*.3},{polling:'raf'});
     const reduced=await setWeather(page,'snow');
     expect(reduced.triangles-clear.triangles).toBeGreaterThan(0);
-    expect(reduced.triangles-clear.triangles).toBeLessThanOrEqual((report[1].triangles-clear.triangles)*.3);
+    expect(reduced.triangles-clear.triangles).toBeLessThanOrEqual(snowAdded*.3);
     expect(reduced.drawCalls-clear.drawCalls).toBeLessThanOrEqual(1);
     await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.waitForFunction(expected=>(window as any).__VAIHINGEN_TEST__.getRenderStats().triangles===expected,report[1].triangles,{polling:'raf'});
     expect((await setWeather(page,'snow')).triangles).toBe(report[1].triangles);
     await page.locator('.touch-btn[data-control="pause"]').tap();
     await expect(page.locator('#pause-overlay')).toBeVisible();
