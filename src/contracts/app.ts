@@ -86,7 +86,7 @@ export interface WorldRuntime {
   /** Call once per frame with the car position. */
   update(x: number, z: number, motion?: StreamMotion): void;
   /** Resolves when every chunk within highDetailRadiusM of (x, z) is mounted. */
-  ensureLoaded(x: number, z: number): Promise<void>;
+  ensureLoaded(x: number, z: number, signal?: AbortSignal): Promise<void>;
   setProfile(profile: QualityProfile): void;
   /** Building meshes for camera obstruction tests. */
   occluders(): THREE.Object3D[];
@@ -242,7 +242,7 @@ export interface FastTravelPoint {
 
 export interface FastTravelDeps {
   find: ClearPoseFinder;
-  ensureLoaded(x: number, z: number): Promise<void>;
+  ensureLoaded(x: number, z: number, signal?: AbortSignal): Promise<void>;
   /** Places the active car (zero velocity, inputs cleared, camera snapped). */
   place(pose: Pose2D): void;
   activeHalfLength(): number;

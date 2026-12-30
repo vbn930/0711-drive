@@ -84,6 +84,18 @@ const VEHICLE_EDGE_MARGIN_M = 3;
  * renderer wait 100ms between each of hundreds of slices. GPU work keeps
  * the original animation-frame scheduler and fallback. */
 export const ROAD_CPU_FALLBACK_MS = 16;
+/** Behind the loading screen nobody sees a single road slice; finish an arrival's
+ * road work in batches instead of waiting one animation frame per slice.
+ * Driving (no arrival/loading target) keeps one slice per frame. */
+export const ARRIVAL_LOD_SLICES_PER_FRAME = 32;
+/** Whole arrival wait limit; a hung destination rejects instead of hanging the loading screen. */
+export const ENSURE_TIMEOUT_MS = 30_000;
+
+function arrivalAbortError(): Error {
+  const err = new Error('Arrival cancelled');
+  err.name = 'AbortError';
+  return err;
+}
 
 export function onNextFrame(callback: () => void, fallbackMs = PREPARE_FALLBACK_MS): void {
   let done = false;
@@ -184,6 +196,8 @@ export interface ChunkStreamerOptions {
   now?: () => number;
   /** Timeout per chunk load in ms before aborting (default REQUEST_TIMEOUT_MS). */
   requestTimeoutMs?: number;
+  /** Whole arrival wait timeout in ms (default ENSURE_TIMEOUT_MS). */
+  ensureTimeoutMs?: number;
   /** Uploads hidden chunks ahead of a teleport; see `setGpuPreparer`. */
   preparer?: GpuPreparer;
   /** Replacements drawn by the building layer; their LoD2 bodies follow `setReplacementShown`. */
@@ -247,6 +261,7 @@ export class ChunkStreamer {
   private readonly shownReplacements = new Set<string>();
   private readonly now: () => number;
   private readonly requestTimeoutMs: number;
+  private readonly ensureTimeoutMs: number;
 
   private profile: QualityProfile;
   private viewDistanceScale = 1;
@@ -272,6 +287,7 @@ export class ChunkStreamer {
     this.onChunkBuilt = options.onChunkBuilt;
     this.now = options.now ?? (() => performance.now());
     this.requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
+    this.ensureTimeoutMs = options.ensureTimeoutMs ?? ENSURE_TIMEOUT_MS;
     this.preparer = options.preparer ?? null;
     this.nextFrame = options.nextFrame ?? onNextFrame;
     this.nextRoadCpuFrame = options.nextRoadCpuFrame ?? options.nextFrame ?? ((callback) => onNextFrame(callback, ROAD_CPU_FALLBACK_MS));
@@ -459,10 +475,9 @@ export class ChunkStreamer {
    * stay resident meanwhile; destination chunks out of its reach stay hidden
    * until update() moves there.
    */
-  ensureLoaded(x: number, z: number): Promise<void> {
-    if (this.disposed) return Promise.resolve();
+  private nearChunkIds(x: number, z: number): string[] {
     const budget = this.effectiveBudget();
-    const requiredIds = this.manifest.chunks
+    return this.manifest.chunks
       .filter(
         (meta) =>
           distanceToChunkXZ(
@@ -473,6 +488,22 @@ export class ChunkStreamer {
           ) <= budget.highDetailRadiusM,
       )
       .map((meta) => meta.id);
+  }
+
+  /** True when every chunk around `(x, z)` is mounted, prepared and its roads
+   * (stride-1 layer geometry) are finished, so arriving there need not wait. */
+  isReady(x: number, z: number): boolean {
+    if (this.disposed) return true;
+    return this.nearChunkIds(x, z).every((id) => {
+      const rec = this.loaded.get(id);
+      return rec !== undefined && rec.terrainStride === 1 && rec.prepared && !this.lodQueue.has(id);
+    });
+  }
+
+  ensureLoaded(x: number, z: number, signal?: AbortSignal): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    if (signal?.aborted) return Promise.reject(arrivalAbortError());
+    const requiredIds = this.nearChunkIds(x, z);
     for (const id of requiredIds) this.failed.delete(id);
 
     // Pin before reconciling: the frame loop keeps calling update() at the car
@@ -482,24 +513,44 @@ export class ChunkStreamer {
     this.reconcile();
 
     return new Promise<void>((resolve, reject) => {
+      let done = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const cleanup = () => {
+        if (timer !== undefined) clearTimeout(timer);
+        timer = undefined;
+        signal?.removeEventListener('abort', onAbort);
+        this.pins.delete(pin);
+        const idx = this.settleWaiters.indexOf(check);
+        if (idx >= 0) this.settleWaiters.splice(idx, 1);
+      };
+      const finish = (err?: Error) => {
+        if (done) return;
+        done = true;
+        cleanup();
+        if (err) reject(err);
+        else resolve();
+      };
       const settled = (id: string) => {
         const rec = this.loaded.get(id);
         return (rec !== undefined && rec.terrainStride === 1 && rec.prepared && !this.lodQueue.has(id)) || (this.failed.has(id) && !this.inFlight.has(id));
       };
       const check = () => {
+        if (done) return;
         if (!this.disposed && !(requiredIds.every(settled) && this.prepareQueue.size === 0 && this.lodQueue.size === 0)) {
           return;
         }
-        this.pins.delete(pin);
-        const idx = this.settleWaiters.indexOf(check);
-        if (idx >= 0) this.settleWaiters.splice(idx, 1);
         const missing = this.disposed ? undefined : requiredIds.find((id) => this.loaded.get(id)?.terrainStride !== 1 || this.failed.has(id));
-        if (missing) {
-          reject(new Error(`Could not load ${missing}: ${this.failed.get(missing)?.message}`));
-        } else {
-          resolve();
-        }
+        finish(missing ? new Error(`Could not load ${missing}: ${this.failed.get(missing)?.message}`) : undefined);
       };
+      const onAbort = () => {
+        finish(arrivalAbortError());
+        this.reconcile(true);
+      };
+      signal?.addEventListener('abort', onAbort, { once: true });
+      timer = setTimeout(() => {
+        finish(new Error(`Arrival at (${x}, ${z}) timed out after ${this.ensureTimeoutMs} ms`));
+        this.reconcile(true);
+      }, this.ensureTimeoutMs);
       this.settleWaiters.push(check);
       check();
     });
@@ -532,33 +583,42 @@ export class ChunkStreamer {
     this.reconcile();
   }
 
-  /** Bring residency in line with the car position and the pinned targets. */
-  private reconcile(): void {
+  /** Bring residency in line with the car position and the pinned targets.
+   * With `abortUnneeded`, in-flight requests no longer wanted are aborted too
+   * (arrival cancellation/timeout); normal focus moves keep them for rapid
+   * out-and-back reuse (M1). */
+  private reconcile(abortUnneeded = false): void {
     if (this.disposed) return;
     const budget = this.effectiveBudget();
     const points = this.focus ? [this.focus, ...this.pins] : [...this.pins];
+    const distanceToPoint = (p: { x: number; z: number }, meta: ChunkManifest): number =>
+      distanceToChunkXZ(p.x, p.z, meta.worldPosition, this.manifest.chunkSize);
     const distanceTo = (meta: ChunkManifest): number =>
-      Math.min(
-        ...points.map((p) => distanceToChunkXZ(p.x, p.z, meta.worldPosition, this.manifest.chunkSize)),
-      );
+      Math.min(...points.map((p) => distanceToPoint(p, meta)));
+    // A pin keeps at least its own near radius resident even when a detail
+    // scale change shrinks the unload radius below it.
+    const keepResident = (meta: ChunkManifest): boolean =>
+      (this.focus !== null && distanceToPoint(this.focus, meta) <= budget.unloadRadiusM) ||
+      [...this.pins].some((p) => distanceToPoint(p, meta) <= Math.max(budget.unloadRadiusM, p.nearRadiusM));
 
     // 1. Unload far chunks
     for (const [id, rec] of Array.from(this.loaded.entries())) {
-      if (distanceTo(rec.meta) > budget.unloadRadiusM) {
+      if (!keepResident(rec.meta)) {
         this.unloadChunk(id);
       }
     }
     for (const [id, entry] of this.inFlight.entries()) {
       const meta = this.manifest.chunks.find((c) => c.id === id);
       if (!meta) continue;
-      if (distanceTo(meta) > budget.unloadRadiusM) {
+      if (!keepResident(meta)) {
         entry.cancelled = true;
+        if (abortUnneeded) entry.controller.abort();
       }
     }
     // A failure nothing needs any more is forgotten, like an unloaded chunk.
     for (const id of Array.from(this.failed.keys())) {
       const meta = this.manifest.chunks.find((c) => c.id === id);
-      if (meta && distanceTo(meta) > budget.unloadRadiusM) this.failed.delete(id);
+      if (meta && !keepResident(meta)) this.failed.delete(id);
     }
 
     // 2. Sort candidate chunks nearest-first and load / update LOD
@@ -1497,8 +1557,17 @@ export class ChunkStreamer {
   }
 
   private runLodSlice(): void {
-    const chosen = this.pickLod();
-    if (chosen) this.advanceLod(chosen);
+    // An explicit arrival (start, fast travel, reset after leaving) has the
+    // loading screen up; batch slices instead of one per animation frame.
+    // While driving there is no pin/settle waiter, so steps stay small.
+    const slices = this.settleWaiters.length > 0 || this.pins.size > 0
+      ? ARRIVAL_LOD_SLICES_PER_FRAME
+      : 1;
+    for (let i = 0; i < slices && this.lodQueue.size > 0; i++) {
+      const chosen = this.pickLod();
+      if (!chosen) break;
+      this.advanceLod(chosen);
+    }
     this.scheduleWork();
     this.notifyStateChanged();
   }

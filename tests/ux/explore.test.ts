@@ -243,7 +243,7 @@ describe('fast travel (U3 & U5)', () => {
     m.menu.open();
     await expect(m.menu.travel('mensa')).resolves.toBe(true);
     expect(m.deps.find).toHaveBeenCalledWith(FAST_TRAVEL_POINTS[3].seed, 2.1, 25);
-    expect(m.deps.ensureLoaded).toHaveBeenCalledWith(-446, -245);
+    expect(m.deps.ensureLoaded).toHaveBeenCalledWith(-446, -245, expect.any(AbortSignal));
     expect(m.deps.place).toHaveBeenCalledWith({ x: -446, z: -245, heading: 2.51 });
     expect(m.menu.isOpen).toBe(false);
     expect(m.onOpen.mock.calls).toEqual([[true], [false]]);
@@ -257,9 +257,9 @@ describe('fast travel (U3 & U5)', () => {
     const m = setupMenu({ find });
     m.menu.open();
     await expect(m.menu.travel('mensa')).resolves.toBe(true);
-    expect(m.deps.ensureLoaded).toHaveBeenCalledWith(initial.x, initial.z);
+    expect(m.deps.ensureLoaded).toHaveBeenCalledWith(initial.x, initial.z, expect.any(AbortSignal));
     expect(find).toHaveBeenCalledTimes(3);
-    expect(m.deps.ensureLoaded).toHaveBeenCalledWith(arrival.x,arrival.z);
+    expect(m.deps.ensureLoaded).toHaveBeenCalledWith(arrival.x,arrival.z, expect.any(AbortSignal));
     expect(m.deps.place).toHaveBeenCalledWith(arrival);
     expect(m.deps.place).not.toHaveBeenCalledWith(initial);
   });
@@ -294,6 +294,31 @@ describe('fast travel (U3 & U5)', () => {
     finish();
     await expect(first).resolves.toBe(false);
     expect(m.deps.place).not.toHaveBeenCalled();
+  });
+
+  it('aborts a loading trip on close and starts a second trip immediately', async () => {
+    let firstSignal: AbortSignal | undefined;
+    const ensureLoaded = vi.fn((_x: number, _z: number, signal?: AbortSignal) => {
+      if (!firstSignal) {
+        firstSignal = signal;
+        return new Promise<void>((_, reject) => {
+          signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+        });
+      }
+      return Promise.resolve();
+    });
+    const m = setupMenu({ ensureLoaded });
+    m.menu.open();
+    const first = m.menu.travel('sbahn');
+    await flush();
+    expect(firstSignal?.aborted).toBe(false);
+    m.menu.close();
+    expect(firstSignal?.aborted).toBe(true);
+    await expect(first).resolves.toBe(false);
+    expect(m.deps.place).not.toHaveBeenCalled();
+    m.menu.open();
+    await expect(m.menu.travel('mensa')).resolves.toBe(true);
+    expect(m.deps.place).toHaveBeenCalledTimes(1);
   });
 
   it('supports keys 1-9 for the primary nine and arrow keys / click for all 14 (U5)', async () => {

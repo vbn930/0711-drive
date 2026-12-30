@@ -58,6 +58,7 @@ export const createFastTravelMenu: CreateFastTravelMenu = (host, points, deps, o
   let busy = false;
   /** Bumped on close/dispose so a travel still loading is abandoned. */
   let generation = 0;
+  let tripAbort: AbortController | null = null;
   let restoreFocus: HTMLElement | null = null;
 
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = '') => {
@@ -158,6 +159,8 @@ export const createFastTravelMenu: CreateFastTravelMenu = (host, points, deps, o
     if (!isOpen) return;
     isOpen = false;
     generation++;
+    tripAbort?.abort();
+    tripAbort = null;
     busy = false;
     delete overlay.dataset.travelling;
     overlay.hidden = true;
@@ -171,6 +174,8 @@ export const createFastTravelMenu: CreateFastTravelMenu = (host, points, deps, o
     if (!point || busy) return false;
     if (!isOpen) open();
     const mine = generation;
+    const trip = new AbortController();
+    tripAbort = trip;
     busy = true;
     overlay.dataset.travelling = 'true';
     const fail = () => {
@@ -185,8 +190,8 @@ export const createFastTravelMenu: CreateFastTravelMenu = (host, points, deps, o
       // Even a small move can change the set of chunks in the near radius,
       // so prepare the actual rechecked arrival rather than assuming a margin.
       for (let attempt=0;attempt<4;attempt++) {
-        await deps.ensureLoaded(pose.x, pose.z);
-        if (mine !== generation) return false;
+        await deps.ensureLoaded(pose.x, pose.z, trip.signal);
+        if (mine !== generation || trip.signal.aborted) return false;
         const arrival = deps.find(point.seed, deps.activeHalfLength(), FAST_TRAVEL_MAX_RADIUS_M);
         if (!arrival) return fail();
         if (arrival.x === pose.x && arrival.z === pose.z) {
@@ -200,6 +205,7 @@ export const createFastTravelMenu: CreateFastTravelMenu = (host, points, deps, o
     } catch {
       return mine === generation ? fail() : false;
     } finally {
+      if (tripAbort === trip) tripAbort = null;
       if (mine === generation) { busy = false; delete overlay.dataset.travelling; }
     }
   }

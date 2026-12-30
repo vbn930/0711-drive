@@ -62,6 +62,8 @@ export interface PreparableWorldRuntime extends WorldRuntime {
    * only after that. null turns preparation off.
    */
   setGpuPreparer(preparer: GpuPreparer | null): void;
+  /** True when the near chunks and their roads around `(x, z)` are already ready. */
+  isReady(x: number, z: number): boolean;
   /** Shared world materials that should be compiled before the loading screen clears. */
   sharedMaterials(): readonly THREE.Material[];
   /** Scale chunk load/unload radii together with fog distance (automatic quality). */
@@ -261,12 +263,19 @@ export async function createWorldRuntimeWithExtras(
       streamer.update(x, z, motion);
     },
 
-    async ensureLoaded(x: number, z: number): Promise<void> {
+    isReady(x: number, z: number): boolean {
+      return streamer.isReady(x, z);
+    },
+
+    async ensureLoaded(x: number, z: number, signal?: AbortSignal): Promise<void> {
       const release = streamer.pin(x, z);
+      const onAbort = () => release();
+      signal?.addEventListener('abort', onAbort, { once: true });
       try {
-        await streamer.ensureLoaded(x, z);
-        await Promise.all([buildingLayer?.ensureLoaded(x, z), stationLayer?.ensureLoaded(x, z)]);
+        await streamer.ensureLoaded(x, z, signal);
+        await Promise.all([buildingLayer?.ensureLoaded(x, z, signal), stationLayer?.ensureLoaded(x, z, signal)]);
       } finally {
+        signal?.removeEventListener('abort', onAbort);
         release();
       }
     },

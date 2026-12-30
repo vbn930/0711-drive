@@ -416,6 +416,8 @@ class DriveApp {
     let input: KeyboardInputManager;
     let repositioning = false;
     let repositionGeneration = 0;
+    let repositionAbort: AbortController | null = null;
+    this.disposers.push(() => repositionAbort?.abort());
 
     /** The game runs only while no pause, credits, fast-travel or portrait-rotate overlay is open. */
     const syncModal = () => {
@@ -494,16 +496,38 @@ class DriveApp {
 
     /** Direct reposition/reset uses the same arrival gate as fast travel.
      * With the opaque loading screen up, streaming may safely fill every
-     * near tile before the first destination image is exposed. */
+     * near tile before the first destination image is exposed. When the near
+     * roads are already ready, arrive synchronously like the base game: no
+     * loading screen, input clear, quality suspension or pause. */
     const reposition = async (x: number,z: number,place?:()=>void): Promise<void> => {
       const mine=++repositionGeneration;
+      // Any older waiting arrival is cancelled: releases its request and pin.
+      repositionAbort?.abort();
+      repositionAbort=null;
+      if(runtime.isReady(x,z)){
+        // A newer arrival wins over an older waiting one; clear its overlay.
+        if(repositioning){
+          repositioning=false;
+          qualityCtrl.setSuspended('loading',false);
+          this.setLoading(false);
+          syncModal();
+        }
+        place?.();
+        runtime.update(x,z,{vx:0,vz:0});
+        snapView(place!==undefined);
+        renderer.info.reset();
+        renderer.render(scene,cam.camera);
+        return;
+      }
+      const abort=new AbortController();
+      repositionAbort=abort;
       repositioning=true;
       this.setLoading(true);
       qualityCtrl.setSuspended('loading',true);
       input.clearAndRequireFreshPress();
       syncModal();
       try {
-        await runtime.ensureLoaded(x,z);
+        await runtime.ensureLoaded(x,z,abort.signal);
         if(stale()||mine!==repositionGeneration)return;
         place?.();
         runtime.update(x,z,{vx:0,vz:0});
@@ -514,6 +538,7 @@ class DriveApp {
         if(!stale()&&mine===repositionGeneration)this.fail('Could not load arrival',String(err));
         return;
       } finally {
+        if(repositionAbort===abort)repositionAbort=null;
         if(!stale()&&mine===repositionGeneration){
           repositioning=false;
           qualityCtrl.setSuspended('loading',false);
@@ -559,10 +584,10 @@ class DriveApp {
       FAST_TRAVEL_POINTS,
       {
         find: sim.findClearPose,
-        ensureLoaded: async (x, z) => {
+        ensureLoaded: async (x, z, signal) => {
           qualityCtrl.setSuspended('travel', true);
           try {
-            await runtime.ensureLoaded(x, z);
+            await runtime.ensureLoaded(x, z, signal);
           } finally {
             qualityCtrl.setSuspended('travel', false);
           }
