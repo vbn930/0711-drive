@@ -14,10 +14,10 @@ import { toWorldMap } from '../../src/geo/coords.ts';
 import { WORLD_CHUNK_COUNT } from '../../src/world/worldBounds.ts';
 import type { CampusMapData } from '../../src/types/map.ts';
 // @ts-expect-error Node-only input discovery helper is plain ESM
-import { rawOsmAvailable } from '../helpers/rawOsm.mjs';
+import { rawOsmAvailable, rawOsmPath } from '../helpers/rawOsm.mjs';
 import { createRampHeightSampler } from '../helpers/fakeWorld.ts';
 // @ts-expect-error build-vegetation.mjs is a plain ESM build script without .d.ts
-import { buildVegetation, EXCLUSIONS, FAST_TRAVEL_SEEDS, MAX_TREES, MAX_TREES_PER_CHUNK, MAX_VEGETATION_BYTES, VEGETATION_SCHEMA } from '../../scripts/build-vegetation.mjs';
+import { buildVegetation, EXCLUSIONS, FAST_TRAVEL_SEEDS, latLonToWorld, MAX_TREES, MAX_TREES_PER_CHUNK, MAX_VEGETATION_BYTES, OSM_DEFAULT_HALF_WIDTH_M, OSM_LANE_WIDTH_M, OSM_RAIL_HALF_WIDTH_M, VEGETATION_SCHEMA } from '../../scripts/build-vegetation.mjs';
 
 const VEGETATION_JSON_PATH = path.resolve('assets/world/vegetation.json');
 const ROADS_JSON_PATH = path.resolve('assets/world/roads.json');
@@ -253,6 +253,84 @@ describe('Track A — Compact v0.3 Vegetation Builder (S2)', () => {
       }
     }
     expect(checked).toBe(asset.stats.total);
+  });
+
+  it.skipIf(!rawOsmAvailable())('keeps every tree trunk off OSM carriageways and rail tracks, width-aware', () => {
+    const xml = fs.readFileSync(rawOsmPath()!, 'utf8');
+    const nodes = new Map<string, [number, number]>();
+    for (const m of xml.matchAll(/<node\s+([^>]*?)(?:\/>|>([\s\S]*?)<\/node>)/g)) {
+      const id = /\bid="(\d+)"/.exec(m[1])?.[1];
+      const lat = /\blat="([^"]+)"/.exec(m[1])?.[1];
+      const lon = /\blon="([^"]+)"/.exec(m[1])?.[1];
+      if (id && lat && lon) nodes.set(id, [Number(lat), Number(lon)]);
+    }
+    const RAILWAYS = new Set(['rail', 'light_rail', 'tram', 'narrow_gauge', 'subway', 'monorail', 'funicular']);
+    const CELL = 128;
+    const grid = new Map<string, Array<{ ax: number; az: number; bx: number; bz: number; half: number }>>();
+    const lead = (value: string | undefined) => {
+      const match = value ? /^(\d+(?:\.\d+)?)/.exec(value.trim()) : null;
+      return match && Number(match[1]) > 0 ? Number(match[1]) : null;
+    };
+    const addSegment = (ax: number, az: number, bx: number, bz: number, half: number) => {
+      const reach = half + 0.7;
+      const gx0 = Math.floor((Math.min(ax, bx) - reach) / CELL);
+      const gx1 = Math.floor((Math.max(ax, bx) + reach) / CELL);
+      const gz0 = Math.floor((Math.min(az, bz) - reach) / CELL);
+      const gz1 = Math.floor((Math.max(az, bz) + reach) / CELL);
+      for (let gx = gx0; gx <= gx1; gx++) {
+        for (let gz = gz0; gz <= gz1; gz++) {
+          const key = `${gx},${gz}`;
+          const list = grid.get(key);
+          const item = { ax, az, bx, bz, half };
+          if (list) list.push(item); else grid.set(key, [item]);
+        }
+      }
+    };
+    let wayCount = 0;
+    for (const m of xml.matchAll(/<way\s+[^>]*?\bid="(\d+)"[^>]*>([\s\S]*?)<\/way>/g)) {
+      const tags: Record<string, string> = {};
+      for (const t of m[2].matchAll(/<tag\s+k="([^"]+)"\s+v="([^"]*)"\s*\/>/g)) tags[t[1]] = t[2];
+      if (!tags.highway && !(tags.railway && RAILWAYS.has(tags.railway))) continue;
+      const pts: [number, number][] = [];
+      for (const nd of m[2].matchAll(/<nd\s+ref="(\d+)"\s*\/>/g)) {
+        const node = nodes.get(nd[1]);
+        if (node) pts.push(latLonToWorld(node[0], node[1]) as [number, number]);
+      }
+      if (pts.length < 2) continue;
+      const width = lead(tags.width);
+      const lanes = lead(tags.lanes);
+      let half: number;
+      if (tags.highway) {
+        half = width !== null ? width / 2
+          : lanes !== null ? (lanes * OSM_LANE_WIDTH_M) / 2
+          : (OSM_DEFAULT_HALF_WIDTH_M as Record<string, number>)[tags.highway] ?? 2.5;
+      } else {
+        half = Math.max(OSM_RAIL_HALF_WIDTH_M, width !== null ? width / 2 : OSM_RAIL_HALF_WIDTH_M);
+      }
+      for (let i = 1; i < pts.length; i++) {
+        addSegment(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], half);
+      }
+      wayCount++;
+    }
+    expect(wayCount).toBeGreaterThan(200);
+    const hits: string[] = [];
+    for (const list of Object.values(asset.chunks)) {
+      for (const tuple of list) {
+        const [x, z, rCm] = tuple;
+        for (const seg of grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
+          const dx = seg.bx - seg.ax;
+          const dz = seg.bz - seg.az;
+          const lenSq = dx * dx + dz * dz;
+          const t = lenSq > 1e-12 ? Math.max(0, Math.min(1, ((x - seg.ax) * dx + (z - seg.az) * dz) / lenSq)) : 0;
+          const distance = Math.hypot(x - (seg.ax + t * dx), z - (seg.az + t * dz));
+          if (distance <= seg.half + rCm / 100) {
+            hits.push(`${x},${z} d=${distance.toFixed(2)} half=${seg.half.toFixed(2)}`);
+            break;
+          }
+        }
+      }
+    }
+    expect(hits.slice(0, 10), `${hits.length} trees on OSM carriageways/tracks`).toEqual([]);
   });
 
   it('meets <= 32 triangles/tree, <= 2 draw calls/chunk, terrain seating <= 0.05 m, mobile window budget, and clean dispose()', () => {

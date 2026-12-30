@@ -6,7 +6,8 @@
  * Includes:
  *   - Paved vehicular roads (`surface: 'road'`) and forest tracks / wide forest paths (`surface: 'gravel'`)
  *   - Closed `amenity=parking` polygons (`parkingAreas`)
- *   - World-edge road exit barriers 4 m inside the 7x8 perimeter (`edgeBarriers`)
+ *   - World-edge road exit barriers 4 m inside the west/north/south edges and at
+ *     the east guard rail (`edgeBarriers`)
  * Excludes:
  *   - `steps`, `footway`, `pedestrian`, `trunk`/`trunk_link`, `motorway`/`motorway_link`
  *   - `indoor=yes`, `access=private`/`no`, subterranean `layer < 0` tunnels (retaining surface `tunnel=building_passage`)
@@ -19,6 +20,8 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { BLOCKING } from '../src/contracts/world.ts';
+import { WORLD_ORIGIN_UTM } from '../src/world/worldBounds.ts';
 import { decodeHeightsPackI16 } from '../src/world3d/heightsCodec.ts';
 import { osmCachePath } from './world/osm-cache.mjs';
 
@@ -34,8 +37,7 @@ const BRIDGE_DROP_LIMIT_M = 1.5;
 const EDGE_BARRIER_INSET_M = 4.0;
 const SIMPLIFY_EPS_M = 0.2;
 
-const REGION_ORIGIN_UTM_E = 508000.0;
-const REGION_ORIGIN_UTM_N = 5399000.0;
+const [REGION_ORIGIN_UTM_E, REGION_ORIGIN_UTM_N] = WORLD_ORIGIN_UTM;
 
 function round2(v) {
   const r = Math.round(v * 100) / 100;
@@ -543,6 +545,15 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
     if (oz + chunkSize > maxZ) maxZ = oz + chunkSize;
   }
 
+  // The eastern guard rail beam is 0.10 m thick; its inner (west) face sits on the
+  // exact perimeter stop plane so a stopped car body touches the visible rail.
+  const EAST_RAIL_HALF_THICKNESS_M = 0.05;
+  const EAST_RAIL_INNER_X = maxX - BLOCKING.perimeterInsetM;
+  const EAST_RAIL_CENTER_X = round2(EAST_RAIL_INNER_X + EAST_RAIL_HALF_THICKNESS_M);
+  // Road-end barrier collision plane sits 0.06 m in front of the rail face; its
+  // 0.12 m deep beam then touches the rail while the car body stays <= 0.15 m away.
+  const EAST_BARRIER_X = round2(EAST_RAIL_INNER_X - 0.06);
+
   const heightAt = loadHeightsSampler(campusDir, manifest);
   const { nodes, ways, relations } = parseOsmXml(rawXmlBuffer.toString('utf8'));
 
@@ -664,9 +675,10 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
 
     const { chains, crossings } = clipPolylineToRect(pts, minX, maxX, minZ, maxZ);
     for (const cr of crossings) {
-      // Place barrier 4 m inside the boundary along the inward normal
-      const bx = round2(cr.x - cr.nx * EDGE_BARRIER_INSET_M);
-      const bz = round2(cr.z - cr.nz * EDGE_BARRIER_INSET_M);
+      // 4 m inside other edges; the east edge barrier stands at the guard rail.
+      const onEastEdge = cr.nx > 0.99;
+      const bx = onEastEdge ? EAST_BARRIER_X : round2(cr.x - cr.nx * EDGE_BARRIER_INSET_M);
+      const bz = round2(cr.z - (onEastEdge ? 0 : cr.nz * EDGE_BARRIER_INSET_M));
       rawBarriers.push({
         x: bx,
         z: bz,
@@ -733,9 +745,9 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
     }
   }
 
-  // Continuous border guard rail just inside the eastern tile edge, behind the
-  // red-white road-end barriers (those stay the colliding gates for roads).
-  const railX = round2(maxX - 1.5);
+  // Continuous border guard rail whose inner face is the physical east stop; the
+  // red-white road-end barriers stand on it at road crossings.
+  const railX = EAST_RAIL_CENTER_X;
   const guardRails = [
     {
       points: [

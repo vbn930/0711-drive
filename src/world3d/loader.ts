@@ -1,6 +1,6 @@
 import { WORLD_CHUNK_SIZE } from '../world/worldBounds.ts';
 import { parseCollidersFile, type ParsedColliders } from './colliders.ts';
-import { decodeHeightsPackI16 } from './heightsCodec.ts';
+import { decodeHeightsPackI16, sha256Hex, SHA256_HEX_RE } from './heightsCodec.ts';
 import { decodeTerrainI16 } from './terrain.ts';
 import {
   SUPPORTED_TEXTURES_SCHEMA,
@@ -91,12 +91,29 @@ async function fetchArrayBuffer(
   url: string,
   fetchImpl: FetchLike,
   signal?: AbortSignal,
+  reload = false,
 ): Promise<ArrayBuffer> {
-  const res = await request(url, fetchImpl, signal);
+  const init: RequestInit = {};
+  if (signal) init.signal = signal;
+  if (reload) init.cache = 'reload';
+  const res = await fetchImpl(url, Object.keys(init).length ? init : undefined);
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} loading ${url}`);
   }
   return res.arrayBuffer();
+}
+
+/** SHA-256 of a response body, using WebCrypto when available (about 1 ms for 1.3 MB). */
+export async function sha256HexAsync(buffer: ArrayBuffer): Promise<string> {
+  const subtle = globalThis.crypto?.subtle;
+  if (subtle?.digest) {
+    const digest = await subtle.digest('SHA-256', buffer);
+    const bytes = new Uint8Array(digest);
+    let hex = '';
+    for (let i = 0; i < bytes.length; i++) hex += bytes[i].toString(16).padStart(2, '0');
+    return hex;
+  }
+  return sha256Hex(new Uint8Array(buffer));
 }
 
 export interface PilotBootstrap {
@@ -195,8 +212,9 @@ export function decodeHeightsPack(
   buffer: ArrayBuffer,
   pack: HeightsPackMeta,
   chunks: readonly ChunkManifest[],
+  options: { skipDigestCheck?: boolean } = {},
 ): Map<string, Float32Array> {
-  const grids = decodeHeightsPackI16(buffer, pack, chunks);
+  const grids = decodeHeightsPackI16(buffer, pack, chunks, options);
   const scale = pack.scale;
   const offset = pack.offset;
   const result = new Map<string, Float32Array>();
@@ -217,9 +235,35 @@ export async function loadBootTerrains(
 ): Promise<Map<string, Float32Array>> {
   const pack = manifest.heightsPack;
   if (!pack) return loadAllTerrains(manifestUrl, manifest.chunks, fetchImpl, signal);
+  const expected = String(pack.sha256).toLowerCase();
+  if (!SHA256_HEX_RE.test(expected)) {
+    throw new Error(`Invalid heights pack ${pack.file}: manifest sha256 is missing or invalid`);
+  }
   const url = resolveRelativeUrl(manifestUrl, pack.file);
-  const buffer = await fetchArrayBuffer(url, fetchImpl, signal);
-  return decodeHeightsPack(buffer, pack, manifest.chunks);
+  const first = await fetchArrayBuffer(url, fetchImpl, signal);
+  const firstDigest = await sha256HexAsync(first);
+  if (firstDigest !== expected) {
+    // One retry beyond the browser cache, with the expected digest in the URL.
+    const retryUrl = `${url}${url.includes('?') ? '&' : '?'}v=${expected}`;
+    let retry: ArrayBuffer;
+    try {
+      retry = await fetchArrayBuffer(retryUrl, fetchImpl, signal, true);
+    } catch (error) {
+      throw new Error(
+        `Heights pack ${pack.file} failed SHA-256 check (expected ${expected}, got ${firstDigest}); ` +
+          `reload failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    const retryDigest = await sha256HexAsync(retry);
+    if (retryDigest !== expected) {
+      throw new Error(
+        `Heights pack ${pack.file} failed SHA-256 check after reload: expected ${expected}, ` +
+          `got ${retryDigest} (first response ${firstDigest})`,
+      );
+    }
+    return decodeHeightsPack(retry, pack, manifest.chunks, { skipDigestCheck: true });
+  }
+  return decodeHeightsPack(first, pack, manifest.chunks, { skipDigestCheck: true });
 }
 
 export interface LoadedChunkPayload {

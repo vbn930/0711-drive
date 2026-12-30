@@ -20,6 +20,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { osmCachePath } from './world/osm-cache.mjs';
+import { WORLD_ORIGIN_UTM } from '../src/world/worldBounds.ts';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_JSON_PATH = path.join(ROOT_DIR, 'data', 'osm', 'SOURCE.json');
@@ -34,6 +35,34 @@ export const MAX_TREES = 5500;
 export const MAX_TREES_PER_CHUNK = 240;
 export const MAX_VEGETATION_BYTES = 160 * 1024;
 export const TRUNK_RADIUS_BASE_M = 0.35;
+
+// OSM corridor widths for ways that roads.json does not contain (B14, rail, paths, ...).
+// The vegetation validator uses the same rule: width tag if present, else lanes * 3.25 m.
+export const OSM_LANE_WIDTH_M = 3.25;
+export const OSM_DEFAULT_HALF_WIDTH_M = {
+  motorway: 5.5, motorway_link: 3.5, trunk: 5.0, trunk_link: 3.25,
+  primary: 4.5, primary_link: 3.0, secondary: 4.0, secondary_link: 3.0,
+  tertiary: 3.5, tertiary_link: 2.5, unclassified: 3.0, residential: 3.0,
+  living_street: 2.5, service: 2.5, road: 3.0, busway: 3.0,
+  track: 2.0, path: 1.5, footway: 1.25, cycleway: 1.5, pedestrian: 2.0,
+  steps: 1.0, construction: 3.0, platform: 2.0,
+};
+export const OSM_RAIL_HALF_WIDTH_M = 2.5;
+export const OSM_RAIL_CLEARANCE_M = 1.0;
+
+function parseLeadingMetres(value) {
+  const m = /^(\d+(?:\.\d+)?)/.exec(String(value ?? '').trim());
+  const n = m ? Number(m[1]) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : NaN;
+}
+
+export function osmWayHalfWidth(tags) {
+  const width = parseLeadingMetres(tags.width);
+  if (Number.isFinite(width)) return width / 2;
+  const lanes = parseLeadingMetres(tags.lanes);
+  if (Number.isFinite(lanes)) return (lanes * OSM_LANE_WIDTH_M) / 2;
+  return OSM_DEFAULT_HALF_WIDTH_M[tags.highway] ?? 2.5;
+}
 
 export const EXCLUSIONS = {
   roadBufferM: 2.5,
@@ -65,8 +94,7 @@ export const FAST_TRAVEL_SEEDS = [
   [-545.6, -858.2], // pfaffenwald
 ];
 
-const REGION_ORIGIN_UTM_E = 508000.0;
-const REGION_ORIGIN_UTM_N = 5399000.0;
+const [REGION_ORIGIN_UTM_E, REGION_ORIGIN_UTM_N] = WORLD_ORIGIN_UTM;
 
 function round1(v) {
   const r = Math.round(v * 10) / 10;
@@ -591,10 +619,7 @@ export function buildVegetation({
   const woodAreas = [];
 
   const FOOTWAY_HIGHWAYS = new Set(['footway', 'path', 'cycleway', 'pedestrian', 'steps']);
-  const OTHER_ROAD_HIGHWAYS = new Set([
-    'trunk', 'trunk_link', 'primary', 'secondary', 'tertiary',
-    'unclassified', 'residential', 'living_street', 'busway',
-  ]);
+  const RAILWAY_VALUES = new Set(['rail', 'light_rail', 'tram', 'narrow_gauge', 'subway', 'monorail', 'funicular']);
 
   const sortedWayIds = [...ways.keys()].sort((a, b) => Number(a) - Number(b));
   for (const wid of sortedWayIds) {
@@ -608,28 +633,30 @@ export function buildVegetation({
     }
 
     if (t.highway) {
-      if (t.highway === 'track') {
-        const pts = w.refs.map(getNodeWorld).filter(Boolean);
-        if (pts.length >= 2) {
-          footwayLines.push(makeBufferedPolyline(pts, EXCLUSIONS.trackBufferM));
+      const pts = w.refs.map(getNodeWorld).filter(Boolean);
+      if (pts.length >= 2) {
+        const half = osmWayHalfWidth(t);
+        if (t.highway === 'track') {
+          footwayLines.push(makeBufferedPolyline(pts, Math.max(EXCLUSIONS.trackBufferM, half + 1.0)));
+          roadsideCorridors.push(makeBufferedPolyline(pts, 35.0));
+        } else if (FOOTWAY_HIGHWAYS.has(t.highway)) {
+          footwayLines.push(makeBufferedPolyline(pts, Math.max(EXCLUSIONS.footwayBufferM, half + 1.0)));
+        } else if (t.highway === 'service') {
+          footwayLines.push(makeBufferedPolyline(pts, Math.max(EXCLUSIONS.serviceRoadBufferM, half + 1.0)));
+        } else {
+          // Every other carriageway, including B14/trunk/motorway and non-drivable classes.
+          roadLines.push(makeBufferedPolyline(pts, Math.max(EXCLUSIONS.otherRoadBufferM, half + EXCLUSIONS.roadBufferM)));
           roadsideCorridors.push(makeBufferedPolyline(pts, 35.0));
         }
-      } else if (FOOTWAY_HIGHWAYS.has(t.highway)) {
-        const pts = w.refs.map(getNodeWorld).filter(Boolean);
-        if (pts.length >= 2) {
-          footwayLines.push(makeBufferedPolyline(pts, EXCLUSIONS.footwayBufferM));
-        }
-      } else if (t.highway === 'service') {
-        const pts = w.refs.map(getNodeWorld).filter(Boolean);
-        if (pts.length >= 2) {
-          footwayLines.push(makeBufferedPolyline(pts, EXCLUSIONS.serviceRoadBufferM));
-        }
-      } else if (OTHER_ROAD_HIGHWAYS.has(t.highway)) {
-        const pts = w.refs.map(getNodeWorld).filter(Boolean);
-        if (pts.length >= 2) {
-          roadLines.push(makeBufferedPolyline(pts, EXCLUSIONS.otherRoadBufferM));
-          roadsideCorridors.push(makeBufferedPolyline(pts, 35.0));
-        }
+      }
+    }
+
+    if (t.railway && RAILWAY_VALUES.has(t.railway)) {
+      const pts = w.refs.map(getNodeWorld).filter(Boolean);
+      if (pts.length >= 2) {
+        const widthHalf = parseLeadingMetres(t.width);
+        const half = Number.isFinite(widthHalf) ? Math.max(OSM_RAIL_HALF_WIDTH_M, widthHalf / 2) : OSM_RAIL_HALF_WIDTH_M;
+        footwayLines.push(makeBufferedPolyline(pts, half + OSM_RAIL_CLEARANCE_M));
       }
     }
 

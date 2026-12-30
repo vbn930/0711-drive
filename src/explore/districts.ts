@@ -87,7 +87,7 @@ export const CAMPUS_DISTRICTS: readonly DistrictZone[] = [
   },
   {
     id: 'greenteam',
-    title: 'Greenteam & Rennteam',
+    title: 'RENNDREAM & GREENDREAM',
     subtitle: 'Pfaffenwaldring 10/2 · Racing Teams',
     priority: 20,
     shapes: [{ type: 'polygon', points: [[250, -740], [350, -740], [350, -560], [250, -560]] }],
@@ -160,7 +160,7 @@ export const CAMPUS_PLACES: readonly DistrictZone[] = [
   },
   {
     id: 'fkfs',
-    title: 'FKFS & Rennteam',
+    title: 'FKFZ',
     subtitle: 'Forschungsinstitut · Pfaffenwaldring 12',
     priority: 25,
     shapes: [{ type: 'circle', x: 424, z: -695, r: 70 }],

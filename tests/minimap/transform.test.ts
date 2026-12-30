@@ -32,9 +32,11 @@ describe('campus minimap transform', () => {
   });
 
   it('fits the full campus boundary inside the padded box with north-up uniform scale', () => {
-    const v03 = computeBoundsTransform(CAMPUS_V03_BOUNDS, SIZE, SIZE, PAD);
+    expect(CAMPUS_WORLD_BOUNDS).toEqual({ minX: -1500, maxX: 500, minZ: -1250, maxZ: 750 });
     expect(CAMPUS_V03_BOUNDS).toEqual(CAMPUS_WORLD_BOUNDS);
-    const { minX, maxX, minZ, maxZ } = CAMPUS_V03_BOUNDS;
+    const v03 = computeBoundsTransform(CAMPUS_V03_BOUNDS, SIZE, SIZE, PAD);
+    // Independent fixed corners of the 8x8 map; an old 56-tile map would fail here.
+    const minX = -1500, maxX = 500, minZ = -1250, maxZ = 750;
     const corners: Vec2[] = [
       [minX, minZ],
       [maxX, minZ],
@@ -54,6 +56,7 @@ describe('campus minimap transform', () => {
     expect(nwY).toBeLessThan(seY);
     expect((seX - nwX) / (maxX - minX)).toBeCloseTo(v03.scale);
     expect((seY - nwY) / (maxZ - minZ)).toBeCloseTo(v03.scale);
+    expect(v03.scale).toBeCloseTo((SIZE - PAD * 2) / 2000, 6);
   });
 
   it('picks readable scale bars for both v0.2 and campus phone sizes', () => {

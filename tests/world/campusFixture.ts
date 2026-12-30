@@ -19,6 +19,7 @@ import {
   WORLD_CHUNK_SIZE,
   WORLD_ORIGIN_UTM,
 } from '../../src/world/worldBounds.ts';
+import { sha256Hex } from '../../src/world3d/heightsCodec.ts';
 import { joinPilotPath, manifest as pilot, readBinaryFile, texturesManifest } from './fixtures.ts';
 
 export const CHUNK_SIZE = WORLD_CHUNK_SIZE;
@@ -90,7 +91,7 @@ export function packHeights(
       offset: 0,
       chunkOrder: order.map((c) => c.id),
       bytes: buffer.byteLength,
-      sha256: '',
+      sha256: sha256Hex(new Uint8Array(buffer)),
     },
   };
 }

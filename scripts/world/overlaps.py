@@ -58,15 +58,16 @@ EXCLUDED_BUILDINGS: dict[str, str] = {
     ),
     "DEBW_B010000BUW8": (
         "ALKIS 53001_1800 bridge-deck solid anomaly (1.0 m height) over Dachswaldweg "
-        "(way/160035329) at world (314.2, -6.7); not a building."
+        "(way/160035329, 42.7 m, lanes=1) at world (314.2, -6.7); not a building."
     ),
     "DEBW_B010000BV0S": (
         "ALKIS 53001_1800 bridge-deck solid anomaly (1.0 m height) on Weiße Brücke service bridge "
-        "(way/23512754 layer=1) at world (412.6, 523.4); not a building."
+        "(way/23512754, 60.3 m, layer=1) at world (412.6, 523.4); not a building."
     ),
     "DEBW_B010000BV50": (
         "ALKIS 53001_1800 bridge-deck solid anomaly (1.0 m height) on Friedrich-Wertz-Weg bridge "
-        "(way/22823898 layer=1, bridge-ref 7220 583) at world (493.3, -936.0); not a building."
+        "(way/22823898, 62.8 m, width 4 m, layer=1, bridge-ref 7220 583) at world (493.3, -936.0); "
+        "not a building."
     ),
 }
 
@@ -136,20 +137,21 @@ REVIEWED_KEEP_SOLID: dict[tuple[str, str], str] = {
     ("DEBW_5221000QxmU", "249466301"): "0.25 m dead-end service way endpoint snap against facade",
     ("DEBW_5221000R0ho", "519523192"): "0.25 m dead-end service way endpoint snap against facade",
     ("DEBW_5221000QaZg", "1222968176"): (
-        "Untagged service way crosses the 10.1 m university building (Pfaffenwaldring, FKFS area) "
-        "for 10 m; solid building, no drivable passage in LoD2/DOP20."
+        "Untagged 119.8 m service way crosses the 10.12 m high, 295 m2 university building "
+        "(Pfaffenwaldring, FKFS area) for 10.0 m; solid building, no drivable passage in LoD2/DOP20."
     ),
     ("DEBW_5221000QlGh", "9246159"): (
-        "Zusestraße 30 multi-storey P+R car park (31001_2461, 10.9 m high, 4,054 m2): internal parking ramp."
+        "Zusestraße 30 multi-storey P+R car park (31001_2461, 10.85 m high, 4,053.5 m2): "
+        "269.0 m internal parking ramp, maxheight 1.9 m."
     ),
     ("DEBW_5221000QlGh", "9246161"): (
-        "Zusestraße 30 multi-storey P+R car park: internal parking ramp (maxheight 1.9 m)."
+        "Zusestraße 30 multi-storey P+R car park: 15.3 m internal ramp connector inside the solid car park."
     ),
     ("DEBW_5221000QlGh", "1421425522"): (
-        "Zusestraße 30 multi-storey P+R car park: internal parking ramp (maxheight 1.9 m)."
+        "Zusestraße 30 multi-storey P+R car park: 5.0 m internal parking ramp, maxheight 1.9 m."
     ),
     ("DEBW_5221000QlGh", "1421425523"): (
-        "Zusestraße 30 multi-storey P+R car park: internal parking ramp (maxheight 1.9 m)."
+        "Zusestraße 30 multi-storey P+R car park: 4.5 m internal parking ramp, maxheight 1.9 m."
     ),
 }
 

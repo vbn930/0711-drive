@@ -204,6 +204,13 @@ describe('world placement overrides in isolated tree',()=>{
     write(temp,colPath,JSON.stringify(col));
     expect(wall(baseSign)?.status).toBe('fail');
     expect(wall({...baseSign,parody:{...baseSign.parody,baseY:ground+5}})?.status).toBe('pass');
+    const sizeManifestPath='assets/world/campus/manifest.json';
+    const sizeManifest=JSON.parse(new TextDecoder().decode(read(temp,sizeManifestPath)));
+    const noChunkSize={...sizeManifest}; delete noChunkSize.chunkSize;
+    write(temp,sizeManifestPath,JSON.stringify(noChunkSize));
+    expect(wall(baseSign)?.status).toBe('not_checked');
+    expect(wall(baseSign)?.detail).toContain('chunkSize missing');
+    write(temp,sizeManifestPath,JSON.stringify(sizeManifest));
     write(temp,chunkFile,'{broken');
     expect(wall(baseSign)?.status).toBe('not_checked');
   });

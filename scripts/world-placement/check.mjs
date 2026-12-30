@@ -171,7 +171,8 @@ function inWallFace(poly,u,y){
 function wallFacesNear(root,read,x,z){
   const manifest=read('assets/world/campus/manifest.json');
   if(!Array.isArray(manifest?.chunks))throw Error('campus manifest chunks missing');
-  const size=finite(manifest.chunkSize)&&manifest.chunkSize>0?manifest.chunkSize:250;
+  if(!finite(manifest.chunkSize)||manifest.chunkSize<=0)throw Error('campus manifest chunkSize missing');
+  const size=manifest.chunkSize;
   const tiles=manifest.chunks.filter(c=>{
     if(!c||!c.buildings||!(c.buildings.count>0)||!vec(c.worldPosition,3))return false;
     const dx=Math.max(c.worldPosition[0]-x,0,x-(c.worldPosition[0]+size));

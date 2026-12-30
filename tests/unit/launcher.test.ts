@@ -27,6 +27,7 @@ describe('launcher manifest check', () => {
     ['missing heightsPack', JSON.stringify({ ...campusManifest, heightsPack: undefined })],
     ['non-string pack path', JSON.stringify({ ...campusManifest, heightsPack: { ...campusManifest.heightsPack, file: true } })],
     ['invalid pack encoding', JSON.stringify({ ...campusManifest, heightsPack: { ...campusManifest.heightsPack, encoding: 'float32' } })],
+    ['missing pack sha256', JSON.stringify({ ...campusManifest, heightsPack: { ...campusManifest.heightsPack, sha256: '' } })],
     ['duplicate pack chunk IDs', JSON.stringify({ ...campusManifest, heightsPack: { ...campusManifest.heightsPack, chunkOrder: Array(campusManifest.chunks.length).fill(campusManifest.chunks[0].id) } })],
     ['wrong pack record offset', JSON.stringify({ ...campusManifest, chunks: [{ ...campusManifest.chunks[0], terrain: { ...campusManifest.chunks[0].terrain, byteOffset: 1 } }, ...campusManifest.chunks.slice(1)] })],
     ['wrong pack byte count', JSON.stringify({ ...campusManifest, heightsPack: { ...campusManifest.heightsPack, bytes: 1 } })],

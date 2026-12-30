@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { CAMPUS_ZONES } from '../../src/explore/districts.ts';
 import { CAMPUS_WORLD_BOUNDS as B } from '../../src/world/worldBounds.ts';
 import { follow, guard, hook, open, settle, shot, state, stats, teleport, test } from './helpers.ts';
+import { EXPECTED_MAP_EAST_TILE_IDS } from '../helpers/expectedMapEast.ts';
 
 /** Start poses found on the committed terrain and colliders (world frame). */
 const GRASS = { x: -364.1, z: 86.7, heading: -3.642 }; // on the road, open slope ahead
@@ -206,7 +207,8 @@ test('E6-v03 a full campus tour loads and unloads chunks without leaking', async
     (await import('node:fs')).readFileSync((await import('node:path')).resolve('assets/world/campus/manifest.json'), 'utf8'),
   ) as { chunks: { id: string; worldPosition: [number, number, number] }[] };
   const expectedChunks = manifest.chunks.length;
-  expect(expectedChunks).toBeGreaterThan(0);
+  expect(expectedChunks).toBe(64);
+  expect(manifest.chunks.map((chunk) => chunk.id).sort()).toEqual([...EXPECTED_MAP_EAST_TILE_IDS]);
 
   await open(page);
   const start = await state(page);

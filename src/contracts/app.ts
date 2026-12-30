@@ -133,7 +133,7 @@ export interface CampusRoadsAsset {
   /** Closed parking lot polygons [x0, z0, x1, z1, ...]. */
   parkingAreas: number[][];
   edgeBarriers: RoadEdgeBarrier[];
-  /** Continuous border guard rails just inside the edge, behind road-end barriers. */
+  /** Continuous border guard rails whose inner face is the east stop plane. */
   guardRails?: RoadGuardRail[];
 }
 export type CreateRoadLayer = (roads: readonly RoadPolyline[], heights: HeightSampler) => ChunkLayer;

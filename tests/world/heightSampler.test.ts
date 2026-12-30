@@ -13,6 +13,7 @@ import {
   decodeHeightsPack,
   loadBootTerrains,
   loadChunkData,
+  sha256Hex,
   type HeightsPackMeta,
   type PilotManifest,
   sampleTerrainHeight,
@@ -213,7 +214,7 @@ describe('W8: heights.bin decodes every chunk from one request', () => {
       offset: terrain.offset,
       chunkOrder: order.map((c) => c.id),
       bytes: bytes.byteLength,
-      sha256: '',
+      sha256: sha256Hex(bytes),
     };
     return { buffer: bytes.buffer as ArrayBuffer, pack };
   }

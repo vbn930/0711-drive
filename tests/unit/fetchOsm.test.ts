@@ -42,6 +42,25 @@ function pythonCommand(): string[] | null {
 const python = pythonCommand();
 const localRaw = path.resolve('data/osm/campus-raw.osm.xml');
 
+function runPythonScript(script: string, args: string[], env: Record<string, string | undefined> = proc.env) {
+  return spawn(
+    python![0],
+    [...python!.slice(1), '-I', '-X', 'utf8', script, ...args],
+    { cwd: path.resolve('.'), encoding: 'utf8', env },
+  );
+}
+
+function runCase(scenario: string): void {
+  const temp = disk.mkdtempSync(path.join(os.tmpdir(), `vdo-${scenario}-`));
+  try {
+    const result = runPythonScript('tests/helpers/fetch_osm_cases.py', [scenario, temp]);
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    expect(result.stdout).toContain(`OK ${scenario}`);
+  } finally {
+    disk.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
 describe('fetch-osm shared cache safety', () => {
   it.skipIf(!python || !disk.existsSync(localRaw))(
     'refuses to replace an existing cache file with a different hash',
@@ -52,15 +71,10 @@ describe('fetch-osm shared cache safety', () => {
         disk.mkdirSync(cacheDir, { recursive: true });
         const cacheFile = path.join(cacheDir, OSM_CACHE_FILENAME);
         disk.writeFileSync(cacheFile, 'different bytes');
-        const result = spawn(
-          python![0],
-          [...python!.slice(1), '-I', '-X', 'utf8', 'scripts/world/fetch-osm.py'],
-          {
-            cwd: path.resolve('.'),
-            encoding: 'utf8',
-            env: { ...proc.env, VD_GEODATA_CACHE: tempCache },
-          },
-        );
+        const result = runPythonScript('scripts/world/fetch-osm.py', [], {
+          ...proc.env,
+          VD_GEODATA_CACHE: tempCache,
+        });
         expect(result.status).not.toBe(0);
         expect(result.stderr).toContain('refusing to replace cache file');
         expect(disk.readFileSync(cacheFile, 'utf8')).toBe('different bytes');
@@ -69,4 +83,20 @@ describe('fetch-osm shared cache safety', () => {
       }
     },
   );
+
+  it.skipIf(!python)('leaves existing files byte-for-byte after a failed download (normal and --record-pin)', () => {
+    runCase('failed-download');
+  });
+
+  it.skipIf(!python)('leaves existing files byte-for-byte after a wrong download hash', () => {
+    runCase('wrong-hash');
+  });
+
+  it.skipIf(!python)('leaves local, cache and SOURCE untouched when --record-pin meets a different cache', () => {
+    runCase('record-pin-cache-refusal');
+  });
+
+  it.skipIf(!python)('publishes the shared cache atomically with two concurrent writers', () => {
+    runCase('concurrent');
+  });
 });

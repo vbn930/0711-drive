@@ -336,7 +336,8 @@ export const createPropsLayer = (
     const dir = new THREE.Vector3();
     const quat = new THREE.Quaternion();
     const addPost = (x: number, y: number, z: number) => {
-      const post = new THREE.BoxGeometry(0.13, 1.05, 0.16);
+      // Same 0.10 m depth as the W-beam so the visible inner face is the stop plane.
+      const post = new THREE.BoxGeometry(0.10, 1.05, 0.16);
       post.translate(x, y + 0.42, z); // extends 0.10 m below terrain
       parts.push(post);
     };

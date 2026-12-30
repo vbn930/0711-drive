@@ -15,6 +15,7 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -47,19 +48,48 @@ def sha256_upper(path: Path) -> str:
     return h.hexdigest().upper()
 
 
-def download(url: str, target: Path) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    partial = target.with_suffix(target.suffix + ".part")
+def _temp_path(parent: Path, name: str, suffix: str) -> Path:
+    parent.mkdir(parents=True, exist_ok=True)
+    fd, raw = tempfile.mkstemp(prefix=f".{name}.", suffix=suffix, dir=str(parent))
+    os.close(fd)
+    return Path(raw)
+
+
+def download(url: str, target: Path) -> Path:
+    """Stage a download beside `target`; the caller verifies it before any publish."""
+    partial = _temp_path(target.parent, target.name, ".part")
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=180) as resp, partial.open("wb") as out:
-        shutil.copyfileobj(resp, out, 1 << 20)
-    partial.replace(target)
+    try:
+        with urllib.request.urlopen(req, timeout=180) as resp, partial.open("wb") as out:
+            shutil.copyfileobj(resp, out, 1 << 20)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
+    return partial
+
+
+def copy_verified_atomic(source: Path, target: Path, expected_sha: str) -> bool:
+    """Publish the full source bytes at target in one step, after a final digest check."""
+    if sha256_upper(source) != expected_sha:
+        return False
+    temp = _temp_path(target.parent, target.name, ".tmp")
+    try:
+        shutil.copy2(source, temp)
+        if sha256_upper(temp) != expected_sha:
+            return False
+        os.replace(temp, target)
+        return True
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def copy_to_cache(source: Path, cache_path: Path) -> bool:
-    """Mirror source into the shared cache, refusing to replace different bytes."""
+    """Publish source into the shared cache atomically and never replace existing bytes."""
     source_sha = sha256_upper(source)
-    if cache_path.is_file():
+    if cache_path.exists():
+        if not cache_path.is_file():
+            print(f"FAIL: cache path is not a file {cache_path}", file=sys.stderr)
+            return False
         existing_sha = sha256_upper(cache_path)
         if existing_sha != source_sha:
             print(
@@ -70,8 +100,31 @@ def copy_to_cache(source: Path, cache_path: Path) -> bool:
             return False
         return True
     cache_path.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(source, cache_path)
-    return True
+    temp = _temp_path(cache_path.parent, cache_path.name, ".tmp")
+    try:
+        shutil.copy2(source, temp)
+        if sha256_upper(temp) != source_sha:
+            return False
+        # os.link is an atomic create-if-absent: readers see the whole file at once
+        # and a racing writer can never replace the winner's bytes.
+        try:
+            os.link(temp, cache_path)
+            return True
+        except FileExistsError:
+            existing_sha = sha256_upper(cache_path) if cache_path.is_file() else ""
+            if existing_sha == source_sha:
+                return True
+            print(
+                f"FAIL: refusing to replace cache file {cache_path}: existing sha256 {existing_sha} "
+                f"differs from {source_sha}",
+                file=sys.stderr,
+            )
+            return False
+        except OSError as error:
+            print(f"FAIL: cannot publish cache file {cache_path} atomically: {error}", file=sys.stderr)
+            return False
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def main() -> int:
@@ -113,40 +166,51 @@ def main() -> int:
         actual_bytes = cache_path.stat().st_size
         actual_sha = sha256_upper(cache_path)
         if actual_bytes == source.get("rawXmlBytes") and actual_sha == str(source.get("rawXmlSha256", "")).upper():
-            LOCAL_RAW_XML.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(cache_path, LOCAL_RAW_XML)
+            if not copy_verified_atomic(cache_path, LOCAL_RAW_XML, actual_sha):
+                print(f"FAIL: could not publish verified cache copy to {LOCAL_RAW_XML}", file=sys.stderr)
+                return 1
             print(f"[osm] ok  {cache_path}  {actual_bytes} bytes  sha256={actual_sha}")
             return 0
 
     print(f"[osm] downloading {V03_URL}", flush=True)
-    download(V03_URL, LOCAL_RAW_XML)
-    actual_bytes = LOCAL_RAW_XML.stat().st_size
-    actual_sha = sha256_upper(LOCAL_RAW_XML)
-    if not args.record_pin:
-        if actual_bytes != source.get("rawXmlBytes") or actual_sha != str(source.get("rawXmlSha256", "")).upper():
-            print(
-                f"FAIL: downloaded OSM XML differs from pin ({actual_bytes} B / {actual_sha})",
-                file=sys.stderr,
-            )
-            return 1
-    if not copy_to_cache(LOCAL_RAW_XML, cache_path):
+    try:
+        staged = download(V03_URL, LOCAL_RAW_XML)
+    except Exception as error:
+        print(f"FAIL: download failed, existing files unchanged: {error}", file=sys.stderr)
         return 1
-    fetched_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        actual_bytes = staged.stat().st_size
+        actual_sha = sha256_upper(staged)
+        if not args.record_pin:
+            if actual_bytes != source.get("rawXmlBytes") or actual_sha != str(source.get("rawXmlSha256", "")).upper():
+                print(
+                    f"FAIL: downloaded OSM XML differs from pin ({actual_bytes} B / {actual_sha}); "
+                    "existing files unchanged",
+                    file=sys.stderr,
+                )
+                return 1
+        if not copy_to_cache(staged, cache_path):
+            return 1
+        if not copy_verified_atomic(staged, LOCAL_RAW_XML, actual_sha):
+            print(f"FAIL: could not publish downloaded file to {LOCAL_RAW_XML}", file=sys.stderr)
+            return 1
+        fetched_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    if args.record_pin:
-        updated = dict(source)
-        updated["acquisitionUrl"] = V03_URL
-        updated["fetchedAtUtc"] = fetched_at
-        updated["rawXmlBytes"] = actual_bytes
-        updated["rawXmlSha256"] = actual_sha
-        updated["bounds"] = V03_BOUNDS
-        updated["rawXmlPath"] = "data/osm/campus-raw.osm.xml"
-        SOURCE_PATH.write_text(json.dumps(updated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
-        print(f"[osm] pinned  {actual_bytes} bytes  sha256={actual_sha}  at {fetched_at}")
-    else:
-        print(f"[osm] ok  {LOCAL_RAW_XML}  {actual_bytes} bytes  sha256={actual_sha}")
-
-    return 0
+        if args.record_pin:
+            updated = dict(source)
+            updated["acquisitionUrl"] = V03_URL
+            updated["fetchedAtUtc"] = fetched_at
+            updated["rawXmlBytes"] = actual_bytes
+            updated["rawXmlSha256"] = actual_sha
+            updated["bounds"] = V03_BOUNDS
+            updated["rawXmlPath"] = "data/osm/campus-raw.osm.xml"
+            SOURCE_PATH.write_text(json.dumps(updated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+            print(f"[osm] pinned  {actual_bytes} bytes  sha256={actual_sha}  at {fetched_at}")
+        else:
+            print(f"[osm] ok  {LOCAL_RAW_XML}  {actual_bytes} bytes  sha256={actual_sha}")
+        return 0
+    finally:
+        staged.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
