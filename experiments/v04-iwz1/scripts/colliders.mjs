@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {readSourceTerrain} from '../../../scripts/world/source-terrain.mjs';
 import {fileURLToPath} from 'node:url';
 import {coreGrid,hallOutline,origin,rotationDeg,lod2Ids,rectangles,specialOutlines} from './model.mjs';
 import {decodeTerrainI16,sampleTerrainHeight} from '../../../src/world3d/terrain.ts';
@@ -11,7 +12,7 @@ export const canonicalColliderText=text=>text.replace(/\r\n/g,'\n');
 // terrainAt, so the generated collision report is identical with or without
 // the optional KITREVIEW patch.
 const manifest=JSON.parse(fs.readFileSync(root+'assets/world/campus/manifest.json','utf8'));
-const packed=fs.readFileSync(root+'assets/world/campus/heights.bin'), decoded=new Map();
+const packed=readSourceTerrain(manifest), decoded=new Map();
 export function terrainAt(x,z){
  const c=manifest.chunks.find(({worldPosition:[cx,,cz]})=>x>=cx&&x<=cx+manifest.chunkSize&&z>=cz&&z<=cz+manifest.chunkSize);
  if(!c)return NaN;

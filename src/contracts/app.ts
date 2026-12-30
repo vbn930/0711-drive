@@ -42,6 +42,8 @@ export interface ChunkContext {
   size: number;
   /** 1 = 2.5 m terrain, 4 = 10 m terrain. */
   stride: 1 | 4;
+  /** Optional local detail rectangle, in chunk-local coordinates. */
+  terrainDetail?: {x:number; z:number; spacing:number; width:number; height:number};
 }
 
 /** Optional CPU preparation of a higher-detail layer, never attached until commit.

@@ -12,9 +12,9 @@ export interface RoadPatch {
 export interface DrapeAccumulator {
   positions: number[]; normals: number[]; uvs: number[]; indices: number[];
 }
-// All game terrain is the committed 2.5 m DGM1 heightfield, with the SW–NE
-// diagonal described by CONTRACT.md and buildTerrainGeometry. The world/chunk
-// origins are integer multiples of 2.5 m. No terrain samples or levels change.
+// Coarse terrain is the committed 2.5 m grid. A deliberate local refinement
+// shares its aligned coarse-cell boundaries and is split with the same SW–NE
+// diagonal as buildTerrainGeometry.
 const GRID = 2.5;
 /** One short-lived cache per mounted tile; shared vertices and DGM grid
  * corners are sampled once, not repeatedly for every intersected road face. */
@@ -78,27 +78,31 @@ function clipToChunk(p:Corner[],chunk:ChunkContext):Corner[]{
   const cx=chunk.originX,cz=chunk.originZ;
   return clip(clip(clip(clip(p,c=>c.x-cx),c=>cx+chunk.size-c.x),c=>c.z-cz),c=>cz+chunk.size-c.z);
 }
-function* terrainPieces(p:Corner[],heights:RoadDrapeSampler,groupPlanes:boolean):Generator<{poly:Corner[],key:string}>{
+function* terrainPieces(p:Corner[],heights:RoadDrapeSampler,groupPlanes:boolean,chunk:ChunkContext):Generator<{poly:Corner[],key:string}>{
   if(p.length<3)return;
+  const detail=chunk.terrainDetail;
   const z0=Math.floor(minZ(p)/GRID)*GRID,z1=maxZ(p);
   for(let z=z0;z<z1-EPS;z+=GRID){
     const row=clip(clip(p,c=>c.z-z),c=>z+GRID-c.z);if(row.length<3)continue;
     const x0=Math.floor(minX(row)/GRID)*GRID,x1=maxX(row);
     for(let x=x0;x<x1-EPS;x+=GRID){
       const cell=clip(clip(row,c=>c.x-x),c=>x+GRID-c.x);if(cell.length<3)continue;
-      const diagonal=x+z+GRID;
-      const nw=heights.gridHeight(x,z),ne=heights.gridHeight(x+GRID,z),sw=heights.gridHeight(x,z+GRID),se=heights.gridHeight(x+GRID,z+GRID);
-      const key=(a:number|null,b:number|null,c:number|null,upper:boolean)=>{
-        // Exact centimetre DGM cells with matching slopes/intercept share a
-        // plane even across a grid line. Otherwise only group within this
-        // actual triangle; synthetic samplers are not assumed centimetre data.
-        if(!groupPlanes)return '';
-        if(a===null||b===null||c===null||[a,b,c].some(h=>Math.abs(h*100-Math.round(h*100))>1e-3))return `${x},${z},${upper?'u':'l'}`;
-        const A=Math.round(a*100),B=Math.round(b*100),C=Math.round(c*100),dx=upper?A-B:B-A,dz=upper?A-C:C-A;
-        return `plane:${dx},${dz},${A-dx*(x/GRID+(upper?1:0))-dz*(z/GRID+(upper?1:0))}`;
-      };
-      if(nw!==null&&ne!==null&&sw!==null&&se!==null&&Math.abs(nw+se-ne-sw)<1e-5)yield {poly:cell,key:key(nw,ne,sw,false)};
-      else{const lower=clip(cell,c=>diagonal-c.x-c.z),upper=clip(cell,c=>c.x+c.z-diagonal);if(lower.length>=3)yield {poly:lower,key:key(nw,ne,sw,false)};if(upper.length>=3)yield {poly:upper,key:key(se,sw,ne,true)};}
+      const refined=detail&&x>=chunk.originX+detail.x&&z>=chunk.originZ+detail.z&&x+GRID<=chunk.originX+detail.x+(detail.width-1)*detail.spacing&&z+GRID<=chunk.originZ+detail.z+(detail.height-1)*detail.spacing;
+      const step=refined?detail.spacing:GRID;
+      for(let zz=z;zz<z+GRID-EPS;zz+=step)for(let xx=x;xx<x+GRID-EPS;xx+=step){
+        const piece=refined?clip(clip(clip(clip(cell,c=>c.x-xx),c=>xx+step-c.x),c=>c.z-zz),c=>zz+step-c.z):cell;
+        if(piece.length<3)continue;
+        const diagonal=xx+zz+step;
+        const nw=heights.gridHeight(xx,zz),ne=heights.gridHeight(xx+step,zz),sw=heights.gridHeight(xx,zz+step),se=heights.gridHeight(xx+step,zz+step);
+        const key=(a:number|null,b:number|null,c:number|null,upper:boolean)=>{
+          if(!groupPlanes)return '';
+          if(a===null||b===null||c===null||[a,b,c].some(h=>Math.abs(h*100-Math.round(h*100))>1e-3))return `${xx},${zz},${upper?'u':'l'}`;
+          const A=Math.round(a*100),B=Math.round(b*100),C=Math.round(c*100),dx=upper?A-B:B-A,dz=upper?A-C:C-A;
+          return `plane:${step},${dx},${dz},${A-dx*(xx/step+(upper?1:0))-dz*(zz/step+(upper?1:0))}`;
+        };
+        if(nw!==null&&ne!==null&&sw!==null&&se!==null&&Math.abs(nw+se-ne-sw)<1e-5)yield {poly:piece,key:key(nw,ne,sw,false)};
+        else {const lower=clip(piece,c=>diagonal-c.x-c.z),upper=clip(piece,c=>c.x+c.z-diagonal);if(lower.length>=3)yield {poly:lower,key:key(nw,ne,sw,false)};if(upper.length>=3)yield {poly:upper,key:key(se,sw,ne,true)};}
+      }
     }
   }
 }
@@ -124,7 +128,7 @@ function* drapePolygon(acc:DrapeAccumulator,polygon:Corner[],heights:RoadDrapeSa
   // draw the orthophoto and no road overlay, including a neighbor's ribbon.
   let patches=[clipToChunk(polygon,chunk)].filter(p=>p.length>=3);
   for(const ring of exclude){patches=patches.flatMap(p=>subtractLot(p,ring));yield;}
-  for(const patch of patches)for(const {poly,key} of terrainPieces(patch,heights,!!collector)){
+  for(const patch of patches)for(const {poly,key} of terrainPieces(patch,heights,!!collector,chunk)){
     if(collector){const list=collector.get(key)??[];list.push(poly);collector.set(key,list);}
     else emit(acc,poly,heights);
     yield; // one independently clipped terrain polygon

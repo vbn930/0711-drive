@@ -10,6 +10,7 @@
  *   node scripts/build-street-furniture.mjs [--osm <file>] [--out <file>] [--check] [--report]
  */
 import fs from 'node:fs';
+import {readSourceTerrain} from './world/source-terrain.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -90,9 +91,10 @@ function resolveOsmPath(sourceJson, explicitPath) {
   );
 }
 
-/** Bilinear DGM1 terrain height sampler matching runtime HeightSampler. */
+/** Pinned original source DGM1 for stable placement/fallback y; the runtime
+ * re-seats every rendered prop on the current terrain triangle. */
 function createTerrainSampler(manifest) {
-  const packed = fs.readFileSync(path.join(ROOT, 'assets/world/campus', manifest.heightsPack.file));
+  const packed=readSourceTerrain(manifest);
   const size = manifest.chunkSize;
   const chunks = manifest.chunks;
 

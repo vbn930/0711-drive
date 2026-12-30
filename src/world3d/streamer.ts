@@ -26,7 +26,7 @@ import {
   type GpuPreparer,
 } from './materials.ts';
 import { cutGroundOpenings, type GroundOpening } from './openings.ts';
-import { buildTerrainGeometry, sampleTerrainHeight } from './terrain.ts';
+import { buildTerrainGeometry, sampleTerrainHeight, terrainDetailGrid } from './terrain.ts';
 import type {
   BuildingData,
   BuildingReplacementRef,
@@ -811,6 +811,7 @@ export class ChunkStreamer {
       originZ: rec.meta.worldPosition[2],
       size: this.manifest.chunkSize,
       stride: rec.terrainStride,
+      terrainDetail:rec.meta.terrain.detail,
     };
   }
 
@@ -846,7 +847,7 @@ export class ChunkStreamer {
       }
     }
     const { width, height, spacing } = owner.terrain;
-    return sampleTerrainHeight(grid, width, height, spacing, x, z);
+    return sampleTerrainHeight(grid, width, height, spacing, x, z,terrainDetailGrid(owner.terrain.detail));
   }
 
   private mountLayerOnChunk(layer: ChunkLayer, rec: LoadedChunkRecord): void {
@@ -1308,7 +1309,7 @@ export class ChunkStreamer {
   /** Terrain of one chunk with the current openings cut out. */
   private makeTerrain(meta: ChunkManifest, heights: Float32Array, stride: 1 | 4, openings = this.openingsFor(meta)): THREE.BufferGeometry {
     const { width, height, spacing } = meta.terrain;
-    const geometry = buildTerrainGeometry(heights, width, height, spacing, stride, this.manifest.chunkSize, 3);
+    const geometry = buildTerrainGeometry(heights, width, height, spacing, stride, this.manifest.chunkSize, 3,terrainDetailGrid(meta.terrain.detail));
     const [originX, , originZ] = meta.worldPosition;
     geometry.userData.cut = openings.length > 0 && cutGroundOpenings(geometry, openings, originX, originZ);
     return geometry;

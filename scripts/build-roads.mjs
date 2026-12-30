@@ -15,6 +15,7 @@
  * Enforces <= 260 KiB size limit (plan Risk R3).
  */
 import fs from 'node:fs';
+import {readSourceTerrain} from './world/source-terrain.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -257,7 +258,9 @@ function pointInRing(px, pz, ring) {
 
 function loadHeightsSampler(campusDir, manifest) {
   const pack = manifest.heightsPack;
-  const buf = fs.readFileSync(path.join(campusDir, pack.file));
+  // Bridge classification must remain based on unmodified bare-earth DGM1,
+  // not the later gameplay road-bed result (which would introduce a cycle).
+  const buf=readSourceTerrain(manifest);
   const chunkSize = manifest.chunkSize;
   const gw = pack.gridWidth;
   const gh = pack.gridHeight;

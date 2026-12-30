@@ -435,8 +435,8 @@ def main() -> int:
         "chunks": entries,
     })
 
-    # Apply the pinned source-fit correction after exact source generation.
-    apply_correction(out)
+    # Apply the reproducible gameplay road-bed correction after exact source generation.
+    apply_correction(out,terrain)
 
     # Override root `.gitattributes` (`assets/world/** text eol=lf`) so binary payloads
     # are never CRLF/LF-mangled by Git on commit or checkout.

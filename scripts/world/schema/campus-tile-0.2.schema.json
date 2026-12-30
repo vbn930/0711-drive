@@ -105,7 +105,20 @@
             "minY": { "type": "number" },
             "maxY": { "type": "number" },
             "bytes": { "type": "integer" },
-            "sha256": { "$ref": "#/$defs/digest" }
+            "sha256": { "$ref": "#/$defs/digest" },
+            "detail": {
+              "type": "object",
+              "required": ["x","z","spacing","width","height","heightsMm"],
+              "additionalProperties": false,
+              "properties": {
+                "x": {"type":"number","minimum":0},
+                "z": {"type":"number","minimum":0},
+                "spacing": {"type":"number","exclusiveMinimum":0},
+                "width": {"type":"integer","minimum":2,"maximum":101},
+                "height": {"type":"integer","minimum":2,"maximum":101},
+                "heightsMm": {"type":"array","items":{"type":"number"},"minItems":4,"maxItems":10201}
+              }
+            }
           }
         },
         "ortho": {

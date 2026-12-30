@@ -33,7 +33,8 @@ function nodeTests(name,files){
 }
 function regen(){
  node('road-ground-clearance',['scripts/world/check-road-ground.mjs','--check']);
- node('steep-road-source-fit-scope',['scripts/world/check-steep-roads.mjs','--check-repair']);
+ node('steep-road-full-gate',['scripts/world/check-steep-roads.mjs','--check']);
+ nodeTests('road-bed-gate-regressions',['scripts/world/road-bed-gate.test.mjs']);
  nodeTests('road-footprint-regressions',['scripts/world/road-footprint.test.mjs']);
  node('building-shared-materials',['experiments/v04-buildings/scripts/build-materials.mjs','--check']);
  node('building-delivery',['scripts/buildings/build-buildings.mjs','--check']);
@@ -79,7 +80,7 @@ function browser(){
 try{
  if(job==='campus-data'){
   const venv=path.resolve('output/ci-venv');
-  if(step('python-venv','python3',['-m','venv',venv])&&step('python-deps',path.join(venv,'bin','python'),['-m','pip','install','-r','scripts/world/requirements.txt']))step('campus-validator',path.join(venv,'bin','python'),['-I','-X','utf8','scripts/world/validate-campus.py']);
+  if(step('python-venv','python3',['-m','venv',venv])&&step('python-deps',path.join(venv,'bin','python'),['-m','pip','install','-r','scripts/world/requirements.txt'])){step('campus-validator',path.join(venv,'bin','python'),['-I','-X','utf8','scripts/world/validate-campus.py']);step('road-bed-contact-audit',path.join(venv,'bin','python'),['-X','utf8','scripts/world/check-road-bed-contacts.py']);}
   else missing('campus-validator','dependency setup failed');
  }else if((!process.env.GITHUB_ACTIONS&&process.env.CI_REUSE_DEPS==='1')||step('npm-ci','npm',['ci'])){
   if(job==='build'){

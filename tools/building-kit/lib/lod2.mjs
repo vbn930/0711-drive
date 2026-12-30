@@ -1,5 +1,6 @@
 // The LoD2 body and the terrain of the game world, read in Node.
 import fs from 'node:fs';
+import {readSourceTerrain} from '../../../scripts/world/source-terrain.mjs';
 import path from 'node:path';
 import { REPO } from './config.mjs';
 
@@ -26,7 +27,7 @@ export function lod2Surfaces(ids) {
 }
 
 export function terrainAt(x, z) {
-  heights ??= fs.readFileSync(path.join(campus, 'heights.bin'));
+  heights ??= readSourceTerrain(load());
   const size = load().chunkSize, c = manifest.chunks.find(({ worldPosition: [cx, , cz] }) => x >= cx && x <= cx + size && z >= cz && z <= cz + size);
   if (!c) return NaN;
   const t = c.terrain, fx = (x - c.worldPosition[0]) / t.spacing, fz = (z - c.worldPosition[2]) / t.spacing;

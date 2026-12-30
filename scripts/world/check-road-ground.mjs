@@ -8,7 +8,7 @@ import {createRoadLayer,parseCampusRoadsAsset,expectedRoadFootprint} from '../..
 import {createFootprintAudit} from './road-footprint.mjs';
 import {roadJoints,fillJoint} from '../../src/layers/roadJoints.ts';
 import {decodeHeightsPack} from '../../src/world3d/loader.ts';
-import {buildTerrainGeometry} from '../../src/world3d/terrain.ts';
+import {buildTerrainGeometry,terrainDetailGrid} from '../../src/world3d/terrain.ts';
 import {createTerrainHeightSampler} from '../../src/world3d/heightSampler.ts';
 import {cutGroundOpenings} from '../../src/world3d/openings.ts';
 import {createGroundPlan,parseBuildingsData} from '../../src/buildings3d/data.ts';
@@ -43,7 +43,7 @@ function intersect(a,b){let p=a.p;const sign=Math.sign(b.det);for(let i=0;i<3&&p
 function* triangles(geometry,ox=0,oz=0){const p=geometry.getAttribute('position'),idx=geometry.getIndex();for(let j=0;j<idx.count;j+=3){const v=[0,1,2].map(k=>{const i=idx.getX(j+k);return [p.getX(i)+ox,p.getY(i),p.getZ(i)+oz];});yield [j/3,triangle(v)];}}
 const chunks=new Map(m.chunks.map(c=>[`${c.worldPosition[0]},${c.worldPosition[2]}`,c]));
 const roadFacesByTile=new Map, counts={}, byOwner={}, roadAreas={}, backFaces={},degenerateFaces={};
-for(const c of m.chunks){const [ox,,oz]=c.worldPosition;const g=layer.mount({id:c.id,originX:ox,originZ:oz,size,stride:1});if(!g)continue;
+for(const c of m.chunks){const [ox,,oz]=c.worldPosition;const g=layer.mount({id:c.id,originX:ox,originZ:oz,size,stride:1,terrainDetail:c.terrain.detail});if(!g)continue;
  const jointCounts={'road-asphalt':0,'road-shoulders':0};
  for(const joint of joints){const [x,z]=joint.at;if(x<ox||x>=ox+size||z<oz||z>=oz+size)continue;const f=fillJoint(joint,(x,z)=>heights.heightAt(x,z),{surface:ROAD_SURFACE_LIFT,kerbInner:ROAD_SURFACE_LIFT-.004,kerbOuter:.045,kerbWidth:.65});for(const [kind,v] of [['road-asphalt',f.asphalt],['road-shoulders',f.shoulder]])for(let i=0;i<v.length;i+=3)if(!v.slice(i,i+3).every(p=>groundPlan.isLot(p[0],p[2])))jointCounts[kind]++;}
  for(const o of g.children){const kind=o.name.split(':')[0],n=o.geometry.index.count/3;counts[kind]=(counts[kind]??0)+n;byOwner[c.id]=(byOwner[c.id]??0)+n;
@@ -63,7 +63,7 @@ const parking=roads.parkingAreas.map((flat,id)=>{const ring=[];for(let i=0;i<fla
  return p;
 });
 const aggregates={},records=[];const blank=()=>({pairs:0,area:0,unsafeArea:0,aboveArea:0,maxExcess:-Infinity,minExcess:Infinity,unsafeFaces:0});
-function auditTile(c,stride,opened){const [ox,,oz]=c.worldPosition,{width,height,spacing}=c.terrain;const geo=buildTerrainGeometry(data.get(c.id),width,height,spacing,stride,size,3);
+function auditTile(c,stride,opened){const [ox,,oz]=c.worldPosition,{width,height,spacing}=c.terrain;const geo=buildTerrainGeometry(data.get(c.id),width,height,spacing,stride,size,3,terrainDetailGrid(c.terrain.detail));
  if(opened)cutGroundOpenings(geo,openings,ox,oz);
  const cell=spacing*stride,grid=new Map;
  for(const [id,t] of triangles(geo,ox,oz)){if(!t)continue;const [x0,z0,x1,z1]=t.b;
