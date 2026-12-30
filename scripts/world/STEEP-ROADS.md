@@ -99,3 +99,13 @@ No additional terrain download is introduced for the original packed grid;
 the small detail is carried inline in the manifest, not as a second whole
 campus grid. Hardware FPS, physical-device behaviour and actual survey-level
 road/ground accuracy are not checked by the offline or software-renderer tests.
+
+### Integration with current ZVE collision source
+
+The updated review base includes a height-aware ZVE collision generator. The
+road-bed terrain makes 34 additional existing near-GLB triangles conservatively
+eligible for its car-height band (2,718 → 2,752); none of the original triangles
+are removed. Regenerating the collision-only JSON and its runtime manifest
+preserves the complete wall outline and all other manifest fields, including
+all model files, material hashes, LOD distances, placements and visual geometry.
+This avoids excluding a potentially reachable facade after changing terrain.
