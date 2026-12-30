@@ -25,15 +25,10 @@ test('near and far model do not flicker', () => {
   assert.deepEqual(flicker(near), []);
   assert.deepEqual(flicker(far), []);
 });
-// More conservative audit than the original appearance-based flicker test.
-// Near residual is tracked explicitly; this does not certify near as zero-overlap.
-test('same-colour overlap debt cannot grow; far must have zero coplanar overlap pairs', () => {
-  const fullNear = flicker(near, 0.0005, 0.0015, true);
-  const fullFar = flicker(far, 0.0005, 0.0015, true);
-  assert.deepEqual(fullFar, []);
-  assert.ok(fullNear.length <= 27, `near residual pairs ${fullNear.length}`);
-  const area = fullNear.reduce((sum,pair) => sum + pair.area, 0);
-  assert.ok(area <= 0.17, `near residual area ${area}`);
+// More conservative audit than the original appearance-based flicker test: matching colours must not overlap either.
+test('near and far have zero same-colour coplanar overlap pairs', () => {
+  assert.deepEqual(flicker(near, 0.0005, 0.0015, true), []);
+  assert.deepEqual(flicker(far, 0.0005, 0.0015, true), []);
 });
 test('seen from outside, no ray meets the back of a face first', () => {
   let seed = 7;

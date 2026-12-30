@@ -134,10 +134,12 @@ function hall(mesh, ctx) {
   columnRow(mesh, F, { at: [u1 - 0.55], d: v0 + 2.05 * pv, size: 0.24, y0: L2, y1: L4 - 0.4, paint: P.orange });
   // Roof with the stepped roof lights, and the sunshade rail on brackets around three sides.
   roofFace(mesh, F, P.roof, [u0 + 0.1, u1 - 0.1], [v0 + 0.1, v1 - 0.1], top - 0.08);
-  rooflightField(mesh, F, { u0: u0 + 0.16, d0: v0 + 0.16, cell: [(u1 - u0 - 0.32) / nu, (v1 - v0 - 0.32) / nv], steps: v.rooflights, base: top - 0.02, step: v.rooflightStep, glass: P.glass, frame: P.frame, roof: P.roof });
+  rooflightField(mesh, F, { u0: u0 + 0.36, d0: v0 + 0.36, cell: [(u1 - u0 - 0.72) / nu, (v1 - v0 - 0.72) / nv], steps: v.rooflights, base: top - 0.02, step: v.rooflightStep, glass: P.glass, frame: P.frame, roof: P.roof });
   for (const [side, x, y, len, n] of [['S', u0, v1, u1 - u0, nu], ['E', u1, v1, v1 - v0, nv], ['W', u0, v0, v1 - v0, nv]]) {
     const s = sideFrame(F, side, x, y), from = side === 'W' ? 2.3 * pv : -0.4;
-    beam(mesh, s, P.rail, [from, 0.42, top + 0.02], [len + 0.4, 0.42, top + 0.02], 0.09);
+    // The south beam stops at the inner faces of the east and west beams, so their top and bottom planes never overlap.
+    const a = side === 'S' ? -0.375 : from, e = side === 'S' ? len + 0.375 : len + 0.4;
+    beam(mesh, s, P.rail, [a, 0.42, top + 0.02], [e, 0.42, top + 0.02], 0.09);
     for (let k = side === 'W' ? 3 : 0; k <= n; k++) {
       const at = Math.min(len - 0.1, Math.max(0.1, k * (len / n)));
       box(mesh, s, P.rail, [at - 0.03, at + 0.03], [-0.02, 0.4], [top - 0.14, top - 0.08]);
@@ -288,7 +290,7 @@ function roadSpan(mesh, ctx) {
   glassGrid(mesh, sideFrame(F, 'W', u0, v0), { ...grid, length: wide, bays: 7, ends: [false, true], seed: 'span-w' });
   glassGrid(mesh, sideFrame(F, 'W', u1, v1), { ...grid, length: 3.2, bays: 1, ends: [false, true], seed: 'link-w1' });
   glassGrid(mesh, sideFrame(F, 'E', u1, -16.6), { ...grid, length: 3.5, bays: 1, ends: [false, false], seed: 'span-e' });
-  box(mesh, F, P.truss, [w.u[0], w.u[1] + 0.1], w.v, [soffit + 0.01, L2 - 0.01]);
+  box(mesh, F, P.truss, [w.u[0], w.u[1]], w.v, [soffit + 0.01, L2 - 0.01]);
   glassGrid(mesh, sideFrame(F, 'N', w.u[1], w.v[0]), { ...grid, length: 3.2, bays: 1, ends: [true, true], seed: 'west-n' });
   glassGrid(mesh, sideFrame(F, 'W', w.u[0], w.v[0]), { ...grid, length: w.v[1] - w.v[0], bays: 5, ends: [false, true], seed: 'west-w' });
   glassGrid(mesh, sideFrame(F, 'S', w.u[0], w.v[1]), { ...grid, length: u1 - w.u[0], bays: 5, ends: [false, true], seed: 'span-s' });
@@ -313,7 +315,8 @@ function roadSpan(mesh, ctx) {
   roofFace(mesh, F, P.roof, [mid + 0.1, link[1]], [21.6, 28.1], y);
   for (let i = 0; i < t.count; i++) {
     const wideOne = i >= t.wideFrom, d = t.first + i * t.pitch, west = wideOne ? w.u[0] : u0;
-    zigzagTruss(mesh, F, { u0: west, u1: u1 - 0.02, bays: wideOne ? 5 : 4, d, y0: t.y[0], y1: t.y[1], paint: P.truss });
+    // The truss ends sit 1 cm inside the glazing frames so their end faces do not share a plane with the wall frames.
+    zigzagTruss(mesh, F, { u0: west + 0.01, u1: u1 - 0.04, bays: wideOne ? 5 : 4, d, y0: t.y[0], y1: t.y[1], paint: P.truss });
     // The last two stand free in front of the glass, on the same columns.
     if (d > v1) ctx.colliders.push(...columnRow(mesh, F, { at: [w.u[0] + 0.2, u0 + 0.15, u1 - 0.2], d, size: 0.3, y0: GROUND, y1: t.y[0] + 0.05, paint: P.truss }));
   }

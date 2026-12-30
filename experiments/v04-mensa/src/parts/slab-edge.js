@@ -10,7 +10,7 @@ export function railing(mesh, f, { u0, u1, d = 0, y0, y1 = y0, height = 1, posts
   }
   for (let r = 0; r < rails; r++) {
     const lift = height * (1 - r / rails);
-    beam(mesh, f, paint, [u0, d, y0 + lift], [u1, d, y1 + lift], bar * (r ? 0.7 : 1.3), bar * (r ? 0.7 : 1));
+    beam(mesh, f, paint, [u0, d, y0 + lift], [u1, d, y1 + lift], bar * (r ? 0.4 : 1.3), bar * (r ? 0.7 : 1));
   }
 }
 
