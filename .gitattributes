@@ -13,3 +13,4 @@ assets/world/** text eol=lf
 
 experiments/**/*.json text eol=lf
 data/signs/parody/*.svg text eol=lf
+data/osm/campus-raw.osm.xml.gz binary
