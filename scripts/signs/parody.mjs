@@ -18,6 +18,14 @@ export function buildParodies(root){
  if(config.entries.length!==6||new Set(config.entries.map(e=>e.id)).size!==6)throw Error('Expected six distinct approved SVGs');
  const detailedHosts=new Set(JSON.parse(fs.readFileSync(path.join(root,'assets/world/buildings/buildings.json'),'utf8')).buildings
   .filter(b=>typeof b.detailedGlb==='string'&&/^models\/[a-zA-Z0-9_-]+\.glb\.gz$/.test(b.detailedGlb)).map(b=>b.id));
+ const manifest=JSON.parse(fs.readFileSync(path.join(root,'assets/world/campus/manifest.json'),'utf8'));
+ const detailedLod2Ids=new Set(JSON.parse(fs.readFileSync(path.join(root,'assets/world/buildings/buildings.json'),'utf8')).buildings.flatMap(b=>b.hideLod2Ids));
+ const isLod2Host=p=>{
+   if(typeof p.lod2HostId!=='string'||detailedLod2Ids.has(p.lod2HostId))return false;
+   const owner=manifest.chunks.find(c=>p.x>=c.worldPosition[0]&&p.x<c.worldPosition[0]+manifest.chunkSize&&p.z>=c.worldPosition[2]&&p.z<c.worldPosition[2]+manifest.chunkSize);
+   if(!owner)return false;
+   return JSON.parse(fs.readFileSync(path.join(root,'assets/world/campus',owner.buildings.file),'utf8')).buildings.some(b=>b.id===p.lod2HostId);
+ };
  const active=[];
  for(const p of config.entries){
   const svg=fs.readFileSync(path.join(sourceDir,p.id+'.svg'));
@@ -27,12 +35,12 @@ export function buildParodies(root){
   if(!p.enabled)continue;
   if(![p.x,p.z,p.yaw,p.baseY,p.accuracyM,p.switchDistanceM,p.switchDistanceMobileM].every(Number.isFinite)||p.switchDistanceMobileM>=p.switchDistanceM)throw Error('Invalid enabled placement '+p.id);
   if(!['photo and detailed building geometry estimate','approved schematic and campus geometry estimate'].includes(p.placementMethod))throw Error('Invalid placement method '+p.id);
-  if(p.mount==='posts'&&(!Array.isArray(p.footprint)||p.footprint.length<3||p.hostBuildingId!==undefined||p.maxWallGapM!==undefined))throw Error('Invalid solid footprint placement '+p.id);
-  if(p.mount==='facade'&&(!detailedHosts.has(p.hostBuildingId)||!p.hideFar||!Number.isFinite(p.maxWallGapM)||p.maxWallGapM<=0||p.maxWallGapM>.15||p.footprint?.length))throw Error('Missing detailed host, wall gap limit or unsafe distant sign '+p.id);
+  if(p.mount==='posts'&&(!Array.isArray(p.footprint)||p.footprint.length<3||p.hostBuildingId!==undefined||p.lod2HostId!==undefined||p.maxWallGapM!==undefined))throw Error('Invalid solid footprint placement '+p.id);
+  if(p.mount==='facade'&&((p.lod2HostId!==undefined?(p.hostBuildingId!==undefined||!isLod2Host(p)):!detailedHosts.has(p.hostBuildingId))||!p.hideFar||!Number.isFinite(p.maxWallGapM)||p.maxWallGapM<=0||p.maxWallGapM>.15||p.footprint?.length))throw Error('Missing detailed host, wall gap limit or unsafe distant sign '+p.id);
   if(!['posts','facade'].includes(p.mount))throw Error('Unsupported placement mount '+p.id);
   const yMax=Math.max(...near.position.filter((_,i)=>i%3===1));
   active.push({id:'parody-'+p.id,type:'parody_mesh',x:p.x,z:p.z,yaw:p.yaw,facing:'estimated',mount:p.mount,width:p.width,height:p.height,totalHeight:+yMax.toFixed(5),colours:{},position:{method:p.placementMethod,accuracyM:p.accuracyM},panels:[],
-   parody:{sourceSha256:p.svgSha256,baseY:p.baseY,near,far,footprint:p.footprint??[],switchDistanceM:p.switchDistanceM,switchDistanceMobileM:p.switchDistanceMobileM,...(p.mount==='facade'?{hostBuildingId:p.hostBuildingId,maxWallGapM:p.maxWallGapM}:{}),...(p.replaceSignId?{replaceSignId:p.replaceSignId}:{})}});
+   parody:{sourceSha256:p.svgSha256,baseY:p.baseY,near,far,footprint:p.footprint??[],switchDistanceM:p.switchDistanceM,switchDistanceMobileM:p.switchDistanceMobileM,...(p.mount==='facade'?{...(p.lod2HostId?{lod2HostId:p.lod2HostId}:{hostBuildingId:p.hostBuildingId}),maxWallGapM:p.maxWallGapM}:{}),...(p.replaceSignId?{replaceSignId:p.replaceSignId}:{})}});
  }
  return active;
 }

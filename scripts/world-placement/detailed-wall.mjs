@@ -81,7 +81,7 @@ function coverage(polygons,r){
  * those faces independently of the supplied normals also rejects a reflected
  * mesh whose normals have been reflected/recomputed to match its bad winding.
  */
-function checkSignWinding(geometry,back){
+export function checkSignWinding(geometry,back){
  const {position:g,normal:n}=geometry;
  if(!Array.isArray(n)||n.length!==g.length||!n.every(finite))throw Error('invalid sign mesh normals');
  let front=0;

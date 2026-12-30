@@ -44,6 +44,8 @@ export interface ChunkContext {
   stride: 1 | 4;
   /** Optional local detail rectangle, in chunk-local coordinates. */
   terrainDetail?: {x:number; z:number; spacing:number; width:number; height:number};
+  /** Kept, non-hidden LoD2 building IDs in this exact loaded chunk. */
+  keptLod2Ids?: ReadonlySet<string>;
 }
 
 /** Optional CPU preparation of a higher-detail layer, never attached until commit.
