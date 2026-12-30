@@ -150,17 +150,25 @@ test('copy: unpacks a commit, notes it, drops the older copy and never follows t
 });
 test('config rejects malformed or bypassed caps and blank accepted reasons', () => {
   const good = JSON.parse(fs.readFileSync(new URL('../buildings/iz.json', import.meta.url)));
+  const empty = { areaM2: 0, triangles: 0, hash: '0'.repeat(64) };
+  const validFingerprint = { note: 'Window blinds: Interior light is visible through the fabric.', near: empty, far: empty };
+  assert.deepEqual(validateConfig({ ...good, lampFingerprint: validFingerprint }), []);
   for (const change of [
     { limits: { near: { triangles: '30000' } } }, { limits: { typo: {} } },
     { limits: { near: { drawCalls: 1.5 } } }, { limits: { near: null } }, { limits: [] },
     { accepted: { 'LoD2 outline': '          ' } }, { accepted: { 'LoD2 outline': 'wrong\nreason text' } },
     { ground: { points: [[0,0],[1,1],[2,2]], bottom: 1 } }, { lod2: ['',''] },
+    { lampAreas: [] },
+    { lampFingerprint: { ...validFingerprint, note: 'Window blinds\nneed a note' } },
+    { lampFingerprint: { ...validFingerprint, note: 'Reviewed this model' } },
+    { lampFingerprint: { ...validFingerprint, near: { ...empty, hash: 'bad' } } },
+    { lampFingerprint: { ...validFingerprint, far: undefined } },
   ]) assert.ok(validateConfig({...good,...change}).length, JSON.stringify(change));
 });
 test('world hard failures are not bypassed by accepted reasons or absent terrain', () => {
   const moved = (m,axis,offset,scale=1) => ({...m,parts:m.parts.map(p=>({...p,position:p.position.map((v,i)=>i%3===axis?v*scale+offset:v)}))});
   const get = (c,n,f,k) => worldChecks(c,n,f).checks.find(x=>x.name===k)?.result;
-  for (const id of ['informatik','nwz2']) {
+  for (const id of ['informatik','iz']) {
     const c=loadConfig(id), n=parseGlb(fs.readFileSync(c.files.near)), f=parseGlb(fs.readFileSync(c.files.far));
     const baseline=worldChecks(c,n,f);
     assert.deepEqual(baseline.checks.filter(x=>x.result==='fail'),[],id);
