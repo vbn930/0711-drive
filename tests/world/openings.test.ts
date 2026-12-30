@@ -77,7 +77,7 @@ describe('ground openings', () => {
     const total = openings.reduce((sum, ring) => sum + ringArea(ring), 0);
     expect(removed).toBeGreaterThan(total - 6);
     expect(removed).toBeLessThan(total + 0.1);
-  });
+  }, 30_000); // Builds terrain grids and raycasts across 56 chunks; can exceed 5 s on a busy PC.
 
   it('leaves a chunk without an opening untouched', () => {
     const chunk = campusManifest.chunks.find((c) => c.id === 'c_2029_21596')!;

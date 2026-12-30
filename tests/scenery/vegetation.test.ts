@@ -86,7 +86,7 @@ describe('Track A — Compact v0.3 Vegetation Builder (S2)', () => {
     const run2 = buildVegetation({ write: false });
     expect(run1.json).toBe(run2.json);
     expect(run1.json).toBe(committedRaw);
-  });
+  }, 30_000); // Builds the full 56-chunk vegetation asset twice; can exceed 5 s on a busy PC.
 
   it('committed vegetation stays within 160 KiB with ODbL provenance', () => {
     expect(new TextEncoder().encode(committedRaw).byteLength).toBeLessThanOrEqual(MAX_VEGETATION_BYTES);
@@ -252,7 +252,7 @@ describe('Track A — Compact v0.3 Vegetation Builder (S2)', () => {
       }
     }
     expect(checked).toBe(asset.stats.total);
-  });
+  }, 30_000); // Checks every tree against roads, buildings and seeds across 56 chunks; can exceed 5 s on a busy PC.
 
   it('meets <= 32 triangles/tree, <= 2 draw calls/chunk, terrain seating <= 0.05 m, mobile window budget, and clean dispose()', () => {
     const broadleafGeo = createBroadleafTreeGeometry();
