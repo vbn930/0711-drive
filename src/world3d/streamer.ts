@@ -73,8 +73,12 @@ export const PREPARE_BUDGET_MS = 4;
 export const IMMEDIATE_GROUND_RADIUS_M = 40;
 /** Fallback when no animation frame arrives (background tab). */
 const PREPARE_FALLBACK_MS = 100;
+/** CPU-only road slices have an explicit time/work cap; do not make a slow
+ * renderer wait 100ms between each of hundreds of slices. GPU work keeps
+ * the original animation-frame scheduler and fallback. */
+export const ROAD_CPU_FALLBACK_MS = 16;
 
-export function onNextFrame(callback: () => void): void {
+export function onNextFrame(callback: () => void, fallbackMs = PREPARE_FALLBACK_MS): void {
   let done = false;
   let timer: ReturnType<typeof setTimeout>;
   const run = () => {
@@ -84,7 +88,7 @@ export function onNextFrame(callback: () => void): void {
     callback();
   };
   if (typeof requestAnimationFrame === 'function') {
-    timer = setTimeout(run, PREPARE_FALLBACK_MS);
+    timer = setTimeout(run, fallbackMs);
     requestAnimationFrame(run);
     return;
   }
@@ -183,6 +187,8 @@ export interface ChunkStreamerOptions {
   onChunkBuilt?: (chunk: BuiltChunk) => void;
   /** Runs one preparation slice later (default: next animation frame). */
   nextFrame?: (callback: () => void) => void;
+  /** Optional deterministic scheduler for CPU-only road preparation. */
+  nextRoadCpuFrame?: (callback: () => void) => void;
 }
 
 export class ChunkStreamer {
@@ -210,6 +216,7 @@ export class ChunkStreamer {
   private preparer: GpuPreparer | null;
   private pumpScheduled = false;
   private readonly nextFrame: (callback: () => void) => void;
+  private readonly nextRoadCpuFrame: (callback: () => void) => void;
 
   private readonly layers: ChunkLayer[] = [];
   private readonly layerObjects = new Map<string, Map<string, THREE.Object3D>>();
@@ -259,6 +266,7 @@ export class ChunkStreamer {
     this.requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
     this.preparer = options.preparer ?? null;
     this.nextFrame = options.nextFrame ?? onNextFrame;
+    this.nextRoadCpuFrame = options.nextRoadCpuFrame ?? options.nextFrame ?? ((callback) => onNextFrame(callback, ROAD_CPU_FALLBACK_MS));
 
     this.root.name = 'world-root';
     this.chunksRoot.name = 'world-chunks';
@@ -640,7 +648,9 @@ export class ChunkStreamer {
     if (this.pumpScheduled || this.disposed) return;
     if (this.buildQueue.size === 0 && this.prepareQueue.size === 0 && this.lodQueue.size === 0) return;
     this.pumpScheduled = true;
-    this.nextFrame(() => this.runFrameWork());
+    const cpuOnly = this.buildQueue.size === 0 && this.hasRoadCpuWork();
+    const next = cpuOnly ? this.nextRoadCpuFrame : this.nextFrame;
+    next(() => this.runFrameWork(cpuOnly));
   }
 
   private pickNextPendingBuild(): PendingChunkBuild | null {
@@ -694,9 +704,17 @@ export class ChunkStreamer {
     item.finish();
   }
 
-  private runFrameWork(): void {
+  private runFrameWork(cpuOnly = false): void {
     this.pumpScheduled = false;
     if (this.disposed) return;
+
+    // A faster CPU timer must never execute a newly queued build, terrain
+    // generation or GPU upload. Reclassify on the ordinary frame scheduler.
+    if (cpuOnly && (this.buildQueue.size > 0 || !this.hasRoadCpuWork())) {
+      this.scheduleWork();
+      this.notifyStateChanged();
+      return;
+    }
 
     // Build at most one downloaded chunk per frame to avoid multi-chunk build spikes (R4).
     const nextBuild = this.pickNextPendingBuild();
@@ -1369,9 +1387,8 @@ export class ChunkStreamer {
     this.scheduleWork();
   }
 
-  private runLodSlice(): void {
-    // At most ONE bounded CPU road step per animation frame globally. A
-    // different tile may take precedence as the car moves, not restart work.
+  private pickLod(): string | null {
+    // A different tile may take precedence as the car moves, not restart work.
     let chosen: string | null = null, best = Infinity;
     for (const id of this.lodQueue.keys()) {
       const rec = this.loaded.get(id);
@@ -1379,6 +1396,18 @@ export class ChunkStreamer {
       const d = this.focus ? this.distanceToFocus(rec.meta) : 0;
       if (d < best) { best = d; chosen = id; }
     }
+    return chosen;
+  }
+
+  private hasRoadCpuWork(): boolean {
+    const id = this.pickLod();
+    const pending = id ? this.lodQueue.get(id) : undefined;
+    return !!pending && pending.index < pending.steps.length;
+  }
+
+  private runLodSlice(): void {
+    // One bounded CPU step per pump, globally; fast fallback is CPU-only.
+    const chosen = this.pickLod();
     if (chosen) {
       const id = chosen, pending = this.lodQueue.get(id)!, rec = this.loaded.get(id)!;
       try {
