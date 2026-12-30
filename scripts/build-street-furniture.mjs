@@ -402,8 +402,8 @@ function furniturePlacementClearance(kind) {
   return kind === 'cycleRack' ? 0.5 : furnitureClearance(kind);
 }
 
-/** Stable source-derived name: OSM node, kind, and source position for expanded racks. */
-export function furniturePieceId(row) {
+/** Source-derived name: OSM node, kind, and source position for expanded racks. */
+function sourceFurniturePieceId(row) {
   const node = String(row?.osmNodeId ?? '');
   if (!/^\d+$/.test(node)) throw new Error('Street furniture row has no numeric osmNodeId');
   if (typeof row.kind !== 'string' || !row.kind) throw new Error('Street furniture row has no kind');
@@ -415,6 +415,29 @@ export function furniturePieceId(row) {
     return `osm-${node}-${kind}-x${Math.round(row.x * 100)}-z${Math.round(row.z * 100)}`;
   }
   return `osm-${node}-${kind}`;
+}
+
+/** A generated row carries its stable id; moves preserve it. Older/foreign rows fall back to source derivation. */
+export function furniturePieceId(row) {
+  if (typeof row?.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(row.id)) return row.id;
+  return sourceFurniturePieceId(row);
+}
+
+/** Plan outline for overhead clearance: the whole physical piece, including a lamp arm and head. */
+export function furnitureOutlineShapes(row) {
+  if (row?.kind === 'roadLamp') {
+    const at = (lx) => furnitureLocalPoint(row, lx);
+    return [
+      { a: at(0), b: at(0), r: 0.12 },
+      { a: at(0), b: at(1.5), r: 0.08 },
+      { a: at(1.5), b: at(1.5), r: 0.25 },
+    ];
+  }
+  if (row?.kind === 'pedestrianLamp') {
+    const at = furnitureLocalPoint(row, 0);
+    return [{ a: at, b: at, r: 0.375 }];
+  }
+  return furnitureFootprintShapes(row);
 }
 
 export const FURNITURE_FIELDS = Object.freeze(['x', 'z', 'heading', 'removed']);
@@ -516,11 +539,21 @@ export function furnitureShapesContact(a, b, tolerance = 0.01) {
   return distance - a.r - b.r <= tolerance;
 }
 
+/** One mast with two opposite lamp arms is allowed to share its pole position. */
+export function isSameMastPair(a, b) {
+  if (!a || !b || a.kind !== 'roadLamp' || b.kind !== 'roadLamp') return false;
+  if (![a.x, a.z, a.heading, b.x, b.z, b.heading].every(Number.isFinite)) return false;
+  if (Math.hypot(a.x - b.x, a.z - b.z) >= 0.3) return false;
+  const delta = Math.atan2(Math.sin(a.heading - b.heading), Math.cos(a.heading - b.heading));
+  return Math.abs(delta) > Math.PI - 0.35;
+}
+
 export function furnitureConflict(row, others) {
   const shapes = furnitureFootprintShapes(row);
   for (const other of others) {
     if (!other || other.removed === true) continue;
     if (other.id !== undefined && row.id !== undefined && other.id === row.id) continue;
+    if (isSameMastPair(row, other)) continue;
     const otherShapes = furnitureFootprintShapes(other);
     for (const a of shapes) for (const b of otherShapes) {
       if (furnitureShapesContact(a, b)) return other.id ?? furniturePieceId(other);
@@ -939,7 +972,7 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
         osmNodeId: node.id,
         ...extra,
       };
-      zones[chunk.id].push(row);
+      zones[chunk.id].push({ id: sourceFurniturePieceId(row), ...row });
       byKind[itemKind] = (byKind[itemKind] || 0) + 1;
       return true;
     };

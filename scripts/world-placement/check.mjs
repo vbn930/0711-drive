@@ -6,8 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 const EPS=1e-8, CONTACT=.01, WORSEN=.05, MAX_MOVE=2, MAX_GROUND_CHANGE=.30;
 import {switchCap} from './adapters.mjs';
-import {KIND_TRIANGLES, furnitureFootprintShapes, furnitureHeight, furniturePieceId, furniturePlacementRefusal, loadStreetFurnitureWorld, round2} from '../build-street-furniture.mjs';
+import {KIND_TRIANGLES, furnitureFootprintShapes, furnitureHeight, furnitureOutlineShapes, furniturePieceId, furniturePlacementRefusal, isSameMastPair, loadStreetFurnitureWorld, round2} from '../build-street-furniture.mjs';
 import {knownContact, readKnownContacts} from '../street-furniture-known-contacts.mjs';
+import {lowestOverhead} from '../street-furniture-overhead.mjs';
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 const vec=(p,n)=>Array.isArray(p)&&p.length===n&&p.every(finite);
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
@@ -298,17 +299,62 @@ function checkFacadeWall(root,read,s){
   }
   return {status:'pass',detail:'Wall contact gap '+gmin.toFixed(3)+'..'+gmax.toFixed(3)+' m along width; lower edge '+yMin.toFixed(3)+' m above ground '+groundY.toFixed(3)+' m; no passage conflict below '+PASSAGE_MIN_Y+' m.'};
 }
-function passageCorridorHits(read,x,z){
-  const data=read('assets/world/colliders.json');
-  if(!Array.isArray(data?.corridors))throw Error('passage corridor data missing');
-  const hits=[];
-  for(const corridor of data.corridors){
-    if(!corridor||typeof corridor.buildingId!=='string'||!finite(corridor.halfWidthM)||corridor.halfWidthM<=0||!finite(corridor.assumedClearanceM)||corridor.assumedClearanceM<=0||!Array.isArray(corridor.centerline)||corridor.centerline.length<2||!corridor.centerline.every(p=>vec(p,2)))throw Error('invalid passage corridor data');
-    let distance=Infinity;
-    for(let i=1;i<corridor.centerline.length;i++)distance=Math.min(distance,pointSeg([x,z],corridor.centerline[i-1],corridor.centerline[i]));
-    if(distance<=corridor.halfWidthM+1e-6)hits.push(corridor);
+function clearanceSamplePoints(shapes,anchor){
+  const points=[anchor];
+  for(const shape of shapes){
+    if(shape.rings){
+      for(const ring of shape.rings)for(const [a,b] of edges(ring)){
+        const n=Math.max(1,Math.ceil(length(a,b)/0.5));
+        for(let i=0;i<=n;i++)points.push([a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n]);
+      }
+    }else{
+      const len=length(shape.a,shape.b),n=Math.max(1,Math.ceil(len/0.25));
+      if(len<1e-6){
+        for(let k=0;k<16;k++){const a=k*Math.PI/8;points.push([shape.a[0]+Math.cos(a)*shape.r,shape.a[1]+Math.sin(a)*shape.r]);}
+      }else{
+        for(let i=0;i<=n;i++){
+          const p=[shape.a[0]+(shape.b[0]-shape.a[0])*i/n,shape.a[1]+(shape.b[1]-shape.a[1])*i/n];
+          points.push(p,[p[0]+shape.r,p[1]],[p[0]-shape.r,p[1]],[p[0],p[1]+shape.r],[p[0],p[1]-shape.r]);
+        }
+      }
+    }
   }
-  return hits;
+  return points;
+}
+function shapeDepthSamples(shape){
+  const points=[];
+  if(shape.rings){
+    for(const ring of shape.rings)for(const [a,b] of edges(ring)){
+      const n=Math.max(1,Math.ceil(length(a,b)/0.1));
+      for(let i=0;i<=n;i++)points.push([a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n]);
+    }
+    return points;
+  }
+  const len=length(shape.a,shape.b),n=Math.max(1,Math.ceil(len/0.05));
+  for(let i=0;i<=n;i++){
+    const p=[shape.a[0]+(shape.b[0]-shape.a[0])*i/n,shape.a[1]+(shape.b[1]-shape.a[1])*i/n];
+    if(shape.r<=0){points.push(p);continue;}
+    for(let k=0;k<64;k++){
+      const a=k*Math.PI/32;
+      points.push([p[0]+Math.cos(a)*shape.r,p[1]+Math.sin(a)*shape.r]);
+    }
+  }
+  return points;
+}
+function polygonInsideDepth(p,rings){
+  if(!inPoly(p,rings))return 0;
+  let best=Infinity;
+  for(const ring of rings)for(const [a,b] of edges(ring))best=Math.min(best,pointSeg(p,a,b));
+  return best;
+}
+function drivablePenetration(shape,obs){
+  let depth=0;
+  if(obs.rings){
+    for(const p of shapeDepthSamples(shape))depth=Math.max(depth,polygonInsideDepth(p,obs.rings));
+  }else{
+    for(const p of shapeDepthSamples(shape))depth=Math.max(depth,obs.r-pointSeg(p,obs.a,obs.b));
+  }
+  return depth;
 }
 function pieceTopHeight(type,original,effective){
   if(type==='furniture')return furnitureHeight(original.kind);
@@ -347,7 +393,9 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
   try{before=make(original);after=make(effective);}catch(e){result('geometry','fail',String(e.message??e));return out;}
   result('geometry','pass',type==='building'?'Finite model transform, simple nondegenerate collider rings, positive circles, validated optional 3D surface/volume shape structure.':type==='sign'?'Finite sign pose, positive dimensions, supported mount/type and plate yaw; conservative board envelope.':'Finite furniture pose, heading and known kind; conservative plan footprint.');
   if(type==='furniture'&&effective.removed===true){
-    result('removal','pass','Piece removed by override; the generator omits it from the asset.');
+    const frozen=Object.keys(known?.[effective.id]??{});
+    if(frozen.length)result('known_contacts','fail','Stale frozen contact(s) for removed piece '+effective.id+': '+summary(frozen)+'.');
+    else result('removal','pass','Piece removed by override; the generator omits it from the asset.');
     // A removed piece has no pose, terrain contact or static-feature clearance left to screen.
     return out;
   }
@@ -418,6 +466,7 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
   });
   const special=type==='sign'&&effective.mount!=='posts';
   const beforeBound=before.map(bounds),afterBound=after.map(bounds);
+  const seenContacts=new Set();
   function screen(name,features,description,oldFeatures=features){
     const old=new Map(),now=new Map();
     function scan(shapes,bs,target,list){
@@ -427,7 +476,14 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
           const box=bounds(obs);
           for(let i=0;i<shapes.length;i++)if(overlaps(bs[i],box))min=Math.min(min,clearance(shapes[i],obs));
         }
-        if(min<=CONTACT)target.set(f.key,{min,reason:f.reason});
+        if(min<=CONTACT){
+          let depth=-min;
+          if(name==='roads'){
+            depth=0;
+            for(const shape of shapes)for(const obs of f.shapes)depth=Math.max(depth,drivablePenetration(shape,obs));
+          }
+          target.set(f.key,{min,reason:f.reason,depth});
+        }
       }
     }
     if(type==='furniture'){
@@ -437,9 +493,10 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
       const [ox,oz]=anchor(type,original),[ex,ez]=anchor(type,effective);
       const moved=Math.hypot(ex-ox,ez-oz)>0.001;
       const fresh=[],movedHits=[],deeper=[],uncertain=[],retained=[];
+      for(const key of now.keys())seenContacts.add(`${name}|${key}`);
       if(collectContacts){
         const bucket=collectContacts[effective.id]??(collectContacts[effective.id]={});
-        for(const [key,hit] of now)bucket[`${name}|${key}`]={depthM:-hit.min};
+        for(const [key,hit] of now)bucket[`${name}|${key}`]={depthM:hit.depth};
       }
       for(const [key,hit] of now){
         if(hit.reason){uncertain.push(key+' ('+hit.reason+')');continue;}
@@ -447,7 +504,7 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
         if(!entry)fresh.push(key);
         else if(moved)movedHits.push(key);
         else{
-          const depth=-hit.min;
+          const depth=hit.depth;
           if(depth>entry.depthM+0.001)deeper.push(key+' (depth '+depth.toFixed(4)+'m > frozen '+entry.depthM.toFixed(4)+'m)');
           else retained.push(key+' ('+depth.toFixed(4)+'m <= '+entry.depthM.toFixed(4)+'m)');
         }
@@ -506,7 +563,9 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
   });
   if(type==='furniture')tryCheck('furniture',()=>{
     if(!Array.isArray(furniture))throw Error('effective furniture entries missing');
-    const features=entries=>entries.filter(v=>v.id!==effective.id&&v.removed!==true).map(v=>obstacle(v.id,furnitureShapes(v)));
+    const features=entries=>entries
+      .filter(v=>v.id!==effective.id&&v.removed!==true&&!isSameMastPair(effective,v))
+      .map(v=>obstacle(v.id,furnitureShapes(v)));
     const baseline=Object.values(read('assets/world/street-furniture.json').zones).flat().map(v=>({...v,id:furniturePieceId(v)}));
     screen('furniture',features(furniture),'Other effective street furniture pieces, conservative plan footprints',features(baseline));
   });
@@ -541,20 +600,45 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
     s.footprints.forEach((v,i)=>f.push(obstacle('station-footprint:'+v.id+':'+i,[polygon([unpackRing(v.ring)])])));
     screen('props_station',f,'Committed physical gate, edge-barrier and station colliders/footprints');
   });
+  if(type==='furniture'){
+    const frozen=Object.keys(known?.[effective.id]??{});
+    if(frozen.length)tryCheck('known_contacts',()=>{
+      const stale=frozen.filter(key=>!seenContacts.has(key));
+      if(stale.length)result('known_contacts','fail','Stale frozen contact(s) for '+effective.id+' no longer exist: '+summary(stale)+'.');
+      else result('known_contacts','pass','All '+frozen.length+' frozen contact(s) still exist for '+effective.id+'.');
+    });
+  }
   tryCheck('vertical_clearance',()=>{
-    const [x,z]=anchor(type,effective);
-    const hits=passageCorridorHits(read,x,z);
-    if(!hits.length){
-      result('vertical_clearance','not_applicable','Not applicable: piece is outside building-passage corridors.');
+    if(type==='building'){
+      result('vertical_clearance','pass','Building placement is the overhead structure itself; underside clearance applies to pieces beneath it.');
       return;
     }
+    const [x,z]=anchor(type,effective);
+    const shapes=type==='furniture'
+      ? furnitureOutlineShapes(effective).map(s=>capsule(s.a,s.b,s.r))
+      : after;
+    const points=clearanceSamplePoints(shapes,[x,z]);
     const height=pieceTopHeight(type,original,effective);
-    const clearance=Math.min(...hits.map(corridor=>corridor.assumedClearanceM));
-    const ids=[...new Set(hits.map(corridor=>corridor.buildingId))].join(', ');
-    if(height>clearance+1e-6){
-      result('vertical_clearance','fail','Piece height '+height.toFixed(2)+' m exceeds assumed passage clearance '+clearance.toFixed(2)+' m in corridor '+ids+'.');
+    let baseY;
+    if(type==='furniture'){
+      if(!finite(effective.y))throw Error('piece base height unavailable');
+      baseY=effective.y;
     }else{
-      result('vertical_clearance','pass','Piece height '+height.toFixed(2)+' m fits assumed passage clearance '+clearance.toFixed(2)+' m in corridor '+ids+'.');
+      const ground=terrainAccessor(root,read)([x,z]);
+      if(ground===null||!finite(ground))throw Error('terrain height unavailable for sign clearance');
+      baseY=ground;
+    }
+    const topY=baseY+height;
+    const overhead=lowestOverhead(root,points,baseY);
+    if(!overhead){
+      result('vertical_clearance','pass','No overhead geometry above the piece outline (city roofs, own near models, station canopies).');
+      return;
+    }
+    const clearanceM=overhead.y-topY;
+    if(clearanceM< -1e-6){
+      result('vertical_clearance','fail','Piece top '+topY.toFixed(2)+' m exceeds overhead underside '+overhead.y.toFixed(2)+' m of '+overhead.source+' at '+overhead.at[0].toFixed(2)+', '+overhead.at[1].toFixed(2)+' by '+(-clearanceM).toFixed(2)+' m.');
+    }else{
+      result('vertical_clearance','pass','Piece top '+topY.toFixed(2)+' m clears overhead underside '+overhead.y.toFixed(2)+' m of '+overhead.source+' at '+overhead.at[0].toFixed(2)+', '+overhead.at[1].toFixed(2)+' (clearance '+clearanceM.toFixed(2)+' m).');
     }
   });
   return out;

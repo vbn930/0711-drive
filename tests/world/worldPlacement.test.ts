@@ -43,7 +43,12 @@ function copyProjectFile(root:string,rel:string){
 function copyScripts(root:string){
   disk.mkdirSync(path.resolve(root,'scripts'),{recursive:true});
   disk.cpSync(path.resolve(project,'scripts/world-placement'),path.resolve(root,'scripts/world-placement'),{recursive:true});
-  for(const rel of ['scripts/build-street-furniture.mjs','scripts/build-roads.mjs','scripts/signs/solve.mjs','scripts/signs/obstacles.mjs','scripts/street-furniture-known-contacts.mjs'])copyProjectFile(root,rel);
+  for(const rel of [
+    'scripts/build-street-furniture.mjs','scripts/build-roads.mjs','scripts/signs/solve.mjs','scripts/signs/obstacles.mjs',
+    'scripts/street-furniture-known-contacts.mjs','scripts/street-furniture-overhead.mjs',
+    'tools/building-kit/lib/glb.mjs','tools/building-kit/lib/geometry.mjs',
+    'src/world3d/buildings.ts','src/world3d/types.ts',
+  ])copyProjectFile(root,rel);
 }
 function safeMove(world:{heightAt:(x:number,z:number)=>number|null},row:Record<string,any>,kind:string,others:Array<Record<string,any>>=[]){
   const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
@@ -306,7 +311,8 @@ describe('world placement overrides in isolated tree',()=>{
     expect(checkRun.status).toBe(0);
     const check=JSON.parse(checkRun.stdout);
     expect(check.ok).toBe(true);expect(check.verdict).toBe('pass');
-    expect(check.counts.not_applicable).toBeGreaterThan(0);
+    expect(check.counts.not_checked).toBe(0);
+    expect(check.counts.not_applicable).toBeUndefined();
     const set=run('set','furniture',id,'--x',String(nx),'--z',String(nz),'--reason','cli move','--json');
     expect(set.status).toBe(0);expect(JSON.parse(set.stdout).record.x).toBe(nx);
     const setHeading=run('set','furniture',id,'--yaw','0.5','--reason','cli turn','--json');
@@ -404,60 +410,45 @@ describe('world placement overrides in isolated tree',()=>{
     expect(parsed.ok).toBe(false);
     expect(parsed.findings.some((v:{check:string;detail:string})=>v.check==='proposal_validation'||v.check==='furniture')&&parsed.findings.some((v:{detail:string})=>v.detail.includes('overlaps another piece'))).toBe(true);
   });
-  it('furniture vertical clearance uses corridors and missing corridor data stays not_checked',()=>{
+  it('furniture vertical clearance measures real overhead outlines and missing data stays not_checked',()=>{
     const state=loadState(temp), asset=json(temp,F), rows=rowsOf(asset);
-    const colliders=json(temp,'assets/world/colliders.json');
-    const corridors=colliders.corridors as Array<{buildingId:string;halfWidthM:number;centerline:number[][]}>;
-    const nearCorridor=(x:number,z:number)=>{
-      let ans=false;
-      for(const corridor of corridors){
-        for(let i=1;i<corridor.centerline.length;i++){
-          const a=corridor.centerline[i-1],b=corridor.centerline[i],dx=b[0]-a[0],dz=b[1]-a[1],den=dx*dx+dz*dz;
-          const t=den?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/den)):0;
-          const d=Math.hypot(x-(a[0]+t*dx),z-(a[1]+t*dz));
-          if(d<=corridor.halfWidthM+1e-6)ans=true;
-        }
-      }
-      return ans;
-    };
-    const insideRow=rows.find(r=>r.kind==='roadLamp'&&nearCorridor(r.x,r.z))??rows.find(r=>nearCorridor(r.x,r.z))!;
-    expect(insideRow).toBeDefined();
-    const inside={...insideRow,id:furniturePieceId(insideRow)};
-    const insideResult=checkPlacement({root:temp,type:'furniture',original:inside,effective:inside,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string;detail:string}>;
-    expect(insideResult.some(c=>c.check==='vertical_clearance'&&c.status==='fail')).toBe(true);
-    const known=json(temp,'data/world-placement-known-contacts.json').pieces as Record<string,unknown>;
-    let outside:Record<string,any>|null=null;
-    for(const r of rows){
-      if(nearCorridor(r.x,r.z)||Object.hasOwn(known,furniturePieceId(r)))continue;
-      const candidate={...r,id:furniturePieceId(r)};
-      const result=checkPlacement({root:temp,type:'furniture',original:candidate,effective:candidate,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string;detail:string}>;
-      if(result.every(c=>c.status==='pass'||c.status==='not_applicable')){outside=candidate;break;}
-    }
-    expect(outside).toBeTruthy();
-    const outsideResult=checkPlacement({root:temp,type:'furniture',original:outside!,effective:outside!,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string;detail:string}>;
-    const clearance=outsideResult.find(c=>c.check==='vertical_clearance')!;
-    expect(clearance.status).toBe('not_applicable');
-    expect(clearance.detail).toContain('outside building-passage corridors');
+    const world=loadStreetFurnitureWorld(temp);
+    const synthetic=(id:string,kind:string,x:number,z:number,heading=0)=>({id,kind,x,y:round2(world.heightAt(x,z)!),z,heading,headingEstimated:false,osmNodeId:'1'});
+    const check=(row:Record<string,any>)=>checkPlacement({root:temp,type:'furniture',original:row,effective:row,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string;detail:string}>;
+    const lampUnderRoof=check(synthetic('synthetic-lamp','roadLamp',-1424.47,-888.65));
+    const lampClearance=lampUnderRoof.find(c=>c.check==='vertical_clearance')!;
+    expect(lampClearance.status).toBe('fail');
+    expect(lampClearance.detail).toContain('city roof DEBW_5221000QfHL');
+    const binUnderRoof=check(synthetic('synthetic-bin','bin',-1424.47,-888.65));
+    expect(binUnderRoof.find(c=>c.check==='vertical_clearance')!.status).toBe('pass');
+    const armOverhang=check(synthetic('synthetic-arm','roadLamp',-1425.8,-888.65,0));
+    const armClearance=armOverhang.find(c=>c.check==='vertical_clearance')!;
+    expect(armClearance.status).toBe('fail');
+    expect(armClearance.detail).toContain('city roof DEBW_5221000QfHL');
+    const openLamp=rows.find(r=>furniturePieceId(r)==='osm-13626917023-roadLamp')!;
+    expect(openLamp).toBeDefined();
+    const openResult=check(openLamp);
+    expect(openResult.find(c=>c.check==='vertical_clearance')!.status).toBe('pass');
+    expect(openResult.some(c=>c.status==='fail'||c.status==='not_checked')).toBe(false);
+    for(const c of openResult)expect(c.status).not.toBe('not_applicable');
     copyScripts(temp);
     const cli=path.resolve(temp,'scripts/world-placement/cli.mjs');
     const run=(...args:string[])=>spawnSync(process.execPath,[cli,...args],{cwd:temp,encoding:'utf8'});
-    const outsideRun=run('check','furniture',outside!.id,'--json');
-    expect(outsideRun.status).toBe(0);
-    const outsideParsed=JSON.parse(outsideRun.stdout);
-    expect(outsideParsed.ok).toBe(true);expect(outsideParsed.complete).toBe(true);expect(outsideParsed.verdict).toBe('pass');
-    expect(outsideParsed.counts.not_checked).toBe(0);
-    expect(outsideParsed.counts.not_applicable).toBeGreaterThan(0);
-    expect(outsideParsed.findings.some((f:{check:string})=>f.check==='vertical_clearance')).toBe(false);
-    const broken=JSON.parse(new TextDecoder().decode(read(temp,'assets/world/colliders.json')));
-    delete broken.corridors;
-    write(temp,'assets/world/colliders.json',JSON.stringify(broken));
-    const missingRun=run('check','furniture',outside!.id,'--json');
+    const openRun=run('check','furniture',furniturePieceId(openLamp),'--json');
+    expect(openRun.status).toBe(0);
+    const openParsed=JSON.parse(openRun.stdout);
+    expect(openParsed.ok).toBe(true);expect(openParsed.complete).toBe(true);expect(openParsed.verdict).toBe('pass');
+    expect(openParsed.counts.not_checked).toBe(0);
+    expect(openParsed.counts.not_applicable).toBeUndefined();
+    expect(openParsed.findings.some((f:{check:string})=>f.check==='vertical_clearance')).toBe(false);
+    disk.rmSync(path.resolve(temp,'assets/world/station/station.json'),{recursive:false,force:true});
+    const missingRun=run('check','furniture',furniturePieceId(openLamp),'--json');
     expect(missingRun.status).toBe(2);
     const missingParsed=JSON.parse(missingRun.stdout);
     expect(missingParsed.ok).toBe(false);expect(missingParsed.complete).toBe(false);expect(missingParsed.verdict).toBe('incomplete');
     expect(missingParsed.counts.not_checked).toBeGreaterThan(0);
     expect(missingParsed.findings.some((f:{check:string;status:string})=>f.check==='vertical_clearance'&&f.status==='not_checked')).toBe(true);
-    const textRun=run('check','furniture',outside!.id);
+    const textRun=run('check','furniture',furniturePieceId(openLamp));
     expect(textRun.status).toBe(2);
     expect(textRun.stdout).toContain('incomplete');
     expect(textRun.stdout).toContain('not_checked');
@@ -465,6 +456,7 @@ describe('world placement overrides in isolated tree',()=>{
   it('furniture frozen contacts allow harmless turns and reject moved, deeper and new contacts',()=>{
     const state=loadState(temp), asset=json(temp,F), rows=rowsOf(asset);
     const known=json(temp,'data/world-placement-known-contacts.json');
+    expect(known.pieces['osm-4516880441-pedestrianLamp']?.['roads|parking:36']?.depthM).toBeGreaterThan(8);
     const pieceId=Object.keys(known.pieces).find(id=>{
       const kind=rows.find(r=>furniturePieceId(r)===id)?.kind;
       return (kind==='pedestrianLamp'||kind==='roadLamp'||kind==='postBollard')&&Object.keys(known.pieces[id]).some(k=>k.startsWith('roads|'));
@@ -494,6 +486,49 @@ describe('world placement overrides in isolated tree',()=>{
     expect(deeperResult.some(c=>c.check==='roads'&&c.status==='fail'&&c.detail.includes('deeper than frozen'))).toBe(true);
     const newResult=checkPlacement({root:temp,type:'furniture',original,effective:{...original,kind:'bench'},buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{status:string}>;
     expect(newResult.some(c=>c.status==='fail')).toBe(true);
+    const cleanRow=rows.find(r=>!Object.hasOwn(known.pieces,furniturePieceId(r)))!;
+    const cleanId=furniturePieceId(cleanRow), cleanOriginal:Record<string,any>={...cleanRow,id:cleanId};
+    const staleDoc=json(temp,'data/world-placement-known-contacts.json') as {schema:string;pieces:Record<string,Record<string,{depthM:number}>>};
+    staleDoc.pieces[cleanId]={'roads|parking:99999':{depthM:0}};
+    write(temp,'data/world-placement-known-contacts.json',JSON.stringify(staleDoc,null,2)+'\n');
+    const staleResult=checkPlacement({root:temp,type:'furniture',original:cleanOriginal,effective:cleanOriginal,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string;detail:string}>;
+    const stale=staleResult.find(c=>c.check==='known_contacts')!;
+    expect(stale.status).toBe('fail');
+    expect(stale.detail).toContain('Stale frozen contact');
+    expect(stale.detail).toContain('roads|parking:99999');
+    copyScripts(temp);
+    const cli=path.resolve(temp,'scripts/world-placement/cli.mjs');
+    const run=(...args:string[])=>spawnSync(process.execPath,[cli,...args],{cwd:temp,encoding:'utf8'});
+    const staleRun=run('check','furniture',cleanId,'--json');
+    expect(staleRun.status).toBe(1);
+    const staleParsed=JSON.parse(staleRun.stdout);
+    expect(staleParsed.ok).toBe(false);
+    expect(staleParsed.findings.some((f:{detail:string})=>f.detail.includes('Stale frozen contact'))).toBe(true);
+  });
+  it('two opposite roadLamp arms on one mast are allowed by rule and moved pieces keep their old id',()=>{
+    const state=loadState(temp), asset=json(temp,F), rows=rowsOf(asset);
+    const lampA=rows.find(r=>furniturePieceId(r)==='osm-11581807544-roadLamp')!;
+    const lampB=rows.find(r=>furniturePieceId(r)==='osm-11581807545-roadLamp')!;
+    expect(lampA).toBeDefined();expect(lampB).toBeDefined();
+    expect(Math.hypot(lampA.x-lampB.x,lampA.z-lampB.z)).toBeLessThan(0.3);
+    for(const row of [lampA,lampB]){
+      const result=checkPlacement({root:temp,type:'furniture',original:row,effective:row,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string;detail:string}>;
+      expect(result.some(c=>c.status==='fail'||c.status==='not_checked')).toBe(false);
+      expect(result.find(c=>c.check==='furniture')!.status).toBe('pass');
+    }
+    const sameDirection={...lampB,id:'synthetic-same-direction',heading:lampA.heading};
+    const bad=checkPlacement({root:temp,type:'furniture',original:sameDirection,effective:sameDirection,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string}>;
+    expect(bad.some(c=>c.check==='furniture'&&c.status==='fail')).toBe(true);
+    const rackId='osm-11662728158-cycleRack-x-30969-z-54273';
+    const rack=rows.find(r=>furniturePieceId(r)===rackId)!;
+    expect(rack).toBeDefined();expect(rack.id).toBe(rackId);
+    expect(rack.x).toBe(-309.69);expect(rack.z).toBe(-542.78);
+    expect(loadState(temp).furniture.some((r:{id:string})=>r.id===rackId)).toBe(true);
+    expect(setOverride(temp,'furniture',rackId,{x:rack.x,z:round2(rack.z-0.01)},'move rack again').changed).toBe(true);
+    const moved=effectiveFurniture(temp);
+    const movedRack=rowsOf(moved).find((r:Record<string,any>)=>r.id===rackId)!;
+    expect(movedRack).toBeDefined();expect(movedRack.id).toBe(rackId);
+    expect(resetOverride(temp,'furniture',rackId).changed).toBe(true);
   });
   it('furniture override application is deterministic without source XML',()=>{
     const sourceBytes=read(project,F), sourceText=new TextDecoder().decode(sourceBytes), sourceAsset=JSON.parse(sourceText);

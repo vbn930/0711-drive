@@ -12,7 +12,7 @@
   "roads": "assets/world/roads.json"
  },
  "stats": {
-  "totalPlacements": 783,
+  "totalPlacements": 784,
   "occupiedZones": 42,
   "byKind": {
    "205": 38,
@@ -26,7 +26,7 @@
    "cycleRack": 243,
    "pedestrianLamp": 72,
    "postBollard": 34,
-   "roadLamp": 144
+   "roadLamp": 145
   },
   "movedCount": 97,
   "omittedCount": 90
@@ -34,6 +34,7 @@
  "zones": {
   "c_2026_21593": [
    {
+    "id": "osm-1718458879-206",
     "kind": "206",
     "x": -1277.62,
     "y": 0.26,
@@ -45,6 +46,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3652939113-240",
     "kind": "240",
     "x": -1312.93,
     "y": 1.39,
@@ -54,6 +56,7 @@
     "osmNodeId": "3652939113"
    },
    {
+    "id": "osm-3652939114-240",
     "kind": "240",
     "x": -1289.1,
     "y": 0.24,
@@ -63,6 +66,7 @@
     "osmNodeId": "3652939114"
    },
    {
+    "id": "osm-3954919908-240",
     "kind": "240",
     "x": -1265.7,
     "y": -0.16,
@@ -72,6 +76,7 @@
     "osmNodeId": "3954919908"
    },
    {
+    "id": "osm-3954919910-240",
     "kind": "240",
     "x": -1269.85,
     "y": 0.06,
@@ -81,6 +86,7 @@
     "osmNodeId": "3954919910"
    },
    {
+    "id": "osm-4032011554-cycleRack-x-135716-z59341",
     "kind": "cycleRack",
     "x": -1357.16,
     "y": 2.95,
@@ -90,6 +96,7 @@
     "osmNodeId": "4032011554"
    },
    {
+    "id": "osm-4032011554-cycleRack-x-135618-z59357",
     "kind": "cycleRack",
     "x": -1356.18,
     "y": 2.9,
@@ -99,6 +106,7 @@
     "osmNodeId": "4032011554"
    },
    {
+    "id": "osm-4032011554-cycleRack-x-135519-z59373",
     "kind": "cycleRack",
     "x": -1355.19,
     "y": 2.85,
@@ -108,6 +116,7 @@
     "osmNodeId": "4032011554"
    },
    {
+    "id": "osm-4033311281-240",
     "kind": "240",
     "x": -1256.62,
     "y": -0.74,
@@ -117,6 +126,7 @@
     "osmNodeId": "4033311281"
    },
    {
+    "id": "osm-4107803336-240",
     "kind": "240",
     "x": -1288.13,
     "y": 0.76,
@@ -126,6 +136,7 @@
     "osmNodeId": "4107803336"
    },
    {
+    "id": "osm-5870485815-bin",
     "kind": "bin",
     "x": -1353.56,
     "y": 2.85,
@@ -135,6 +146,7 @@
     "osmNodeId": "5870485815"
    },
    {
+    "id": "osm-5870485820-roadLamp",
     "kind": "roadLamp",
     "x": -1306.64,
     "y": 1.3,
@@ -145,6 +157,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870485821-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -1263.44,
     "y": -0.42,
@@ -155,6 +168,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-6586753644-bin",
     "kind": "bin",
     "x": -1355.61,
     "y": 2.88,
@@ -164,6 +178,7 @@
     "osmNodeId": "6586753644"
    },
    {
+    "id": "osm-8550815898-bench",
     "kind": "bench",
     "x": -1329.23,
     "y": 8,
@@ -173,6 +188,7 @@
     "osmNodeId": "8550815898"
    },
    {
+    "id": "osm-11145999784-cycleRack-x-136744-z57981",
     "kind": "cycleRack",
     "x": -1367.44,
     "y": 3.54,
@@ -182,6 +198,7 @@
     "osmNodeId": "11145999784"
    },
    {
+    "id": "osm-11145999784-cycleRack-x-136728-z57882",
     "kind": "cycleRack",
     "x": -1367.28,
     "y": 3.54,
@@ -191,6 +208,7 @@
     "osmNodeId": "11145999784"
    },
    {
+    "id": "osm-11145999784-cycleRack-x-136712-z57783",
     "kind": "cycleRack",
     "x": -1367.12,
     "y": 3.54,
@@ -202,6 +220,7 @@
   ],
   "c_2026_21596": [
    {
+    "id": "osm-4107803351-bench",
     "kind": "bench",
     "x": -1255.48,
     "y": -28.9,
@@ -211,6 +230,7 @@
     "osmNodeId": "4107803351"
    },
    {
+    "id": "osm-6046999674-bench",
     "kind": "bench",
     "x": -1320.55,
     "y": -30.97,
@@ -222,6 +242,7 @@
   ],
   "c_2027_21593": [
    {
+    "id": "osm-1718440870-205",
     "kind": "205",
     "x": -1163.12,
     "y": -1.15,
@@ -233,6 +254,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-1718440873-205",
     "kind": "205",
     "x": -1144.35,
     "y": -1.23,
@@ -244,6 +266,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-1718440882-205",
     "kind": "205",
     "x": -1178.82,
     "y": -1.77,
@@ -255,6 +278,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-1718440883-205",
     "kind": "205",
     "x": -1155.09,
     "y": -1.67,
@@ -266,6 +290,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3652903548-240",
     "kind": "240",
     "x": -1147.67,
     "y": -0.62,
@@ -275,6 +300,7 @@
     "osmNodeId": "3652903548"
    },
    {
+    "id": "osm-3652903549-240",
     "kind": "240",
     "x": -1180.36,
     "y": -1.14,
@@ -284,6 +310,7 @@
     "osmNodeId": "3652903549"
    },
    {
+    "id": "osm-3652903550-240",
     "kind": "240",
     "x": -1144.32,
     "y": -1.42,
@@ -293,6 +320,7 @@
     "osmNodeId": "3652903550"
    },
    {
+    "id": "osm-3652903551-240",
     "kind": "240",
     "x": -1158.31,
     "y": -1.6,
@@ -302,6 +330,7 @@
     "osmNodeId": "3652903551"
    },
    {
+    "id": "osm-3652939117-240",
     "kind": "240",
     "x": -1232.78,
     "y": -1.38,
@@ -311,6 +340,7 @@
     "osmNodeId": "3652939117"
    },
    {
+    "id": "osm-3652939119-240",
     "kind": "240",
     "x": -1175.95,
     "y": -2.04,
@@ -320,6 +350,7 @@
     "osmNodeId": "3652939119"
    },
    {
+    "id": "osm-4033311274-cycleRack-x-120207-z58415",
     "kind": "cycleRack",
     "x": -1202.07,
     "y": -1.5,
@@ -329,6 +360,7 @@
     "osmNodeId": "4033311274"
    },
    {
+    "id": "osm-4033311274-cycleRack-x-120155-z58330",
     "kind": "cycleRack",
     "x": -1201.55,
     "y": -1.52,
@@ -338,6 +370,7 @@
     "osmNodeId": "4033311274"
    },
    {
+    "id": "osm-4033311274-cycleRack-x-120103-z58244",
     "kind": "cycleRack",
     "x": -1201.03,
     "y": -1.55,
@@ -347,6 +380,7 @@
     "osmNodeId": "4033311274"
    },
    {
+    "id": "osm-4033311274-cycleRack-x-120051-z58159",
     "kind": "cycleRack",
     "x": -1200.51,
     "y": -1.59,
@@ -356,6 +390,7 @@
     "osmNodeId": "4033311274"
    },
    {
+    "id": "osm-4033311274-cycleRack-x-119999-z58074",
     "kind": "cycleRack",
     "x": -1199.99,
     "y": -1.62,
@@ -365,6 +400,7 @@
     "osmNodeId": "4033311274"
    },
    {
+    "id": "osm-4033315107-240",
     "kind": "240",
     "x": -1161.14,
     "y": -0.83,
@@ -374,6 +410,7 @@
     "osmNodeId": "4033315107"
    },
    {
+    "id": "osm-4033315108-240",
     "kind": "240",
     "x": -1137.53,
     "y": -1.05,
@@ -383,6 +420,7 @@
     "osmNodeId": "4033315108"
    },
    {
+    "id": "osm-4108727752-240",
     "kind": "240",
     "x": -1012.36,
     "y": 5.22,
@@ -392,6 +430,7 @@
     "osmNodeId": "4108727752"
    },
    {
+    "id": "osm-5363483567-240",
     "kind": "240",
     "x": -1186.8,
     "y": -1.58,
@@ -401,6 +440,7 @@
     "osmNodeId": "5363483567"
    },
    {
+    "id": "osm-5363483607-240",
     "kind": "240",
     "x": -1078.18,
     "y": 2.17,
@@ -410,6 +450,7 @@
     "osmNodeId": "5363483607"
    },
    {
+    "id": "osm-5363483610-240",
     "kind": "240",
     "x": -1024.51,
     "y": 4.51,
@@ -419,6 +460,7 @@
     "osmNodeId": "5363483610"
    },
    {
+    "id": "osm-5870485822-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -1235.04,
     "y": -1.26,
@@ -429,6 +471,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870485823-roadLamp",
     "kind": "roadLamp",
     "x": -1205.06,
     "y": -1.71,
@@ -439,6 +482,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870485825-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -1196.18,
     "y": -1.55,
@@ -449,6 +493,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870485826-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -1188.09,
     "y": -1.6,
@@ -459,6 +504,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870485836-roadLamp",
     "kind": "roadLamp",
     "x": -1126.82,
     "y": 0.05,
@@ -469,6 +515,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870485837-roadLamp",
     "kind": "roadLamp",
     "x": -1097.13,
     "y": 1.29,
@@ -479,6 +526,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870485839-roadLamp",
     "kind": "roadLamp",
     "x": -1034.67,
     "y": 4.04,
@@ -489,6 +537,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870485840-roadLamp",
     "kind": "roadLamp",
     "x": -1063.68,
     "y": 2.79,
@@ -499,6 +548,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870485856-274_1",
     "kind": "274.1",
     "x": -1177.21,
     "y": -0.39,
@@ -508,6 +558,7 @@
     "osmNodeId": "5870485856"
    },
    {
+    "id": "osm-5870485878-roadLamp",
     "kind": "roadLamp",
     "x": -1153.07,
     "y": -0.96,
@@ -518,6 +569,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870485879-roadLamp",
     "kind": "roadLamp",
     "x": -1179.02,
     "y": -1.52,
@@ -528,6 +580,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870485880-roadLamp",
     "kind": "roadLamp",
     "x": -1143.13,
     "y": -1.26,
@@ -538,6 +591,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870485881-roadLamp",
     "kind": "roadLamp",
     "x": -1162.67,
     "y": -1.78,
@@ -548,6 +602,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870485882-roadLamp",
     "kind": "roadLamp",
     "x": -1135.58,
     "y": -1.38,
@@ -558,6 +613,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870485883-roadLamp",
     "kind": "roadLamp",
     "x": -1104.15,
     "y": -1.41,
@@ -568,6 +624,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870485884-roadLamp",
     "kind": "roadLamp",
     "x": -1072.91,
     "y": -1.62,
@@ -578,6 +635,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-9435087776-cycleRack-x-120825-z65552",
     "kind": "cycleRack",
     "x": -1208.25,
     "y": 3.73,
@@ -587,6 +645,7 @@
     "osmNodeId": "9435087776"
    },
    {
+    "id": "osm-9435087776-cycleRack-x-120774-z65466",
     "kind": "cycleRack",
     "x": -1207.74,
     "y": 3.68,
@@ -596,6 +655,7 @@
     "osmNodeId": "9435087776"
    },
    {
+    "id": "osm-9435087776-cycleRack-x-120722-z65381",
     "kind": "cycleRack",
     "x": -1207.22,
     "y": 3.63,
@@ -605,6 +665,7 @@
     "osmNodeId": "9435087776"
    },
    {
+    "id": "osm-13443089511-205",
     "kind": "205",
     "x": -1066.86,
     "y": 2.04,
@@ -616,6 +677,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-13443089512-205",
     "kind": "205",
     "x": -1012.99,
     "y": 4.35,
@@ -629,6 +691,7 @@
   ],
   "c_2027_21594": [
    {
+    "id": "osm-5870486785-roadLamp",
     "kind": "roadLamp",
     "x": -1043.55,
     "y": -1.4,
@@ -639,6 +702,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870486786-roadLamp",
     "kind": "roadLamp",
     "x": -1013.79,
     "y": -1.07,
@@ -649,6 +713,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12842822813-cycleRack-x-111863-z41042",
     "kind": "cycleRack",
     "x": -1118.63,
     "y": -0.86,
@@ -658,6 +723,7 @@
     "osmNodeId": "12842822813"
    },
    {
+    "id": "osm-12842822813-cycleRack-x-111787-z40976",
     "kind": "cycleRack",
     "x": -1117.87,
     "y": -0.92,
@@ -669,6 +735,7 @@
   ],
   "c_2027_21595": [
    {
+    "id": "osm-14253515964-bin",
     "kind": "bin",
     "x": -1014.25,
     "y": 5.42,
@@ -680,6 +747,7 @@
   ],
   "c_2027_21596": [
    {
+    "id": "osm-960445188-bench",
     "kind": "bench",
     "x": -1044.72,
     "y": -25.14,
@@ -689,6 +757,7 @@
     "osmNodeId": "960445188"
    },
    {
+    "id": "osm-4945487331-bench",
     "kind": "bench",
     "x": -1070.29,
     "y": -26.48,
@@ -700,6 +769,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-11046255379-bench",
     "kind": "bench",
     "x": -1068,
     "y": -24.31,
@@ -709,6 +779,7 @@
     "osmNodeId": "11046255379"
    },
    {
+    "id": "osm-11046263148-bench",
     "kind": "bench",
     "x": -1079.83,
     "y": -24.66,
@@ -718,6 +789,7 @@
     "osmNodeId": "11046263148"
    },
    {
+    "id": "osm-12942179234-bench",
     "kind": "bench",
     "x": -1043.5,
     "y": -26.44,
@@ -729,6 +801,7 @@
   ],
   "c_2027_21597": [
    {
+    "id": "osm-1290320910-bench",
     "kind": "bench",
     "x": -1194.64,
     "y": -27.73,
@@ -740,6 +813,7 @@
   ],
   "c_2027_21599": [
    {
+    "id": "osm-2943190372-bench",
     "kind": "bench",
     "x": -1064.4,
     "y": 17.96,
@@ -751,6 +825,7 @@
   ],
   "c_2028_21593": [
    {
+    "id": "osm-3623986654-240",
     "kind": "240",
     "x": -939.27,
     "y": 8.87,
@@ -760,6 +835,7 @@
     "osmNodeId": "3623986654"
    },
    {
+    "id": "osm-3623986655-240",
     "kind": "240",
     "x": -925.96,
     "y": 8.67,
@@ -769,6 +845,7 @@
     "osmNodeId": "3623986655"
    },
    {
+    "id": "osm-3623986658-240",
     "kind": "240",
     "x": -943.4,
     "y": 8.32,
@@ -778,6 +855,7 @@
     "osmNodeId": "3623986658"
    },
    {
+    "id": "osm-3623986660-239",
     "kind": "239",
     "x": -920.97,
     "y": 8.72,
@@ -787,6 +865,7 @@
     "osmNodeId": "3623986660"
    },
    {
+    "id": "osm-3623986661-205",
     "kind": "205",
     "x": -924.47,
     "y": 8.57,
@@ -798,6 +877,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3623986662-260",
     "kind": "260",
     "x": -922.64,
     "y": 7.89,
@@ -807,6 +887,7 @@
     "osmNodeId": "3623986662"
    },
    {
+    "id": "osm-7511161425-bin",
     "kind": "bin",
     "x": -916.49,
     "y": 2.79,
@@ -818,6 +899,7 @@
   ],
   "c_2028_21594": [
    {
+    "id": "osm-3281932014-cycleRack-x-97110-z26960",
     "kind": "cycleRack",
     "x": -971.1,
     "y": 5.68,
@@ -827,6 +909,7 @@
     "osmNodeId": "3281932014"
    },
    {
+    "id": "osm-3281932014-cycleRack-x-97089-z26862",
     "kind": "cycleRack",
     "x": -970.89,
     "y": 5.68,
@@ -836,6 +919,7 @@
     "osmNodeId": "3281932014"
    },
    {
+    "id": "osm-3281932014-cycleRack-x-97068-z26764",
     "kind": "cycleRack",
     "x": -970.68,
     "y": 5.69,
@@ -845,6 +929,7 @@
     "osmNodeId": "3281932014"
    },
    {
+    "id": "osm-3281932014-cycleRack-x-97048-z26666",
     "kind": "cycleRack",
     "x": -970.48,
     "y": 5.7,
@@ -854,6 +939,7 @@
     "osmNodeId": "3281932014"
    },
    {
+    "id": "osm-3281932014-cycleRack-x-97027-z26569",
     "kind": "cycleRack",
     "x": -970.27,
     "y": 5.71,
@@ -863,6 +949,7 @@
     "osmNodeId": "3281932014"
    },
    {
+    "id": "osm-3281932014-cycleRack-x-97006-z26471",
     "kind": "cycleRack",
     "x": -970.06,
     "y": 5.73,
@@ -872,6 +959,7 @@
     "osmNodeId": "3281932014"
    },
    {
+    "id": "osm-3281932014-cycleRack-x-96985-z26373",
     "kind": "cycleRack",
     "x": -969.85,
     "y": 5.74,
@@ -881,6 +969,7 @@
     "osmNodeId": "3281932014"
    },
    {
+    "id": "osm-3281932014-cycleRack-x-96964-z26275",
     "kind": "cycleRack",
     "x": -969.64,
     "y": 5.75,
@@ -890,6 +979,7 @@
     "osmNodeId": "3281932014"
    },
    {
+    "id": "osm-3281932014-cycleRack-x-96943-z26177",
     "kind": "cycleRack",
     "x": -969.43,
     "y": 5.76,
@@ -899,6 +989,7 @@
     "osmNodeId": "3281932014"
    },
    {
+    "id": "osm-3652903554-240",
     "kind": "240",
     "x": -973.62,
     "y": -0.38,
@@ -910,6 +1001,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3652903555-240",
     "kind": "240",
     "x": -961.23,
     "y": -0.26,
@@ -919,6 +1011,7 @@
     "osmNodeId": "3652903555"
    },
    {
+    "id": "osm-3652903557-postBollard",
     "kind": "postBollard",
     "x": -928.51,
     "y": -0.17,
@@ -928,6 +1021,7 @@
     "osmNodeId": "3652903557"
    },
    {
+    "id": "osm-3652903558-205",
     "kind": "205",
     "x": -972.79,
     "y": -0.11,
@@ -939,6 +1033,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-5870485872-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -961.68,
     "y": 0.15,
@@ -949,6 +1044,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870486787-roadLamp",
     "kind": "roadLamp",
     "x": -984.32,
     "y": -0.67,
@@ -959,6 +1055,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870486788-roadLamp",
     "kind": "roadLamp",
     "x": -948.54,
     "y": -0.24,
@@ -969,6 +1066,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-8826006427-bin",
     "kind": "bin",
     "x": -788.24,
     "y": 5.82,
@@ -978,6 +1076,7 @@
     "osmNodeId": "8826006427"
    },
    {
+    "id": "osm-8826006428-bench",
     "kind": "bench",
     "x": -787.34,
     "y": 5.82,
@@ -989,6 +1088,7 @@
   ],
   "c_2028_21595": [
    {
+    "id": "osm-3281931996-cycleRack-x-99954-z22910",
     "kind": "cycleRack",
     "x": -999.54,
     "y": 5.33,
@@ -999,6 +1099,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281931996-cycleRack-x-99854-z22918",
     "kind": "cycleRack",
     "x": -998.54,
     "y": 5.37,
@@ -1009,6 +1110,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281931996-cycleRack-x-99754-z22925",
     "kind": "cycleRack",
     "x": -997.54,
     "y": 5.41,
@@ -1019,6 +1121,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281931996-cycleRack-x-99655-z22933",
     "kind": "cycleRack",
     "x": -996.55,
     "y": 5.46,
@@ -1029,6 +1132,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281931996-cycleRack-x-99555-z22940",
     "kind": "cycleRack",
     "x": -995.55,
     "y": 5.51,
@@ -1039,6 +1143,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281931996-cycleRack-x-99455-z22947",
     "kind": "cycleRack",
     "x": -994.55,
     "y": 5.58,
@@ -1049,6 +1154,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281931996-cycleRack-x-99355-z22955",
     "kind": "cycleRack",
     "x": -993.55,
     "y": 5.67,
@@ -1059,6 +1165,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281931996-cycleRack-x-99256-z22962",
     "kind": "cycleRack",
     "x": -992.56,
     "y": 5.76,
@@ -1069,6 +1176,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281931996-cycleRack-x-99156-z22970",
     "kind": "cycleRack",
     "x": -991.56,
     "y": 5.83,
@@ -1079,6 +1187,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281931996-cycleRack-x-99056-z22977",
     "kind": "cycleRack",
     "x": -990.56,
     "y": 5.9,
@@ -1089,6 +1198,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281931996-cycleRack-x-98956-z22984",
     "kind": "cycleRack",
     "x": -989.56,
     "y": 5.96,
@@ -1099,6 +1209,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281931996-cycleRack-x-98857-z22992",
     "kind": "cycleRack",
     "x": -988.57,
     "y": 6.02,
@@ -1109,6 +1220,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-5062278937-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -817.77,
     "y": 9.34,
@@ -1119,6 +1231,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5062278938-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -819.97,
     "y": 9.35,
@@ -1129,6 +1242,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5062278939-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -811.08,
     "y": 9.32,
@@ -1139,6 +1253,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5062278940-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -807.59,
     "y": 9.27,
@@ -1149,6 +1264,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5062278941-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -752.01,
     "y": 9.17,
@@ -1159,6 +1275,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5062278952-roadLamp",
     "kind": "roadLamp",
     "x": -756.08,
     "y": 9.14,
@@ -1169,6 +1286,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5062278953-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -776.84,
     "y": 9.25,
@@ -1179,6 +1297,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5062278954-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -794.84,
     "y": 9.28,
@@ -1189,6 +1308,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5423007069-cycleRack-x-96369-z15774",
     "kind": "cycleRack",
     "x": -963.69,
     "y": 5.64,
@@ -1198,6 +1318,7 @@
     "osmNodeId": "5423007069"
    },
    {
+    "id": "osm-5423007069-cycleRack-x-96269-z15782",
     "kind": "cycleRack",
     "x": -962.69,
     "y": 5.65,
@@ -1207,6 +1328,7 @@
     "osmNodeId": "5423007069"
    },
    {
+    "id": "osm-5423007069-cycleRack-x-96170-z15789",
     "kind": "cycleRack",
     "x": -961.7,
     "y": 5.66,
@@ -1216,6 +1338,7 @@
     "osmNodeId": "5423007069"
    },
    {
+    "id": "osm-5423007069-cycleRack-x-96070-z15796",
     "kind": "cycleRack",
     "x": -960.7,
     "y": 5.68,
@@ -1225,6 +1348,7 @@
     "osmNodeId": "5423007069"
    },
    {
+    "id": "osm-5423007069-cycleRack-x-95970-z15804",
     "kind": "cycleRack",
     "x": -959.7,
     "y": 5.69,
@@ -1234,6 +1358,7 @@
     "osmNodeId": "5423007069"
    },
    {
+    "id": "osm-5423007069-cycleRack-x-95870-z15811",
     "kind": "cycleRack",
     "x": -958.7,
     "y": 5.7,
@@ -1243,6 +1368,7 @@
     "osmNodeId": "5423007069"
    },
    {
+    "id": "osm-5423007069-cycleRack-x-95771-z15819",
     "kind": "cycleRack",
     "x": -957.71,
     "y": 5.71,
@@ -1252,6 +1378,7 @@
     "osmNodeId": "5423007069"
    },
    {
+    "id": "osm-5423009023-260",
     "kind": "260",
     "x": -961.11,
     "y": 4.86,
@@ -1263,6 +1390,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-8539600346-bench",
     "kind": "bench",
     "x": -818.86,
     "y": 9.37,
@@ -1272,6 +1400,7 @@
     "osmNodeId": "8539600346"
    },
    {
+    "id": "osm-8539600347-bench",
     "kind": "bench",
     "x": -815.54,
     "y": 9.31,
@@ -1281,6 +1410,7 @@
     "osmNodeId": "8539600347"
    },
    {
+    "id": "osm-11730052139-cycleRack-x-85245-z11349",
     "kind": "cycleRack",
     "x": -852.45,
     "y": 8.12,
@@ -1290,6 +1420,7 @@
     "osmNodeId": "11730052139"
    },
    {
+    "id": "osm-11730052139-cycleRack-x-85235-z11250",
     "kind": "cycleRack",
     "x": -852.35,
     "y": 8.13,
@@ -1299,6 +1430,7 @@
     "osmNodeId": "11730052139"
    },
    {
+    "id": "osm-11730052139-cycleRack-x-85224-z11150",
     "kind": "cycleRack",
     "x": -852.24,
     "y": 8.14,
@@ -1308,6 +1440,7 @@
     "osmNodeId": "11730052139"
    },
    {
+    "id": "osm-11730052139-cycleRack-x-85214-z11051",
     "kind": "cycleRack",
     "x": -852.14,
     "y": 8.14,
@@ -1317,6 +1450,7 @@
     "osmNodeId": "11730052139"
    },
    {
+    "id": "osm-11730052139-cycleRack-x-85203-z10952",
     "kind": "cycleRack",
     "x": -852.03,
     "y": 8.16,
@@ -1326,6 +1460,7 @@
     "osmNodeId": "11730052139"
    },
    {
+    "id": "osm-11730052139-cycleRack-x-85193-z10852",
     "kind": "cycleRack",
     "x": -851.93,
     "y": 8.17,
@@ -1335,6 +1470,7 @@
     "osmNodeId": "11730052139"
    },
    {
+    "id": "osm-11730052139-cycleRack-x-85182-z10753",
     "kind": "cycleRack",
     "x": -851.82,
     "y": 8.18,
@@ -1344,6 +1480,7 @@
     "osmNodeId": "11730052139"
    },
    {
+    "id": "osm-11730052139-cycleRack-x-85171-z10653",
     "kind": "cycleRack",
     "x": -851.71,
     "y": 8.2,
@@ -1353,6 +1490,7 @@
     "osmNodeId": "11730052139"
    },
    {
+    "id": "osm-11730067565-bin",
     "kind": "bin",
     "x": -813.36,
     "y": 9.26,
@@ -1362,6 +1500,7 @@
     "osmNodeId": "11730067565"
    },
    {
+    "id": "osm-11730070241-bench",
     "kind": "bench",
     "x": -811.13,
     "y": 9.26,
@@ -1371,6 +1510,7 @@
     "osmNodeId": "11730070241"
    },
    {
+    "id": "osm-11730077984-cycleRack-x-90951-z8594",
     "kind": "cycleRack",
     "x": -909.51,
     "y": 5.53,
@@ -1380,6 +1520,7 @@
     "osmNodeId": "11730077984"
    },
    {
+    "id": "osm-11730077984-cycleRack-x-90903-z8506",
     "kind": "cycleRack",
     "x": -909.03,
     "y": 5.51,
@@ -1389,6 +1530,7 @@
     "osmNodeId": "11730077984"
    },
    {
+    "id": "osm-11730077984-cycleRack-x-90854-z8419",
     "kind": "cycleRack",
     "x": -908.54,
     "y": 5.52,
@@ -1398,6 +1540,7 @@
     "osmNodeId": "11730077984"
    },
    {
+    "id": "osm-13333792335-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -753.17,
     "y": 6.19,
@@ -1410,6 +1553,7 @@
   ],
   "c_2028_21596": [
    {
+    "id": "osm-1290320972-205",
     "kind": "205",
     "x": -807.42,
     "y": 3.18,
@@ -1421,6 +1565,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-8526276166-bin",
     "kind": "bin",
     "x": -783.88,
     "y": 3.11,
@@ -1432,6 +1577,7 @@
   ],
   "c_2028_21598": [
    {
+    "id": "osm-2943140821-bench",
     "kind": "bench",
     "x": -877.93,
     "y": 7.02,
@@ -1441,6 +1587,7 @@
     "osmNodeId": "2943140821"
    },
    {
+    "id": "osm-10914222392-bench",
     "kind": "bench",
     "x": -853.72,
     "y": 13.31,
@@ -1452,6 +1599,7 @@
   ],
   "c_2029_21593": [
    {
+    "id": "osm-1146003630-bench",
     "kind": "bench",
     "x": -501.44,
     "y": 5.36,
@@ -1463,6 +1611,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3623916708-240",
     "kind": "240",
     "x": -509.4,
     "y": 3.51,
@@ -1472,6 +1621,7 @@
     "osmNodeId": "3623916708"
    },
    {
+    "id": "osm-4595566627-bench",
     "kind": "bench",
     "x": -559.18,
     "y": 3.97,
@@ -1481,6 +1631,7 @@
     "osmNodeId": "4595566627"
    },
    {
+    "id": "osm-5264975665-bin",
     "kind": "bin",
     "x": -535.25,
     "y": 4.58,
@@ -1490,6 +1641,7 @@
     "osmNodeId": "5264975665"
    },
    {
+    "id": "osm-7511161419-240",
     "kind": "240",
     "x": -535.85,
     "y": 4.74,
@@ -1501,6 +1653,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-11934772490-bench",
     "kind": "bench",
     "x": -677.89,
     "y": 2.86,
@@ -1512,6 +1665,7 @@
   ],
   "c_2029_21594": [
    {
+    "id": "osm-3652903559-240",
     "kind": "240",
     "x": -561.04,
     "y": 3.94,
@@ -1523,6 +1677,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3652903562-240",
     "kind": "240",
     "x": -735.02,
     "y": 1.96,
@@ -1532,6 +1687,7 @@
     "osmNodeId": "3652903562"
    },
    {
+    "id": "osm-3652903563-205",
     "kind": "205",
     "x": -729.71,
     "y": 2.02,
@@ -1543,6 +1699,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3652903564-240",
     "kind": "240",
     "x": -652.94,
     "y": 2.87,
@@ -1552,6 +1709,7 @@
     "osmNodeId": "3652903564"
    },
    {
+    "id": "osm-3652903567-240",
     "kind": "240",
     "x": -640.88,
     "y": 2.81,
@@ -1563,6 +1721,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3652903568-205",
     "kind": "205",
     "x": -649.14,
     "y": 2.9,
@@ -1574,6 +1733,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-5422977524-240",
     "kind": "240",
     "x": -715.52,
     "y": 2.22,
@@ -1583,6 +1743,7 @@
     "osmNodeId": "5422977524"
    },
    {
+    "id": "osm-5870338895-roadLamp",
     "kind": "roadLamp",
     "x": -603.32,
     "y": 3.18,
@@ -1593,6 +1754,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870338896-roadLamp",
     "kind": "roadLamp",
     "x": -633.98,
     "y": 2.89,
@@ -1603,6 +1765,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870338897-roadLamp",
     "kind": "roadLamp",
     "x": -573.35,
     "y": 3.47,
@@ -1615,6 +1778,7 @@
   ],
   "c_2029_21595": [
    {
+    "id": "osm-371850352-postBollard",
     "kind": "postBollard",
     "x": -509.38,
     "y": 7.74,
@@ -1624,6 +1788,7 @@
     "osmNodeId": "371850352"
    },
    {
+    "id": "osm-4595566628-cycleRack-x-70954-z19979",
     "kind": "cycleRack",
     "x": -709.54,
     "y": 8.69,
@@ -1633,6 +1798,7 @@
     "osmNodeId": "4595566628"
    },
    {
+    "id": "osm-4595566628-cycleRack-x-70904-z19892",
     "kind": "cycleRack",
     "x": -709.04,
     "y": 8.74,
@@ -1642,6 +1808,7 @@
     "osmNodeId": "4595566628"
    },
    {
+    "id": "osm-4595566628-cycleRack-x-70853-z19806",
     "kind": "cycleRack",
     "x": -708.53,
     "y": 8.75,
@@ -1651,6 +1818,7 @@
     "osmNodeId": "4595566628"
    },
    {
+    "id": "osm-4595566628-cycleRack-x-70803-z19719",
     "kind": "cycleRack",
     "x": -708.03,
     "y": 8.74,
@@ -1660,6 +1828,7 @@
     "osmNodeId": "4595566628"
    },
    {
+    "id": "osm-4595566629-cycleRack-x-70120-z19982",
     "kind": "cycleRack",
     "x": -701.2,
     "y": 8.66,
@@ -1669,6 +1838,7 @@
     "osmNodeId": "4595566629"
    },
    {
+    "id": "osm-4595566629-cycleRack-x-70070-z19896",
     "kind": "cycleRack",
     "x": -700.7,
     "y": 8.67,
@@ -1678,6 +1848,7 @@
     "osmNodeId": "4595566629"
    },
    {
+    "id": "osm-4595566629-cycleRack-x-70020-z19809",
     "kind": "cycleRack",
     "x": -700.2,
     "y": 8.66,
@@ -1687,6 +1858,7 @@
     "osmNodeId": "4595566629"
    },
    {
+    "id": "osm-4595566629-cycleRack-x-69969-z19723",
     "kind": "cycleRack",
     "x": -699.69,
     "y": 8.67,
@@ -1696,6 +1868,7 @@
     "osmNodeId": "4595566629"
    },
    {
+    "id": "osm-4595566634-bench",
     "kind": "bench",
     "x": -554.53,
     "y": 8.36,
@@ -1705,6 +1878,7 @@
     "osmNodeId": "4595566634"
    },
    {
+    "id": "osm-4595566635-bin",
     "kind": "bin",
     "x": -554.73,
     "y": 8.37,
@@ -1714,6 +1888,7 @@
     "osmNodeId": "4595566635"
    },
    {
+    "id": "osm-4595566636-bench",
     "kind": "bench",
     "x": -559.79,
     "y": 8.41,
@@ -1723,6 +1898,7 @@
     "osmNodeId": "4595566636"
    },
    {
+    "id": "osm-4600000762-bench",
     "kind": "bench",
     "x": -557.66,
     "y": 8.81,
@@ -1732,6 +1908,7 @@
     "osmNodeId": "4600000762"
    },
    {
+    "id": "osm-4600015298-bench",
     "kind": "bench",
     "x": -558.49,
     "y": 8.9,
@@ -1741,6 +1918,7 @@
     "osmNodeId": "4600015298"
    },
    {
+    "id": "osm-4602179273-postBollard",
     "kind": "postBollard",
     "x": -523.55,
     "y": 7.64,
@@ -1750,6 +1928,7 @@
     "osmNodeId": "4602179273"
    },
    {
+    "id": "osm-5062278942-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -731.02,
     "y": 9.09,
@@ -1760,6 +1939,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5062278943-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -711.3,
     "y": 9,
@@ -1770,6 +1950,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5062278944-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -692.17,
     "y": 8.95,
@@ -1780,6 +1961,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5062278945-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -674.11,
     "y": 8.92,
@@ -1790,6 +1972,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5062278946-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -660.89,
     "y": 8.9,
@@ -1800,6 +1983,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5062278947-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -662.41,
     "y": 8.9,
@@ -1810,6 +1994,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5062278948-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -677.57,
     "y": 8.96,
@@ -1820,6 +2005,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5062278949-roadLamp",
     "kind": "roadLamp",
     "x": -697.04,
     "y": 9.01,
@@ -1830,6 +2016,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5062278950-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -717.88,
     "y": 9.03,
@@ -1840,6 +2027,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5062278951-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -736.22,
     "y": 9.07,
@@ -1850,6 +2038,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-8539600348-bench",
     "kind": "bench",
     "x": -658.48,
     "y": 8.89,
@@ -1859,6 +2048,7 @@
     "osmNodeId": "8539600348"
    },
    {
+    "id": "osm-8539600349-bench",
     "kind": "bench",
     "x": -653.76,
     "y": 8.88,
@@ -1868,6 +2058,7 @@
     "osmNodeId": "8539600349"
    },
    {
+    "id": "osm-12215164159-bin",
     "kind": "bin",
     "x": -659.82,
     "y": 8.9,
@@ -1877,6 +2068,7 @@
     "osmNodeId": "12215164159"
    },
    {
+    "id": "osm-13142761923-bench",
     "kind": "bench",
     "x": -665.42,
     "y": 8.92,
@@ -1886,6 +2078,7 @@
     "osmNodeId": "13142761923"
    },
    {
+    "id": "osm-13142775763-postBollard",
     "kind": "postBollard",
     "x": -671.27,
     "y": 8.26,
@@ -1895,6 +2088,7 @@
     "osmNodeId": "13142775763"
    },
    {
+    "id": "osm-13142776690-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -664.48,
     "y": 7,
@@ -1905,6 +2099,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13142796887-cycleRack-x-66915-z5212",
     "kind": "cycleRack",
     "x": -669.15,
     "y": 7.28,
@@ -1914,6 +2109,7 @@
     "osmNodeId": "13142796887"
    },
    {
+    "id": "osm-13142796887-cycleRack-x-66817-z5197",
     "kind": "cycleRack",
     "x": -668.17,
     "y": 7.29,
@@ -1923,6 +2119,7 @@
     "osmNodeId": "13142796887"
    },
    {
+    "id": "osm-13142796887-cycleRack-x-66718-z5182",
     "kind": "cycleRack",
     "x": -667.18,
     "y": 7.3,
@@ -1932,6 +2129,7 @@
     "osmNodeId": "13142796887"
    },
    {
+    "id": "osm-13142796887-cycleRack-x-66619-z5167",
     "kind": "cycleRack",
     "x": -666.19,
     "y": 7.3,
@@ -1941,6 +2139,7 @@
     "osmNodeId": "13142796887"
    },
    {
+    "id": "osm-13142796887-cycleRack-x-66520-z5151",
     "kind": "cycleRack",
     "x": -665.2,
     "y": 7.3,
@@ -1950,6 +2149,7 @@
     "osmNodeId": "13142796887"
    },
    {
+    "id": "osm-13142796887-cycleRack-x-66421-z5136",
     "kind": "cycleRack",
     "x": -664.21,
     "y": 7.3,
@@ -1959,6 +2159,7 @@
     "osmNodeId": "13142796887"
    },
    {
+    "id": "osm-13142796887-cycleRack-x-66322-z5121",
     "kind": "cycleRack",
     "x": -663.22,
     "y": 7.3,
@@ -1968,6 +2169,7 @@
     "osmNodeId": "13142796887"
    },
    {
+    "id": "osm-13142797902-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -666.05,
     "y": 7.31,
@@ -1978,6 +2180,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13142798021-cycleRack-x-66917-z6326",
     "kind": "cycleRack",
     "x": -669.17,
     "y": 7.27,
@@ -1987,6 +2190,7 @@
     "osmNodeId": "13142798021"
    },
    {
+    "id": "osm-13142798021-cycleRack-x-66818-z6311",
     "kind": "cycleRack",
     "x": -668.18,
     "y": 7.28,
@@ -1996,6 +2200,7 @@
     "osmNodeId": "13142798021"
    },
    {
+    "id": "osm-13142798021-cycleRack-x-66719-z6296",
     "kind": "cycleRack",
     "x": -667.19,
     "y": 7.28,
@@ -2005,6 +2210,7 @@
     "osmNodeId": "13142798021"
    },
    {
+    "id": "osm-13142798021-cycleRack-x-66620-z6280",
     "kind": "cycleRack",
     "x": -666.2,
     "y": 7.29,
@@ -2014,6 +2220,7 @@
     "osmNodeId": "13142798021"
    },
    {
+    "id": "osm-13142798021-cycleRack-x-66522-z6265",
     "kind": "cycleRack",
     "x": -665.22,
     "y": 7.31,
@@ -2023,6 +2230,7 @@
     "osmNodeId": "13142798021"
    },
    {
+    "id": "osm-13142798021-cycleRack-x-66423-z6250",
     "kind": "cycleRack",
     "x": -664.23,
     "y": 7.32,
@@ -2032,6 +2240,7 @@
     "osmNodeId": "13142798021"
    },
    {
+    "id": "osm-13142798101-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -666.81,
     "y": 7.27,
@@ -2042,6 +2251,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13333792333-roadLamp",
     "kind": "roadLamp",
     "x": -680.95,
     "y": 7.19,
@@ -2054,6 +2264,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-13333792334-roadLamp",
     "kind": "roadLamp",
     "x": -724.47,
     "y": 7.22,
@@ -2066,6 +2277,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-13335786180-roadLamp",
     "kind": "roadLamp",
     "x": -616.55,
     "y": 6.79,
@@ -2076,6 +2288,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13335786181-roadLamp",
     "kind": "roadLamp",
     "x": -647.19,
     "y": 6.79,
@@ -2086,6 +2299,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13335786182-roadLamp",
     "kind": "roadLamp",
     "x": -595.5,
     "y": 6.59,
@@ -2098,6 +2312,7 @@
   ],
   "c_2029_21596": [
    {
+    "id": "osm-4720114284-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -534.39,
     "y": 2.21,
@@ -2108,6 +2323,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720114285-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -519.23,
     "y": 2.48,
@@ -2118,6 +2334,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720114286-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -506.88,
     "y": 2.61,
@@ -2128,6 +2345,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720116890-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -502.51,
     "y": 3.67,
@@ -2138,6 +2356,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720116891-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -503.62,
     "y": 4.73,
@@ -2148,6 +2367,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720116892-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -550.83,
     "y": -1.63,
@@ -2158,6 +2378,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720116893-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -551.06,
     "y": -0.75,
@@ -2168,6 +2389,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720116894-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -549.72,
     "y": 0.45,
@@ -2178,6 +2400,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720116895-roadLamp",
     "kind": "roadLamp",
     "x": -528.65,
     "y": -2.28,
@@ -2188,6 +2411,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720116896-roadLamp",
     "kind": "roadLamp",
     "x": -517.7,
     "y": -2.37,
@@ -2198,6 +2422,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720116897-roadLamp",
     "kind": "roadLamp",
     "x": -504.72,
     "y": -2.46,
@@ -2208,6 +2433,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720116901-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -553.35,
     "y": -4.97,
@@ -2218,6 +2444,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720116902-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -556.63,
     "y": -5.81,
@@ -2228,6 +2455,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720116903-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -566.16,
     "y": -5.73,
@@ -2238,6 +2466,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720116904-roadLamp",
     "kind": "roadLamp",
     "x": -540.08,
     "y": -2.66,
@@ -2248,6 +2477,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720116905-roadLamp",
     "kind": "roadLamp",
     "x": -553.18,
     "y": -3.44,
@@ -2258,6 +2488,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13426754909-205",
     "kind": "205",
     "x": -566.42,
     "y": 0.86,
@@ -2271,6 +2502,7 @@
   ],
   "c_2029_21597": [
    {
+    "id": "osm-3151615103-bin",
     "kind": "bin",
     "x": -607.14,
     "y": 0.68,
@@ -2280,6 +2512,7 @@
     "osmNodeId": "3151615103"
    },
    {
+    "id": "osm-3151615104-bench",
     "kind": "bench",
     "x": -635.49,
     "y": 1.61,
@@ -2289,6 +2522,7 @@
     "osmNodeId": "3151615104"
    },
    {
+    "id": "osm-12942209910-bin",
     "kind": "bin",
     "x": -607.81,
     "y": 1.21,
@@ -2300,6 +2534,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-12942211128-bin",
     "kind": "bin",
     "x": -587.01,
     "y": 1.19,
@@ -2311,6 +2546,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-12942225327-bin",
     "kind": "bin",
     "x": -592.8,
     "y": 0.11,
@@ -2320,6 +2556,7 @@
     "osmNodeId": "12942225327"
    },
    {
+    "id": "osm-12956483232-cycleRack-x-55554-z-49768",
     "kind": "cycleRack",
     "x": -555.54,
     "y": 6.06,
@@ -2329,6 +2566,7 @@
     "osmNodeId": "12956483232"
    },
    {
+    "id": "osm-12956483232-cycleRack-x-55456-z-49749",
     "kind": "cycleRack",
     "x": -554.56,
     "y": 6.03,
@@ -2338,6 +2576,7 @@
     "osmNodeId": "12956483232"
    },
    {
+    "id": "osm-12956483232-cycleRack-x-55357-z-49731",
     "kind": "cycleRack",
     "x": -553.57,
     "y": 5.99,
@@ -2347,6 +2586,7 @@
     "osmNodeId": "12956483232"
    },
    {
+    "id": "osm-12956483232-cycleRack-x-55259-z-49712",
     "kind": "cycleRack",
     "x": -552.59,
     "y": 5.96,
@@ -2356,6 +2596,7 @@
     "osmNodeId": "12956483232"
    },
    {
+    "id": "osm-12956483232-cycleRack-x-55161-z-49693",
     "kind": "cycleRack",
     "x": -551.61,
     "y": 5.93,
@@ -2365,6 +2606,7 @@
     "osmNodeId": "12956483232"
    },
    {
+    "id": "osm-12956483232-cycleRack-x-55063-z-49675",
     "kind": "cycleRack",
     "x": -550.63,
     "y": 5.9,
@@ -2374,6 +2616,7 @@
     "osmNodeId": "12956483232"
    },
    {
+    "id": "osm-12956483232-cycleRack-x-54964-z-49656",
     "kind": "cycleRack",
     "x": -549.64,
     "y": 5.87,
@@ -2383,6 +2626,7 @@
     "osmNodeId": "12956483232"
    },
    {
+    "id": "osm-13626955364-roadLamp",
     "kind": "roadLamp",
     "x": -621.44,
     "y": 0.91,
@@ -2395,6 +2639,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-13626955365-roadLamp",
     "kind": "roadLamp",
     "x": -595.23,
     "y": 0.76,
@@ -2405,6 +2650,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626955366-roadLamp",
     "kind": "roadLamp",
     "x": -570.79,
     "y": 0.88,
@@ -2415,6 +2661,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626955367-roadLamp",
     "kind": "roadLamp",
     "x": -551.14,
     "y": 1.03,
@@ -2425,6 +2672,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626955368-roadLamp",
     "kind": "roadLamp",
     "x": -527.28,
     "y": 1.27,
@@ -2437,6 +2685,7 @@
   ],
   "c_2029_21598": [
    {
+    "id": "osm-12952331914-bench",
     "kind": "bench",
     "x": -531.85,
     "y": 6.6,
@@ -2446,6 +2695,7 @@
     "osmNodeId": "12952331914"
    },
    {
+    "id": "osm-12952331918-cycleRack-x-53645-z-50390",
     "kind": "cycleRack",
     "x": -536.45,
     "y": 6.47,
@@ -2455,6 +2705,7 @@
     "osmNodeId": "12952331918"
    },
    {
+    "id": "osm-12952331918-cycleRack-x-53638-z-50489",
     "kind": "cycleRack",
     "x": -536.38,
     "y": 6.47,
@@ -2464,6 +2715,7 @@
     "osmNodeId": "12952331918"
    },
    {
+    "id": "osm-12952331918-cycleRack-x-53631-z-50589",
     "kind": "cycleRack",
     "x": -536.31,
     "y": 6.49,
@@ -2473,6 +2725,7 @@
     "osmNodeId": "12952331918"
    },
    {
+    "id": "osm-12952331918-cycleRack-x-53624-z-50689",
     "kind": "cycleRack",
     "x": -536.24,
     "y": 6.51,
@@ -2482,6 +2735,7 @@
     "osmNodeId": "12952331918"
    },
    {
+    "id": "osm-12952331918-cycleRack-x-53617-z-50789",
     "kind": "cycleRack",
     "x": -536.17,
     "y": 6.52,
@@ -2491,6 +2745,7 @@
     "osmNodeId": "12952331918"
    },
    {
+    "id": "osm-12952331918-cycleRack-x-53610-z-50889",
     "kind": "cycleRack",
     "x": -536.1,
     "y": 6.49,
@@ -2500,6 +2755,7 @@
     "osmNodeId": "12952331918"
    },
    {
+    "id": "osm-12952331918-cycleRack-x-53603-z-50988",
     "kind": "cycleRack",
     "x": -536.03,
     "y": 6.46,
@@ -2509,6 +2765,7 @@
     "osmNodeId": "12952331918"
    },
    {
+    "id": "osm-12952331918-cycleRack-x-53597-z-51088",
     "kind": "cycleRack",
     "x": -535.97,
     "y": 6.44,
@@ -2518,6 +2775,7 @@
     "osmNodeId": "12952331918"
    },
    {
+    "id": "osm-12952331918-cycleRack-x-53590-z-51188",
     "kind": "cycleRack",
     "x": -535.9,
     "y": 6.43,
@@ -2527,6 +2785,7 @@
     "osmNodeId": "12952331918"
    },
    {
+    "id": "osm-12952331918-cycleRack-x-53583-z-51288",
     "kind": "cycleRack",
     "x": -535.83,
     "y": 6.41,
@@ -2536,6 +2795,7 @@
     "osmNodeId": "12952331918"
    },
    {
+    "id": "osm-12952331918-cycleRack-x-53576-z-51387",
     "kind": "cycleRack",
     "x": -535.76,
     "y": 6.38,
@@ -2545,6 +2805,7 @@
     "osmNodeId": "12952331918"
    },
    {
+    "id": "osm-12952331933-cycleRack-x-50578-z-52512",
     "kind": "cycleRack",
     "x": -505.78,
     "y": 6.71,
@@ -2554,6 +2815,7 @@
     "osmNodeId": "12952331933"
    },
    {
+    "id": "osm-12952331933-cycleRack-x-50571-z-52612",
     "kind": "cycleRack",
     "x": -505.71,
     "y": 6.72,
@@ -2563,6 +2825,7 @@
     "osmNodeId": "12952331933"
    },
    {
+    "id": "osm-12952331933-cycleRack-x-50565-z-52711",
     "kind": "cycleRack",
     "x": -505.65,
     "y": 6.73,
@@ -2572,6 +2835,7 @@
     "osmNodeId": "12952331933"
    },
    {
+    "id": "osm-12952331933-cycleRack-x-50558-z-52811",
     "kind": "cycleRack",
     "x": -505.58,
     "y": 6.76,
@@ -2581,6 +2845,7 @@
     "osmNodeId": "12952331933"
    },
    {
+    "id": "osm-12952331933-cycleRack-x-50551-z-52911",
     "kind": "cycleRack",
     "x": -505.51,
     "y": 6.8,
@@ -2590,6 +2855,7 @@
     "osmNodeId": "12952331933"
    },
    {
+    "id": "osm-12952331933-cycleRack-x-50544-z-53011",
     "kind": "cycleRack",
     "x": -505.44,
     "y": 6.84,
@@ -2599,6 +2865,7 @@
     "osmNodeId": "12952331933"
    },
    {
+    "id": "osm-12952331933-cycleRack-x-50537-z-53111",
     "kind": "cycleRack",
     "x": -505.37,
     "y": 6.87,
@@ -2608,6 +2875,7 @@
     "osmNodeId": "12952331933"
    },
    {
+    "id": "osm-12952331936-cycleRack-x-54944-z-53856",
     "kind": "cycleRack",
     "x": -549.44,
     "y": 6.51,
@@ -2617,6 +2885,7 @@
     "osmNodeId": "12952331936"
    },
    {
+    "id": "osm-12952331936-cycleRack-x-54846-z-53838",
     "kind": "cycleRack",
     "x": -548.46,
     "y": 6.08,
@@ -2626,6 +2895,7 @@
     "osmNodeId": "12952331936"
    },
    {
+    "id": "osm-12952331936-cycleRack-x-54748-z-53819",
     "kind": "cycleRack",
     "x": -547.48,
     "y": 5.73,
@@ -2635,6 +2905,7 @@
     "osmNodeId": "12952331936"
    },
    {
+    "id": "osm-12952331936-cycleRack-x-54650-z-53800",
     "kind": "cycleRack",
     "x": -546.5,
     "y": 5.32,
@@ -2644,6 +2915,7 @@
     "osmNodeId": "12952331936"
    },
    {
+    "id": "osm-12952331936-cycleRack-x-54551-z-53782",
     "kind": "cycleRack",
     "x": -545.51,
     "y": 4.82,
@@ -2653,6 +2925,7 @@
     "osmNodeId": "12952331936"
    },
    {
+    "id": "osm-12952331936-cycleRack-x-54453-z-53763",
     "kind": "cycleRack",
     "x": -544.53,
     "y": 4.52,
@@ -2662,6 +2935,7 @@
     "osmNodeId": "12952331936"
    },
    {
+    "id": "osm-12952331936-cycleRack-x-54355-z-53745",
     "kind": "cycleRack",
     "x": -543.55,
     "y": 4.55,
@@ -2671,6 +2945,7 @@
     "osmNodeId": "12952331936"
    },
    {
+    "id": "osm-12952331936-cycleRack-x-54257-z-53726",
     "kind": "cycleRack",
     "x": -542.57,
     "y": 4.58,
@@ -2680,6 +2955,7 @@
     "osmNodeId": "12952331936"
    },
    {
+    "id": "osm-12952331936-cycleRack-x-54158-z-53708",
     "kind": "cycleRack",
     "x": -541.58,
     "y": 4.66,
@@ -2689,6 +2965,7 @@
     "osmNodeId": "12952331936"
    },
    {
+    "id": "osm-12956483220-cycleRack-x-50449-z-58086",
     "kind": "cycleRack",
     "x": -504.49,
     "y": 7.49,
@@ -2699,6 +2976,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12956483220-cycleRack-x-50442-z-58186",
     "kind": "cycleRack",
     "x": -504.42,
     "y": 7.48,
@@ -2709,6 +2987,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12956483220-cycleRack-x-50435-z-58286",
     "kind": "cycleRack",
     "x": -504.35,
     "y": 7.58,
@@ -2721,6 +3000,7 @@
   ],
   "c_2029_21599": [
    {
+    "id": "osm-1377402983-bench",
     "kind": "bench",
     "x": -535.59,
     "y": 19.87,
@@ -2730,6 +3010,7 @@
     "osmNodeId": "1377402983"
    },
    {
+    "id": "osm-3648711322-bench",
     "kind": "bench",
     "x": -689.44,
     "y": 19.36,
@@ -2739,6 +3020,7 @@
     "osmNodeId": "3648711322"
    },
    {
+    "id": "osm-11109444748-bench",
     "kind": "bench",
     "x": -520.74,
     "y": 19.88,
@@ -2750,6 +3032,7 @@
   ],
   "c_2029_21600": [
    {
+    "id": "osm-3150941065-bin",
     "kind": "bin",
     "x": -542.69,
     "y": 19.17,
@@ -2761,6 +3044,7 @@
   ],
   "c_2030_21593": [
    {
+    "id": "osm-4410191034-postBollard",
     "kind": "postBollard",
     "x": -307.85,
     "y": 8.48,
@@ -2770,6 +3054,7 @@
     "osmNodeId": "4410191034"
    },
    {
+    "id": "osm-4468188784-postBollard",
     "kind": "postBollard",
     "x": -464.57,
     "y": 6.42,
@@ -2779,6 +3064,7 @@
     "osmNodeId": "4468188784"
    },
    {
+    "id": "osm-4468188785-240",
     "kind": "240",
     "x": -463.16,
     "y": 6.44,
@@ -2788,6 +3074,7 @@
     "osmNodeId": "4468188785"
    },
    {
+    "id": "osm-7926274695-bench",
     "kind": "bench",
     "x": -480.89,
     "y": 6.39,
@@ -2797,6 +3084,7 @@
     "osmNodeId": "7926274695"
    },
    {
+    "id": "osm-7926274696-bench",
     "kind": "bench",
     "x": -483.3,
     "y": 6.22,
@@ -2808,6 +3096,7 @@
   ],
   "c_2030_21594": [
    {
+    "id": "osm-263489964-205",
     "kind": "205",
     "x": -299.74,
     "y": 3.92,
@@ -2819,6 +3108,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3526753669-239",
     "kind": "239",
     "x": -341.92,
     "y": 4.86,
@@ -2828,6 +3118,7 @@
     "osmNodeId": "3526753669"
    },
    {
+    "id": "osm-3526753670-205",
     "kind": "205",
     "x": -365.52,
     "y": 3.79,
@@ -2839,6 +3130,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3526802758-240",
     "kind": "240",
     "x": -391.7,
     "y": 4.02,
@@ -2848,6 +3140,7 @@
     "osmNodeId": "3526802758"
    },
    {
+    "id": "osm-3526894376-239",
     "kind": "239",
     "x": -253.66,
     "y": 3.96,
@@ -2859,6 +3152,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3526894377-239",
     "kind": "239",
     "x": -284.69,
     "y": 4.23,
@@ -2868,6 +3162,7 @@
     "osmNodeId": "3526894377"
    },
    {
+    "id": "osm-3526894379-260",
     "kind": "260",
     "x": -292.14,
     "y": 4.13,
@@ -2879,6 +3174,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3526894380-239",
     "kind": "239",
     "x": -371.94,
     "y": 4.39,
@@ -2888,6 +3184,7 @@
     "osmNodeId": "3526894380"
    },
    {
+    "id": "osm-3627680240-postBollard",
     "kind": "postBollard",
     "x": -273.44,
     "y": 3.73,
@@ -2897,6 +3194,7 @@
     "osmNodeId": "3627680240"
    },
    {
+    "id": "osm-3661902459-postBollard",
     "kind": "postBollard",
     "x": -251.85,
     "y": 3.97,
@@ -2906,6 +3204,7 @@
     "osmNodeId": "3661902459"
    },
    {
+    "id": "osm-5870338914-roadLamp",
     "kind": "roadLamp",
     "x": -424.19,
     "y": 4.74,
@@ -2916,6 +3215,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5870338915-roadLamp",
     "kind": "roadLamp",
     "x": -389.7,
     "y": 3.7,
@@ -2926,6 +3226,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-8664647190-bench",
     "kind": "bench",
     "x": -273.47,
     "y": 2.55,
@@ -2935,6 +3236,7 @@
     "osmNodeId": "8664647190"
    },
    {
+    "id": "osm-8664647205-bench",
     "kind": "bench",
     "x": -272.05,
     "y": 2.53,
@@ -2944,6 +3246,7 @@
     "osmNodeId": "8664647205"
    },
    {
+    "id": "osm-8664647206-bench",
     "kind": "bench",
     "x": -270.75,
     "y": 2.51,
@@ -2953,6 +3256,7 @@
     "osmNodeId": "8664647206"
    },
    {
+    "id": "osm-8664647207-bench",
     "kind": "bench",
     "x": -269.33,
     "y": 2.5,
@@ -2962,6 +3266,7 @@
     "osmNodeId": "8664647207"
    },
    {
+    "id": "osm-8664647208-bench",
     "kind": "bench",
     "x": -267.89,
     "y": 2.5,
@@ -2973,6 +3278,7 @@
   ],
   "c_2030_21595": [
    {
+    "id": "osm-686426324-postBollard",
     "kind": "postBollard",
     "x": -456.51,
     "y": 7.43,
@@ -2982,6 +3288,7 @@
     "osmNodeId": "686426324"
    },
    {
+    "id": "osm-686426336-postBollard",
     "kind": "postBollard",
     "x": -414.53,
     "y": 5.74,
@@ -2991,6 +3298,7 @@
     "osmNodeId": "686426336"
    },
    {
+    "id": "osm-1471219562-240",
     "kind": "240",
     "x": -386.59,
     "y": 5.04,
@@ -3000,6 +3308,7 @@
     "osmNodeId": "1471219562"
    },
    {
+    "id": "osm-3526753671-240",
     "kind": "240",
     "x": -374.51,
     "y": 4.73,
@@ -3011,6 +3320,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3526802762-206",
     "kind": "206",
     "x": -394.93,
     "y": 5.27,
@@ -3022,6 +3332,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3526802765-240",
     "kind": "240",
     "x": -378.5,
     "y": 6.18,
@@ -3031,6 +3342,7 @@
     "osmNodeId": "3526802765"
    },
    {
+    "id": "osm-3526802766-205",
     "kind": "205",
     "x": -358.62,
     "y": 5.67,
@@ -3042,6 +3354,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3526802767-240",
     "kind": "240",
     "x": -444.43,
     "y": 5.72,
@@ -3051,6 +3364,7 @@
     "osmNodeId": "3526802767"
    },
    {
+    "id": "osm-3623667446-postBollard",
     "kind": "postBollard",
     "x": -437.89,
     "y": 6.7,
@@ -3060,6 +3374,7 @@
     "osmNodeId": "3623667446"
    },
    {
+    "id": "osm-3623667761-205",
     "kind": "205",
     "x": -440.93,
     "y": 5.18,
@@ -3071,6 +3386,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3627680253-240",
     "kind": "240",
     "x": -354.27,
     "y": 4.23,
@@ -3080,6 +3396,7 @@
     "osmNodeId": "3627680253"
    },
    {
+    "id": "osm-3627680256-240",
     "kind": "240",
     "x": -352.84,
     "y": 4.25,
@@ -3091,6 +3408,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3661902463-260",
     "kind": "260",
     "x": -266.42,
     "y": 2.51,
@@ -3102,6 +3420,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-4756964648-roadLamp",
     "kind": "roadLamp",
     "x": -332.76,
     "y": 4.98,
@@ -3112,6 +3431,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4756964649-roadLamp",
     "kind": "roadLamp",
     "x": -319.03,
     "y": 4.89,
@@ -3122,6 +3442,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4813825664-239",
     "kind": "239",
     "x": -430.51,
     "y": 6.53,
@@ -3131,6 +3452,7 @@
     "osmNodeId": "4813825664"
    },
    {
+    "id": "osm-4936666430-bench",
     "kind": "bench",
     "x": -489.71,
     "y": 8.18,
@@ -3140,6 +3462,7 @@
     "osmNodeId": "4936666430"
    },
    {
+    "id": "osm-4936666431-bench",
     "kind": "bench",
     "x": -489.94,
     "y": 8.22,
@@ -3149,6 +3472,7 @@
     "osmNodeId": "4936666431"
    },
    {
+    "id": "osm-4936666432-bench",
     "kind": "bench",
     "x": -485.44,
     "y": 8.21,
@@ -3158,6 +3482,7 @@
     "osmNodeId": "4936666432"
    },
    {
+    "id": "osm-4936666433-bench",
     "kind": "bench",
     "x": -485.2,
     "y": 8.2,
@@ -3167,6 +3492,7 @@
     "osmNodeId": "4936666433"
    },
    {
+    "id": "osm-5246377145-postBollard",
     "kind": "postBollard",
     "x": -443.26,
     "y": 6.84,
@@ -3176,6 +3502,7 @@
     "osmNodeId": "5246377145"
    },
    {
+    "id": "osm-7511299572-240",
     "kind": "240",
     "x": -444.18,
     "y": 5.73,
@@ -3185,6 +3512,7 @@
     "osmNodeId": "7511299572"
    },
    {
+    "id": "osm-11747601231-bench",
     "kind": "bench",
     "x": -469.16,
     "y": 7.55,
@@ -3194,6 +3522,7 @@
     "osmNodeId": "11747601231"
    },
    {
+    "id": "osm-11747608092-bench",
     "kind": "bench",
     "x": -491.36,
     "y": 7.6,
@@ -3203,6 +3532,7 @@
     "osmNodeId": "11747608092"
    },
    {
+    "id": "osm-11747609102-bench",
     "kind": "bench",
     "x": -488.22,
     "y": 7.56,
@@ -3212,6 +3542,7 @@
     "osmNodeId": "11747609102"
    },
    {
+    "id": "osm-11747628849-bench",
     "kind": "bench",
     "x": -472.4,
     "y": 7.54,
@@ -3221,6 +3552,7 @@
     "osmNodeId": "11747628849"
    },
    {
+    "id": "osm-13111679550-bin",
     "kind": "bin",
     "x": -388.02,
     "y": 5.54,
@@ -3230,6 +3562,7 @@
     "osmNodeId": "13111679550"
    },
    {
+    "id": "osm-13626917047-roadLamp",
     "kind": "roadLamp",
     "x": -449.69,
     "y": 4.41,
@@ -3242,6 +3575,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-13626917049-roadLamp",
     "kind": "roadLamp",
     "x": -435.01,
     "y": 5.71,
@@ -3254,6 +3588,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-13626917050-roadLamp",
     "kind": "roadLamp",
     "x": -418.82,
     "y": 6.33,
@@ -3264,6 +3599,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917051-roadLamp",
     "kind": "roadLamp",
     "x": -396.94,
     "y": 6.61,
@@ -3276,6 +3612,7 @@
   ],
   "c_2030_21596": [
    {
+    "id": "osm-960488003-cycleRack-x-26886-z-18267",
     "kind": "cycleRack",
     "x": -268.86,
     "y": 5.07,
@@ -3285,6 +3622,7 @@
     "osmNodeId": "960488003"
    },
    {
+    "id": "osm-960488003-cycleRack-x-26886-z-18167",
     "kind": "cycleRack",
     "x": -268.86,
     "y": 5.07,
@@ -3294,6 +3632,7 @@
     "osmNodeId": "960488003"
    },
    {
+    "id": "osm-960488003-cycleRack-x-26886-z-18067",
     "kind": "cycleRack",
     "x": -268.86,
     "y": 5.09,
@@ -3303,6 +3642,7 @@
     "osmNodeId": "960488003"
    },
    {
+    "id": "osm-960488003-cycleRack-x-26886-z-17967",
     "kind": "cycleRack",
     "x": -268.86,
     "y": 5.1,
@@ -3312,6 +3652,7 @@
     "osmNodeId": "960488003"
    },
    {
+    "id": "osm-960488003-cycleRack-x-26886-z-17867",
     "kind": "cycleRack",
     "x": -268.86,
     "y": 5.1,
@@ -3321,6 +3662,7 @@
     "osmNodeId": "960488003"
    },
    {
+    "id": "osm-960488003-cycleRack-x-26886-z-17767",
     "kind": "cycleRack",
     "x": -268.86,
     "y": 5.11,
@@ -3330,6 +3672,7 @@
     "osmNodeId": "960488003"
    },
    {
+    "id": "osm-960488003-cycleRack-x-26886-z-17667",
     "kind": "cycleRack",
     "x": -268.86,
     "y": 5.11,
@@ -3339,6 +3682,7 @@
     "osmNodeId": "960488003"
    },
    {
+    "id": "osm-960488003-cycleRack-x-26886-z-17567",
     "kind": "cycleRack",
     "x": -268.86,
     "y": 5.12,
@@ -3348,6 +3692,7 @@
     "osmNodeId": "960488003"
    },
    {
+    "id": "osm-960488003-cycleRack-x-26886-z-17467",
     "kind": "cycleRack",
     "x": -268.86,
     "y": 5.12,
@@ -3357,6 +3702,7 @@
     "osmNodeId": "960488003"
    },
    {
+    "id": "osm-960488003-cycleRack-x-26886-z-17367",
     "kind": "cycleRack",
     "x": -268.86,
     "y": 5.12,
@@ -3366,6 +3712,7 @@
     "osmNodeId": "960488003"
    },
    {
+    "id": "osm-3225821996-bin",
     "kind": "bin",
     "x": -290.6,
     "y": 4.08,
@@ -3375,6 +3722,7 @@
     "osmNodeId": "3225821996"
    },
    {
+    "id": "osm-3623640557-bin",
     "kind": "bin",
     "x": -470.03,
     "y": -2.35,
@@ -3384,6 +3732,7 @@
     "osmNodeId": "3623640557"
    },
    {
+    "id": "osm-3623640558-bin",
     "kind": "bin",
     "x": -444.69,
     "y": -2.17,
@@ -3393,6 +3742,7 @@
     "osmNodeId": "3623640558"
    },
    {
+    "id": "osm-3623640559-bin",
     "kind": "bin",
     "x": -471.69,
     "y": -2.25,
@@ -3402,6 +3752,7 @@
     "osmNodeId": "3623640559"
    },
    {
+    "id": "osm-3623648730-bin",
     "kind": "bin",
     "x": -447.26,
     "y": -2.05,
@@ -3411,6 +3762,7 @@
     "osmNodeId": "3623648730"
    },
    {
+    "id": "osm-3623667762-205",
     "kind": "205",
     "x": -476.84,
     "y": -0.3,
@@ -3422,6 +3774,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-4500135445-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -347.77,
     "y": 4.34,
@@ -3432,6 +3785,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720114287-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -494.93,
     "y": 1.91,
@@ -3442,6 +3796,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720114288-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -481.02,
     "y": -0.44,
@@ -3452,6 +3807,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720116889-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -468.46,
     "y": -2.28,
@@ -3462,6 +3818,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4720116898-roadLamp",
     "kind": "roadLamp",
     "x": -495.45,
     "y": -2.39,
@@ -3474,6 +3831,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-4720116899-roadLamp",
     "kind": "roadLamp",
     "x": -485.29,
     "y": -2.24,
@@ -3486,6 +3844,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-4720116900-roadLamp",
     "kind": "roadLamp",
     "x": -471,
     "y": -2.26,
@@ -3498,6 +3857,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-4946838033-bench",
     "kind": "bench",
     "x": -469.95,
     "y": -2.26,
@@ -3507,6 +3867,7 @@
     "osmNodeId": "4946838033"
    },
    {
+    "id": "osm-4946838034-bench",
     "kind": "bench",
     "x": -471.16,
     "y": -2.27,
@@ -3516,6 +3877,7 @@
     "osmNodeId": "4946838034"
    },
    {
+    "id": "osm-4946838035-bench",
     "kind": "bench",
     "x": -471.96,
     "y": -2.25,
@@ -3525,6 +3887,7 @@
     "osmNodeId": "4946838035"
    },
    {
+    "id": "osm-4946838036-bench",
     "kind": "bench",
     "x": -472.38,
     "y": -2.25,
@@ -3534,6 +3897,7 @@
     "osmNodeId": "4946838036"
    },
    {
+    "id": "osm-4946838037-bench",
     "kind": "bench",
     "x": -472.43,
     "y": -2.26,
@@ -3543,6 +3907,7 @@
     "osmNodeId": "4946838037"
    },
    {
+    "id": "osm-4946838038-bench",
     "kind": "bench",
     "x": -472.09,
     "y": -2.25,
@@ -3552,6 +3917,7 @@
     "osmNodeId": "4946838038"
    },
    {
+    "id": "osm-4946838039-bench",
     "kind": "bench",
     "x": -471.36,
     "y": -2.27,
@@ -3561,6 +3927,7 @@
     "osmNodeId": "4946838039"
    },
    {
+    "id": "osm-4946838040-bench",
     "kind": "bench",
     "x": -470.3,
     "y": -2.3,
@@ -3570,6 +3937,7 @@
     "osmNodeId": "4946838040"
    },
    {
+    "id": "osm-4946838041-bench",
     "kind": "bench",
     "x": -468.83,
     "y": -2.35,
@@ -3579,6 +3947,7 @@
     "osmNodeId": "4946838041"
    },
    {
+    "id": "osm-5423016750-205",
     "kind": "205",
     "x": -452.81,
     "y": -1.4,
@@ -3590,6 +3959,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-5866275119-bench",
     "kind": "bench",
     "x": -348.05,
     "y": 4.3,
@@ -3599,6 +3969,7 @@
     "osmNodeId": "5866275119"
    },
    {
+    "id": "osm-7181818280-cycleRack-x-42275-z-22441",
     "kind": "cycleRack",
     "x": -422.75,
     "y": -0.41,
@@ -3609,6 +3980,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-7181818280-cycleRack-x-42267-z-22541",
     "kind": "cycleRack",
     "x": -422.67,
     "y": -0.34,
@@ -3619,6 +3991,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-7181818280-cycleRack-x-42260-z-22640",
     "kind": "cycleRack",
     "x": -422.6,
     "y": -0.33,
@@ -3629,6 +4002,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-7181818280-cycleRack-x-42252-z-22740",
     "kind": "cycleRack",
     "x": -422.52,
     "y": -0.31,
@@ -3639,6 +4013,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-7181818280-cycleRack-x-42244-z-22840",
     "kind": "cycleRack",
     "x": -422.44,
     "y": -0.3,
@@ -3649,6 +4024,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-7181818280-cycleRack-x-42236-z-22939",
     "kind": "cycleRack",
     "x": -422.36,
     "y": -0.28,
@@ -3659,6 +4035,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-7181818280-cycleRack-x-42228-z-23039",
     "kind": "cycleRack",
     "x": -422.28,
     "y": -0.26,
@@ -3669,6 +4046,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-7181818280-cycleRack-x-42220-z-23139",
     "kind": "cycleRack",
     "x": -422.2,
     "y": -0.24,
@@ -3679,6 +4057,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-7181818280-cycleRack-x-42213-z-23238",
     "kind": "cycleRack",
     "x": -422.13,
     "y": -0.22,
@@ -3689,6 +4068,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-7181818280-cycleRack-x-42205-z-23338",
     "kind": "cycleRack",
     "x": -422.05,
     "y": -0.22,
@@ -3699,6 +4079,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-7181818280-cycleRack-x-42197-z-23438",
     "kind": "cycleRack",
     "x": -421.97,
     "y": -0.23,
@@ -3709,6 +4090,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-7181818280-cycleRack-x-42189-z-23537",
     "kind": "cycleRack",
     "x": -421.89,
     "y": -0.23,
@@ -3719,6 +4101,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-11664982512-bench",
     "kind": "bench",
     "x": -347.01,
     "y": 4.39,
@@ -3728,6 +4111,7 @@
     "osmNodeId": "11664982512"
    },
    {
+    "id": "osm-13626917023-roadLamp",
     "kind": "roadLamp",
     "x": -449.8,
     "y": -2.09,
@@ -3740,6 +4124,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-13626917025-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -466.19,
     "y": -2.19,
@@ -3750,6 +4135,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917026-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -475.68,
     "y": -2.36,
@@ -3760,6 +4146,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917027-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -474.27,
     "y": -2.3,
@@ -3770,6 +4157,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917028-roadLamp",
     "kind": "roadLamp",
     "x": -451.07,
     "y": -2.32,
@@ -3780,6 +4168,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917029-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -433.66,
     "y": -1.45,
@@ -3790,6 +4179,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917030-roadLamp",
     "kind": "roadLamp",
     "x": -451.91,
     "y": -2.37,
@@ -3800,6 +4190,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917031-roadLamp",
     "kind": "roadLamp",
     "x": -452.88,
     "y": -2.42,
@@ -3810,6 +4201,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917032-roadLamp",
     "kind": "roadLamp",
     "x": -454,
     "y": -2.44,
@@ -3820,6 +4212,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917033-roadLamp",
     "kind": "roadLamp",
     "x": -455.19,
     "y": -2.38,
@@ -3830,6 +4223,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917034-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -474.88,
     "y": -2.29,
@@ -3840,6 +4234,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917035-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -473.24,
     "y": -2.35,
@@ -3850,6 +4245,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917036-roadLamp",
     "kind": "roadLamp",
     "x": -456.03,
     "y": -2.32,
@@ -3860,6 +4256,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917037-roadLamp",
     "kind": "roadLamp",
     "x": -457.02,
     "y": -2.14,
@@ -3872,6 +4269,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-13626917038-roadLamp",
     "kind": "roadLamp",
     "x": -456.83,
     "y": -1.91,
@@ -3882,6 +4280,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917040-roadLamp",
     "kind": "roadLamp",
     "x": -474.32,
     "y": -0.49,
@@ -3892,6 +4291,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917041-roadLamp",
     "kind": "roadLamp",
     "x": -455.93,
     "y": -0.89,
@@ -3902,6 +4302,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917042-roadLamp",
     "kind": "roadLamp",
     "x": -450.2,
     "y": -1.02,
@@ -3912,6 +4313,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917043-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -485.64,
     "y": 3.41,
@@ -3922,6 +4324,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917044-roadLamp",
     "kind": "roadLamp",
     "x": -455.42,
     "y": 0.65,
@@ -3932,6 +4335,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917045-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -474.76,
     "y": 0.21,
@@ -3942,6 +4346,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917046-roadLamp",
     "kind": "roadLamp",
     "x": -459.81,
     "y": 2.5,
@@ -3954,6 +4359,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-14162762971-bench",
     "kind": "bench",
     "x": -473.72,
     "y": -2.27,
@@ -3965,6 +4371,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-14178783346-bench",
     "kind": "bench",
     "x": -464.33,
     "y": -2.32,
@@ -3974,6 +4381,7 @@
     "osmNodeId": "14178783346"
    },
    {
+    "id": "osm-14235930147-cycleRack-x-40529-z-11489",
     "kind": "cycleRack",
     "x": -405.29,
     "y": 4.95,
@@ -3983,6 +4391,7 @@
     "osmNodeId": "14235930147"
    },
    {
+    "id": "osm-14235930147-cycleRack-x-40521-z-11589",
     "kind": "cycleRack",
     "x": -405.21,
     "y": 5.01,
@@ -3992,6 +4401,7 @@
     "osmNodeId": "14235930147"
    },
    {
+    "id": "osm-14235930147-cycleRack-x-40514-z-11688",
     "kind": "cycleRack",
     "x": -405.14,
     "y": 5.01,
@@ -4001,6 +4411,7 @@
     "osmNodeId": "14235930147"
    },
    {
+    "id": "osm-14235931788-cycleRack-x-40617-z-10167",
     "kind": "cycleRack",
     "x": -406.17,
     "y": 0.56,
@@ -4010,6 +4421,7 @@
     "osmNodeId": "14235931788"
    },
    {
+    "id": "osm-14235931788-cycleRack-x-40609-z-10267",
     "kind": "cycleRack",
     "x": -406.09,
     "y": 0.57,
@@ -4019,6 +4431,7 @@
     "osmNodeId": "14235931788"
    },
    {
+    "id": "osm-14235931788-cycleRack-x-40601-z-10367",
     "kind": "cycleRack",
     "x": -406.01,
     "y": 0.57,
@@ -4028,6 +4441,7 @@
     "osmNodeId": "14235931788"
    },
    {
+    "id": "osm-14235931788-cycleRack-x-40593-z-10466",
     "kind": "cycleRack",
     "x": -405.93,
     "y": 0.57,
@@ -4039,6 +4453,7 @@
   ],
   "c_2030_21597": [
    {
+    "id": "osm-3281910182-cycleRack-x-27472-z-28259",
     "kind": "cycleRack",
     "x": -274.72,
     "y": 5.18,
@@ -4049,6 +4464,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281910182-cycleRack-x-27372-z-28252",
     "kind": "cycleRack",
     "x": -273.72,
     "y": 5.17,
@@ -4059,6 +4475,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281910182-cycleRack-x-27272-z-28245",
     "kind": "cycleRack",
     "x": -272.72,
     "y": 5.16,
@@ -4069,6 +4486,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281910182-cycleRack-x-27172-z-28238",
     "kind": "cycleRack",
     "x": -271.72,
     "y": 5.17,
@@ -4079,6 +4497,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281910182-cycleRack-x-27072-z-28232",
     "kind": "cycleRack",
     "x": -270.72,
     "y": 5.18,
@@ -4089,6 +4508,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281910182-cycleRack-x-26973-z-28225",
     "kind": "cycleRack",
     "x": -269.73,
     "y": 5.18,
@@ -4099,6 +4519,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281910182-cycleRack-x-26873-z-28218",
     "kind": "cycleRack",
     "x": -268.73,
     "y": 5.18,
@@ -4109,6 +4530,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281910182-cycleRack-x-26773-z-28211",
     "kind": "cycleRack",
     "x": -267.73,
     "y": 5.17,
@@ -4119,6 +4541,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281910182-cycleRack-x-26673-z-28204",
     "kind": "cycleRack",
     "x": -266.73,
     "y": 5.17,
@@ -4129,6 +4552,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3281910182-cycleRack-x-26574-z-28197",
     "kind": "cycleRack",
     "x": -265.74,
     "y": 5.16,
@@ -4139,6 +4563,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-3623640563-205",
     "kind": "205",
     "x": -455.32,
     "y": 2.51,
@@ -4150,6 +4575,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3623640564-bin",
     "kind": "bin",
     "x": -425.2,
     "y": 3.98,
@@ -4159,6 +4585,7 @@
     "osmNodeId": "3623640564"
    },
    {
+    "id": "osm-3623640565-205",
     "kind": "205",
     "x": -434.1,
     "y": 4.28,
@@ -4170,6 +4597,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3623640566-bin",
     "kind": "bin",
     "x": -447.46,
     "y": 4.81,
@@ -4179,6 +4607,7 @@
     "osmNodeId": "3623640566"
    },
    {
+    "id": "osm-12966156639-cycleRack-x-37930-z-29507",
     "kind": "cycleRack",
     "x": -379.3,
     "y": 1.21,
@@ -4188,6 +4617,7 @@
     "osmNodeId": "12966156639"
    },
    {
+    "id": "osm-12966156639-cycleRack-x-37830-z-29503",
     "kind": "cycleRack",
     "x": -378.3,
     "y": 1.22,
@@ -4197,6 +4627,7 @@
     "osmNodeId": "12966156639"
    },
    {
+    "id": "osm-12966156639-cycleRack-x-37730-z-29499",
     "kind": "cycleRack",
     "x": -377.3,
     "y": 1.22,
@@ -4206,6 +4637,7 @@
     "osmNodeId": "12966156639"
    },
    {
+    "id": "osm-12966156639-cycleRack-x-37630-z-29495",
     "kind": "cycleRack",
     "x": -376.3,
     "y": 1.22,
@@ -4215,6 +4647,7 @@
     "osmNodeId": "12966156639"
    },
    {
+    "id": "osm-13626917016-roadLamp",
     "kind": "roadLamp",
     "x": -464.03,
     "y": 2.16,
@@ -4225,6 +4658,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917018-roadLamp",
     "kind": "roadLamp",
     "x": -439.22,
     "y": 1.95,
@@ -4235,6 +4669,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626917019-roadLamp",
     "kind": "roadLamp",
     "x": -442.87,
     "y": 0.3,
@@ -4245,6 +4680,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-13626955369-roadLamp",
     "kind": "roadLamp",
     "x": -499.41,
     "y": 1.45,
@@ -4257,6 +4693,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-14052478731-bench",
     "kind": "bench",
     "x": -273.86,
     "y": 7.12,
@@ -4266,6 +4703,7 @@
     "osmNodeId": "14052478731"
    },
    {
+    "id": "osm-14052500184-bin",
     "kind": "bin",
     "x": -272.1,
     "y": 7.44,
@@ -4275,6 +4713,7 @@
     "osmNodeId": "14052500184"
    },
    {
+    "id": "osm-14052506410-bench",
     "kind": "bench",
     "x": -288.91,
     "y": 6.6,
@@ -4286,6 +4725,7 @@
   ],
   "c_2030_21598": [
    {
+    "id": "osm-3622570167-bin",
     "kind": "bin",
     "x": -408.96,
     "y": 13.71,
@@ -4295,6 +4735,7 @@
     "osmNodeId": "3622570167"
    },
    {
+    "id": "osm-3623640567-205",
     "kind": "205",
     "x": -418.31,
     "y": 6.96,
@@ -4306,6 +4747,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3623640569-bin",
     "kind": "bin",
     "x": -413.8,
     "y": 10.88,
@@ -4315,6 +4757,7 @@
     "osmNodeId": "3623640569"
    },
    {
+    "id": "osm-3623640570-205",
     "kind": "205",
     "x": -438.45,
     "y": 11.34,
@@ -4326,6 +4769,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-5245888161-cycleRack-x-26014-z-62899",
     "kind": "cycleRack",
     "x": -260.14,
     "y": 10.49,
@@ -4336,6 +4780,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-5245888161-cycleRack-x-25954-z-62819",
     "kind": "cycleRack",
     "x": -259.54,
     "y": 10.48,
@@ -4346,6 +4791,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-5245888161-cycleRack-x-25894-z-62739",
     "kind": "cycleRack",
     "x": -258.94,
     "y": 10.47,
@@ -4356,6 +4802,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-5245888161-cycleRack-x-25834-z-62659",
     "kind": "cycleRack",
     "x": -258.34,
     "y": 10.46,
@@ -4366,6 +4813,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-5245888161-cycleRack-x-25774-z-62579",
     "kind": "cycleRack",
     "x": -257.74,
     "y": 10.45,
@@ -4376,6 +4824,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-5245888161-cycleRack-x-25714-z-62499",
     "kind": "cycleRack",
     "x": -257.14,
     "y": 10.43,
@@ -4386,6 +4835,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-5245888161-cycleRack-x-25654-z-62419",
     "kind": "cycleRack",
     "x": -256.54,
     "y": 10.43,
@@ -4396,6 +4846,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-5245888161-cycleRack-x-25594-z-62339",
     "kind": "cycleRack",
     "x": -255.94,
     "y": 10.42,
@@ -4406,6 +4857,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-5245888161-cycleRack-x-25534-z-62259",
     "kind": "cycleRack",
     "x": -255.34,
     "y": 10.41,
@@ -4416,6 +4868,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-5245888161-cycleRack-x-25474-z-62179",
     "kind": "cycleRack",
     "x": -254.74,
     "y": 10.41,
@@ -4426,6 +4879,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-5245888161-cycleRack-x-25414-z-62099",
     "kind": "cycleRack",
     "x": -254.14,
     "y": 10.42,
@@ -4436,6 +4890,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-5245888161-cycleRack-x-25354-z-62019",
     "kind": "cycleRack",
     "x": -253.54,
     "y": 10.42,
@@ -4446,6 +4901,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-11662719843-bin",
     "kind": "bin",
     "x": -252.03,
     "y": 10.07,
@@ -4455,6 +4911,7 @@
     "osmNodeId": "11662719843"
    },
    {
+    "id": "osm-11662727897-bin",
     "kind": "bin",
     "x": -310.4,
     "y": 7.72,
@@ -4464,6 +4921,7 @@
     "osmNodeId": "11662727897"
    },
    {
+    "id": "osm-11662728158-cycleRack-x-30993-z-53773",
     "kind": "cycleRack",
     "x": -309.93,
     "y": 8.02,
@@ -4473,6 +4931,7 @@
     "osmNodeId": "11662728158"
    },
    {
+    "id": "osm-11662728158-cycleRack-x-30989-z-53873",
     "kind": "cycleRack",
     "x": -309.89,
     "y": 8.04,
@@ -4482,6 +4941,7 @@
     "osmNodeId": "11662728158"
    },
    {
+    "id": "osm-11662728158-cycleRack-x-30984-z-53973",
     "kind": "cycleRack",
     "x": -309.84,
     "y": 8.06,
@@ -4491,6 +4951,7 @@
     "osmNodeId": "11662728158"
    },
    {
+    "id": "osm-11662728158-cycleRack-x-30979-z-54073",
     "kind": "cycleRack",
     "x": -309.79,
     "y": 8.1,
@@ -4500,6 +4961,7 @@
     "osmNodeId": "11662728158"
    },
    {
+    "id": "osm-11662728158-cycleRack-x-30974-z-54173",
     "kind": "cycleRack",
     "x": -309.74,
     "y": 8.15,
@@ -4509,6 +4971,7 @@
     "osmNodeId": "11662728158"
    },
    {
+    "id": "osm-11662728158-cycleRack-x-30969-z-54273",
     "kind": "cycleRack",
     "x": -309.69,
     "y": 8.19,
@@ -4518,6 +4981,7 @@
     "osmNodeId": "11662728158"
    },
    {
+    "id": "osm-11662728158-cycleRack-x-30964-z-54372",
     "kind": "cycleRack",
     "x": -309.64,
     "y": 8.19,
@@ -4527,6 +4991,7 @@
     "osmNodeId": "11662728158"
    },
    {
+    "id": "osm-11662738753-bin",
     "kind": "bin",
     "x": -258.08,
     "y": 10.77,
@@ -4536,6 +5001,7 @@
     "osmNodeId": "11662738753"
    },
    {
+    "id": "osm-11662738802-bench",
     "kind": "bench",
     "x": -258.06,
     "y": 10.75,
@@ -4547,6 +5013,7 @@
   ],
   "c_2030_21599": [
    {
+    "id": "osm-1484766892-postBollard",
     "kind": "postBollard",
     "x": -416.82,
     "y": 15.57,
@@ -4556,6 +5023,7 @@
     "osmNodeId": "1484766892"
    },
    {
+    "id": "osm-3150819028-205",
     "kind": "205",
     "x": -403.27,
     "y": 15.55,
@@ -4569,6 +5037,7 @@
   ],
   "c_2031_21593": [
    {
+    "id": "osm-498201365-postBollard",
     "kind": "postBollard",
     "x": -70.53,
     "y": 3.64,
@@ -4578,6 +5047,7 @@
     "osmNodeId": "498201365"
    },
    {
+    "id": "osm-498201429-postBollard",
     "kind": "postBollard",
     "x": -59.9,
     "y": 3.16,
@@ -4587,6 +5057,7 @@
     "osmNodeId": "498201429"
    },
    {
+    "id": "osm-1720155702-205",
     "kind": "205",
     "x": -167.51,
     "y": 5.77,
@@ -4598,6 +5069,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-1720155704-205",
     "kind": "205",
     "x": -156.18,
     "y": 5.3,
@@ -4609,6 +5081,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-1720155708-205",
     "kind": "205",
     "x": -209.1,
     "y": 4.58,
@@ -4620,6 +5093,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-1720158980-205",
     "kind": "205",
     "x": -102.99,
     "y": 4.65,
@@ -4631,6 +5105,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-1720776484-205",
     "kind": "205",
     "x": -87.77,
     "y": 3.72,
@@ -4642,6 +5117,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-1720776518-205",
     "kind": "205",
     "x": -64.52,
     "y": 3.25,
@@ -4653,6 +5129,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3526676792-239",
     "kind": "239",
     "x": -85.98,
     "y": 3.85,
@@ -4662,6 +5139,7 @@
     "osmNodeId": "3526676792"
    },
    {
+    "id": "osm-3526677693-239",
     "kind": "239",
     "x": -107.67,
     "y": 4.21,
@@ -4671,6 +5149,7 @@
     "osmNodeId": "3526677693"
    },
    {
+    "id": "osm-3526677694-239",
     "kind": "239",
     "x": -50.7,
     "y": 3.28,
@@ -4680,6 +5159,7 @@
     "osmNodeId": "3526677694"
    },
    {
+    "id": "osm-3526677695-260",
     "kind": "260",
     "x": -106.44,
     "y": 4.73,
@@ -4691,6 +5171,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3526677696-239",
     "kind": "239",
     "x": -116.82,
     "y": 4.59,
@@ -4700,6 +5181,7 @@
     "osmNodeId": "3526677696"
    },
    {
+    "id": "osm-3526677697-239",
     "kind": "239",
     "x": -53.44,
     "y": 3.58,
@@ -4709,6 +5191,7 @@
     "osmNodeId": "3526677697"
    },
    {
+    "id": "osm-3526677698-239",
     "kind": "239",
     "x": -65.95,
     "y": 4.29,
@@ -4718,6 +5201,7 @@
     "osmNodeId": "3526677698"
    },
    {
+    "id": "osm-3526677700-239",
     "kind": "239",
     "x": -134.13,
     "y": 5.71,
@@ -4727,6 +5211,7 @@
     "osmNodeId": "3526677700"
    },
    {
+    "id": "osm-3526677702-274_1",
     "kind": "274.1",
     "x": -140.53,
     "y": 5.21,
@@ -4736,6 +5221,7 @@
     "osmNodeId": "3526677702"
    },
    {
+    "id": "osm-3526685656-239",
     "kind": "239",
     "x": -172.27,
     "y": 5.49,
@@ -4745,6 +5231,7 @@
     "osmNodeId": "3526685656"
    },
    {
+    "id": "osm-3526753666-239",
     "kind": "239",
     "x": -214.02,
     "y": 4.87,
@@ -4754,6 +5241,7 @@
     "osmNodeId": "3526753666"
    },
    {
+    "id": "osm-3526753667-239",
     "kind": "239",
     "x": -227.84,
     "y": 4.72,
@@ -4763,6 +5251,7 @@
     "osmNodeId": "3526753667"
    },
    {
+    "id": "osm-3526894372-239",
     "kind": "239",
     "x": -155.12,
     "y": 5.96,
@@ -4772,6 +5261,7 @@
     "osmNodeId": "3526894372"
    },
    {
+    "id": "osm-3526894374-274_1",
     "kind": "274.1",
     "x": -230.16,
     "y": 4.65,
@@ -4781,6 +5271,7 @@
     "osmNodeId": "3526894374"
    },
    {
+    "id": "osm-3526912418-274_1",
     "kind": "274.1",
     "x": -178.55,
     "y": 6.29,
@@ -4790,6 +5281,7 @@
     "osmNodeId": "3526912418"
    },
    {
+    "id": "osm-4468021242-274_1",
     "kind": "274.1",
     "x": -231.61,
     "y": 4.89,
@@ -4799,6 +5291,7 @@
     "osmNodeId": "4468021242"
    },
    {
+    "id": "osm-5422870645-205",
     "kind": "205",
     "x": -62.97,
     "y": 3.88,
@@ -4810,6 +5303,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-5516386786-roadLamp",
     "kind": "roadLamp",
     "x": -30.15,
     "y": 2.55,
@@ -4820,6 +5314,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516386787-roadLamp",
     "kind": "roadLamp",
     "x": -51.28,
     "y": 2.95,
@@ -4830,6 +5325,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516386809-roadLamp",
     "kind": "roadLamp",
     "x": -60.68,
     "y": 3.59,
@@ -4840,6 +5336,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516386810-roadLamp",
     "kind": "roadLamp",
     "x": -47.61,
     "y": 3.37,
@@ -4850,6 +5347,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516388578-roadLamp",
     "kind": "roadLamp",
     "x": -73.86,
     "y": 3.52,
@@ -4860,6 +5358,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516388579-roadLamp",
     "kind": "roadLamp",
     "x": -87.23,
     "y": 4.8,
@@ -4870,6 +5369,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516388580-roadLamp",
     "kind": "roadLamp",
     "x": -106.86,
     "y": 4.8,
@@ -4880,6 +5380,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516388581-roadLamp",
     "kind": "roadLamp",
     "x": -102.57,
     "y": 4.65,
@@ -4890,6 +5391,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5867829418-239",
     "kind": "239",
     "x": -97.1,
     "y": 4.9,
@@ -4899,6 +5401,7 @@
     "osmNodeId": "5867829418"
    },
    {
+    "id": "osm-5867829420-cycleRack-x-9667-z67053",
     "kind": "cycleRack",
     "x": -96.67,
     "y": 4.9,
@@ -4908,6 +5411,7 @@
     "osmNodeId": "5867829420"
    },
    {
+    "id": "osm-5867829420-cycleRack-x-9587-z66993",
     "kind": "cycleRack",
     "x": -95.87,
     "y": 4.95,
@@ -4917,6 +5421,7 @@
     "osmNodeId": "5867829420"
    },
    {
+    "id": "osm-5867829420-cycleRack-x-9506-z66933",
     "kind": "cycleRack",
     "x": -95.06,
     "y": 5,
@@ -4926,6 +5431,7 @@
     "osmNodeId": "5867829420"
    },
    {
+    "id": "osm-5867829420-cycleRack-x-9426-z66873",
     "kind": "cycleRack",
     "x": -94.26,
     "y": 5.02,
@@ -4935,6 +5441,7 @@
     "osmNodeId": "5867829420"
    },
    {
+    "id": "osm-5867829420-cycleRack-x-9346-z66813",
     "kind": "cycleRack",
     "x": -93.46,
     "y": 5.03,
@@ -4944,6 +5451,7 @@
     "osmNodeId": "5867829420"
    },
    {
+    "id": "osm-5867829420-cycleRack-x-9266-z66753",
     "kind": "cycleRack",
     "x": -92.66,
     "y": 5.04,
@@ -4953,6 +5461,7 @@
     "osmNodeId": "5867829420"
    },
    {
+    "id": "osm-5867829420-cycleRack-x-9186-z66694",
     "kind": "cycleRack",
     "x": -91.86,
     "y": 5.04,
@@ -4962,6 +5471,7 @@
     "osmNodeId": "5867829420"
    },
    {
+    "id": "osm-7502840743-239",
     "kind": "239",
     "x": -118.86,
     "y": 3.81,
@@ -4971,6 +5481,7 @@
     "osmNodeId": "7502840743"
    },
    {
+    "id": "osm-12246376646-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -46.42,
     "y": 3.45,
@@ -4981,6 +5492,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246404141-roadLamp",
     "kind": "roadLamp",
     "x": -20.23,
     "y": 2.45,
@@ -4991,6 +5503,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246405519-roadLamp",
     "kind": "roadLamp",
     "x": -27.88,
     "y": 2.4,
@@ -5001,6 +5514,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-14442087263-bench",
     "kind": "bench",
     "x": -163.23,
     "y": 6.5,
@@ -5012,6 +5526,7 @@
   ],
   "c_2031_21594": [
    {
+    "id": "osm-3661902461-239",
     "kind": "239",
     "x": -244.49,
     "y": 3.59,
@@ -5021,6 +5536,7 @@
     "osmNodeId": "3661902461"
    },
    {
+    "id": "osm-4790119172-205",
     "kind": "205",
     "x": -71.51,
     "y": -1.82,
@@ -5032,6 +5548,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-7569818025-240",
     "kind": "240",
     "x": -88.46,
     "y": 1.27,
@@ -5041,6 +5558,7 @@
     "osmNodeId": "7569818025"
    },
    {
+    "id": "osm-7569818026-239",
     "kind": "239",
     "x": -89.15,
     "y": 1.31,
@@ -5050,6 +5568,7 @@
     "osmNodeId": "7569818026"
    },
    {
+    "id": "osm-7569818030-260",
     "kind": "260",
     "x": -68.34,
     "y": -1.79,
@@ -5061,6 +5580,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-7713809170-239",
     "kind": "239",
     "x": -85.48,
     "y": -2.79,
@@ -5070,6 +5590,7 @@
     "osmNodeId": "7713809170"
    },
    {
+    "id": "osm-8664647188-bench",
     "kind": "bench",
     "x": -245.84,
     "y": 2.13,
@@ -5079,6 +5600,7 @@
     "osmNodeId": "8664647188"
    },
    {
+    "id": "osm-8664647189-bench",
     "kind": "bench",
     "x": -245.94,
     "y": 2.14,
@@ -5088,6 +5610,7 @@
     "osmNodeId": "8664647189"
    },
    {
+    "id": "osm-8664647212-bench",
     "kind": "bench",
     "x": -242.46,
     "y": 2.09,
@@ -5097,6 +5620,7 @@
     "osmNodeId": "8664647212"
    },
    {
+    "id": "osm-8664647213-bench",
     "kind": "bench",
     "x": -242.55,
     "y": 2.06,
@@ -5106,6 +5630,7 @@
     "osmNodeId": "8664647213"
    },
    {
+    "id": "osm-8664647215-bin",
     "kind": "bin",
     "x": -242.14,
     "y": 2.08,
@@ -5115,6 +5640,7 @@
     "osmNodeId": "8664647215"
    },
    {
+    "id": "osm-11581807549-roadLamp",
     "kind": "roadLamp",
     "x": -3.82,
     "y": -3.74,
@@ -5127,6 +5653,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-11581807550-roadLamp",
     "kind": "roadLamp",
     "x": -20.8,
     "y": -2.49,
@@ -5139,6 +5666,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-11581807551-roadLamp",
     "kind": "roadLamp",
     "x": -50.72,
     "y": -1.5,
@@ -5149,6 +5677,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246408612-roadLamp",
     "kind": "roadLamp",
     "x": -27.78,
     "y": -0.24,
@@ -5159,6 +5688,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246409351-roadLamp",
     "kind": "roadLamp",
     "x": -88.36,
     "y": -0.73,
@@ -5169,6 +5699,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246418066-roadLamp",
     "kind": "roadLamp",
     "x": -98.98,
     "y": 0.8,
@@ -5179,6 +5710,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246418376-roadLamp",
     "kind": "roadLamp",
     "x": -76.99,
     "y": -1.32,
@@ -5191,6 +5723,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-12246419519-roadLamp",
     "kind": "roadLamp",
     "x": -93.45,
     "y": -0.03,
@@ -5201,6 +5734,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246419818-roadLamp",
     "kind": "roadLamp",
     "x": -58.34,
     "y": 0.24,
@@ -5211,6 +5745,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246422746-roadLamp",
     "kind": "roadLamp",
     "x": -76.54,
     "y": -1.68,
@@ -5223,6 +5758,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-12246422747-roadLamp",
     "kind": "roadLamp",
     "x": -83.66,
     "y": -2.21,
@@ -5235,6 +5771,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-12246423281-roadLamp",
     "kind": "roadLamp",
     "x": -87.94,
     "y": -0.62,
@@ -5247,6 +5784,7 @@
   ],
   "c_2031_21595": [
    {
+    "id": "osm-3661902464-260",
     "kind": "260",
     "x": -233.08,
     "y": 1.76,
@@ -5256,6 +5794,7 @@
     "osmNodeId": "3661902464"
    },
    {
+    "id": "osm-3661902466-260",
     "kind": "260",
     "x": -184.26,
     "y": 0.84,
@@ -5267,6 +5806,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3661902472-260",
     "kind": "260",
     "x": -150.2,
     "y": 0.75,
@@ -5276,6 +5816,7 @@
     "osmNodeId": "3661902472"
    },
    {
+    "id": "osm-3661902473-260",
     "kind": "260",
     "x": -133.72,
     "y": 0.54,
@@ -5285,6 +5826,7 @@
     "osmNodeId": "3661902473"
    },
    {
+    "id": "osm-7569379407-239",
     "kind": "239",
     "x": -49.34,
     "y": 0.69,
@@ -5294,6 +5836,7 @@
     "osmNodeId": "7569379407"
    },
    {
+    "id": "osm-7569394069-260",
     "kind": "260",
     "x": -109.12,
     "y": 0.6,
@@ -5305,6 +5848,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-12246410615-roadLamp",
     "kind": "roadLamp",
     "x": -65.65,
     "y": -3.51,
@@ -5315,6 +5859,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246413548-roadLamp",
     "kind": "roadLamp",
     "x": -76.98,
     "y": -2.81,
@@ -5327,6 +5872,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-12246418383-roadLamp",
     "kind": "roadLamp",
     "x": -49.95,
     "y": -3.4,
@@ -5339,6 +5885,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-12246419252-roadLamp",
     "kind": "roadLamp",
     "x": -77.81,
     "y": -2.46,
@@ -5351,6 +5898,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-12246427799-roadLamp",
     "kind": "roadLamp",
     "x": -42.92,
     "y": -5.5,
@@ -5361,6 +5909,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246443407-roadLamp",
     "kind": "roadLamp",
     "x": -14.39,
     "y": -8.61,
@@ -5371,6 +5920,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246474744-roadLamp",
     "kind": "roadLamp",
     "x": -20.61,
     "y": -4.05,
@@ -5383,6 +5933,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-12381747179-bin",
     "kind": "bin",
     "x": -159.66,
     "y": 0.21,
@@ -5394,6 +5945,7 @@
   ],
   "c_2031_21596": [
    {
+    "id": "osm-633432540-bin",
     "kind": "bin",
     "x": -107.68,
     "y": 5.83,
@@ -5403,6 +5955,7 @@
     "osmNodeId": "633432540"
    },
    {
+    "id": "osm-633432549-bench",
     "kind": "bench",
     "x": -116.56,
     "y": 6.11,
@@ -5412,6 +5965,7 @@
     "osmNodeId": "633432549"
    },
    {
+    "id": "osm-633432552-bench",
     "kind": "bench",
     "x": -122.05,
     "y": 6.13,
@@ -5421,6 +5975,7 @@
     "osmNodeId": "633432552"
    },
    {
+    "id": "osm-633432558-bin",
     "kind": "bin",
     "x": -127.07,
     "y": 6.2,
@@ -5430,6 +5985,7 @@
     "osmNodeId": "633432558"
    },
    {
+    "id": "osm-633432597-bin",
     "kind": "bin",
     "x": -64.95,
     "y": 5.49,
@@ -5439,6 +5995,7 @@
     "osmNodeId": "633432597"
    },
    {
+    "id": "osm-635391666-postBollard",
     "kind": "postBollard",
     "x": -139.98,
     "y": 5.46,
@@ -5448,6 +6005,7 @@
     "osmNodeId": "635391666"
    },
    {
+    "id": "osm-1720924572-205",
     "kind": "205",
     "x": -78.87,
     "y": 2.12,
@@ -5459,6 +6017,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3716996168-postBollard",
     "kind": "postBollard",
     "x": -90.32,
     "y": 4.53,
@@ -5468,6 +6027,7 @@
     "osmNodeId": "3716996168"
    },
    {
+    "id": "osm-3716996170-cycleRack-x-8757-z-18064",
     "kind": "cycleRack",
     "x": -87.57,
     "y": 4.69,
@@ -5477,6 +6037,7 @@
     "osmNodeId": "3716996170"
    },
    {
+    "id": "osm-3716996170-cycleRack-x-8670-z-18113",
     "kind": "cycleRack",
     "x": -86.7,
     "y": 4.7,
@@ -5486,6 +6047,7 @@
     "osmNodeId": "3716996170"
    },
    {
+    "id": "osm-3716996170-cycleRack-x-8583-z-18163",
     "kind": "cycleRack",
     "x": -85.83,
     "y": 4.71,
@@ -5495,6 +6057,7 @@
     "osmNodeId": "3716996170"
    },
    {
+    "id": "osm-3855460429-240",
     "kind": "240",
     "x": -85.28,
     "y": 2.59,
@@ -5506,6 +6069,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3855460432-240",
     "kind": "240",
     "x": -64.88,
     "y": 2.4,
@@ -5517,6 +6081,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-4331321077-240",
     "kind": "240",
     "x": -131.18,
     "y": 2.78,
@@ -5526,6 +6091,7 @@
     "osmNodeId": "4331321077"
    },
    {
+    "id": "osm-4516880435-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -88.44,
     "y": 2.88,
@@ -5536,6 +6102,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4516880436-roadLamp",
     "kind": "roadLamp",
     "x": -93.48,
     "y": 3.41,
@@ -5546,6 +6113,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4516880440-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -118.16,
     "y": 3.85,
@@ -5556,6 +6124,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4516880441-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -101.61,
     "y": 3.31,
@@ -5566,6 +6135,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4516880442-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -117.79,
     "y": 4.2,
@@ -5576,6 +6146,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4516880443-roadLamp",
     "kind": "roadLamp",
     "x": -103.7,
     "y": 3.76,
@@ -5586,6 +6157,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4516880444-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -116,
     "y": 4.38,
@@ -5596,6 +6168,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4517084815-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -181.15,
     "y": 5.68,
@@ -5606,6 +6179,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4517084816-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -207.69,
     "y": 5.1,
@@ -5616,6 +6190,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4517084841-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -197.71,
     "y": 5.27,
@@ -5626,6 +6201,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4517084842-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -178.59,
     "y": 5.21,
@@ -5636,6 +6212,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-4517084843-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -164.14,
     "y": 5.17,
@@ -5646,6 +6223,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5909309494-bench",
     "kind": "bench",
     "x": -177.21,
     "y": 5.72,
@@ -5655,6 +6233,7 @@
     "osmNodeId": "5909309494"
    },
    {
+    "id": "osm-5909309495-bench",
     "kind": "bench",
     "x": -176.51,
     "y": 5.76,
@@ -5664,6 +6243,7 @@
     "osmNodeId": "5909309495"
    },
    {
+    "id": "osm-5909309496-bench",
     "kind": "bench",
     "x": -178.87,
     "y": 5.84,
@@ -5673,6 +6253,7 @@
     "osmNodeId": "5909309496"
    },
    {
+    "id": "osm-6189996729-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": -148.17,
     "y": 5.23,
@@ -5683,6 +6264,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-6189996730-postBollard",
     "kind": "postBollard",
     "x": -136.39,
     "y": 5.32,
@@ -5692,6 +6274,7 @@
     "osmNodeId": "6189996730"
    },
    {
+    "id": "osm-6189996731-postBollard",
     "kind": "postBollard",
     "x": -142.62,
     "y": 5.54,
@@ -5701,6 +6284,7 @@
     "osmNodeId": "6189996731"
    },
    {
+    "id": "osm-9591681819-bin",
     "kind": "bin",
     "x": -217.98,
     "y": 3.53,
@@ -5710,6 +6294,7 @@
     "osmNodeId": "9591681819"
    },
    {
+    "id": "osm-10537669277-cycleRack-x-15810-z-17387",
     "kind": "cycleRack",
     "x": -158.1,
     "y": 4.91,
@@ -5719,6 +6304,7 @@
     "osmNodeId": "10537669277"
    },
    {
+    "id": "osm-10537669277-cycleRack-x-15711-z-17401",
     "kind": "cycleRack",
     "x": -157.11,
     "y": 4.91,
@@ -5728,6 +6314,7 @@
     "osmNodeId": "10537669277"
    },
    {
+    "id": "osm-10537669277-cycleRack-x-15612-z-17416",
     "kind": "cycleRack",
     "x": -156.12,
     "y": 4.92,
@@ -5737,6 +6324,7 @@
     "osmNodeId": "10537669277"
    },
    {
+    "id": "osm-10537669277-cycleRack-x-15513-z-17430",
     "kind": "cycleRack",
     "x": -155.13,
     "y": 4.92,
@@ -5746,6 +6334,7 @@
     "osmNodeId": "10537669277"
    },
    {
+    "id": "osm-10537669277-cycleRack-x-15414-z-17444",
     "kind": "cycleRack",
     "x": -154.14,
     "y": 4.93,
@@ -5755,6 +6344,7 @@
     "osmNodeId": "10537669277"
    },
    {
+    "id": "osm-10537669278-cycleRack-x-15302-z-17372",
     "kind": "cycleRack",
     "x": -153.02,
     "y": 4.94,
@@ -5764,6 +6354,7 @@
     "osmNodeId": "10537669278"
    },
    {
+    "id": "osm-10537669278-cycleRack-x-15203-z-17386",
     "kind": "cycleRack",
     "x": -152.03,
     "y": 4.94,
@@ -5773,6 +6364,7 @@
     "osmNodeId": "10537669278"
    },
    {
+    "id": "osm-10537669278-cycleRack-x-15104-z-17401",
     "kind": "cycleRack",
     "x": -151.04,
     "y": 4.94,
@@ -5782,6 +6374,7 @@
     "osmNodeId": "10537669278"
    },
    {
+    "id": "osm-10537669278-cycleRack-x-15005-z-17415",
     "kind": "cycleRack",
     "x": -150.05,
     "y": 4.95,
@@ -5791,6 +6384,7 @@
     "osmNodeId": "10537669278"
    },
    {
+    "id": "osm-10537669278-cycleRack-x-14906-z-17430",
     "kind": "cycleRack",
     "x": -149.06,
     "y": 4.95,
@@ -5800,6 +6394,7 @@
     "osmNodeId": "10537669278"
    },
    {
+    "id": "osm-10979191881-bench",
     "kind": "bench",
     "x": -21.49,
     "y": 1.59,
@@ -5809,6 +6404,7 @@
     "osmNodeId": "10979191881"
    },
    {
+    "id": "osm-10979224314-bench",
     "kind": "bench",
     "x": -4.99,
     "y": 1.18,
@@ -5818,6 +6414,7 @@
     "osmNodeId": "10979224314"
    },
    {
+    "id": "osm-12202138763-bin",
     "kind": "bin",
     "x": -160.6,
     "y": 3.78,
@@ -5827,6 +6424,7 @@
     "osmNodeId": "12202138763"
    },
    {
+    "id": "osm-12202158848-bench",
     "kind": "bench",
     "x": -160.11,
     "y": 3.72,
@@ -5836,6 +6434,7 @@
     "osmNodeId": "12202158848"
    },
    {
+    "id": "osm-13055529823-bin",
     "kind": "bin",
     "x": -180.08,
     "y": 5.26,
@@ -5845,6 +6444,7 @@
     "osmNodeId": "13055529823"
    },
    {
+    "id": "osm-13055547646-bench",
     "kind": "bench",
     "x": -127.68,
     "y": 5.93,
@@ -5854,6 +6454,7 @@
     "osmNodeId": "13055547646"
    },
    {
+    "id": "osm-13055550933-cycleRack-x-22608-z-11764",
     "kind": "cycleRack",
     "x": -226.08,
     "y": 5.16,
@@ -5863,6 +6464,7 @@
     "osmNodeId": "13055550933"
    },
    {
+    "id": "osm-13055550933-cycleRack-x-22518-z-11808",
     "kind": "cycleRack",
     "x": -225.18,
     "y": 5.15,
@@ -5872,6 +6474,7 @@
     "osmNodeId": "13055550933"
    },
    {
+    "id": "osm-13055550933-cycleRack-x-22428-z-11851",
     "kind": "cycleRack",
     "x": -224.28,
     "y": 5.13,
@@ -5881,6 +6484,7 @@
     "osmNodeId": "13055550933"
    },
    {
+    "id": "osm-13055550933-cycleRack-x-22337-z-11894",
     "kind": "cycleRack",
     "x": -223.37,
     "y": 5.12,
@@ -5890,6 +6494,7 @@
     "osmNodeId": "13055550933"
    },
    {
+    "id": "osm-13055550933-cycleRack-x-22247-z-11938",
     "kind": "cycleRack",
     "x": -222.47,
     "y": 5.1,
@@ -5899,6 +6504,7 @@
     "osmNodeId": "13055550933"
    },
    {
+    "id": "osm-13055550933-cycleRack-x-22157-z-11981",
     "kind": "cycleRack",
     "x": -221.57,
     "y": 5.09,
@@ -5908,6 +6514,7 @@
     "osmNodeId": "13055550933"
    },
    {
+    "id": "osm-13055550933-cycleRack-x-22067-z-12024",
     "kind": "cycleRack",
     "x": -220.67,
     "y": 5.08,
@@ -5917,6 +6524,7 @@
     "osmNodeId": "13055550933"
    },
    {
+    "id": "osm-13055550933-cycleRack-x-21977-z-12068",
     "kind": "cycleRack",
     "x": -219.77,
     "y": 5.06,
@@ -5926,6 +6534,7 @@
     "osmNodeId": "13055550933"
    },
    {
+    "id": "osm-13055565147-bench",
     "kind": "bench",
     "x": -132.51,
     "y": 5.78,
@@ -5935,6 +6544,7 @@
     "osmNodeId": "13055565147"
    },
    {
+    "id": "osm-13055570233-bin",
     "kind": "bin",
     "x": -149.86,
     "y": 5.19,
@@ -5944,6 +6554,7 @@
     "osmNodeId": "13055570233"
    },
    {
+    "id": "osm-13055573348-bin",
     "kind": "bin",
     "x": -212.98,
     "y": 5.03,
@@ -5955,6 +6566,7 @@
   ],
   "c_2031_21597": [
    {
+    "id": "osm-248538484-postBollard",
     "kind": "postBollard",
     "x": -244.86,
     "y": 5.49,
@@ -5964,6 +6576,7 @@
     "osmNodeId": "248538484"
    },
    {
+    "id": "osm-633432560-bin",
     "kind": "bin",
     "x": -99.09,
     "y": 5.92,
@@ -5973,6 +6586,7 @@
     "osmNodeId": "633432560"
    },
    {
+    "id": "osm-11215506459-cycleRack-x-2754-z-29862",
     "kind": "cycleRack",
     "x": -27.54,
     "y": 6.28,
@@ -5983,6 +6597,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-11215506459-cycleRack-x-2744-z-29762",
     "kind": "cycleRack",
     "x": -27.44,
     "y": 6.27,
@@ -5993,6 +6608,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-11215506459-cycleRack-x-2734-z-29663",
     "kind": "cycleRack",
     "x": -27.34,
     "y": 6.27,
@@ -6003,6 +6619,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-11215506459-cycleRack-x-2723-z-29563",
     "kind": "cycleRack",
     "x": -27.23,
     "y": 6.27,
@@ -6013,6 +6630,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-11215506459-cycleRack-x-2713-z-29464",
     "kind": "cycleRack",
     "x": -27.13,
     "y": 6.27,
@@ -6023,6 +6641,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-11215506459-cycleRack-x-2703-z-29364",
     "kind": "cycleRack",
     "x": -27.03,
     "y": 6.28,
@@ -6033,6 +6652,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-11215506459-cycleRack-x-2692-z-29265",
     "kind": "cycleRack",
     "x": -26.92,
     "y": 6.29,
@@ -6043,6 +6663,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-11215506459-cycleRack-x-2682-z-29165",
     "kind": "cycleRack",
     "x": -26.82,
     "y": 6.3,
@@ -6053,6 +6674,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-11215506459-cycleRack-x-2671-z-29066",
     "kind": "cycleRack",
     "x": -26.71,
     "y": 6.31,
@@ -6063,6 +6685,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-11215506459-cycleRack-x-2661-z-28966",
     "kind": "cycleRack",
     "x": -26.61,
     "y": 6.31,
@@ -6073,6 +6696,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-11215506459-cycleRack-x-2651-z-28867",
     "kind": "cycleRack",
     "x": -26.51,
     "y": 6.3,
@@ -6083,6 +6707,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-11215506459-cycleRack-x-2640-z-28768",
     "kind": "cycleRack",
     "x": -26.4,
     "y": 6.29,
@@ -6093,6 +6718,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12923025763-cycleRack-x-12286-z-29346",
     "kind": "cycleRack",
     "x": -122.86,
     "y": 7.55,
@@ -6103,6 +6729,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12923025763-cycleRack-x-12236-z-29433",
     "kind": "cycleRack",
     "x": -122.36,
     "y": 7.57,
@@ -6113,6 +6740,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12923025763-cycleRack-x-12185-z-29519",
     "kind": "cycleRack",
     "x": -121.85,
     "y": 7.59,
@@ -6123,6 +6751,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12923025763-cycleRack-x-12135-z-29606",
     "kind": "cycleRack",
     "x": -121.35,
     "y": 7.62,
@@ -6133,6 +6762,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12923025763-cycleRack-x-12085-z-29692",
     "kind": "cycleRack",
     "x": -120.85,
     "y": 7.64,
@@ -6143,6 +6773,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12923025763-cycleRack-x-12034-z-29778",
     "kind": "cycleRack",
     "x": -120.34,
     "y": 7.62,
@@ -6153,6 +6784,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12923025763-cycleRack-x-11984-z-29865",
     "kind": "cycleRack",
     "x": -119.84,
     "y": 7.61,
@@ -6163,6 +6795,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12923025763-cycleRack-x-11934-z-29951",
     "kind": "cycleRack",
     "x": -119.34,
     "y": 7.61,
@@ -6173,6 +6806,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12923025763-cycleRack-x-11883-z-30038",
     "kind": "cycleRack",
     "x": -118.83,
     "y": 7.48,
@@ -6183,6 +6817,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12923025763-cycleRack-x-11833-z-30124",
     "kind": "cycleRack",
     "x": -118.33,
     "y": 7.26,
@@ -6193,6 +6828,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12923025763-cycleRack-x-11783-z-30211",
     "kind": "cycleRack",
     "x": -117.83,
     "y": 7.2,
@@ -6203,6 +6839,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12923025763-cycleRack-x-11732-z-30297",
     "kind": "cycleRack",
     "x": -117.32,
     "y": 6.77,
@@ -6213,6 +6850,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12949522046-bin",
     "kind": "bin",
     "x": -132.86,
     "y": 7.48,
@@ -6222,6 +6860,7 @@
     "osmNodeId": "12949522046"
    },
    {
+    "id": "osm-12972757658-cycleRack-x-5470-z-30840",
     "kind": "cycleRack",
     "x": -54.7,
     "y": 6.73,
@@ -6231,6 +6870,7 @@
     "osmNodeId": "12972757658"
    },
    {
+    "id": "osm-12972757658-cycleRack-x-5460-z-30741",
     "kind": "cycleRack",
     "x": -54.6,
     "y": 6.73,
@@ -6240,6 +6880,7 @@
     "osmNodeId": "12972757658"
    },
    {
+    "id": "osm-12972757658-cycleRack-x-5449-z-30641",
     "kind": "cycleRack",
     "x": -54.49,
     "y": 6.74,
@@ -6249,6 +6890,7 @@
     "osmNodeId": "12972757658"
    },
    {
+    "id": "osm-12972757658-cycleRack-x-5439-z-30542",
     "kind": "cycleRack",
     "x": -54.39,
     "y": 6.74,
@@ -6258,6 +6900,7 @@
     "osmNodeId": "12972757658"
    },
    {
+    "id": "osm-12972757658-cycleRack-x-5429-z-30442",
     "kind": "cycleRack",
     "x": -54.29,
     "y": 6.75,
@@ -6267,6 +6910,7 @@
     "osmNodeId": "12972757658"
    },
    {
+    "id": "osm-12973445747-bin",
     "kind": "bin",
     "x": -157.76,
     "y": 5.05,
@@ -6276,6 +6920,7 @@
     "osmNodeId": "12973445747"
    },
    {
+    "id": "osm-12973470942-bin",
     "kind": "bin",
     "x": -153.71,
     "y": 5.09,
@@ -6285,6 +6930,7 @@
     "osmNodeId": "12973470942"
    },
    {
+    "id": "osm-12998514842-bin",
     "kind": "bin",
     "x": -176.14,
     "y": 5.39,
@@ -6294,6 +6940,7 @@
     "osmNodeId": "12998514842"
    },
    {
+    "id": "osm-12998544073-bin",
     "kind": "bin",
     "x": -209.06,
     "y": 5.6,
@@ -6303,6 +6950,7 @@
     "osmNodeId": "12998544073"
    },
    {
+    "id": "osm-12998545811-bin",
     "kind": "bin",
     "x": -198.77,
     "y": 5.24,
@@ -6312,6 +6960,7 @@
     "osmNodeId": "12998545811"
    },
    {
+    "id": "osm-13112493955-bin",
     "kind": "bin",
     "x": -121.48,
     "y": 6.04,
@@ -6321,6 +6970,7 @@
     "osmNodeId": "13112493955"
    },
    {
+    "id": "osm-13112520407-bin",
     "kind": "bin",
     "x": -110.81,
     "y": 7.53,
@@ -6330,6 +6980,7 @@
     "osmNodeId": "13112520407"
    },
    {
+    "id": "osm-13230530602-bench",
     "kind": "bench",
     "x": -80.41,
     "y": 6.73,
@@ -6339,6 +6990,7 @@
     "osmNodeId": "13230530602"
    },
    {
+    "id": "osm-13230530603-bench",
     "kind": "bench",
     "x": -73.86,
     "y": 6.73,
@@ -6348,6 +7000,7 @@
     "osmNodeId": "13230530603"
    },
    {
+    "id": "osm-13230530604-bench",
     "kind": "bench",
     "x": -67.79,
     "y": 6.73,
@@ -6357,6 +7010,7 @@
     "osmNodeId": "13230530604"
    },
    {
+    "id": "osm-13230530605-bench",
     "kind": "bench",
     "x": -61.38,
     "y": 6.73,
@@ -6366,6 +7020,7 @@
     "osmNodeId": "13230530605"
    },
    {
+    "id": "osm-14040298257-postBollard",
     "kind": "postBollard",
     "x": -209.64,
     "y": 5.81,
@@ -6375,6 +7030,7 @@
     "osmNodeId": "14040298257"
    },
    {
+    "id": "osm-14232794177-bench",
     "kind": "bench",
     "x": -55.75,
     "y": 6.72,
@@ -6384,6 +7040,7 @@
     "osmNodeId": "14232794177"
    },
    {
+    "id": "osm-14232811236-bench",
     "kind": "bench",
     "x": -56.17,
     "y": 6.73,
@@ -6395,6 +7052,7 @@
   ],
   "c_2031_21598": [
    {
+    "id": "osm-3445580868-cycleRack-x-2083-z-74381",
     "kind": "cycleRack",
     "x": -20.83,
     "y": 13.91,
@@ -6404,6 +7062,7 @@
     "osmNodeId": "3445580868"
    },
    {
+    "id": "osm-3445580868-cycleRack-x-2072-z-74481",
     "kind": "cycleRack",
     "x": -20.72,
     "y": 13.93,
@@ -6413,6 +7072,7 @@
     "osmNodeId": "3445580868"
    },
    {
+    "id": "osm-3445580868-cycleRack-x-2061-z-74580",
     "kind": "cycleRack",
     "x": -20.61,
     "y": 13.93,
@@ -6422,6 +7082,7 @@
     "osmNodeId": "3445580868"
    },
    {
+    "id": "osm-3445580868-cycleRack-x-2050-z-74679",
     "kind": "cycleRack",
     "x": -20.5,
     "y": 13.94,
@@ -6431,6 +7092,7 @@
     "osmNodeId": "3445580868"
    },
    {
+    "id": "osm-3445580868-cycleRack-x-2039-z-74779",
     "kind": "cycleRack",
     "x": -20.39,
     "y": 13.94,
@@ -6440,6 +7102,7 @@
     "osmNodeId": "3445580868"
    },
    {
+    "id": "osm-3445580868-cycleRack-x-2028-z-74878",
     "kind": "cycleRack",
     "x": -20.28,
     "y": 13.95,
@@ -6449,6 +7112,7 @@
     "osmNodeId": "3445580868"
    },
    {
+    "id": "osm-3445580868-cycleRack-x-2017-z-74978",
     "kind": "cycleRack",
     "x": -20.17,
     "y": 13.96,
@@ -6458,6 +7122,7 @@
     "osmNodeId": "3445580868"
    },
    {
+    "id": "osm-5260039427-bin",
     "kind": "bin",
     "x": -217.34,
     "y": 10.99,
@@ -6467,6 +7132,7 @@
     "osmNodeId": "5260039427"
    },
    {
+    "id": "osm-6367934538-bin",
     "kind": "bin",
     "x": -185.28,
     "y": 8.48,
@@ -6476,6 +7142,7 @@
     "osmNodeId": "6367934538"
    },
    {
+    "id": "osm-11109429748-bench",
     "kind": "bench",
     "x": -24.14,
     "y": 13.9,
@@ -6485,6 +7152,7 @@
     "osmNodeId": "11109429748"
    },
    {
+    "id": "osm-11109459029-bin",
     "kind": "bin",
     "x": -227.67,
     "y": 11.51,
@@ -6494,6 +7162,7 @@
     "osmNodeId": "11109459029"
    },
    {
+    "id": "osm-11109474022-bin",
     "kind": "bin",
     "x": -229.85,
     "y": 11.11,
@@ -6505,6 +7174,7 @@
   ],
   "c_2031_21599": [
    {
+    "id": "osm-3366217610-205",
     "kind": "205",
     "x": -51.87,
     "y": 13.3,
@@ -6516,6 +7186,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3445580868-cycleRack-x-2006-z-75077",
     "kind": "cycleRack",
     "x": -20.06,
     "y": 13.96,
@@ -6527,6 +7198,7 @@
   ],
   "c_2032_21593": [
    {
+    "id": "osm-412691755-postBollard",
     "kind": "postBollard",
     "x": 185.37,
     "y": -2.88,
@@ -6536,6 +7208,7 @@
     "osmNodeId": "412691755"
    },
    {
+    "id": "osm-1720848426-bin",
     "kind": "bin",
     "x": 169.61,
     "y": -2.78,
@@ -6545,6 +7218,7 @@
     "osmNodeId": "1720848426"
    },
    {
+    "id": "osm-5514344647-239",
     "kind": "239",
     "x": 150.96,
     "y": -2.41,
@@ -6554,6 +7228,7 @@
     "osmNodeId": "5514344647"
    },
    {
+    "id": "osm-5514344665-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": 245.9,
     "y": -6.33,
@@ -6564,6 +7239,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5514344666-roadLamp",
     "kind": "roadLamp",
     "x": 218.65,
     "y": -5.22,
@@ -6574,6 +7250,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5514344667-roadLamp",
     "kind": "roadLamp",
     "x": 229.02,
     "y": -5.63,
@@ -6584,6 +7261,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5514344668-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": 199.2,
     "y": -4.19,
@@ -6594,6 +7272,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5514344669-roadLamp",
     "kind": "roadLamp",
     "x": 189.62,
     "y": -3.53,
@@ -6604,6 +7283,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5514344670-roadLamp",
     "kind": "roadLamp",
     "x": 180.93,
     "y": -3.1,
@@ -6614,6 +7294,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5514344671-239",
     "kind": "239",
     "x": 180.93,
     "y": -3.11,
@@ -6623,6 +7304,7 @@
     "osmNodeId": "5514344671"
    },
    {
+    "id": "osm-5514344672-bin",
     "kind": "bin",
     "x": 68.9,
     "y": -1.39,
@@ -6632,6 +7314,7 @@
     "osmNodeId": "5514344672"
    },
    {
+    "id": "osm-5514344673-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": 112.64,
     "y": -2.14,
@@ -6642,6 +7325,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5514344674-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": 95.12,
     "y": -1.92,
@@ -6652,6 +7336,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5514344675-roadLamp",
     "kind": "roadLamp",
     "x": 77.74,
     "y": -1.63,
@@ -6662,6 +7347,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5514344676-239",
     "kind": "239",
     "x": 69.89,
     "y": -1.38,
@@ -6671,6 +7357,7 @@
     "osmNodeId": "5514344676"
    },
    {
+    "id": "osm-5514344677-240",
     "kind": "240",
     "x": 48.49,
     "y": -0.6,
@@ -6682,6 +7369,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-5516386811-roadLamp",
     "kind": "roadLamp",
     "x": 3.88,
     "y": 1.23,
@@ -6692,6 +7380,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516386812-roadLamp",
     "kind": "roadLamp",
     "x": 29.68,
     "y": 0.14,
@@ -6702,6 +7391,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516388524-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": 83.3,
     "y": -0.76,
@@ -6712,6 +7402,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516388525-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": 94.65,
     "y": -1.87,
@@ -6722,6 +7413,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516388526-roadLamp",
     "kind": "roadLamp",
     "x": 102.83,
     "y": -2.66,
@@ -6732,6 +7424,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516388528-roadLamp",
     "kind": "roadLamp",
     "x": 61.19,
     "y": -1.22,
@@ -6742,6 +7435,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516388529-roadLamp",
     "kind": "roadLamp",
     "x": 80.1,
     "y": -1.88,
@@ -6752,6 +7446,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516417532-roadLamp",
     "kind": "roadLamp",
     "x": 170,
     "y": -2.29,
@@ -6762,6 +7457,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516417533-roadLamp",
     "kind": "roadLamp",
     "x": 148.54,
     "y": -2.54,
@@ -6772,6 +7468,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516417534-roadLamp",
     "kind": "roadLamp",
     "x": 126.67,
     "y": -2.45,
@@ -6782,6 +7479,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516417535-roadLamp",
     "kind": "roadLamp",
     "x": 106.29,
     "y": -2.34,
@@ -6792,6 +7490,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516501045-roadLamp",
     "kind": "roadLamp",
     "x": 199.55,
     "y": -3.59,
@@ -6802,6 +7501,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516501046-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": 219.21,
     "y": -4.87,
@@ -6812,6 +7512,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516501047-roadLamp",
     "kind": "roadLamp",
     "x": 231.45,
     "y": -5.59,
@@ -6822,6 +7523,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516501048-roadLamp",
     "kind": "roadLamp",
     "x": 246.86,
     "y": -6.04,
@@ -6832,6 +7534,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-5516501049-239",
     "kind": "239",
     "x": 231.85,
     "y": -5.68,
@@ -6841,6 +7544,7 @@
     "osmNodeId": "5516501049"
    },
    {
+    "id": "osm-12246390779-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": 30.63,
     "y": 0.63,
@@ -6851,6 +7555,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246391116-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": 104.75,
     "y": -2.66,
@@ -6861,6 +7566,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246391286-bin",
     "kind": "bin",
     "x": 22.72,
     "y": 0.41,
@@ -6870,6 +7576,7 @@
     "osmNodeId": "12246391286"
    },
    {
+    "id": "osm-12246407986-roadLamp",
     "kind": "roadLamp",
     "x": 59.63,
     "y": -0.88,
@@ -6880,6 +7587,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246410713-roadLamp",
     "kind": "roadLamp",
     "x": 1.95,
     "y": 1.62,
@@ -6890,6 +7598,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12698685733-bench",
     "kind": "bench",
     "x": 176.32,
     "y": -2.42,
@@ -6899,6 +7608,7 @@
     "osmNodeId": "12698685733"
    },
    {
+    "id": "osm-12698689625-bench",
     "kind": "bench",
     "x": 232.31,
     "y": -2.6,
@@ -6908,6 +7618,7 @@
     "osmNodeId": "12698689625"
    },
    {
+    "id": "osm-12698691803-cycleRack-x20520-z61121",
     "kind": "cycleRack",
     "x": 205.2,
     "y": -2.66,
@@ -6918,6 +7629,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12698691803-cycleRack-x20589-z61194",
     "kind": "cycleRack",
     "x": 205.89,
     "y": -2.67,
@@ -6928,6 +7640,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12698691803-cycleRack-x20657-z61267",
     "kind": "cycleRack",
     "x": 206.57,
     "y": -2.7,
@@ -6938,6 +7651,7 @@
     "capacityEstimated": true
    },
    {
+    "id": "osm-12698695962-bench",
     "kind": "bench",
     "x": 178.37,
     "y": -2.4,
@@ -6947,6 +7661,7 @@
     "osmNodeId": "12698695962"
    },
    {
+    "id": "osm-12789540873-bin",
     "kind": "bin",
     "x": 175.31,
     "y": -2.44,
@@ -6956,6 +7671,7 @@
     "osmNodeId": "12789540873"
    },
    {
+    "id": "osm-12789615083-bin",
     "kind": "bin",
     "x": 181.57,
     "y": -2.47,
@@ -6967,6 +7683,7 @@
   ],
   "c_2032_21594": [
    {
+    "id": "osm-3102756543-postBollard",
     "kind": "postBollard",
     "x": 120.23,
     "y": -3.1,
@@ -6976,6 +7693,7 @@
     "osmNodeId": "3102756543"
    },
    {
+    "id": "osm-3102756548-postBollard",
     "kind": "postBollard",
     "x": 133.3,
     "y": -3.92,
@@ -6985,6 +7703,7 @@
     "osmNodeId": "3102756548"
    },
    {
+    "id": "osm-5516386819-240",
     "kind": "240",
     "x": 121.43,
     "y": -3.1,
@@ -6994,6 +7713,7 @@
     "osmNodeId": "5516386819"
    },
    {
+    "id": "osm-11581807548-roadLamp",
     "kind": "roadLamp",
     "x": 9.42,
     "y": -6.11,
@@ -7004,6 +7724,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246376657-roadLamp",
     "kind": "roadLamp",
     "x": 144.78,
     "y": -4.17,
@@ -7014,6 +7735,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246404142-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": 126.39,
     "y": -3.53,
@@ -7024,6 +7746,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246407660-roadLamp",
     "kind": "roadLamp",
     "x": 79.85,
     "y": -2.84,
@@ -7034,6 +7757,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246410429-roadLamp",
     "kind": "roadLamp",
     "x": 5.18,
     "y": -0.97,
@@ -7044,6 +7768,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246417231-roadLamp",
     "kind": "roadLamp",
     "x": 43.15,
     "y": -1.92,
@@ -7054,6 +7779,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246419228-roadLamp",
     "kind": "roadLamp",
     "x": 119.97,
     "y": -3.75,
@@ -7068,6 +7794,7 @@
   ],
   "c_2032_21595": [
    {
+    "id": "osm-269602938-postBollard",
     "kind": "postBollard",
     "x": 6.79,
     "y": -3.1,
@@ -7077,6 +7804,7 @@
     "osmNodeId": "269602938"
    },
    {
+    "id": "osm-3653150118-239",
     "kind": "239",
     "x": 21.74,
     "y": -4.65,
@@ -7086,6 +7814,7 @@
     "osmNodeId": "3653150118"
    },
    {
+    "id": "osm-3653150119-239",
     "kind": "239",
     "x": 7.31,
     "y": -2.85,
@@ -7095,6 +7824,7 @@
     "osmNodeId": "3653150119"
    },
    {
+    "id": "osm-11581807538-roadLamp",
     "kind": "roadLamp",
     "x": 214,
     "y": -34.14,
@@ -7105,6 +7835,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-11581807539-roadLamp",
     "kind": "roadLamp",
     "x": 237.3,
     "y": -36.24,
@@ -7115,6 +7846,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-11581807542-roadLamp",
     "kind": "roadLamp",
     "x": 51.2,
     "y": -18.83,
@@ -7125,6 +7857,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-11581807543-roadLamp",
     "kind": "roadLamp",
     "x": 36.16,
     "y": -16.37,
@@ -7135,6 +7868,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-11581807544-roadLamp",
     "kind": "roadLamp",
     "x": 29.25,
     "y": -13.91,
@@ -7145,6 +7879,18 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-11581807545-roadLamp",
+    "kind": "roadLamp",
+    "x": 29.07,
+    "y": -13.81,
+    "z": 178.74,
+    "heading": 2.793,
+    "headingEstimated": false,
+    "osmNodeId": "11581807545",
+    "kindEstimated": true
+   },
+   {
+    "id": "osm-11581807546-roadLamp",
     "kind": "roadLamp",
     "x": 25.46,
     "y": -11.81,
@@ -7155,6 +7901,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-11581807547-roadLamp",
     "kind": "roadLamp",
     "x": 19.73,
     "y": -8.9,
@@ -7165,6 +7912,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246410698-roadLamp",
     "kind": "roadLamp",
     "x": 28.64,
     "y": -4.82,
@@ -7177,6 +7925,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-12246413554-roadLamp",
     "kind": "roadLamp",
     "x": 10.03,
     "y": -9.71,
@@ -7187,6 +7936,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246471037-roadLamp",
     "kind": "roadLamp",
     "x": 4.43,
     "y": -4.58,
@@ -7199,6 +7949,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-12246474745-roadLamp",
     "kind": "roadLamp",
     "x": 58.17,
     "y": -5.03,
@@ -7211,6 +7962,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-12246474784-roadLamp",
     "kind": "roadLamp",
     "x": 108.29,
     "y": -5.39,
@@ -7221,6 +7973,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246499555-roadLamp",
     "kind": "roadLamp",
     "x": 83.21,
     "y": -4.96,
@@ -7235,6 +7988,7 @@
   ],
   "c_2032_21596": [
    {
+    "id": "osm-3653150121-240",
     "kind": "240",
     "x": 199.39,
     "y": -4.1,
@@ -7246,6 +8000,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3653151033-240",
     "kind": "240",
     "x": 201.83,
     "y": -3.37,
@@ -7257,6 +8012,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3661902482-240",
     "kind": "240",
     "x": 44.45,
     "y": -2.36,
@@ -7268,6 +8024,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3729251630-240",
     "kind": "240",
     "x": 56.17,
     "y": 3.67,
@@ -7277,6 +8034,7 @@
     "osmNodeId": "3729251630"
    },
    {
+    "id": "osm-3855460443-239",
     "kind": "239",
     "x": 66.2,
     "y": 4.22,
@@ -7286,6 +8044,7 @@
     "osmNodeId": "3855460443"
    },
    {
+    "id": "osm-5362863244-274_1",
     "kind": "274.1",
     "x": 75.13,
     "y": 4.08,
@@ -7295,6 +8054,7 @@
     "osmNodeId": "5362863244"
    },
    {
+    "id": "osm-5362863245-274_1",
     "kind": "274.1",
     "x": 73.55,
     "y": 3.01,
@@ -7306,6 +8066,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-5515162926-205",
     "kind": "205",
     "x": 61.98,
     "y": 3.5,
@@ -7317,6 +8078,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-7569379415-240",
     "kind": "240",
     "x": 10.5,
     "y": -0.8,
@@ -7328,6 +8090,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-10077613434-postBollard",
     "kind": "postBollard",
     "x": 228.77,
     "y": 0.05,
@@ -7337,6 +8100,7 @@
     "osmNodeId": "10077613434"
    },
    {
+    "id": "osm-10979224312-bench",
     "kind": "bench",
     "x": 24.91,
     "y": 0.72,
@@ -7346,6 +8110,7 @@
     "osmNodeId": "10979224312"
    },
    {
+    "id": "osm-10979224313-bench",
     "kind": "bench",
     "x": 14.7,
     "y": 0.76,
@@ -7355,6 +8120,7 @@
     "osmNodeId": "10979224313"
    },
    {
+    "id": "osm-11835820321-bin",
     "kind": "bin",
     "x": 218.11,
     "y": -3.47,
@@ -7364,6 +8130,7 @@
     "osmNodeId": "11835820321"
    },
    {
+    "id": "osm-12246419255-roadLamp",
     "kind": "roadLamp",
     "x": 134.96,
     "y": -5.98,
@@ -7374,6 +8141,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246474790-bin",
     "kind": "bin",
     "x": 212.28,
     "y": -3.62,
@@ -7385,6 +8153,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-12246498865-roadLamp",
     "kind": "roadLamp",
     "x": 158.86,
     "y": -5.58,
@@ -7395,6 +8164,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12246499626-roadLamp",
     "kind": "roadLamp",
     "x": 183.32,
     "y": -4.64,
@@ -7407,6 +8177,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-12246506355-roadLamp",
     "kind": "roadLamp",
     "x": 206.96,
     "y": -3.83,
@@ -7421,6 +8192,7 @@
   ],
   "c_2032_21597": [
    {
+    "id": "osm-3445558627-205",
     "kind": "205",
     "x": 113.89,
     "y": 5.76,
@@ -7432,6 +8204,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3653159997-239",
     "kind": "239",
     "x": 242.86,
     "y": 2.64,
@@ -7443,6 +8216,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3653159998-postBollard",
     "kind": "postBollard",
     "x": 247.51,
     "y": 2.29,
@@ -7452,6 +8226,7 @@
     "osmNodeId": "3653159998"
    },
    {
+    "id": "osm-3661153286-205",
     "kind": "205",
     "x": 96.1,
     "y": 6.74,
@@ -7463,6 +8238,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-3661153287-bin",
     "kind": "bin",
     "x": 75.26,
     "y": 8.75,
@@ -7472,6 +8248,7 @@
     "osmNodeId": "3661153287"
    },
    {
+    "id": "osm-3954853816-239",
     "kind": "239",
     "x": 49.74,
     "y": 4.63,
@@ -7481,6 +8258,7 @@
     "osmNodeId": "3954853816"
    },
    {
+    "id": "osm-5881791916-205",
     "kind": "205",
     "x": 104.3,
     "y": 7.95,
@@ -7492,6 +8270,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-10183430199-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": 238.13,
     "y": 2.82,
@@ -7502,6 +8281,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-10183430200-roadLamp",
     "kind": "roadLamp",
     "x": 240.46,
     "y": 3.86,
@@ -7512,6 +8292,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-10183430202-roadLamp",
     "kind": "roadLamp",
     "x": 208.82,
     "y": 3.7,
@@ -7522,6 +8303,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-10183430203-pedestrianLamp",
     "kind": "pedestrianLamp",
     "x": 153.69,
     "y": 5.25,
@@ -7532,6 +8314,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-10183430204-roadLamp",
     "kind": "roadLamp",
     "x": 184.17,
     "y": 4.37,
@@ -7542,6 +8325,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-10183430205-roadLamp",
     "kind": "roadLamp",
     "x": 201.46,
     "y": 4.92,
@@ -7552,6 +8336,7 @@
     "kindEstimated": true
    },
    {
+    "id": "osm-12367639025-roadLamp",
     "kind": "roadLamp",
     "x": 155.01,
     "y": 5.01,
@@ -7564,6 +8349,7 @@
   ],
   "c_2032_21598": [
    {
+    "id": "osm-3366217609-205",
     "kind": "205",
     "x": 77.32,
     "y": 13.25,
@@ -7575,6 +8361,7 @@
     "moveReason": "nudged off road lane"
    },
    {
+    "id": "osm-5866275135-postBollard",
     "kind": "postBollard",
     "x": 55.41,
     "y": 8.52,
@@ -7584,6 +8371,7 @@
     "osmNodeId": "5866275135"
    },
    {
+    "id": "osm-5866275136-postBollard",
     "kind": "postBollard",
     "x": 57.96,
     "y": 8.55,
@@ -7593,6 +8381,7 @@
     "osmNodeId": "5866275136"
    },
    {
+    "id": "osm-5866275137-postBollard",
     "kind": "postBollard",
     "x": 60.73,
     "y": 8.57,
@@ -7602,6 +8391,7 @@
     "osmNodeId": "5866275137"
    },
    {
+    "id": "osm-5866275138-postBollard",
     "kind": "postBollard",
     "x": 63.62,
     "y": 8.63,
@@ -7611,6 +8401,7 @@
     "osmNodeId": "5866275138"
    },
    {
+    "id": "osm-5866275139-postBollard",
     "kind": "postBollard",
     "x": 66.12,
     "y": 8.67,
@@ -7620,6 +8411,7 @@
     "osmNodeId": "5866275139"
    },
    {
+    "id": "osm-5866275140-postBollard",
     "kind": "postBollard",
     "x": 68.77,
     "y": 8.7,
@@ -7629,6 +8421,7 @@
     "osmNodeId": "5866275140"
    },
    {
+    "id": "osm-5866275141-postBollard",
     "kind": "postBollard",
     "x": 71.48,
     "y": 8.72,
@@ -7640,6 +8433,7 @@
   ],
   "c_2032_21599": [
    {
+    "id": "osm-2943624953-bench",
     "kind": "bench",
     "x": 99.15,
     "y": 12.97,

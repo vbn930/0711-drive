@@ -203,7 +203,7 @@ async function main(){
     }
     const results=selected.map(p=>({type:p.type,id:p.id,checks:[...(p.previewError?[{check:'proposal_validation',status:'fail',detail:p.previewError}]:[]),...(adapterFor(p.type).check??checkPlacement)({root,type:p.type,original:p.original,effective:p.effective,buildings:state.buildings,signs:state.signs,furniture:state.furniture})]}));
     const checks=results.flatMap(r=>r.checks);
-    const counts=Object.fromEntries(['pass','fail','not_checked','not_applicable'].map(k=>[k,checks.filter(c=>c.status===k).length]));
+    const counts=Object.fromEntries(['pass','fail','not_checked'].map(k=>[k,checks.filter(c=>c.status===k).length]));
     const ok=counts.fail===0&&counts.not_checked===0;
     const verdict=counts.fail?'fail':counts.not_checked?'incomplete':'pass';
     write({ok,complete:counts.not_checked===0,verdict,counts,results});

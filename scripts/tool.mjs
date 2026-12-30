@@ -74,8 +74,8 @@ async function world(args, full=false) {
     if(!Array.isArray(j.results)||!j.results.length)throw Error(j.error??'no placement results');
     const before=records.length;
     for(const entity of j.results)for(const check of entity.checks){
-      if(!['pass','fail','not_checked','not_applicable'].includes(check.status))throw Error('invalid placement status');
-      add(`${entity.type} ${entity.id} ${check.check}`,check.status==='not_applicable'?'pass':check.status,(check.status==='not_applicable'?'not applicable: ':'')+check.detail,r.file);
+      if(!['pass','fail','not_checked'].includes(check.status))throw Error('invalid placement status');
+      add(`${entity.type} ${entity.id} ${check.check}`,check.status,check.detail,r.file);
     }
     if(records.length===before) add('world placement','not_checked','no check records',r.file);
     if(r.code!==0&&!records.slice(before).some(x=>x.status==='fail')){
