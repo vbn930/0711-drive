@@ -227,7 +227,7 @@ describe('Campus landmarks and OSM building multipolygons (issue 8)', () => {
         expect(pointInPolygon([tree[0], tree[1]], b.polygon)).toBe(false);
       }
     }
-  });
+  }, 30_000); // Checks every tree against every building; takes about 1.5 s alone and can exceed 5 s on a busy PC.
 });
 
 describe('Multipolygon parser, ring stitching, and deduplication unit behavior', () => {

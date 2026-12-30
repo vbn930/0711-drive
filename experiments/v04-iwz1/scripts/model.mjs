@@ -1,8 +1,11 @@
-import {MeshCollector} from '../../../tools/building-kit/parts/mesh-builder.js';
-import {box,makeFrame,paint,face,plate,prismAlongD,beam} from '../../../tools/building-kit/parts/frame.js';
+import {MeshCollector,triangulatePolygonXZ} from '../../../tools/building-kit/parts/mesh-builder.js';
+import {box,makeFrame,paint,face,plate,prismAlongD} from '../../../tools/building-kit/parts/frame.js';
 import {slabEdge} from '../../../tools/building-kit/parts/index.js';
 import {createIwzFacade,floorBands,ribbonBand,concreteFins} from '../../../tools/building-kit/parts/iwz-facade.js';
 import {packToGlb} from '../../../tools/building-kit/parts/glb-writer.js';
+import {SHARED_MATERIALS,hexToLinearRgb} from '../../../tools/building-kit/parts/shared-palette.js';
+import {attachedBalcony,attachedRods,terrainUpperBound} from '../../../tools/building-kit/parts/iwz-metal.js';
+import {terrainAt} from '../../../tools/building-kit/lib/lod2.mjs';
 
 export const origin=[-216.07,0,-330.78], rotationDeg=-3.868;
 export const lod2Ids=['DEBW_5221000Qxic','DEBW_5221000Qxtn','DEBW_5221000QyCg','DEBW_5221000QyM7','DEBW_5221000Qybu'];
@@ -29,23 +32,28 @@ export const rectangles=[
   ['south low east block',24.0,37.3,51,65.3,8.9],
   ['south low edge',24.0,33.0,65.3,66.4,8.9],
 ];
-// Far LOD uses fewer shared footprint cuts, retaining the silhouette.
+// Far LOD preserves the existing bounding envelope but its lower masses
+// follow the modeled wall collider (no former filled-in recesses). The
+// east projection retains the prior far envelope including its old window
+// offset (55 mm), within the 0.4 m wall tolerance.
 export const farRectangles=[
  ['north annex',-33.3,25.8,-51.4,-28.3,14.45],
- ['middle spine',-5,11.2,-28.3,27.9,29.8],
- ['north stair',-5,11.2,-28.3,-22.6,31.19],
+ ['middle spine',-4.9,11.2,-28.3,27.9,29.8],
+ ['north stair',-4.9,11.2,-28.3,-22.6,31.19],
  ['middle west wing',-33.3,-5,-1,22.3,24.7],
  ['middle west tower',-38.15,-33.3,7,27.9,24.7],
  ['middle east wing',11.2,32.8,-22.6,-6.5,24.9],
- ['middle east tower',32.8,38.65,-22.6,-6.5,24.9],
+ ['middle east tower',32.8,37.6,-22,-7.0,24.9],
+ ['middle east projection',37.6,38.705,-15.3,-11.3,24.5],
  ['south spine',-5,11.2,27.9,72.4,27.4],
  ['south east wing',11.2,32.8,27.9,43.6,22.37],
  ['south west wing',-33.3,-5,56.7,72.4,22.37],
- ['south west tower',-38.15,-33.3,56.7,71.1,25.0],
- ['south end tower backing',-5,11.2,72.4,75.2,30.7],
+ ['south west tower',-38.15,-33.3,57.3,71.1,25.0],
+ ['south end tower backing',-4,11.2,72.4,75.2,30.7],
  ['south low east',24,32.8,43.6,51,8.9],
- ['south low link',11.2,24,56.7,66.4,8.9],
- ['south low east block',24,38.65,51,66.4,8.9],
+ ['south low link',11.2,24,56.7,65.3,8.9],
+ ['south low east block',24,37.3,51,65.3,8.9],
+ ['south low edge',24,33,65.3,66.4,8.9],
 ];
 export const hallOutline=[[-25.79,32.64],[-33.6,32.67],[-39.33,38.27],[-39.35,46.32],[-33.76,52.13],[-26.36,52.01],[-26.29,56.65],[-17.43,56.65],[-17.49,47.51],[-14.52,47.25],[-14.5,42.36],[-17.22,41.92],[-19.98,42.14],[-19.97,38.41]];
 // Southern P1 view: western chamfered glazed stair turret and eastern concrete panels.
@@ -57,7 +65,20 @@ export const specialOutlines=[glazedStairOutline,...towerFinOutlines];
 export const bottom=1.35;
 const F=makeFrame(0,0,0);
 const wall=paint('concrete_precast','#b9b5ad'), roof=paint('concrete_precast','#79756d'), grey=paint('concrete_precast','#b6b6b6');
-const glass=paint('glass','#3d4442',.66), frame=paint('window_frame','#a5abb0'), slab=paint('concrete','#b2aea6'), farGlass=paint('far_windows','#404346',.48), blind=paint('window_frame','#77746d',.25), darkRibbon=paint('concrete_precast','#62686d');
+const glass=paint('glass','#3d4442',.66), frame=paint('window_frame','#a5abb0'), slab=paint('concrete','#b2aea6'), farGlass=paint('far_windows','#485762',.48), blind=paint('window_frame','#77746d',.25);
+// IWZ I-specific finish, not a change to the shared material palette.
+// P1's apparent pale fascia is much taller than the legacy structural-edge strip.
+// The front/underside stand out against the original unchanged dark glass and blinds.
+// Existing far core used dark but over-bright ribbons. Compensate its
+// precast texture using an explicit local linear-light ratio, below the
+// generic paint floor if necessary; this cannot affect another building.
+const farRibbonTarget=hexToLinearRgb('#465158'), farBase=hexToLinearRgb(SHARED_MATERIALS.concrete_precast.meanColour);
+const darkRibbon={material:'concrete_precast',color:[...farRibbonTarget.map((x,i)=>x/farBase[i]),1]};
+const obliqueRibbon=paint('concrete_precast','#565c60');
+// At far distance the gap averages the pale slab face and its shadowed
+// underside; keeping the gap paint a little darker avoids a white stripe jump.
+const farSlab=paint('concrete_precast','#c4c0b8'), farPlainBand=paint('concrete_precast','#a8a39a');
+const photoSlab=paint('concrete_precast','#d0ccc4'), silverRail=paint('metal_panel','#bcc3c5'), silverRod=paint('metal_panel','#b4bdc1');
 
 const coords=(rects,a,b)=>[...new Set(rects.flatMap(r=>[r[a],r[b]]))].sort((a,b)=>a-b);
 export function coreGrid(rects=rectangles){
@@ -76,7 +97,7 @@ function core(mesh,rects,clay=false,paintFar=false){
   const h=height(ix,iz);if(!h)continue;
   const x0=xs[ix],x1=xs[ix+1],z0=zs[iz],z1=zs[iz+1];
   face(mesh,F,clay?grey:roof,[[x0,z0,h],[x0,z1,h],[x1,z1,h],[x1,z0,h]]);
-  face(mesh,F,clay?grey:wall,[[x0,z0,bottom],[x1,z0,bottom],[x1,z1,bottom],[x0,z1,bottom]]);
+  if(!paintFar)face(mesh,F,clay?grey:wall,[[x0,z0,bottom],[x1,z0,bottom],[x1,z1,bottom],[x0,z1,bottom]]);
   // CCW faces in the wall frame; each vertical face subdivides at every
   // roof level shared by its adjoining faces, guaranteeing matching edges.
   for(const [a,b,k,l] of [
@@ -91,8 +112,32 @@ function core(mesh,rects,clay=false,paintFar=false){
    faces.push({a,b,base:other,roof:h});
   }
  }
- if(paintFar)paintFarWalls(mesh,faces,g);
+ if(paintFar){farUnderside(mesh,g);paintFarWalls(mesh,faces,g);}
  return faces;
+}
+// Merge coplanar far underside grid cells into exact boundary loops. Keep
+// every exterior grid vertex so the adjacent walls have matching edges.
+function farUnderside(mesh,g){
+ const {xs,zs,nx,nz,height}=g,edges=new Map();
+ for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)if(height(i,j)){
+  const a=[xs[i],zs[j]],b=[xs[i+1],zs[j]],c=[xs[i+1],zs[j+1]],d=[xs[i],zs[j+1]];
+  for(const [p,q,k,l] of [[a,b,i,j-1],[b,c,i+1,j],[c,d,i,j+1],[d,a,i-1,j]])if(!height(k,l)){
+   const key=p.join(',');if(edges.has(key))throw Error('Ambiguous far underside boundary');edges.set(key,q);
+  }
+ }
+ const loops=[];
+ while(edges.size){
+  const first=edges.keys().next().value,ring=[];let k=first;
+  do{ring.push(k.split(',').map(Number));const next=edges.get(k);if(!next)throw Error('Open far underside boundary');edges.delete(k);k=next.join(',');}while(k!==first);
+  loops.push(ring);
+ }
+ const signed=p=>p.reduce((sum,a,i)=>{const b=p[(i+1)%p.length];return sum+a[0]*b[1]-b[0]*a[1]},0)/2;
+ const outer=loops.filter(p=>signed(p)>0),holes=loops.filter(p=>signed(p)<0);
+ const inside=(p,r)=>r.reduce((hit,a,i)=>{const b=r[(i+1)%r.length];return (a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0]?!hit:hit;},false);
+ for(const ring of outer){
+  const {vertices,indices}=triangulatePolygonXZ(ring,holes.filter(h=>inside(h[0],ring)));
+  for(let i=0;i<indices.length;i+=3)face(mesh,F,wall,[indices[i+2],indices[i+1],indices[i]].map(k=>[...vertices[k],bottom]));
+ }
 }
 function hall(mesh,clay){
  // Its low, largely windowless institutional mass is visible in the verified
@@ -132,7 +177,27 @@ function floorLevels(s){
 }
 // Closed glass panels and mullion solids rather than double-sided open planes.
 const outerStair=s=>s.roof>=24 && s.axis===1 && Math.abs(s.line)>=37.55 && s.length>=6 && s.length<=23;
-const {windowStrip,towerGlass,southernBalcony,southernPipes}=createIwzFacade({grade,glass,frame,blind});
+const {windowStrip,towerGlass}=createIwzFacade({grade,glass,frame,blind});
+
+// P1/P6 south façade (white entrance canopy and stair turret); P4 shows the
+// same tall south end tower from its east side and both adjoining long wings.
+// Classify only the exposed ribbon spans actually visible there, never the blind
+// tower ends, north annex or unphotographed north/west wings. A low side block
+// occludes the lower storeys of two spans, so trim starts above s.base.
+export function photoWing(s){
+ if(s.axis===0&&Math.abs(s.line-72.5)<.2&&s.length>12)return 'P1 south';
+ if(s.axis===1&&Math.abs(s.line-11.2)<.01&&Math.min(s.a[1],s.b[1])>=43.6-.01&&Math.max(s.a[1],s.b[1])<=72.4+.01&&s.length>=7)return 'P4 east court';
+ if(s.axis===0&&Math.abs(s.line-43.6)<.01&&Math.min(s.a[0],s.b[0])>=11.2-.01&&s.length>=7)return 'P4 cross wing';
+ return null;
+}
+export function photoSlabSize(a,b){
+ // Image-plane fascia/pitch ≈ .155–.176. Front-to-rear depth estimated
+ // independently using visible underside and a monocular camera fit; not surveyed.
+ // The legacy confirmed south depth was 1.12 m; the selected .30-storey cap
+ // sits at the wide end of the oblique photographic estimate. Other seen
+ // wings previously had only .52 m; distinguish unverified faces.
+ return {depth:Math.round((b-a)*.30*100)/100,thickness:Math.min(.57, (b-a)*.14)};
+}
 function nearFacade(mesh,faces){
 
  for(const s of facadeSpans(faces)){
@@ -153,30 +218,50 @@ function nearFacade(mesh,faces){
   // Narrow stair/service ends keep their concrete mass simple.
   if(s.length<7.0)continue;
   const levels=floorLevels(s),margin=Math.min(.45,s.length*.07);
-  const confirmedSouth=s.axis===0 && Math.abs(s.line-72.5)<.2 && s.length>12;
+  const confirmedSouth=photoWing(s)==='P1 south', observed=photoWing(s)!==null;
   for(const [a,b] of levels){
    const [low,high]=ribbonBand(a,b);
    windowStrip(mesh,f,margin,s.length-margin,low,high,{blinds:confirmedSouth,pitch:confirmedSouth?2.45:2.35});
-   if(a>grade+.1){slabEdge(mesh,f,{u0:margin*.38,u1:s.length-margin*.38,d0:.02,d1:confirmedSouth?1.12:.52,top:a+.18,thickness:confirmedSouth?.37:.27,paint:slab});if(confirmedSouth)southernBalcony(mesh,f,s.length,a,margin);}
+   if(a>grade+.1){
+    const size=observed?photoSlabSize(a,b):{depth:.52,thickness:.27};
+    slabEdge(mesh,f,{u0:margin*.38,u1:s.length-margin*.38,d0:.02,d1:size.depth,top:a+.18,thickness:size.thickness,paint:observed?photoSlab:slab});
+    if(observed)attachedBalcony(mesh,f,s.length,a+.18,margin,size.depth,silverRail);
+   }
   }
-  if(confirmedSouth)southernPipes(mesh,f,s.length,grade+2,s.roof-.5);
+  if(observed&&levels.length){
+   const [a,b]=levels.at(-1),size=photoSlabSize(a,b);
+   // Photo shows a pale overhanging roof edge as well. Keep roof height fixed
+   // and the unchanged top pane clear; no new window or light faces.
+   slabEdge(mesh,f,{u0:margin*.38,u1:s.length-margin*.38,d0:.02,d1:size.depth,top:s.roof-.01,thickness:Math.min(.46,(b-a)*.11),paint:photoSlab});
+   const belts=levels.filter(([a])=>a>grade+.1).map(([a,b])=>({top:a+.18,thickness:photoSlabSize(a,b).thickness}));
+   const ground=terrainUpperBound(f,s.length,size.depth+.12,origin,rotationDeg,terrainAt);
+   const inner=margin+.18,n=Math.max(2,Math.round((s.length-2*inner)/7));
+   attachedRods(mesh,f,s.length,size.depth,belts,s.roof-.01,Math.min(.46,(b-a)*.11),ground,inner,silverRod,{count:n,first:1,last:n-1});
+  }
  }
  // South public entrance block and small gabled white projection (documented,
  // dimensions estimated); closed visually, not a walkable interior.
  const f=makeFrame(-33.4,72.5,0);
  const door=paint('glass','#303b37',.60);
- const white=paint('concrete_precast','#cfcdc5');
+
  // Recess expressed relative to the projecting slabs/outer gable, not
  // a walkable interior cut in the solid core.
  box(mesh,f,door,[12.0,17.4],[.16,.22],[5.35,8.35]);
  box(mesh,f,frame,[14.63,14.70],[.23,.29],[5.40,8.30]);
  for(const x of [11.94,17.42])box(mesh,f,frame,[x,x+.07],[.177,.30],[5.35,8.40]);
- prismAlongD(mesh,f,white,[[17.85,8.0],[20.75,8.0],[19.3,9.12]],.19,1.08);
- for(const u of [17.90,20.56])box(mesh,f,white,[u,u+.13],[.93,1.08],[5.30,7.99]);
+
  // West entry is documented; exact horizontal placement remains an estimate.
  const west=makeFrame(-5,27.9,Math.PI/2);
  box(mesh,west,door,[1.2,4.2],[.16,.25],[5.35,8.1]);
  box(mesh,west,frame,[2.66,2.73],[.24,.30],[5.4,8.05]);
+}
+// P1 shows a white ground-reaching entrance enclosure. Its separate
+// obstruction is registered in the collider data; preserve the same
+// 3-D silhouette in far LOD so collision never becomes an invisible wall.
+function entryCanopy(mesh){
+ const f=makeFrame(-33.4,72.5,0),white=paint('concrete_precast','#cfcdc5');
+ prismAlongD(mesh,f,white,[[17.85,8.0],[20.75,8.0],[19.3,9.12]],.19,1.08);
+ for(const u of [17.90,20.56])box(mesh,f,white,[u,u+.13],[.93,1.08],[5.30,7.99]);
 }
 /** Paint distant ribbons into the closed core's own faces rather than
  * add a box per band. Joined perimeter vertices include all neighboring
@@ -220,9 +305,19 @@ function paintFarWalls(mesh,faces,g){
    const f=outwardFrame(s),u0=(mid-width/2-s.b[s.axis])*-direction(s),u1=(mid+width/2-s.b[s.axis])*-direction(s);
    const lo=Math.max(.025,Math.min(u0,u1)),hi=Math.min(s.length-.025,Math.max(u0,u1));
    const y0=Math.max(grade+.3,s.base+.15,n.base+.15),y1=Math.min(s.roof-.2,n.roof-1.6);
-   if(hi-lo>.2&&y1-y0>.5)box(mesh,f,farGlass,[lo,hi],[.016,.055],[y0,y1]);
+   if(hi-lo>.2&&y1-y0>.5){
+    // Retain the former far stair panes' UV phase when narrowing
+    // their facade spans: the night shader hashes window UVs. Reuse
+    // the old u-origin while leaving the geometry on the corrected wall.
+    const priorZ=s.axis===1&&s.line===37.6?-6.5:
+     s.axis===1&&s.line===-38.15&&s.b[1]>50?56.7:null;
+    if(priorZ!==null){
+     const priorFrame={...f,oz:priorZ},offset=(f.oz-priorZ)*f.tz;
+     box(mesh,priorFrame,farGlass,[lo+offset,hi+offset],[.016,.055],[y0,y1]);
+    }else box(mesh,f,farGlass,[lo,hi],[.016,.055],[y0,y1]);
+   }
   }
-  s.bands=bands;s.cuts=[s.base,...bands.flat(),s.roof].sort((a,b)=>a-b);
+  s.photoWing=n&&photoWing(n);s.bands=bands;s.cuts=[s.base,...bands.flat(),s.roof].sort((a,b)=>a-b);
   for(const p of [s.a,s.b]){
    const k=pointKey(p);if(!endpointCuts.has(k))endpointCuts.set(k,new Set());
    for(const y of s.cuts)endpointCuts.get(k).add(y);
@@ -236,15 +331,30 @@ function paintFarWalls(mesh,faces,g){
   const side=(p,a,b)=>[...(endpointCuts.get(pointKey(p))??[])].filter(y=>between(y,a,b)).sort((x,y)=>(x-y)*Math.sign(b-a));
   for(let i=0;i<cuts.length-1;i++){
    const low=cuts[i],high=cuts[i+1];if(high-low<1e-8)continue;
-   const shade=s.bands.some(([a,b])=>(low+high)/2>a&&(low+high)/2<b)?darkRibbon:wall;
+   // Same base wall and two far material slots; choose the measured daytime
+   // ribbon approximation for each local compass direction, based on the
+   // same-angle daytime renderer colour fit; this is not a physical coating
+   // measurement. Window geometry and night emission remain unchanged.
+   const oblique=s.axis===0?s.a[0]>s.b[0]:s.a[1]>s.b[1];
+   const shade=s.bands.some(([a,b])=>(low+high)/2>a&&(low+high)/2<b)?(oblique?obliqueRibbon:darkRibbon):
+    s.bands.length&&low>=s.bands[0][0]-.05?
+      (s.photoWing?(oblique?photoSlab:farSlab):high<=s.bands.at(-1)[1]+.05?farPlainBand:wall):wall;
    const A=s.a,B=s.b,corner=(p,y)=>[p[0],p[1],y];
    const loop=[corner(A,low),...side(A,low,high).map(y=>corner(A,y)),corner(A,high),
      ...(i===cuts.length-2?cells.map(t=>corner(xy(t),high)):[]),corner(B,high),
      ...side(B,high,low).map(y=>corner(B,y)),corner(B,low),...(i===0?[...cells].reverse().map(t=>corner(xy(t),low)):[])];
    if(loop.length===4)face(mesh,F,shade,loop);
    else {
-    const center=[(A[0]+B[0])/2,(A[1]+B[1])/2,(low+high)/2];
-    for(let k=0;k<loop.length;k++)face(mesh,F,shade,[center,loop[k],loop[(k+1)%loop.length]]);
+    // The boundary is convex with collinear neighbor cuts. Ear clipping
+    // uses two fewer triangles than an interior fan for each strip while
+    // preserving the exact perimeter vertices and flat material.
+    const flat=loop.map(p=>[p[axis],p[2]]);
+    const {vertices,indices}=triangulatePolygonXZ(flat);
+    const orient=flat.reduce((sum,a,i)=>{const b=flat[(i+1)%flat.length];return sum+a[0]*b[1]-b[0]*a[1]},0)>0;
+    for(let i=0;i<indices.length;i+=3){
+     const idx=orient?[indices[i+2],indices[i+1],indices[i]]:[indices[i],indices[i+1],indices[i+2]];
+     face(mesh,F,shade,idx.map(k=>[...xy(vertices[k][0]),vertices[k][1]]));
+    }
    }
   }
  }
@@ -289,5 +399,6 @@ export function generate(lod,{clay=false}={}){
  const mesh=new MeshCollector(), faces=core(mesh,lod==='far'?farRectangles:rectangles,clay,lod==='far'&&!clay);
  hall(mesh,clay); specialTowers(mesh,lod,clay);
  if(!clay&&lod==='near')nearFacade(mesh,faces);
+ if(!clay)entryCanopy(mesh);
  return packToGlb('IWZ I '+lod,mesh.finalize());
 }

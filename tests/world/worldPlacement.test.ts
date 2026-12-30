@@ -49,7 +49,7 @@ describe('world placement overrides in isolated tree',()=>{
     expect(setOverride(temp,'building',b.id,{worldPosition:b.worldPosition},'no change').changed).toBe(false);
     expect(resetOverride(temp,'building',b.id).changed).toBe(false);
     expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
-  });
+  }, 30_000); // Copies the isolated asset tree before checking bytes; can exceed 5 s on a busy PC.
   it('sets only one building/sign record, preserves source/disjoint record bytes, no-op store, and reset',()=>{
     const state=loadState(temp), b=state.buildings[0], s=state.signs.find((r:{mount:string})=>r.mount==='posts');
     const beforeB=read(temp,B),beforeS=read(temp,S);
@@ -74,7 +74,7 @@ describe('world placement overrides in isolated tree',()=>{
     expect(resetOverride(temp,'sign',s.id).changed).toBe(true);
     expect(effectiveAssetBytes(temp,'building')).toEqual(beforeB);
     expect(effectiveAssetBytes(temp,'sign')).toEqual(beforeS);
-  });
+  }, 30_000); // Copies and rewrites the isolated asset tree; takes about 1.5 s alone and can exceed 5 s on a busy PC.
   it('refuses traversal, unsupported names/fields, nonfinite/inconsistent values, newline reason, and symlink',()=>{
     const state=loadState(temp),b=state.buildings[0],s=state.signs.find((r:{mount:string})=>r.mount==='posts');
     for(const bad of [
