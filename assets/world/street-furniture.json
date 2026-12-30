@@ -12,7 +12,7 @@
   "roads": "assets/world/roads.json"
  },
  "stats": {
-  "totalPlacements": 784,
+  "totalPlacements": 783,
   "occupiedZones": 42,
   "byKind": {
    "205": 38,
@@ -26,7 +26,7 @@
    "cycleRack": 243,
    "pedestrianLamp": 72,
    "postBollard": 34,
-   "roadLamp": 145
+   "roadLamp": 144
   },
   "movedCount": 97,
   "omittedCount": 90
@@ -730,9 +730,9 @@
   "c_2027_21597": [
    {
     "kind": "bench",
-    "x": -1194.69,
-    "y": -27.75,
-    "z": -356.37,
+    "x": -1194.64,
+    "y": -27.73,
+    "z": -356.87,
     "heading": -0.186,
     "headingEstimated": true,
     "osmNodeId": "1290320910"
@@ -4512,7 +4512,7 @@
     "kind": "cycleRack",
     "x": -309.69,
     "y": 8.19,
-    "z": -542.73,
+    "z": -542.78,
     "heading": -0.049,
     "headingEstimated": true,
     "osmNodeId": "11662728158"
@@ -6376,7 +6376,7 @@
    },
    {
     "kind": "bench",
-    "x": -55.5,
+    "x": -55.75,
     "y": 6.72,
     "z": -282.37,
     "heading": -3.038,
@@ -6385,7 +6385,7 @@
    },
    {
     "kind": "bench",
-    "x": -56.12,
+    "x": -56.17,
     "y": 6.73,
     "z": -276.04,
     "heading": -3.038,
@@ -7142,16 +7142,6 @@
     "heading": -0.349,
     "headingEstimated": false,
     "osmNodeId": "11581807544",
-    "kindEstimated": true
-   },
-   {
-    "kind": "roadLamp",
-    "x": 29.07,
-    "y": -13.81,
-    "z": 178.74,
-    "heading": 2.793,
-    "headingEstimated": false,
-    "osmNodeId": "11581807545",
     "kindEstimated": true
    },
    {
