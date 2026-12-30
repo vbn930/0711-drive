@@ -162,7 +162,7 @@ describe('ETI I/II registration and material', () => {
       tris: json.meshes.flatMap((m: { primitives: { indices?: number; attributes: { POSITION: number } }[] }) => m.primitives)
         .reduce((n: number, p: { indices?: number; attributes: { POSITION: number } }) => n + (json.accessors[p.indices ?? p.attributes.POSITION].count / 3), 0),
     });
-    expect(count(nearJson)).toEqual({ draws: 6, tris: 20016 });
+    expect(count(nearJson)).toEqual({ draws: 6, tris: 22848 });
     expect(count(farJson)).toEqual({ draws: 2, tris: 1476 });
     expect(eti.switchDistanceM).toBeLessThanOrEqual(200);
     expect(eti.switchDistanceMobileM).toBeLessThan(eti.switchDistanceM);

@@ -8,7 +8,7 @@
  ],
  "rotationDeg": -3.868,
  "stats": {
-  "nearTriangles": 20016,
+  "nearTriangles": 22848,
   "nearDrawCalls": 6,
   "farTriangles": 1476,
   "farDrawCalls": 2
