@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {flattenBrowserSuites} from './browser-partitions.mjs';
 const job=process.argv[2],known=['build','unit','regeneration','campus-data','browser','browser-weather','browser-eti'];
 if(!known.includes(job))throw Error('Unknown CI job');
 const folder=path.resolve('output/ci/logs',job);
@@ -32,6 +33,7 @@ function nodeTests(name,files){
  if(!n||r.code!==0&&!f)add(name,'fail',`exit ${r.code}, no corresponding assertion`);
 }
 function regen(){
+ nodeTests('browser-partition-regressions',['scripts/ci/browser-partitions.test.mjs']);
  node('road-ground-clearance',['scripts/world/check-road-ground.mjs','--check']);
  nodeTests('road-footprint-regressions',['scripts/world/road-footprint.test.mjs']);
  node('road-arrival-regressions',['scripts/world/check-road-arrival.mjs']);
@@ -69,13 +71,12 @@ function browser(){
  const cli=['node_modules/playwright/cli.js','test','--config','playwright.ci.config.ts','--project','chromium-swiftshader','--workers=1'];
  const list=use('browser-list',process.execPath,[...cli,'--list','--reporter=json']);
  const run=use('browser-functional',process.execPath,[...cli,'--grep',browserGroups[job],'--reporter=json']);
- const flatten=(suites)=>suites.flatMap(s=>[...(s.specs??[]).flatMap(p=>p.tests.map(t=>({id:p.id+':'+t.projectId,name:p.title,expected:t.expectedStatus,status:t.status,results:t.results}))),...flatten(s.suites??[])]);
  try{
-  const full=flatten(JSON.parse(list.stdout).suites),selected=flatten(JSON.parse(run.stdout).suites);
+  const full=flattenBrowserSuites(JSON.parse(list.stdout).suites),selected=flattenBrowserSuites(JSON.parse(run.stdout).suites);
   if(!selected.length)throw Error('No selected browser tests');
   const chosen=new Set(selected.map(t=>t.id));let failures=0;
   for(const t of full){
-   const groups=Object.entries(browserGroups).filter(([,pattern])=>new RegExp(pattern).test(t.name)).map(([key])=>key);
+   const groups=Object.entries(browserGroups).filter(([,pattern])=>new RegExp(pattern).test(t.fullTitle)).map(([key])=>key);
    if(groups.length>1)throw Error('Overlapping browser partition: '+t.name);
    const owner=groups[0];
    if(owner===job&&!chosen.has(t.id))throw Error('Selected browser case missing from results: '+t.name);
