@@ -1034,6 +1034,125 @@ function strideOf(streamer: ChunkStreamer, id: string): 1 | 4 {
   return mesh.geometry.getAttribute('position').count > 5_000 ? 1 : 4;
 }
 
+describe('Mobile repeated short arrivals preserve the streaming triangle budget', () => {
+  it('updates the LOD of a delayed in-flight tile retained in the hysteresis band', async () => {
+    const id = 'c_2030_21596';
+    const gate = createDeferred<void>();
+    const h = makeHarness({
+      profile: 'mobile',
+      chunks: [metaOf(id)],
+      nextFrame: cb => setTimeout(cb, 0),
+      load: async chunkId => { await gate.promise; return loadLocalPayload(chunkId); },
+    });
+    const from = { x: -185, z: -45 }, to = { x: 9, z: -260 };
+    const budget = budgetForProfile('mobile');
+    expect(distanceFrom(id, from)).toBeLessThan(budget.highDetailRadiusM);
+    expect(distanceFrom(id, to)).toBeGreaterThan(budget.loadRadiusM);
+    expect(distanceFrom(id, to)).toBeLessThan(budget.unloadRadiusM);
+    try {
+      h.streamer.update(from.x, from.z);
+      expect(h.streamer.inFlightCount).toBe(1);
+      h.streamer.update(to.x, to.z); // no new load requested merely for hysteresis
+      gate.resolve();
+      await h.streamer.waitForIdle();
+      expect(h.calls.get(id)).toBe(1);
+      expect(h.streamer.getLoadedChunkIds()).toEqual([id]);
+      expect(strideOf(h.streamer, id)).toBe(4);
+      expect(drawn(h.streamer.root.getObjectByName(id + '_terrain'))).toBe(true);
+    } finally {
+      h.dispose();
+    }
+    expect(h.textures.every(texture => texture.getDisposedCount() === 1)).toBe(true);
+  });
+
+  it('downgrades retained departure tiles and disposes their fine geometry on each short arrival', async () => {
+    const roads = parseCampusRoadsAsset(JSON.parse(fs.readFileSync(path.resolve('assets/world/roads.json'), 'utf8')));
+    const h = makeHarness({ profile: 'mobile', nextFrame: cb => setTimeout(cb, 0) });
+    h.streamer.addLayer(createRoadLayer(roads, createFlatHeightSampler()));
+    const budget = budgetForProfile('mobile');
+
+    // Real fast-travel seeds in the pilot fixture, all successive hops < 500 m.
+    // Revisit the same neighbourhood so old near tiles enter the unload-only band.
+    const poses = [
+      { x: -185, z: -45 }, { x: 9, z: -260 }, { x: -285, z: -188 },
+      { x: -426, z: -543 }, { x: -447, z: -245 }, { x: -185, z: -45 },
+      { x: 9, z: -260 }, { x: -285, z: -188 }, { x: -185, z: -45 },
+    ];
+    const stale: string[] = [];
+    const staleRoads: string[] = [];
+    let peakTerrain = 0;
+    let peakGround = 0;
+    let retainedFine = 0;
+    let disposedFine = 0;
+
+    function sample(at: { x: number; z: number }, label: string) {
+      // Count visible terrain and road triangles, an unculled subset of the
+      // full scene. The end-to-end regression separately counts WebGL's actual
+      // rendered triangles, including buildings, props and the car.
+      let triangles = 0, roadTriangles = 0;
+      h.streamer.root.traverseVisible(object => {
+        if (!(object instanceof THREE.Mesh)) return;
+        const count = (object.geometry.index?.count ?? object.geometry.getAttribute('position').count) / 3;
+        if (/_(terrain|departure-preview)$/.test(object.name)) triangles += count;
+        else if (object.name.startsWith('road-')) roadTriangles += count;
+      });
+      peakTerrain = Math.max(peakTerrain, triangles);
+      peakGround = Math.max(peakGround, triangles + roadTriangles);
+      for (const id of h.streamer.getLoadedChunkIds()) {
+        if (distanceFrom(id, at) <= budget.highDetailRadiusM) continue;
+        const mesh = h.streamer.root.getObjectByName(id + '_terrain') as THREE.Mesh;
+        if (drawn(mesh) && strideOf(h.streamer, id) === 1) stale.push(label + ':' + id);
+        const road = h.streamer.root.getObjectByName('roads:' + id);
+        if (drawn(road) && road!.children.length) staleRoads.push(label + ':' + id);
+      }
+    }
+
+    try {
+      await h.frame(poses[0].x, poses[0].z);
+      sample(poses[0], 'start');
+      for (let i = 1; i < poses.length; i++) {
+        const from = poses[i - 1], to = poses[i];
+        expect(Math.hypot(to.x - from.x, to.z - from.z)).toBeLessThan(500);
+        const fine = h.streamer.getLoadedChunkIds().filter(id =>
+          strideOf(h.streamer, id) === 1 && distanceFrom(id, to) > budget.loadRadiusM &&
+          distanceFrom(id, to) <= budget.unloadRadiusM);
+        for (const id of fine) {
+          const mesh = h.streamer.root.getObjectByName(id + '_terrain') as THREE.Mesh;
+          retainedFine++;
+          mesh.geometry.addEventListener('dispose', () => disposedFine++);
+        }
+
+        // Match arrival: pin target while the departure still renders, then
+        // synchronously move focus before the next frame is drawn.
+        const release = h.streamer.pin(to.x, to.z);
+        try {
+          await h.streamer.ensureLoaded(to.x, to.z);
+          sample(from, `departure-${i}`);
+        } finally {
+          release();
+        }
+        h.streamer.update(to.x, to.z);
+        sample(to, `arrival-${i}`);
+        await h.streamer.waitForIdle();
+        sample(to, `settled-${i}`);
+        expect(h.streamer.failedCount).toBe(0);
+      }
+
+      console.log('SHORT_HOP_STREAMER', JSON.stringify({ peakTerrain, peakGround, retainedFine, disposedFine, stale, staleRoads }));
+      expect(retainedFine).toBeGreaterThan(0);
+      expect(stale, 'no departure-only near terrain may render from a far tile').toEqual([]);
+      expect(staleRoads, 'no near road geometry may render from a far tile').toEqual([]);
+      expect(disposedFine, 'hysteresis retains the tile, not its fine geometry').toBe(retainedFine);
+      expect(peakGround).toBeLessThanOrEqual(250_000);
+    } finally {
+      h.dispose();
+    }
+    expect(h.streamer.loadedCount).toBe(0);
+    expect(h.streamer.preparingCount).toBe(0);
+    expect(h.textures.every(texture => texture.getDisposedCount() === 1)).toBe(true);
+  }, 30_000);
+});
+
 describe('W9: chunks held only by a fast-travel pin stay hidden until the teleport', () => {
   const origin = { x: 9, z: -260 };
   const target = { x: -600, z: -74 };

@@ -42,7 +42,7 @@ describe('CI browser test groups', () => {
     }
   }, 120_000);
 
-  it('moves only sign cases and preserves the exact pre-split selected inventory without overlap', () => {
+  it('preserves the sign split and prior cases, adding only the short-hop regression without overlap', () => {
     // Freeze the previous selection rather than deriving it from the changed groups:
     // dropping a case or relaxing a pattern must fail this migration regression.
     const before = {
@@ -55,14 +55,20 @@ describe('CI browser test groups', () => {
     const next = partitionBrowserTests(full);
     const ids = (tests: CiTest[], group: string) => tests.filter(t => t.group === group).map(t => t.id).sort();
     expect(Object.keys(browserGroups).sort()).toEqual(['browser', 'browser-eti', 'browser-signs', 'browser-weather']);
-    expect(next.filter(t => t.group !== null).map(t => t.id).sort()).toEqual(old.filter(t => t.group !== null).map(t => t.id).sort());
+    // The short-hop triangle gate adds exactly one new functional browser
+    // case; the previous selected inventory must still remain intact.
+    const shortHop = playwrightList(['--grep', 'mobile repeated short fast travel respects the 250k rendered triangle limit']);
+    const shortHopIds = shortHop.map(t => t.id);
+    expect(shortHopIds.length).toBe(1);
+    expect(next.filter(t => t.group !== null).map(t => t.id).sort()).toEqual(
+      [...old.filter(t => t.group !== null).map(t => t.id), ...shortHopIds].sort());
     expect(ids(next, 'browser-weather')).toEqual(ids(old, 'browser-weather'));
     expect(ids(next, 'browser-eti')).toEqual(ids(old, 'browser-eti'));
     const signs = playwrightList(['--grep', 'approved parody signs|missing sign data|loaded signs stop real car movement']);
     const signIds = signs.map(t => t.id).sort();
     expect(signIds.length).toBe(4);
     expect(ids(next, 'browser-signs')).toEqual(signIds);
-    expect(ids(next, 'browser')).toEqual(ids(old, 'browser').filter(id => !signIds.includes(id)));
+    expect(ids(next, 'browser')).toEqual([...ids(old, 'browser').filter(id => !signIds.includes(id)), ...shortHopIds].sort());
     expect(new Set(next.filter(t => t.group !== null).map(t => t.id)).size).toBe(next.filter(t => t.group !== null).length);
   }, 120_000);
 

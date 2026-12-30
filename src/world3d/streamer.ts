@@ -116,7 +116,6 @@ export function onNextFrame(callback: () => void, fallbackMs = PREPARE_FALLBACK_
 
 interface PendingChunkBuild {
   meta: ChunkManifest;
-  stride: 1 | 4;
   orthoRel: string;
   loadToken: number;
   entry: InFlightLoad;
@@ -137,6 +136,8 @@ interface ChunkFailure {
 
 interface InFlightLoad {
   token: number;
+  /** Latest requested LOD, even while the payload/texture promises are pending. */
+  stride: 1 | 4;
   orthoRel: string;
   cancelled: boolean;
   controller: AbortController;
@@ -627,9 +628,16 @@ export class ChunkStreamer {
       .sort((a, b) => a.dist - b.dist);
 
     for (const { meta, dist } of candidates) {
-      // A failed chunk inside the unload radius is retried too, so it cannot stay failed.
+      // Hysteresis gates starting a new fetch, NOT the LOD of a retained tile.
+      // Short travels can move an old near tile directly into the unload-only
+      // band. Reconcile its LOD (including in-flight/queued work) before the
+      // next rendered frame instead of keeping its expensive near geometry.
+      // A failed chunk inside the unload radius is retried too.
       const arrivalNear = this.isNearArrival(meta, budget);
-      if (dist > budget.loadRadiusM && !arrivalNear && !this.failed.has(meta.id)) continue;
+      const shouldLoad = dist <= budget.loadRadiusM || arrivalNear || this.failed.has(meta.id);
+      const existing = this.loaded.get(meta.id);
+      const active = this.inFlight.get(meta.id);
+      if (!shouldLoad && !(keepResident(meta) && (existing || active))) continue;
 
       // Arrival detail is measured from the arrival, even when its tile is
       // already visible at coarse LOD from the departing car. Keep that fine
@@ -639,20 +647,18 @@ export class ChunkStreamer {
       const desiredStride: 1 | 4 = arrivalNear || lodDistance <= budget.highDetailRadiusM ? 1 : 4;
       const desiredOrthoRel = this.selectOrthoFile(meta, budget);
 
-      const existing = this.loaded.get(meta.id);
       if (existing) {
         this.applyVisibility(existing);
         this.requestTerrainLod(existing, desiredStride, arrivalNear && fromCar > budget.highDetailRadiusM);
         continue;
       }
 
-      const active = this.inFlight.get(meta.id);
       if (active) {
-        if (active.orthoRel === desiredOrthoRel) {
-          // Rapid out-and-back: keep matching in-flight fetch (M1)
+        if (active.orthoRel === desiredOrthoRel && !active.controller.signal.aborted) {
+          // Rapid out-and-back: keep matching in-flight fetch (M1). Use one
+          // up-to-date stride for both unfinished fetches and queued builds.
           active.cancelled = false;
-          const queued = this.buildQueue.get(meta.id);
-          if (queued) queued.stride = desiredStride;
+          active.stride = desiredStride;
           continue;
         }
         active.cancelled = true;
@@ -663,10 +669,10 @@ export class ChunkStreamer {
         if (failure && this.now() < failure.retryAt) continue;
       }
 
-      void this.loadChunk(meta, desiredStride, desiredOrthoRel);
+      if (shouldLoad) void this.loadChunk(meta, desiredStride, desiredOrthoRel);
     }
 
-    // Chunks in the hysteresis band are not candidates above.
+    // Reconcile visibility for every resident chunk (including hidden pins).
     for (const rec of this.loaded.values()) this.applyVisibility(rec);
     // If a chunk directly under the car is already downloaded and queued, build it now.
     this.flushImmediateCarBuild();
@@ -986,6 +992,7 @@ export class ChunkStreamer {
     const { signal } = controller;
     const entry: InFlightLoad = {
       token: loadToken,
+      stride,
       orthoRel,
       cancelled: false,
       controller,
@@ -1150,7 +1157,6 @@ export class ChunkStreamer {
 
       const pending: PendingChunkBuild = {
         meta,
-        stride,
         orthoRel,
         loadToken,
         entry,
@@ -1196,7 +1202,7 @@ export class ChunkStreamer {
   private buildAndMountChunk(pending: PendingChunkBuild): void {
     const {
       meta,
-      stride,
+      entry,
       orthoRel,
       payload,
       terrainTex,
@@ -1206,6 +1212,7 @@ export class ChunkStreamer {
       isSupersededOrCancelled,
       finish,
     } = pending;
+    const stride = entry.stride;
 
     try {
       if (isSupersededOrCancelled() || this.loaded.has(meta.id)) {
