@@ -181,7 +181,23 @@ test('world hard failures are not bypassed by accepted reasons or absent terrain
     assert.equal(get({...c,ground:{points:[[0,0],[3000,0],[0,20]],bottom:-1000}},n,f,'foundation in the ground'),'fail');
   }
   assert.throws(()=>bestShift(new Float32Array(400).fill(NaN),new Float32Array(400).fill(NaN),20,20,6),/No finite/);
-  assert.ok(Math.abs(terrainAt(-263.75,516.25)+.69)<1e-9);
+  // 189e030 switched the kit from source-DGM Float64 arithmetic to the game's
+  // packed int16 -> Float32 vertex decode followed by SW–NE triangulation.
+  // This real point is the diagonal midpoint (fx=fz=0.5) of cell (94,6)
+  // in c_2030_21593. NE=336 cm and SW=-474 cm (LE bytes 50 01, 26 fe)
+  // in both the surveyed and gameplay packs. The old unrounded midpoint was
+  // -0.69 m; rounding each vertex first is NOT Math.fround(-0.69).
+  const campus=path.join(REPO,'assets/world/campus');
+  const manifest=JSON.parse(fs.readFileSync(path.join(campus,'manifest.json'),'utf8'));
+  const chunk=manifest.chunks.find(c=>c.id==='c_2030_21593'),t=chunk.terrain;
+  assert.deepEqual([chunk.worldPosition[0],chunk.worldPosition[2],t.width,t.height,t.spacing,t.scale,t.offset],[-500,500,101,101,2.5,0.01,0]);
+  const pack=fs.readFileSync(path.join(campus,'heights.bin'));
+  const raw=(col,row)=>pack.readInt16LE(t.byteOffset+2*(row*t.width+col));
+  assert.equal(raw(95,6),336);
+  assert.equal(raw(94,7),-474);
+  const expected=(Math.fround(336*.01)+Math.fround(-474*.01))/2;
+  assert.equal(expected,-0.6899999380111694);
+  assert.equal(terrainAt(-263.75,516.25),expected);
 });
 test('report never treats empty or unknown results as pass', () => {
   assert.equal(summary([]).verdict,'INCOMPLETE');
