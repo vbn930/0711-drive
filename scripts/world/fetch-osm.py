@@ -10,6 +10,7 @@ and mirrors a copy to the local geodata cache.
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -171,6 +172,37 @@ def main() -> int:
                 return 1
             print(f"[osm] ok  {cache_path}  {actual_bytes} bytes  sha256={actual_sha}")
             return 0
+
+    archive = LOCAL_RAW_XML.with_name(LOCAL_RAW_XML.name + ".gz")
+    if not args.record_pin and archive.is_file():
+        staged_archive = _temp_path(LOCAL_RAW_XML.parent, LOCAL_RAW_XML.name, ".archive")
+        try:
+            with gzip.open(archive, "rb") as src, staged_archive.open("wb") as out:
+                shutil.copyfileobj(src, out, 1 << 20)
+            actual_bytes = staged_archive.stat().st_size
+            actual_sha = sha256_upper(staged_archive)
+            if actual_bytes != source.get("rawXmlBytes") or actual_sha != str(source.get("rawXmlSha256", "")).upper():
+                print(
+                    f"FAIL: bundled archive {archive} differs from pin (got {actual_bytes} B / {actual_sha}); "
+                    "existing files unchanged",
+                    file=sys.stderr,
+                )
+                return 1
+            if not copy_to_cache(staged_archive, cache_path):
+                return 1
+            if not copy_verified_atomic(staged_archive, LOCAL_RAW_XML, actual_sha):
+                print(f"FAIL: could not publish verified archive copy to {LOCAL_RAW_XML}", file=sys.stderr)
+                return 1
+            print(f"[osm] ok  {archive}  {actual_bytes} bytes  sha256={actual_sha}")
+            return 0
+        except Exception as error:  # noqa: BLE001
+            print(f"FAIL: bundled archive {archive} could not be read: {error}", file=sys.stderr)
+            return 1
+        finally:
+            try:
+                staged_archive.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     print(f"[osm] downloading {V03_URL}", flush=True)
     try:

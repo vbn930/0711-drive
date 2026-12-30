@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import gzip
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -139,6 +141,46 @@ def case_record_pin_cache_refusal(root: Path):
     assert leftovers(local_dir, cache_dir) == [], leftovers(local_dir, cache_dir)
 
 
+def case_bundled_archive(root: Path):
+    archive_source = REPO_ROOT / "data/osm/campus-raw.osm.xml.gz"
+    source_source = REPO_ROOT / "data/osm/SOURCE.json"
+    # Valid bundled archive materializes verified local and cache copies offline.
+    good = root / "good"
+    local_dir, cache_dir = good / "local", good / "cache"
+    local_dir.mkdir(parents=True)
+    cache_dir.mkdir(parents=True)
+    local = local_dir / "campus-raw.osm.xml"
+    cache = cache_dir / "campus-v04-east-raw.osm.xml"
+    source = good / "SOURCE.json"
+    shutil.copy2(archive_source, local.with_name(local.name + ".gz"))
+    shutil.copy2(source_source, source)
+    module = load_module()
+    install_paths(module, local, cache, source)
+    assert run_main(module, []) == 0
+    expected = gzip.decompress(archive_source.read_bytes())
+    assert local.read_bytes() == expected
+    assert cache.read_bytes() == expected
+    assert leftovers(local_dir, cache_dir) == []
+    # Corrupt bundled archive fails closed without touching existing local/cache files.
+    bad = root / "bad"
+    local_dir, cache_dir = bad / "local", bad / "cache"
+    local_dir.mkdir(parents=True)
+    cache_dir.mkdir(parents=True)
+    local = local_dir / "campus-raw.osm.xml"
+    cache = cache_dir / "campus-v04-east-raw.osm.xml"
+    local.write_bytes(b"existing local")
+    cache.write_bytes(b"existing cache")
+    local.with_name(local.name + ".gz").write_bytes(b"not gzip")
+    source = bad / "SOURCE.json"
+    shutil.copy2(source_source, source)
+    module = load_module()
+    install_paths(module, local, cache, source)
+    assert run_main(module, []) == 1
+    assert local.read_bytes() == b"existing local"
+    assert cache.read_bytes() == b"existing cache"
+    assert leftovers(local_dir, cache_dir) == []
+
+
 def copy_once(source: Path, cache: Path):
     module = load_module()
     ok = module.copy_to_cache(source, cache)
@@ -191,6 +233,8 @@ def main():
         case_record_pin_cache_refusal(root)
     elif scenario == "concurrent":
         case_concurrent(root)
+    elif scenario == "bundled-archive":
+        case_bundled_archive(root)
     elif scenario == "copy-once":
         source, cache, start_at = Path(sys.argv[2]), Path(sys.argv[3]), float(sys.argv[4])
         wait = start_at - time.time()

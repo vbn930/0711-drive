@@ -99,4 +99,8 @@ describe('fetch-osm shared cache safety', () => {
   it.skipIf(!python)('publishes the shared cache atomically with two concurrent writers', () => {
     runCase('concurrent');
   });
+
+  it.skipIf(!python)('materializes the pinned bundled archive and fails closed on a corrupt archive', () => {
+    runCase('bundled-archive');
+  });
 });
