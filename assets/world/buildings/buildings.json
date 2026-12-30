@@ -5101,14 +5101,14 @@
   },
   {
    "file": "models/eti-far.glb.gz",
-   "bytes": 23172,
-   "sha256": "912c2f06765ae2f7384b976d2a4809e61c7ab5ec070cbf41f2943e85e2368e0c",
+   "bytes": 23288,
+   "sha256": "9fede87f25f757eab2176a5958a5e88442838c13279c524a39fd2373e2cf0910",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/eti.glb.gz",
-   "bytes": 251494,
-   "sha256": "3cf9d54007d43d6163b3545319a60700c192551f987618626cb55a7bf787f05a",
+   "bytes": 287241,
+   "sha256": "7fa5c57abd23d5a26f4bbf043e5b854327b08a197e914193061ddb74131f8add",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {generate,rings,origin,rotationDeg,top,bottom,sourceBottom,lod2Id,excludedId,decorSpans,bands,groundAt} from './model.mjs';
+import {generate,rings,origin,rotationDeg,top,bottom,sourceBottom,lod2Id,excludedId,decorSpans,bands,groundAt,carColliders,eti2Entrance} from './model.mjs';
 import {loadConfig} from '../../../tools/building-kit/lib/config.mjs';
 import {parseGlb} from '../../../tools/building-kit/lib/glb.mjs';
 import {meshChecks,worldChecks} from '../../../tools/building-kit/lib/verify.mjs';
@@ -101,6 +101,78 @@ test('three shared storey bands, projecting ETI I balcony slabs, silver ETI II a
   }
  }
  assert.ok(models.near.parts.some(p=>p.material==='metal_corrugated'));
+});
+test('ETI II side galleries, white inserts, recessed east entrance and rib UV rotation',()=>{
+  const span6=decorSpans().find(s=>s.ri===0&&s.i===6);
+  const east=decorSpans().find(s=>s.ri===0&&s.i===3);
+  const north=decorSpans().find(s=>s.ri===0&&s.i===2);
+  for(const slab of [6.78,10.88,14.98]){
+    const u=span6.length*.4,d=.5;
+    const [dx,dz]=toXZ(span6.f,u,d);
+    const deck=rays(tris.near,[dx,slab+.4,dz],[0,-1,0],.8)[0];
+    assert.equal(deck?.t.material,'metal_panel','missing gallery deck at '+slab);
+    const [rx,rz]=toXZ(span6.f,u,1.8);
+    const rail=rays(tris.near,[rx,slab+.925,rz],[-span6.f.nx,0,-span6.f.nz],1.4)[0];
+    assert.equal(rail?.t.material,'metal_panel','missing gallery guardrail at '+slab);
+    const [ex,ez]=toXZ(span6.f,span6.length+1.0,d);
+    const returned=rays(tris.near,[ex,slab+.925,ez],[-span6.f.tx,0,-span6.f.tz],2.0)[0];
+    assert.equal(returned?.t.material,'metal_panel','missing returned gallery rail at '+slab);
+  }
+  const countWhite=(s)=>{
+    let hits=0;
+    for(let k=1;k<40;k++){
+      const u=s.length*.04+(s.length*.92)*k/40;
+      const h=wallRay(s,u,bands[0][0]+(bands[0][1]-bands[0][0])*.3,'near',1.6);
+      if(h?.t.material==='window_frame'&&h.d>1.49&&h.d<1.52)hits++;
+    }
+    return hits;
+  };
+  assert.ok(countWhite(east)>3,'east long wall misses opaque white inserts');
+  assert.equal(countWhite(north),0,'unphotographed north wall must keep its continuous ribbon');
+  const e=eti2Entrance;
+  const u=e.u0+.28+(e.u1-e.u0-.56)*(2.5/6);
+  const [ox,oz]=toXZ(e.s.f,u,2.0);
+  const entryNear=rays(tris.near,[ox,3.0,oz],[-e.s.f.nx,0,-e.s.f.nz],4.0)[0];
+  assert.equal(entryNear?.t.material,'glass','recessed east entrance glazing');
+  assert.ok(entryNear.d>2.2&&entryNear.d<2.45,'entrance glazing is recessed inside the wall');
+  const entryFar=rays(tris.far,[ox,3.0,oz],[-e.s.f.nx,0,-e.s.f.nz],3.0)[0];
+  assert.equal(entryFar?.t.material,'concrete_precast','far LOD keeps the flat envelope wall');
+  const sheet=models.near.parts.find(p=>p.material==='metal_corrugated');
+  assert.ok(sheet&&sheet.uv&&sheet.uv.length===2*sheet.position.length/3);
+  let vertical=0;
+  for(let i=0;i<sheet.position.length/3;i++){
+    if(Math.abs(sheet.normal[3*i+1])>=.5)continue;
+    vertical++;
+    assert.ok(Math.abs(sheet.uv[2*i]+sheet.position[3*i+1]/2)<1e-4,'ETI II corrugated UVs are rotated horizontally');
+  }
+  assert.ok(vertical>100,'corrugated vertical faces present');
+  const col=carColliders(tris.near);
+  assert.equal(col.outlines.length,14,'ETI collider outline count must stay unchanged');
+  assert.equal(col.holes.length,1);
+  assert.equal(col.circles.length,14);
+});
+test('ETI II east lower window strip is a clean rectangle right of the entrance with no left sliver',()=>{
+  const span=decorSpans().find(s=>s.ri===0&&s.i===3), e=eti2Entrance;
+  const toU=p=>{const dx=p[0]-span.f.ox,dz=p[2]-span.f.oz;return dx*span.f.tx+dz*span.f.tz;};
+  const strip=tris.near.filter(t=>t.material==='glass'&&
+    t.v.every(p=>p[0]>43.6&&p[1]>3.2&&p[1]<4.95&&p[2]>-52&&p[2]<-5));
+  assert.ok(strip.length>=12,'east lower window strip glass present');
+  for(const t of strip){
+    assert.ok(Math.min(...t.v.map(toU))>e.u1-.02,'no lower-strip glass left of or inside the entrance bay');
+    for(const p of t.v){
+      assert.ok(Math.abs(p[1]-3.3)<.03||Math.abs(p[1]-4.9)<.03,
+        'east lower strip keeps crisp horizontal top/bottom edges, got y '+p[1]);
+    }
+  }
+  const uB=span.length*.86;
+  for(let k=0;k<24;k++){
+    const u=e.u1+2.8+(uB-e.u1-3.5)*k/23;
+    for(const y of [3.35,4.85]){
+      const h=wallRay(span,u,y,'near',1.1);
+      assert.equal(h?.t.material,'glass','east lower strip covers y='+y+' at u='+u.toFixed(2));
+    }
+    assert.notEqual(wallRay(span,u,3.15,'near',1.1)?.t.material,'glass','east lower strip stops at 3.3 m');
+  }
 });
 test('east-wing covered passage is clear up to 4 m in both actual meshes',()=>{
  const route=JSON.parse(fs.readFileSync(new URL('../../../assets/world/campus/route.json',import.meta.url),'utf8'));
