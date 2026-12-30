@@ -16,6 +16,8 @@ const BROWSER = /^(chrome|msedge|firefox|headless_shell|chrome-headless-shell)\.
 const AUTOMATED = /--(remote-debugging-pipe|remote-debugging-port|headless|enable-automation)|ms-playwright/i;
 /** Wrappers of one run: climbing above them would claim the processes of other workers. */
 const OWN_PARENT = /playwright|vitest|display-guard|trace-long-frames|npx|npm-cli|npm(\.cmd)?["' ]+(run|exec|test)/i;
+/** heavy-run's waiting node process repeats the command it will start; only that process itself is ignored. */
+const HEAVY_RUN_WRAPPER = /(?:^|[\s"'])"?(?:[^\s"']*[\\/])?heavy-run[\\/]run\.mjs(?=$|[\s"'])/i;
 
 function read(file) {
   try {
@@ -82,6 +84,7 @@ export function findOverlaps(samples, self) {
       const up = chain(p);
       if (own.has(p.pid) || up.some((q) => own.has(q.pid) || own.has(q.parent))) { own.add(p.pid); continue; }
       const cmd = p.cmd ?? '';
+      if (/^node/i.test(p.name) && HEAVY_RUN_WRAPPER.test(cmd)) continue;
       let kind;
       if (/^blender/i.test(p.name)) kind = 'blender';
       else if (/^node/i.test(p.name) && /vitest/i.test(cmd)) kind = 'vitest';
