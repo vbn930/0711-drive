@@ -1,10 +1,16 @@
-// @ts-expect-error The project provides only a small subset of Node ambient types.
 import { spawnSync as nodeSpawnSync } from 'node:child_process';
-// @ts-expect-error The project provides only a small subset of Node ambient types.
 import { execPath } from 'node:process';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error CI browser grouping is plain Node ESM without a .d.ts file.
-import { browserGroups, flattenBrowserReport, guardBrowserSelection, partitionBrowserTests } from '../../scripts/ci/browser-groups.mjs';
+import * as browserGroupsModule from '../../scripts/ci/browser-groups.mjs';
+
+type CiTest = { id: string; name: string; fullTitle: string; expected?: string; status?: string; results?: unknown[]; group?: string | null };
+const { browserGroups, flattenBrowserReport, guardBrowserSelection, partitionBrowserTests } = browserGroupsModule as {
+  browserGroups: Record<string, string>;
+  flattenBrowserReport(suites: unknown): CiTest[];
+  guardBrowserSelection(full: CiTest[], selected: CiTest[], job: string, groups?: Record<string, string>): CiTest[];
+  partitionBrowserTests(tests: CiTest[], groups?: Record<string, string>): CiTest[];
+};
 
 const spawnSync = nodeSpawnSync as unknown as (
   file: string,
