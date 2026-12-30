@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import {createHash} from 'node:crypto';
 import {spawnSync as nodeSpawnSync} from 'node:child_process';
 const process = (globalThis as unknown as {process:{pid:number;platform:string;execPath:string}}).process;
 const hostname = (os as unknown as {hostname():string}).hostname;
@@ -41,7 +42,7 @@ function copyProjectFile(root:string,rel:string){
 function copyScripts(root:string){
   disk.mkdirSync(path.resolve(root,'scripts'),{recursive:true});
   disk.cpSync(path.resolve(project,'scripts/world-placement'),path.resolve(root,'scripts/world-placement'),{recursive:true});
-  for(const rel of ['scripts/build-street-furniture.mjs','scripts/build-roads.mjs','scripts/signs/solve.mjs','scripts/signs/obstacles.mjs'])copyProjectFile(root,rel);
+  for(const rel of ['scripts/build-street-furniture.mjs','scripts/build-roads.mjs','scripts/signs/solve.mjs','scripts/signs/obstacles.mjs','scripts/street-furniture-known-contacts.mjs'])copyProjectFile(root,rel);
 }
 function safeMove(world:{heightAt:(x:number,z:number)=>number|null},row:Record<string,any>,kind:string,others:Array<Record<string,any>>=[]){
   const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
@@ -64,6 +65,7 @@ beforeEach(()=>{
   disk.mkdirSync(path.resolve(temp,'data'),{recursive:true});
   disk.mkdirSync(path.resolve(temp,'assets'),{recursive:true});
   disk.cpSync(path.resolve(project,'assets/world'),path.resolve(temp,'assets/world'),{recursive:true});
+  copyProjectFile(temp,'data/world-placement-known-contacts.json');
   disk.mkdirSync(path.resolve(temp,'src/data'),{recursive:true});
   disk.cpSync(path.resolve(project,'src/data/campus-map.json'),path.resolve(temp,'src/data/campus-map.json'),{recursive:false});
 });
@@ -300,9 +302,10 @@ describe('world placement overrides in isolated tree',()=>{
     const near=JSON.parse(run('find','furniture','--x',String(row.x),'--z',String(row.z),'--radius','2','--json').stdout);
     expect(near.items[0].id).toBe(id);
     const checkRun=run('check','furniture',id,'--json');
-    expect(checkRun.status).toBe(2);
+    expect(checkRun.status).toBe(0);
     const check=JSON.parse(checkRun.stdout);
-    expect(check.ok).toBe(false);expect(check.verdict).toBe('incomplete');
+    expect(check.ok).toBe(true);expect(check.verdict).toBe('pass');
+    expect(check.counts.not_applicable).toBeGreaterThan(0);
     const set=run('set','furniture',id,'--x',String(nx),'--z',String(nz),'--reason','cli move','--json');
     expect(set.status).toBe(0);expect(JSON.parse(set.stdout).record.x).toBe(nx);
     const setHeading=run('set','furniture',id,'--yaw','0.5','--reason','cli turn','--json');
@@ -400,20 +403,96 @@ describe('world placement overrides in isolated tree',()=>{
     expect(parsed.ok).toBe(false);
     expect(parsed.findings.some((v:{check:string;detail:string})=>v.check==='proposal_validation'||v.check==='furniture')&&parsed.findings.some((v:{detail:string})=>v.detail.includes('overlaps another piece'))).toBe(true);
   });
-  it('furniture not_checked never reports ok:true or exits 0 and shows an incomplete verdict',()=>{
-    const asset=json(temp,F), row=rowsOf(asset).find(r=>r.kind==='bench')!, id=furniturePieceId(row);
+  it('furniture vertical clearance uses corridors and missing corridor data stays not_checked',()=>{
+    const state=loadState(temp), asset=json(temp,F), rows=rowsOf(asset);
+    const colliders=json(temp,'assets/world/colliders.json');
+    const corridors=colliders.corridors as Array<{buildingId:string;halfWidthM:number;centerline:number[][]}>;
+    const nearCorridor=(x:number,z:number)=>{
+      let ans=false;
+      for(const corridor of corridors){
+        for(let i=1;i<corridor.centerline.length;i++){
+          const a=corridor.centerline[i-1],b=corridor.centerline[i],dx=b[0]-a[0],dz=b[1]-a[1],den=dx*dx+dz*dz;
+          const t=den?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/den)):0;
+          const d=Math.hypot(x-(a[0]+t*dx),z-(a[1]+t*dz));
+          if(d<=corridor.halfWidthM+1e-6)ans=true;
+        }
+      }
+      return ans;
+    };
+    const insideRow=rows.find(r=>r.kind==='roadLamp'&&nearCorridor(r.x,r.z))??rows.find(r=>nearCorridor(r.x,r.z))!;
+    expect(insideRow).toBeDefined();
+    const inside={...insideRow,id:furniturePieceId(insideRow)};
+    const insideResult=checkPlacement({root:temp,type:'furniture',original:inside,effective:inside,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string;detail:string}>;
+    expect(insideResult.some(c=>c.check==='vertical_clearance'&&c.status==='fail')).toBe(true);
+    const known=json(temp,'data/world-placement-known-contacts.json').pieces as Record<string,unknown>;
+    let outside:Record<string,any>|null=null;
+    for(const r of rows){
+      if(nearCorridor(r.x,r.z)||Object.hasOwn(known,furniturePieceId(r)))continue;
+      const candidate={...r,id:furniturePieceId(r)};
+      const result=checkPlacement({root:temp,type:'furniture',original:candidate,effective:candidate,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string;detail:string}>;
+      if(result.every(c=>c.status==='pass'||c.status==='not_applicable')){outside=candidate;break;}
+    }
+    expect(outside).toBeTruthy();
+    const outsideResult=checkPlacement({root:temp,type:'furniture',original:outside!,effective:outside!,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string;detail:string}>;
+    const clearance=outsideResult.find(c=>c.check==='vertical_clearance')!;
+    expect(clearance.status).toBe('not_applicable');
+    expect(clearance.detail).toContain('outside building-passage corridors');
     copyScripts(temp);
     const cli=path.resolve(temp,'scripts/world-placement/cli.mjs');
     const run=(...args:string[])=>spawnSync(process.execPath,[cli,...args],{cwd:temp,encoding:'utf8'});
-    const jsonRun=run('check','furniture',id,'--json');
-    expect(jsonRun.status).toBe(2);
-    const parsed=JSON.parse(jsonRun.stdout);
-    expect(parsed.ok).toBe(false);expect(parsed.complete).toBe(false);expect(parsed.verdict).toBe('incomplete');
-    expect(parsed.counts.not_checked).toBeGreaterThan(0);
-    const textRun=run('check','furniture',id);
+    const outsideRun=run('check','furniture',outside!.id,'--json');
+    expect(outsideRun.status).toBe(0);
+    const outsideParsed=JSON.parse(outsideRun.stdout);
+    expect(outsideParsed.ok).toBe(true);expect(outsideParsed.complete).toBe(true);expect(outsideParsed.verdict).toBe('pass');
+    expect(outsideParsed.counts.not_checked).toBe(0);
+    expect(outsideParsed.counts.not_applicable).toBeGreaterThan(0);
+    expect(outsideParsed.findings.some((f:{check:string})=>f.check==='vertical_clearance')).toBe(false);
+    const broken=JSON.parse(new TextDecoder().decode(read(temp,'assets/world/colliders.json')));
+    delete broken.corridors;
+    write(temp,'assets/world/colliders.json',JSON.stringify(broken));
+    const missingRun=run('check','furniture',outside!.id,'--json');
+    expect(missingRun.status).toBe(2);
+    const missingParsed=JSON.parse(missingRun.stdout);
+    expect(missingParsed.ok).toBe(false);expect(missingParsed.complete).toBe(false);expect(missingParsed.verdict).toBe('incomplete');
+    expect(missingParsed.counts.not_checked).toBeGreaterThan(0);
+    expect(missingParsed.findings.some((f:{check:string;status:string})=>f.check==='vertical_clearance'&&f.status==='not_checked')).toBe(true);
+    const textRun=run('check','furniture',outside!.id);
     expect(textRun.status).toBe(2);
     expect(textRun.stdout).toContain('incomplete');
     expect(textRun.stdout).toContain('not_checked');
+  });
+  it('furniture frozen contacts allow harmless turns and reject moved, deeper and new contacts',()=>{
+    const state=loadState(temp), asset=json(temp,F), rows=rowsOf(asset);
+    const known=json(temp,'data/world-placement-known-contacts.json');
+    const pieceId=Object.keys(known.pieces).find(id=>{
+      const kind=rows.find(r=>furniturePieceId(r)===id)?.kind;
+      return (kind==='pedestrianLamp'||kind==='roadLamp'||kind==='postBollard')&&Object.keys(known.pieces[id]).some(k=>k.startsWith('roads|'));
+    })!;
+    expect(pieceId).toBeDefined();
+    const row=rows.find(r=>furniturePieceId(r)===pieceId)!;
+    const original={...row,id:pieceId,heading:0};
+    const turned={...original,heading:1.234};
+    const turnedResult=checkPlacement({root:temp,type:'furniture',original,effective:turned,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string;detail:string}>;
+    expect(turnedResult.some(c=>c.status==='fail'||c.status==='not_checked')).toBe(false);
+    expect(turnedResult.find(c=>c.check==='roads')!.detail).toContain('frozen contacts retained');
+    expect(setOverride(temp,'furniture',pieceId,{heading:1.234},'harmless turn').changed).toBe(true);
+    expect(effectiveAssetBytes(temp,'furniture')).not.toEqual(read(temp,F));
+    expect(resetOverride(temp,'furniture',pieceId).changed).toBe(true);
+    let movedFail:Array<{check:string;status:string;detail:string}>|null=null;
+    for(const [dx,dz] of [[0.05,0],[-0.05,0],[0,0.05],[0,-0.05]]){
+      const moved={...original,x:round2(original.x+dx),z:round2(original.z+dz)};
+      const result=checkPlacement({root:temp,type:'furniture',original,effective:moved,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string;detail:string}>;
+      if(result.some(c=>c.check==='roads'&&c.status==='fail'&&c.detail.includes('moved frozen'))){movedFail=result;break;}
+    }
+    expect(movedFail).toBeTruthy();
+    const tempKnown=json(temp,'data/world-placement-known-contacts.json') as {schema:string;pieces:Record<string,Record<string,{depthM:number}>>};
+    const key=Object.keys(tempKnown.pieces[pieceId])[0];
+    tempKnown.pieces[pieceId][key].depthM-=0.01;
+    write(temp,'data/world-placement-known-contacts.json',JSON.stringify(tempKnown,null,2)+'\n');
+    const deeperResult=checkPlacement({root:temp,type:'furniture',original,effective:original,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string;detail:string}>;
+    expect(deeperResult.some(c=>c.check==='roads'&&c.status==='fail'&&c.detail.includes('deeper than frozen'))).toBe(true);
+    const newResult=checkPlacement({root:temp,type:'furniture',original,effective:{...original,kind:'bench'},buildings:state.buildings,signs:state.signs,furniture:state.furniture});
+    expect(newResult.some(c=>c.status==='fail')).toBe(true);
   });
   it('furniture override application is deterministic without source XML',()=>{
     const sourceBytes=read(project,F), sourceText=new TextDecoder().decode(sourceBytes), sourceAsset=JSON.parse(sourceText);
@@ -433,7 +512,7 @@ describe('world placement overrides in isolated tree',()=>{
     const cachePath=path.join((os as unknown as {homedir():string}).homedir(),'.cache','vaihingen-drive-geodata','osm','campus-v03-raw.osm.xml');
     const env=(process as unknown as {env?:Record<string,string|undefined>}).env??{};
     const osmPath=[env.STREET_FURNITURE_OSM,path.resolve(project,sourceJson.rawXmlPath||'data/osm/campus-raw.osm.xml'),cachePath]
-      .filter((p):p is string=>Boolean(p)).find(p=>disk.existsSync(p));
+      .filter((p):p is string=>Boolean(p)).find(p=>disk.existsSync(p)&&(!sourceJson.rawXmlSha256||createHash('sha256').update(disk.readFileSync(p)).digest('hex').toUpperCase()===sourceJson.rawXmlSha256.toUpperCase()));
     if(!osmPath){context.skip('pinned OSM XML unavailable: set STREET_FURNITURE_OSM or provide the local cached extract');return;}
     const args={
       xml:read(project,osmPath),sourceJson,

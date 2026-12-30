@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 const EPS=1e-8, CONTACT=.01, WORSEN=.05, MAX_MOVE=2, MAX_GROUND_CHANGE=.30;
 import {switchCap} from './adapters.mjs';
-import {KIND_TRIANGLES, furnitureFootprintShapes, furniturePieceId, furniturePlacementRefusal, loadStreetFurnitureWorld, round2} from '../build-street-furniture.mjs';
+import {KIND_TRIANGLES, furnitureFootprintShapes, furnitureHeight, furniturePieceId, furniturePlacementRefusal, loadStreetFurnitureWorld, round2} from '../build-street-furniture.mjs';
+import {knownContact, readKnownContacts} from '../street-furniture-known-contacts.mjs';
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 const vec=(p,n)=>Array.isArray(p)&&p.length===n&&p.every(finite);
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
@@ -297,11 +298,45 @@ function checkFacadeWall(root,read,s){
   }
   return {status:'pass',detail:'Wall contact gap '+gmin.toFixed(3)+'..'+gmax.toFixed(3)+' m along width; lower edge '+yMin.toFixed(3)+' m above ground '+groundY.toFixed(3)+' m; no passage conflict below '+PASSAGE_MIN_Y+' m.'};
 }
-export function checkPlacement({root,type,original,effective,buildings,signs,furniture}){
+function passageCorridorHits(read,x,z){
+  const data=read('assets/world/colliders.json');
+  if(!Array.isArray(data?.corridors))throw Error('passage corridor data missing');
+  const hits=[];
+  for(const corridor of data.corridors){
+    if(!corridor||typeof corridor.buildingId!=='string'||!finite(corridor.halfWidthM)||corridor.halfWidthM<=0||!finite(corridor.assumedClearanceM)||corridor.assumedClearanceM<=0||!Array.isArray(corridor.centerline)||corridor.centerline.length<2||!corridor.centerline.every(p=>vec(p,2)))throw Error('invalid passage corridor data');
+    let distance=Infinity;
+    for(let i=1;i<corridor.centerline.length;i++)distance=Math.min(distance,pointSeg([x,z],corridor.centerline[i-1],corridor.centerline[i]));
+    if(distance<=corridor.halfWidthM+1e-6)hits.push(corridor);
+  }
+  return hits;
+}
+function pieceTopHeight(type,original,effective){
+  if(type==='furniture')return furnitureHeight(original.kind);
+  if(type==='sign'){
+    if(effective.mount==='posts'){
+      if(!finite(effective.totalHeight))throw Error('sign totalHeight missing');
+      return effective.totalHeight;
+    }
+    if(!finite(effective.height))throw Error('sign height missing');
+    const elevation=effective.elevation??3;
+    if(!finite(elevation))throw Error('sign elevation missing');
+    return elevation+effective.height;
+  }
+  if(type==='building'){
+    if(!finite(effective.roofMinY))throw Error('building roofMinY missing');
+    return effective.roofMinY;
+  }
+  throw Error('unsupported type for vertical clearance');
+}
+export function checkPlacement({root,type,original,effective,buildings,signs,furniture,knownContacts:suppliedKnown=undefined,collectContacts=null}){
   const out=[], result=(check,status,detail)=>out.push({check,status,detail});
   const read=relative=>JSON.parse(fs.readFileSync(path.join(root,relative),'utf8'));
   const tryCheck=(name,fn)=>{try{fn();}catch(e){result(name,'not_checked','Evidence unavailable or unsupported: '+String(e.message??e));}};
   if(!['building','sign','furniture'].includes(type)||!original||!effective||!effective.id||original.id!==effective.id){result('geometry','fail','Expected original/effective entries of the same building, sign or furniture piece ID.');return out;}
+  let known=suppliedKnown??null, knownError=null;
+  if(type==='furniture'&&suppliedKnown===undefined){
+    try{known=readKnownContacts(root);}catch(error){knownError=error;}
+  }
   let world=null;
   if(type==='furniture'){
     if(typeof original.kind!=='string'||!Number.isFinite(KIND_TRIANGLES[original.kind]?.near)){result('geometry','fail','Unknown street furniture kind.');return out;}
@@ -395,6 +430,31 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
         if(min<=CONTACT)target.set(f.key,{min,reason:f.reason});
       }
     }
+    if(type==='furniture'){
+      if(!collectContacts&&knownError)throw Error('known contacts unavailable: '+String(knownError.message??knownError));
+      if(!collectContacts&&!known)throw Error('known contacts unavailable');
+      scan(after,afterBound,now,features);
+      const [ox,oz]=anchor(type,original),[ex,ez]=anchor(type,effective);
+      const moved=Math.hypot(ex-ox,ez-oz)>0.001;
+      const fresh=[],movedHits=[],deeper=[],uncertain=[],retained=[];
+      if(collectContacts){
+        const bucket=collectContacts[effective.id]??(collectContacts[effective.id]={});
+        for(const [key,hit] of now)bucket[`${name}|${key}`]={depthM:-hit.min};
+      }
+      for(const [key,hit] of now){
+        if(hit.reason){uncertain.push(key+' ('+hit.reason+')');continue;}
+        const entry=knownContact(known,effective.id,name,key);
+        if(!entry)fresh.push(key);
+        else if(moved)movedHits.push(key);
+        else{
+          const depth=-hit.min;
+          if(depth>entry.depthM+0.001)deeper.push(key+' (depth '+depth.toFixed(4)+'m > frozen '+entry.depthM.toFixed(4)+'m)');
+          else retained.push(key+' ('+depth.toFixed(4)+'m <= '+entry.depthM.toFixed(4)+'m)');
+        }
+      }
+      result(name,[...fresh,...movedHits,...deeper].length?'fail':uncertain.length?'not_checked':'pass',description+'; new: '+summary(fresh)+'; moved frozen: '+summary(movedHits)+'; deeper than frozen by >1mm: '+summary(deeper)+'; frozen contacts retained: '+summary(retained)+'; unresolved: '+summary(uncertain)+'.');
+      return;
+    }
     if(type!=='sign'||original.mount===effective.mount)scan(before,beforeBound,old,oldFeatures);
     scan(after,afterBound,now,features);
     const fresh=[],existing=[],uncertain=[];
@@ -481,6 +541,21 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
     s.footprints.forEach((v,i)=>f.push(obstacle('station-footprint:'+v.id+':'+i,[polygon([unpackRing(v.ring)])])));
     screen('props_station',f,'Committed physical gate, edge-barrier and station colliders/footprints');
   });
-  result('vertical_clearance','not_checked','No exact mesh-surface/underside/canopy clearance, passage height or façade attachment verification; use scene review. Planar overlaps may be intentional but are not silently deemed safe.');
+  tryCheck('vertical_clearance',()=>{
+    const [x,z]=anchor(type,effective);
+    const hits=passageCorridorHits(read,x,z);
+    if(!hits.length){
+      result('vertical_clearance','not_applicable','Not applicable: piece is outside building-passage corridors.');
+      return;
+    }
+    const height=pieceTopHeight(type,original,effective);
+    const clearance=Math.min(...hits.map(corridor=>corridor.assumedClearanceM));
+    const ids=[...new Set(hits.map(corridor=>corridor.buildingId))].join(', ');
+    if(height>clearance+1e-6){
+      result('vertical_clearance','fail','Piece height '+height.toFixed(2)+' m exceeds assumed passage clearance '+clearance.toFixed(2)+' m in corridor '+ids+'.');
+    }else{
+      result('vertical_clearance','pass','Piece height '+height.toFixed(2)+' m fits assumed passage clearance '+clearance.toFixed(2)+' m in corridor '+ids+'.');
+    }
+  });
   return out;
 }
