@@ -1,7 +1,7 @@
-"""Render a top-down overview of all 56 chunks over the LGL TrueDOP20 orthophoto.
+"""Render a top-down overview of all campus chunks over the LGL TrueDOP20 orthophoto.
 
 Overlays:
-  - 56-chunk 7x8 grid + LGL 2 km cell boundaries (507-5398 / 505-5398 / 507-5400 / 505-5400)
+  - chunk grid + LGL 2 km cell boundaries (507-5398 / 505-5398 / 507-5400 / 505-5400)
   - LoD2 buildings (yellow; audited pass-through buildings highlighted in magenta)
   - OSM paved roads (light cream/white), gravel forest tracks (orange), parking areas (blue), edge barriers (red ticks)
   - Compact v2 vegetation trees (bright green broadleaf, deep teal-green conifer)
@@ -161,10 +161,15 @@ def render_region(
             draw.text((tx + 7, tz - 6), label, fill=(255, 255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0, 255))
 
         # Cell labels & legend
+        chunks_n = len(manifest["chunks"])
+        cols = int(round((w_max_x - w_min_x) / CHUNK_SIZE))
+        rows = int(round((w_max_z - w_min_z) / CHUNK_SIZE))
+        area_km2 = (w_max_x - w_min_x) * (w_max_z - w_min_z) / 1_000_000
         legend = (
-            "56 chunks (7x8, 3.50 km2) | Cyan lines: LGL 4-cell seams (505/507 x 5398/5400) | "
+            f"{chunks_n} chunks ({cols}x{rows}, {area_km2:.2f} km2) | Cyan lines: LGL 4-cell seams (505/507 x 5398/5400) | "
             "Cream: paved roads | Orange: gravel tracks | Yellow: LoD2 (Magenta: 5 pass-throughs) | "
-            "Green: 5,500 trees | Red sq: 54 edge barriers | DOP20/LoD2: LGL dl-de/by-2-0 | OSM ODbL 1.0"
+            f"Green: {len([1 for ts in veg.get('chunks', {}).values() for _ in ts])} trees | "
+            f"Red sq: {len(roads.get('edgeBarriers', []))} edge barriers | DOP20/LoD2: LGL dl-de/by-2-0 | OSM ODbL 1.0"
         )
         draw.rectangle((0, img.height - 26, img.width, img.height), fill=(0, 0, 0, 185))
         draw.text((8, img.height - 20), legend, fill=(255, 255, 255, 255))
@@ -187,12 +192,12 @@ def main() -> int:
     veg = json.loads((REPO_ROOT / "assets/world/vegetation.json").read_text(encoding="utf-8"))
     ortho = Ortho(ACTIVE_TILE_KEYS)
 
-    # 1. Full 56-chunk top-down overview (1750 m x 2000 m @ 1.0 m/px -> 1750 x 2000)
+    # 1. Full top-down overview at 1.0 m/px
     render_region(
         ortho, manifest, route, roads, veg, campus_dir,
         (WORLD_MIN_X, WORLD_MIN_Z, WORLD_MAX_X, WORLD_MAX_Z),
         1.0,
-        args.out_dir / "v0.3-overview-56chunks.jpg",
+        args.out_dir / "v0.3-overview-campus.jpg",
         draw_chunk_grid=True,
         draw_labels=True,
     )
@@ -207,12 +212,22 @@ def main() -> int:
         draw_labels=True,
     )
 
-    # 3. Detail crop: South campus (Allmandring IV, Fraunhofer, HLRS, HdM, Im Birkhof, filled SE cell c_2032_21595)
+    # 3. Detail crop: South campus (Allmandring IV, Fraunhofer, HLRS, HdM, Im Birkhof, filled SE cell)
     render_region(
         ortho, manifest, route, roads, veg, campus_dir,
         (-1250, 0, 250, 750),
         0.8,
         args.out_dir / "v0.3-detail-south-campus-se.jpg",
+        draw_chunk_grid=True,
+        draw_labels=True,
+    )
+
+    # 4. New eastern column (FKFS, Greenteam hall, B14 border)
+    render_region(
+        ortho, manifest, route, roads, veg, campus_dir,
+        (250, -1250, 500, 750),
+        0.8,
+        args.out_dir / "v0.3-detail-east-column.jpg",
         draw_chunk_grid=True,
         draw_labels=True,
     )

@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -21,6 +22,9 @@ from PIL import Image
 from pyproj import Transformer
 
 WORLD_SCRIPTS_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(WORLD_SCRIPTS_DIR))
+from osm_cache import cache_dir, cache_osm_path  # noqa: E402
+
 REPO_ROOT = WORLD_SCRIPTS_DIR.parent.parent
 
 Image.MAX_IMAGE_PIXELS = 40_000_000
@@ -68,17 +72,12 @@ _to_utm = Transformer.from_crs("EPSG:4326", "EPSG:25832", always_xy=True)
 _to_wgs = Transformer.from_crs("EPSG:25832", "EPSG:4326", always_xy=True)
 
 
-def cache_dir() -> Path:
-    override = os.environ.get("VD_GEODATA_CACHE")
-    return Path(override) if override else Path.home() / ".cache" / "vaihingen-drive-geodata"
-
-
 def resolve_osm_xml(explicit: Path | None = None) -> Path:
     candidates = [
         explicit,
         Path(os.environ["OSM_RAW_XML"]) if os.environ.get("OSM_RAW_XML") else None,
         REPO_ROOT / "data" / "osm" / "campus-raw.osm.xml",
-        cache_dir() / "osm" / "campus-v03-raw.osm.xml",
+        cache_osm_path(),
     ]
     for p in candidates:
         if p is not None and p.is_file():

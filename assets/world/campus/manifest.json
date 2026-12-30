@@ -70,7 +70,7 @@
  "heightsPack": {
   "file": "heights.bin",
   "encoding": "int16-le-gradient-zigzag-split",
-  "chunkCount": 56,
+  "chunkCount": 64,
   "gridWidth": 101,
   "gridHeight": 101,
   "spacing": 2.5,
@@ -84,6 +84,7 @@
    "c_2030_21600",
    "c_2031_21600",
    "c_2032_21600",
+   "c_2033_21600",
    "c_2026_21599",
    "c_2027_21599",
    "c_2028_21599",
@@ -91,6 +92,7 @@
    "c_2030_21599",
    "c_2031_21599",
    "c_2032_21599",
+   "c_2033_21599",
    "c_2026_21598",
    "c_2027_21598",
    "c_2028_21598",
@@ -98,6 +100,7 @@
    "c_2030_21598",
    "c_2031_21598",
    "c_2032_21598",
+   "c_2033_21598",
    "c_2026_21597",
    "c_2027_21597",
    "c_2028_21597",
@@ -105,6 +108,7 @@
    "c_2030_21597",
    "c_2031_21597",
    "c_2032_21597",
+   "c_2033_21597",
    "c_2026_21596",
    "c_2027_21596",
    "c_2028_21596",
@@ -112,6 +116,7 @@
    "c_2030_21596",
    "c_2031_21596",
    "c_2032_21596",
+   "c_2033_21596",
    "c_2026_21595",
    "c_2027_21595",
    "c_2028_21595",
@@ -119,6 +124,7 @@
    "c_2030_21595",
    "c_2031_21595",
    "c_2032_21595",
+   "c_2033_21595",
    "c_2026_21594",
    "c_2027_21594",
    "c_2028_21594",
@@ -126,16 +132,18 @@
    "c_2030_21594",
    "c_2031_21594",
    "c_2032_21594",
+   "c_2033_21594",
    "c_2026_21593",
    "c_2027_21593",
    "c_2028_21593",
    "c_2029_21593",
    "c_2030_21593",
    "c_2031_21593",
-   "c_2032_21593"
+   "c_2032_21593",
+   "c_2033_21593"
   ],
-  "bytes": 1142512,
-  "sha256": "f50abfcb912781fcfb23fd7027db04af9c0960e685a749035b57c49156a39eff"
+  "bytes": 1305728,
+  "sha256": "fefbe67ae4ef40bb3086ac7102af4f136c1f4a01d0f925662659795bb7a1799d"
  },
  "replacements": [],
  "route": "route.json",
@@ -583,6 +591,69 @@
    }
   },
   {
+   "id": "c_2033_21600",
+   "ix": 2033,
+   "iy": 21600,
+   "originUtm": [
+    508250,
+    5400250
+   ],
+   "boundsUtm": [
+    508250,
+    5400000,
+    508500,
+    5400250
+   ],
+   "worldPosition": [
+    250.0,
+    0,
+    -1250.0
+   ],
+   "terrain": {
+    "file": "heights.bin",
+    "byteOffset": 142814,
+    "encoding": "int16-le",
+    "width": 101,
+    "height": 101,
+    "spacing": 2.5,
+    "scale": 0.01,
+    "offset": 0.0,
+    "minY": -29.9,
+    "maxY": -6.37,
+    "bytes": 20402,
+    "sha256": "c26c2fd383f25bbbc4065f7aece750ff1bda016e4cb308dcce9fb6310264dd5b"
+   },
+   "ortho": [
+    {
+     "file": "chunks/c_2033_21600/ortho_512.jpg",
+     "size": 512,
+     "metresPerPixel": 0.48828125,
+     "bytes": 53901,
+     "sha256": "da0251cb87ed172478fcb22db1cfcce159b1ac99fad84cf3689977f5db7df8f9"
+    }
+   ],
+   "roofTexture": {
+    "file": "chunks/c_2033_21600/ortho_512.jpg",
+    "boundsLocal": [
+     0,
+     0,
+     250,
+     250
+    ],
+    "width": 512,
+    "height": 512,
+    "bytes": 53901,
+    "sha256": "da0251cb87ed172478fcb22db1cfcce159b1ac99fad84cf3689977f5db7df8f9"
+   },
+   "buildings": {
+    "file": "chunks/c_2033_21600/buildings.json",
+    "count": 0,
+    "surfaces": 0,
+    "bytes": 67,
+    "sha256": "2c6a7961fd1a99287d45a72f83753a3276c23ccb87c7aec39ff3ba638a5e5030"
+   }
+  },
+  {
    "id": "c_2026_21599",
    "ix": 2026,
    "iy": 21599,
@@ -603,7 +674,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 142814,
+    "byteOffset": 163216,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -666,7 +737,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 163216,
+    "byteOffset": 183618,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -729,7 +800,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 183618,
+    "byteOffset": 204020,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -792,7 +863,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 204020,
+    "byteOffset": 224422,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -855,7 +926,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 224422,
+    "byteOffset": 244824,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -918,7 +989,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 244824,
+    "byteOffset": 265226,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -981,7 +1052,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 265226,
+    "byteOffset": 285628,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -1024,6 +1095,69 @@
    }
   },
   {
+   "id": "c_2033_21599",
+   "ix": 2033,
+   "iy": 21599,
+   "originUtm": [
+    508250,
+    5400000
+   ],
+   "boundsUtm": [
+    508250,
+    5399750,
+    508500,
+    5400000
+   ],
+   "worldPosition": [
+    250.0,
+    0,
+    -1000.0
+   ],
+   "terrain": {
+    "file": "heights.bin",
+    "byteOffset": 306030,
+    "encoding": "int16-le",
+    "width": 101,
+    "height": 101,
+    "spacing": 2.5,
+    "scale": 0.01,
+    "offset": 0.0,
+    "minY": -15.89,
+    "maxY": 12.83,
+    "bytes": 20402,
+    "sha256": "7f3284246a12bd5e3b01520977427fc4f66e204a26d7d30b24c557e52724d0f9"
+   },
+   "ortho": [
+    {
+     "file": "chunks/c_2033_21599/ortho_512.jpg",
+     "size": 512,
+     "metresPerPixel": 0.48828125,
+     "bytes": 50726,
+     "sha256": "c3156921c5c754dfddda80d592dbebf9e743d0be308ea571f45a9973542ef841"
+    }
+   ],
+   "roofTexture": {
+    "file": "chunks/c_2033_21599/ortho_512.jpg",
+    "boundsLocal": [
+     0,
+     0,
+     250,
+     250
+    ],
+    "width": 512,
+    "height": 512,
+    "bytes": 50726,
+    "sha256": "c3156921c5c754dfddda80d592dbebf9e743d0be308ea571f45a9973542ef841"
+   },
+   "buildings": {
+    "file": "chunks/c_2033_21599/buildings.json",
+    "count": 0,
+    "surfaces": 0,
+    "bytes": 67,
+    "sha256": "01834ccdc13f137869d23f54d90976aa15c4bd7059382029f204c9f3ef453db1"
+   }
+  },
+  {
    "id": "c_2026_21598",
    "ix": 2026,
    "iy": 21598,
@@ -1044,7 +1178,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 285628,
+    "byteOffset": 326432,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -1107,7 +1241,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 306030,
+    "byteOffset": 346834,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -1170,7 +1304,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 326432,
+    "byteOffset": 367236,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -1233,7 +1367,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 346834,
+    "byteOffset": 387638,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -1296,7 +1430,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 367236,
+    "byteOffset": 408040,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -1359,7 +1493,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 387638,
+    "byteOffset": 428442,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -1422,7 +1556,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 408040,
+    "byteOffset": 448844,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -1465,6 +1599,69 @@
    }
   },
   {
+   "id": "c_2033_21598",
+   "ix": 2033,
+   "iy": 21598,
+   "originUtm": [
+    508250,
+    5399750
+   ],
+   "boundsUtm": [
+    508250,
+    5399500,
+    508500,
+    5399750
+   ],
+   "worldPosition": [
+    250.0,
+    0,
+    -750.0
+   ],
+   "terrain": {
+    "file": "heights.bin",
+    "byteOffset": 469246,
+    "encoding": "int16-le",
+    "width": 101,
+    "height": 101,
+    "spacing": 2.5,
+    "scale": 0.01,
+    "offset": 0.0,
+    "minY": 0.51,
+    "maxY": 13.11,
+    "bytes": 20402,
+    "sha256": "675140dd687505572d03552c4223de2b7e38e52bef62a453b8209ac57d771a01"
+   },
+   "ortho": [
+    {
+     "file": "chunks/c_2033_21598/ortho_512.jpg",
+     "size": 512,
+     "metresPerPixel": 0.48828125,
+     "bytes": 60190,
+     "sha256": "c217c0b116517eeb8968a7b761c29c1dca7d11521372346a62e8e9e14a646d43"
+    }
+   ],
+   "roofTexture": {
+    "file": "chunks/c_2033_21598/ortho_roof.jpg",
+    "boundsLocal": [
+     -10,
+     0,
+     250,
+     250
+    ],
+    "width": 532,
+    "height": 512,
+    "bytes": 62890,
+    "sha256": "d4b4771cff2c4aff66980b2e61071bef4e65cd118e388124c97c009544086d68"
+   },
+   "buildings": {
+    "file": "chunks/c_2033_21598/buildings.json",
+    "count": 24,
+    "surfaces": 791,
+    "bytes": 97125,
+    "sha256": "dad0c0696797be050f556d467b06103bb69f55360e07f0c7db914f2fcd187969"
+   }
+  },
+  {
    "id": "c_2026_21597",
    "ix": 2026,
    "iy": 21597,
@@ -1485,7 +1682,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 428442,
+    "byteOffset": 489648,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -1548,7 +1745,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 448844,
+    "byteOffset": 510050,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -1611,7 +1808,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 469246,
+    "byteOffset": 530452,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -1674,7 +1871,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 489648,
+    "byteOffset": 550854,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -1737,7 +1934,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 510050,
+    "byteOffset": 571256,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -1800,7 +1997,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 530452,
+    "byteOffset": 591658,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -1863,7 +2060,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 550854,
+    "byteOffset": 612060,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -1906,6 +2103,69 @@
    }
   },
   {
+   "id": "c_2033_21597",
+   "ix": 2033,
+   "iy": 21597,
+   "originUtm": [
+    508250,
+    5399500
+   ],
+   "boundsUtm": [
+    508250,
+    5399250,
+    508500,
+    5399500
+   ],
+   "worldPosition": [
+    250.0,
+    0,
+    -500.0
+   ],
+   "terrain": {
+    "file": "heights.bin",
+    "byteOffset": 632462,
+    "encoding": "int16-le",
+    "width": 101,
+    "height": 101,
+    "spacing": 2.5,
+    "scale": 0.01,
+    "offset": 0.0,
+    "minY": -20.53,
+    "maxY": 7.57,
+    "bytes": 20402,
+    "sha256": "0e99712f429684949a845f8d5dae4f9da52a410e2bf631cc5b2e456f7a1a01f7"
+   },
+   "ortho": [
+    {
+     "file": "chunks/c_2033_21597/ortho_512.jpg",
+     "size": 512,
+     "metresPerPixel": 0.48828125,
+     "bytes": 64341,
+     "sha256": "55e1d63e099ad95cbe3642dfc7f195e71222bf6d314b73db1edabc9511ed2cbe"
+    }
+   ],
+   "roofTexture": {
+    "file": "chunks/c_2033_21597/ortho_roof.jpg",
+    "boundsLocal": [
+     -14,
+     -2,
+     259,
+     257
+    ],
+    "width": 559,
+    "height": 530,
+    "bytes": 73117,
+    "sha256": "0ccbe350f03823157e5bd170a448f5ee2469c7aa97886efffd5c037a59ae3c9c"
+   },
+   "buildings": {
+    "file": "chunks/c_2033_21597/buildings.json",
+    "count": 75,
+    "surfaces": 1221,
+    "bytes": 152137,
+    "sha256": "55e0c634e70c70877dc6205bcf9ab0b522c99bbbd18b2cc6345725a645b88916"
+   }
+  },
+  {
    "id": "c_2026_21596",
    "ix": 2026,
    "iy": 21596,
@@ -1926,7 +2186,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 571256,
+    "byteOffset": 652864,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -1989,7 +2249,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 591658,
+    "byteOffset": 673266,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -2052,7 +2312,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 612060,
+    "byteOffset": 693668,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -2115,7 +2375,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 632462,
+    "byteOffset": 714070,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -2178,7 +2438,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 652864,
+    "byteOffset": 734472,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -2248,7 +2508,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 673266,
+    "byteOffset": 754874,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -2311,7 +2571,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 693668,
+    "byteOffset": 775276,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -2354,6 +2614,69 @@
    }
   },
   {
+   "id": "c_2033_21596",
+   "ix": 2033,
+   "iy": 21596,
+   "originUtm": [
+    508250,
+    5399250
+   ],
+   "boundsUtm": [
+    508250,
+    5399000,
+    508500,
+    5399250
+   ],
+   "worldPosition": [
+    250.0,
+    0,
+    -250.0
+   ],
+   "terrain": {
+    "file": "heights.bin",
+    "byteOffset": 795678,
+    "encoding": "int16-le",
+    "width": 101,
+    "height": 101,
+    "spacing": 2.5,
+    "scale": 0.01,
+    "offset": 0.0,
+    "minY": -54.8,
+    "maxY": 1.26,
+    "bytes": 20402,
+    "sha256": "fb90588a96eebb4abb5385314efede4fcf7c639cc7dbd7d55562e901cd913899"
+   },
+   "ortho": [
+    {
+     "file": "chunks/c_2033_21596/ortho_512.jpg",
+     "size": 512,
+     "metresPerPixel": 0.48828125,
+     "bytes": 62402,
+     "sha256": "3f8539f8ff312dfaa50ecb8af42f118eae6662361239ec4069f36fd66338cf93"
+    }
+   ],
+   "roofTexture": {
+    "file": "chunks/c_2033_21596/ortho_roof.jpg",
+    "boundsLocal": [
+     0,
+     -4,
+     261,
+     250
+    ],
+    "width": 535,
+    "height": 520,
+    "bytes": 66559,
+    "sha256": "f69ffcc6c9ce647c9fddc6efb7e6b6fba68e3bad1efbe5483a43ad797f6e4a06"
+   },
+   "buildings": {
+    "file": "chunks/c_2033_21596/buildings.json",
+    "count": 69,
+    "surfaces": 1022,
+    "bytes": 130399,
+    "sha256": "1d8c80087c2b4a026f442c6d849c1a6a73225f4d0025febe00ca5e407e036ddf"
+   }
+  },
+  {
    "id": "c_2026_21595",
    "ix": 2026,
    "iy": 21595,
@@ -2374,7 +2697,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 714070,
+    "byteOffset": 816080,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -2437,7 +2760,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 734472,
+    "byteOffset": 836482,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -2500,7 +2823,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 754874,
+    "byteOffset": 856884,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -2563,7 +2886,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 775276,
+    "byteOffset": 877286,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -2626,7 +2949,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 795678,
+    "byteOffset": 897688,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -2689,7 +3012,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 816080,
+    "byteOffset": 918090,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -2752,7 +3075,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 836482,
+    "byteOffset": 938492,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -2795,6 +3118,69 @@
    }
   },
   {
+   "id": "c_2033_21595",
+   "ix": 2033,
+   "iy": 21595,
+   "originUtm": [
+    508250,
+    5399000
+   ],
+   "boundsUtm": [
+    508250,
+    5398750,
+    508500,
+    5399000
+   ],
+   "worldPosition": [
+    250.0,
+    0,
+    0.0
+   ],
+   "terrain": {
+    "file": "heights.bin",
+    "byteOffset": 958894,
+    "encoding": "int16-le",
+    "width": 101,
+    "height": 101,
+    "spacing": 2.5,
+    "scale": 0.01,
+    "offset": 0.0,
+    "minY": -80.23,
+    "maxY": -31.2,
+    "bytes": 20402,
+    "sha256": "bca6f2aa9fc7fd430026c0febcb465acdf0580934e4c5acc963aba0b32d6f8fd"
+   },
+   "ortho": [
+    {
+     "file": "chunks/c_2033_21595/ortho_512.jpg",
+     "size": 512,
+     "metresPerPixel": 0.48828125,
+     "bytes": 50689,
+     "sha256": "5ef788107fb9d8dabc542ef3b2b8174e79e77dc91a7e22456d13d226697d5178"
+    }
+   ],
+   "roofTexture": {
+    "file": "chunks/c_2033_21595/ortho_roof.jpg",
+    "boundsLocal": [
+     0,
+     -7,
+     250,
+     250
+    ],
+    "width": 512,
+    "height": 526,
+    "bytes": 52643,
+    "sha256": "8977b3484a1b9e61d19361a455f6f339431e10d5f124f3a9adb75633cefe0cc7"
+   },
+   "buildings": {
+    "file": "chunks/c_2033_21595/buildings.json",
+    "count": 17,
+    "surfaces": 200,
+    "bytes": 24997,
+    "sha256": "d33aa61dd218db4c1a99cde582f6220e2dbfb2114c4ac6dabb6a16f518a988e3"
+   }
+  },
+  {
    "id": "c_2026_21594",
    "ix": 2026,
    "iy": 21594,
@@ -2815,7 +3201,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 856884,
+    "byteOffset": 979296,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -2878,7 +3264,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 877286,
+    "byteOffset": 999698,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -2941,7 +3327,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 897688,
+    "byteOffset": 1020100,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -3004,7 +3390,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 918090,
+    "byteOffset": 1040502,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -3067,7 +3453,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 938492,
+    "byteOffset": 1060904,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -3130,7 +3516,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 958894,
+    "byteOffset": 1081306,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -3193,7 +3579,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 979296,
+    "byteOffset": 1101708,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -3236,6 +3622,69 @@
    }
   },
   {
+   "id": "c_2033_21594",
+   "ix": 2033,
+   "iy": 21594,
+   "originUtm": [
+    508250,
+    5398750
+   ],
+   "boundsUtm": [
+    508250,
+    5398500,
+    508500,
+    5398750
+   ],
+   "worldPosition": [
+    250.0,
+    0,
+    250.0
+   ],
+   "terrain": {
+    "file": "heights.bin",
+    "byteOffset": 1122110,
+    "encoding": "int16-le",
+    "width": 101,
+    "height": 101,
+    "spacing": 2.5,
+    "scale": 0.01,
+    "offset": 0.0,
+    "minY": -55.77,
+    "maxY": -3.35,
+    "bytes": 20402,
+    "sha256": "1dc1c7bb591e55b74aedf8c0dd49919ea82a2290e8a95abab229fc2375d19c62"
+   },
+   "ortho": [
+    {
+     "file": "chunks/c_2033_21594/ortho_512.jpg",
+     "size": 512,
+     "metresPerPixel": 0.48828125,
+     "bytes": 53105,
+     "sha256": "3be6b70483fec0652411968f59d58a953ddb8b556a1b772128567ed69422a426"
+    }
+   ],
+   "roofTexture": {
+    "file": "chunks/c_2033_21594/ortho_512.jpg",
+    "boundsLocal": [
+     0,
+     0,
+     250,
+     250
+    ],
+    "width": 512,
+    "height": 512,
+    "bytes": 53105,
+    "sha256": "3be6b70483fec0652411968f59d58a953ddb8b556a1b772128567ed69422a426"
+   },
+   "buildings": {
+    "file": "chunks/c_2033_21594/buildings.json",
+    "count": 12,
+    "surfaces": 113,
+    "bytes": 14449,
+    "sha256": "bdb67752f4fbd4dd776669054c38c28bb1aa79c1c0a7cd3c5e328024aa52b619"
+   }
+  },
+  {
    "id": "c_2026_21593",
    "ix": 2026,
    "iy": 21593,
@@ -3256,7 +3705,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 999698,
+    "byteOffset": 1142512,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -3319,7 +3768,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 1020100,
+    "byteOffset": 1162914,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -3382,7 +3831,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 1040502,
+    "byteOffset": 1183316,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -3445,7 +3894,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 1060904,
+    "byteOffset": 1203718,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -3508,7 +3957,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 1081306,
+    "byteOffset": 1224120,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -3571,7 +4020,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 1101708,
+    "byteOffset": 1244522,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -3634,7 +4083,7 @@
    ],
    "terrain": {
     "file": "heights.bin",
-    "byteOffset": 1122110,
+    "byteOffset": 1264924,
     "encoding": "int16-le",
     "width": 101,
     "height": 101,
@@ -3674,6 +4123,69 @@
     "surfaces": 1040,
     "bytes": 127354,
     "sha256": "d274393b87525a5c5dcbd8744a9be87976651b8b0486ac0e4cd3f75d0772abee"
+   }
+  },
+  {
+   "id": "c_2033_21593",
+   "ix": 2033,
+   "iy": 21593,
+   "originUtm": [
+    508250,
+    5398500
+   ],
+   "boundsUtm": [
+    508250,
+    5398250,
+    508500,
+    5398500
+   ],
+   "worldPosition": [
+    250.0,
+    0,
+    500.0
+   ],
+   "terrain": {
+    "file": "heights.bin",
+    "byteOffset": 1285326,
+    "encoding": "int16-le",
+    "width": 101,
+    "height": 101,
+    "spacing": 2.5,
+    "scale": 0.01,
+    "offset": 0.0,
+    "minY": -33.79,
+    "maxY": -2.39,
+    "bytes": 20402,
+    "sha256": "70afd0b7050c40fe16ceedcd89ee8c36dc486c33419e9bba9d260e96ed19756d"
+   },
+   "ortho": [
+    {
+     "file": "chunks/c_2033_21593/ortho_512.jpg",
+     "size": 512,
+     "metresPerPixel": 0.48828125,
+     "bytes": 59984,
+     "sha256": "63a69a4255424407a385e7073613381c79c253259d819015da899d8bc82ce692"
+    }
+   ],
+   "roofTexture": {
+    "file": "chunks/c_2033_21593/ortho_roof.jpg",
+    "boundsLocal": [
+     -2,
+     0,
+     250,
+     250
+    ],
+    "width": 516,
+    "height": 512,
+    "bytes": 60908,
+    "sha256": "bc9915ed74a6bf3297e5fdcc153f7f65c8002c2e62aacf3e0a05a9963e301b6e"
+   },
+   "buildings": {
+    "file": "chunks/c_2033_21593/buildings.json",
+    "count": 9,
+    "surfaces": 185,
+    "bytes": 23210,
+    "sha256": "20739a9664a33a851a8b20c7ca8d9ac71f1255d4dc7da80483e1400f80012a12"
    }
   }
  ]

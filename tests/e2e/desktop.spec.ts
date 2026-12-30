@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { CAMPUS_ZONES } from '../../src/explore/districts.ts';
+import { CAMPUS_WORLD_BOUNDS as B } from '../../src/world/worldBounds.ts';
 import { follow, guard, hook, open, settle, shot, state, stats, teleport, test } from './helpers.ts';
 
 /** Start poses found on the committed terrain and colliders (world frame). */
@@ -410,10 +411,10 @@ test('E8 pause quality control switches Low, High and Auto and survives reload',
 test('E9 boundary driving stops cleanly at all four edges and shows the edge notice', async ({ page }, info) => {
   await open(page);
   const edges = [
-    { name: 'west', x: -1482, z: -400, heading: -Math.PI / 2 },
-    { name: 'north', x: -360, z: -1232, heading: Math.PI },
-    { name: 'east-se', x: 232, z: 390, heading: Math.PI / 2 },
-    { name: 'south', x: -1380, z: 732, heading: 0 },
+    { name: 'west', x: B.minX + 18, z: -400, heading: -Math.PI / 2 },
+    { name: 'north', x: -360, z: B.minZ + 18, heading: Math.PI },
+    { name: 'east-se', x: B.maxX - 3.5, z: 390, heading: Math.PI / 2 },
+    { name: 'south', x: -1380, z: B.maxZ - 18, heading: 0 },
   ];
   for (const edge of edges) {
     await teleport(page, edge.x, edge.z, edge.heading);
@@ -430,10 +431,10 @@ test('E9 boundary driving stops cleanly at all four edges and shows the edge not
     await page.keyboard.up('KeyW');
     const s = await state(page);
     expect(s.lastBarrierId, edge.name).toBe('perimeter');
-    expect(s.x, edge.name).toBeGreaterThanOrEqual(-1499);
-    expect(s.x, edge.name).toBeLessThanOrEqual(249);
-    expect(s.z, edge.name).toBeGreaterThanOrEqual(-1249);
-    expect(s.z, edge.name).toBeLessThanOrEqual(749);
+    expect(s.x, edge.name).toBeGreaterThanOrEqual(B.minX + 1);
+    expect(s.x, edge.name).toBeLessThanOrEqual(B.maxX - 1);
+    expect(s.z, edge.name).toBeGreaterThanOrEqual(B.minZ + 1);
+    expect(s.z, edge.name).toBeLessThanOrEqual(B.maxZ - 1);
     if (edge.name === 'west') {
       await expect(page.locator('.edge-notice.is-visible')).toHaveText('Campus boundary');
       await shot(page, `${info.project.name}-e9-west-edge`);

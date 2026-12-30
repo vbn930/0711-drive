@@ -10,6 +10,7 @@ import type {
   ChunkLayer,
   CreateRoadLayer,
   RoadEdgeBarrier,
+  RoadGuardRail,
   RoadPolyline,
 } from '../contracts/app.ts';
 
@@ -158,6 +159,27 @@ export function parseCampusRoadsAsset(raw: unknown): CampusRoadsAsset {
     }
   }
 
+  const guardRails: RoadGuardRail[] = [];
+  if (obj.guardRails !== undefined) {
+    if (!Array.isArray(obj.guardRails)) {
+      throw new Error('Invalid campus roads asset: "guardRails" must be an array');
+    }
+    for (let i = 0; i < obj.guardRails.length; i++) {
+      const rail = obj.guardRails[i] as Record<string, unknown> | null;
+      if (!rail || typeof rail !== 'object' || !Array.isArray(rail.points) || rail.points.length < 2) {
+        throw new Error(`Invalid guard rail at guardRails[${i}]`);
+      }
+      const points: [number, number][] = [];
+      for (const p of rail.points) {
+        if (!Array.isArray(p) || p.length !== 2 || !p.every((v) => typeof v === 'number' && Number.isFinite(v))) {
+          throw new Error(`Invalid guard rail coordinate at guardRails[${i}]`);
+        }
+        points.push([p[0], p[1]]);
+      }
+      guardRails.push({ points });
+    }
+  }
+
   return {
     schema: SUPPORTED_ROADS_SCHEMA,
     attribution: typeof obj.attribution === 'string' ? obj.attribution : '© OpenStreetMap contributors',
@@ -166,6 +188,7 @@ export function parseCampusRoadsAsset(raw: unknown): CampusRoadsAsset {
     roads,
     parkingAreas,
     edgeBarriers,
+    ...(guardRails.length ? { guardRails } : {}),
   };
 }
 

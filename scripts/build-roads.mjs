@@ -20,6 +20,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { decodeHeightsPackI16 } from '../src/world3d/heightsCodec.ts';
+import { osmCachePath } from './world/osm-cache.mjs';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_JSON_PATH = path.join(ROOT_DIR, 'data', 'osm', 'SOURCE.json');
@@ -46,13 +47,8 @@ function round1(v) {
   return Object.is(r, -0) ? 0 : r;
 }
 
-function cacheOsmPath() {
-  const base = process.env.VD_GEODATA_CACHE || path.join(os.homedir(), '.cache', 'vaihingen-drive-geodata');
-  return path.join(base, 'osm', 'campus-v03-raw.osm.xml');
-}
-
 function resolveOsmXmlPath(explicitPath) {
-  const candidates = [explicitPath, process.env.OSM_RAW_XML, LOCAL_OSM_XML, cacheOsmPath()].filter(Boolean);
+  const candidates = [explicitPath, process.env.OSM_RAW_XML, LOCAL_OSM_XML, osmCachePath()].filter(Boolean);
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
   }
@@ -737,6 +733,18 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
     }
   }
 
+  // Continuous border guard rail just inside the eastern tile edge, behind the
+  // red-white road-end barriers (those stay the colliding gates for roads).
+  const railX = round2(maxX - 1.5);
+  const guardRails = [
+    {
+      points: [
+        [railX, round2(minZ + 1)],
+        [railX, round2(maxZ - 1)],
+      ],
+    },
+  ];
+
   const output = {
     schema: ROADS_SCHEMA,
     attribution: '© OpenStreetMap contributors',
@@ -745,6 +753,7 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
     roads,
     parkingAreas,
     edgeBarriers,
+    guardRails,
   };
 
   const json = JSON.stringify(output) + '\n';
@@ -765,6 +774,7 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
     gravelCount: roads.filter((r) => r.surface === 'gravel').length,
     parkingAreaCount: parkingAreas.length,
     edgeBarrierCount: edgeBarriers.length,
+    guardRailSpanCount: guardRails.length,
     skippedBridges,
   };
   return { output, json, bytes, stats };

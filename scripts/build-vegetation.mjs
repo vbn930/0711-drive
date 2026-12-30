@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { osmCachePath } from './world/osm-cache.mjs';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_JSON_PATH = path.join(ROOT_DIR, 'data', 'osm', 'SOURCE.json');
@@ -70,11 +71,6 @@ const REGION_ORIGIN_UTM_N = 5399000.0;
 function round1(v) {
   const r = Math.round(v * 10) / 10;
   return Object.is(r, -0) ? 0 : r;
-}
-
-function cacheOsmPath() {
-  const base = process.env.VD_GEODATA_CACHE || path.join(os.homedir(), '.cache', 'vaihingen-drive-geodata');
-  return path.join(base, 'osm', 'campus-v03-raw.osm.xml');
 }
 
 export function latLonToWorld(latDeg, lonDeg) {
@@ -141,7 +137,7 @@ function hashToUnit(str) {
 }
 
 function resolveOsmXmlPath(explicitPath) {
-  const candidates = [explicitPath, process.env.OSM_RAW_XML, LOCAL_OSM_XML, cacheOsmPath()].filter(Boolean);
+  const candidates = [explicitPath, process.env.OSM_RAW_XML, LOCAL_OSM_XML, osmCachePath()].filter(Boolean);
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
   }
@@ -878,6 +874,32 @@ export function buildVegetation({
   fillWoodGrid(9.0, 3.0, 5.5, true, woodRoadsideTrees, 'wr');
   fillWoodGrid(13.0, 4.0, 8.0, false, woodInteriorTrees, 'wi');
 
+  // New eastern border: a deterministic wood edge inside the guard rail so the
+  // B14 corridor reads as forest/border rather than an open cut through the map.
+  const borderTrees = [];
+  {
+    const stripNear = maxX - 19;
+    const stripFar = maxX - 7;
+    const step = 7.0;
+    const gx0 = Math.ceil(stripNear / step);
+    const gx1 = Math.floor(stripFar / step);
+    const gz0 = Math.floor(minZ / step);
+    const gz1 = Math.floor(maxZ / step);
+    let idx = 0;
+    for (let gx = gx0; gx <= gx1; gx++) {
+      for (let gz = gz0; gz <= gz1; gz++) {
+        const x = (gx + 0.5) * step + (hashToUnit(`wbx:${gx}:${gz}`) - 0.5) * 4.4;
+        const z = (gz + 0.5) * step + (hashToUnit(`wbz:${gx}:${gz}`) - 0.5) * 4.4;
+        if (x < stripNear || x > stripFar) continue;
+        const ch = chunkForPoint(x, z);
+        if (!ch || isExcluded(x, z) || spatial.hasNeighborWithin(x, z, 4.5)) continue;
+        spatial.add(x, z);
+        borderTrees.push(makeTreeRecord(`wb:${idx}`, ch.id, x, z, {}, 0.18, 'woodFill'));
+        idx++;
+      }
+    }
+  }
+
   // 6. Enforce per-chunk cap (<= 240/chunk) preserving primary trees, then blended roadside/interior wood
   const sortedChunkIds = manifest.chunks.map((c) => c.id).sort();
   const byChunk = new Map(sortedChunkIds.map((cid) => [cid, []]));
@@ -895,10 +917,10 @@ export function buildVegetation({
   };
 
   addWithChunkCap(primaryTrees, (a) => hashToUnit(`cap:${a.id}`));
-  // Blend roadside (wr, ~1.5x retention weight) and deep interior (wi) so every forest chunk stays lush
+  // Blend roadside (wr, ~1.5x retention), border wood edge (wb) and deep interior (wi)
   addWithChunkCap(
-    [...woodRoadsideTrees, ...woodInteriorTrees],
-    (a) => hashToUnit(`cap:${a.id}`) * (a.id.startsWith('wr:') ? 0.65 : 1.0),
+    [...woodRoadsideTrees, ...woodInteriorTrees, ...borderTrees],
+    (a) => hashToUnit(`cap:${a.id}`) * (a.id.startsWith('wb:') ? 0.35 : a.id.startsWith('wr:') ? 0.65 : 1.0),
   );
 
   // 7. Enforce global MAX_TREES (<= 5500) by deterministically thinning woodFill trees
@@ -917,8 +939,8 @@ export function buildVegetation({
     // Weighted uniform thinning: roadside wood ~1.5x denser than deep interior, zero bald interior patches
     finalWood = [...keptWood]
       .sort((a, b) => {
-        const scoreA = hashToUnit(`keep:${a.id}`) * (a.id.startsWith('wr:') ? 0.65 : 1.0);
-        const scoreB = hashToUnit(`keep:${b.id}`) * (b.id.startsWith('wr:') ? 0.65 : 1.0);
+        const scoreA = hashToUnit(`keep:${a.id}`) * (a.id.startsWith('wb:') ? 0.35 : a.id.startsWith('wr:') ? 0.65 : 1.0);
+        const scoreB = hashToUnit(`keep:${b.id}`) * (b.id.startsWith('wb:') ? 0.35 : b.id.startsWith('wr:') ? 0.65 : 1.0);
         return scoreA - scoreB || a.id.localeCompare(b.id);
       })
       .slice(0, woodBudget);

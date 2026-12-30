@@ -19,6 +19,9 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from osm_cache import cache_osm_path  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SOURCE_PATH = REPO_ROOT / "data" / "osm" / "SOURCE.json"
 LOCAL_RAW_XML = REPO_ROOT / "data" / "osm" / "campus-raw.osm.xml"
@@ -26,7 +29,7 @@ LOCAL_RAW_XML = REPO_ROOT / "data" / "osm" / "campus-raw.osm.xml"
 V03_BOUNDS = {
     "west": 9.0870,
     "south": 48.7363,
-    "east": 9.1136,
+    "east": 9.1170,
     "north": 48.7561,
 }
 V03_URL = (
@@ -34,12 +37,6 @@ V03_URL = (
     f"bbox={V03_BOUNDS['west']},{V03_BOUNDS['south']},{V03_BOUNDS['east']},{V03_BOUNDS['north']}"
 )
 USER_AGENT = "campus-geodata-builder/0.3"
-
-
-def cache_osm_path() -> Path:
-    override = os.environ.get("VD_GEODATA_CACHE")
-    base = Path(override) if override else Path.home() / ".cache" / "vaihingen-drive-geodata"
-    return base / "osm" / "campus-v03-raw.osm.xml"
 
 
 def sha256_upper(path: Path) -> str:
@@ -57,6 +54,24 @@ def download(url: str, target: Path) -> None:
     with urllib.request.urlopen(req, timeout=180) as resp, partial.open("wb") as out:
         shutil.copyfileobj(resp, out, 1 << 20)
     partial.replace(target)
+
+
+def copy_to_cache(source: Path, cache_path: Path) -> bool:
+    """Mirror source into the shared cache, refusing to replace different bytes."""
+    source_sha = sha256_upper(source)
+    if cache_path.is_file():
+        existing_sha = sha256_upper(cache_path)
+        if existing_sha != source_sha:
+            print(
+                f"FAIL: refusing to replace cache file {cache_path}: existing sha256 {existing_sha} "
+                f"differs from {source_sha}",
+                file=sys.stderr,
+            )
+            return False
+        return True
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, cache_path)
+    return True
 
 
 def main() -> int:
@@ -89,16 +104,33 @@ def main() -> int:
         actual_bytes = LOCAL_RAW_XML.stat().st_size
         actual_sha = sha256_upper(LOCAL_RAW_XML)
         if actual_bytes == source.get("rawXmlBytes") and actual_sha == str(source.get("rawXmlSha256", "")).upper():
+            if not copy_to_cache(LOCAL_RAW_XML, cache_path):
+                return 1
             print(f"[osm] ok  {LOCAL_RAW_XML}  {actual_bytes} bytes  sha256={actual_sha}")
+            return 0
+
+    if not args.record_pin and cache_path.is_file():
+        actual_bytes = cache_path.stat().st_size
+        actual_sha = sha256_upper(cache_path)
+        if actual_bytes == source.get("rawXmlBytes") and actual_sha == str(source.get("rawXmlSha256", "")).upper():
+            LOCAL_RAW_XML.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(cache_path, LOCAL_RAW_XML)
+            print(f"[osm] ok  {cache_path}  {actual_bytes} bytes  sha256={actual_sha}")
             return 0
 
     print(f"[osm] downloading {V03_URL}", flush=True)
     download(V03_URL, LOCAL_RAW_XML)
-    cache_path.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(LOCAL_RAW_XML, cache_path)
-
     actual_bytes = LOCAL_RAW_XML.stat().st_size
     actual_sha = sha256_upper(LOCAL_RAW_XML)
+    if not args.record_pin:
+        if actual_bytes != source.get("rawXmlBytes") or actual_sha != str(source.get("rawXmlSha256", "")).upper():
+            print(
+                f"FAIL: downloaded OSM XML differs from pin ({actual_bytes} B / {actual_sha})",
+                file=sys.stderr,
+            )
+            return 1
+    if not copy_to_cache(LOCAL_RAW_XML, cache_path):
+        return 1
     fetched_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     if args.record_pin:
@@ -112,12 +144,6 @@ def main() -> int:
         SOURCE_PATH.write_text(json.dumps(updated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
         print(f"[osm] pinned  {actual_bytes} bytes  sha256={actual_sha}  at {fetched_at}")
     else:
-        if actual_bytes != source.get("rawXmlBytes") or actual_sha != str(source.get("rawXmlSha256", "")).upper():
-            print(
-                f"FAIL: downloaded OSM XML differs from pin ({actual_bytes} B / {actual_sha})",
-                file=sys.stderr,
-            )
-            return 1
         print(f"[osm] ok  {LOCAL_RAW_XML}  {actual_bytes} bytes  sha256={actual_sha}")
 
     return 0

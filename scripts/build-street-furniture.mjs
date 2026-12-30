@@ -16,6 +16,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { decodeHeightsPackI16 } from '../src/world3d/heightsCodec.ts';
 import { latLonToWorld } from './build-roads.mjs';
+import { osmCachePath } from './world/osm-cache.mjs';
 import { closestOnSegment, insideRing, ringDistance, ringPoints } from './signs/solve.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -77,11 +78,7 @@ function resolveOsmPath(sourceJson, explicitPath) {
   if (explicitPath) return path.resolve(explicitPath);
   const candidates = [
     path.join(ROOT, sourceJson.rawXmlPath || 'data/osm/campus-raw.osm.xml'),
-    path.join(
-      process.env.VD_GEODATA_CACHE || path.join(os.homedir(), '.cache', 'vaihingen-drive-geodata'),
-      'osm',
-      'campus-v03-raw.osm.xml',
-    ),
+    osmCachePath(),
   ];
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) return candidate;

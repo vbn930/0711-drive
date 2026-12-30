@@ -67,7 +67,7 @@ export const vegetation = createVegetationFromData(
   heights,
   'desktop',
 );
-export const props = createPropsLayer(worldMap, heights, campusRoads.edgeBarriers);
+export const props = createPropsLayer(worldMap, heights, campusRoads.edgeBarriers, campusRoads.guardRails);
 
 export const keys: Pick<KeyboardInputManager, 'clearAndRequireFreshPress'> = {
   clearAndRequireFreshPress() {},

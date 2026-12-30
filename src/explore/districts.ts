@@ -86,6 +86,20 @@ export const CAMPUS_DISTRICTS: readonly DistrictZone[] = [
     ],
   },
   {
+    id: 'greenteam',
+    title: 'Greenteam & Rennteam',
+    subtitle: 'Pfaffenwaldring 10/2 · Racing Teams',
+    priority: 20,
+    shapes: [{ type: 'polygon', points: [[250, -740], [350, -740], [350, -560], [250, -560]] }],
+  },
+  {
+    id: 'dachswald',
+    title: 'Dachswald',
+    subtitle: 'Knappenweg · Im Himmel · Weinberg',
+    priority: 8,
+    shapes: [{ type: 'polygon', points: [[350, -560], [W.maxX, -560], [W.maxX, W.maxZ], [350, W.maxZ]] }],
+  },
+  {
     id: 'universitaetsstrasse',
     title: 'Universitätsstraße',
     subtitle: 'Campus Vaihingen',
@@ -144,7 +158,14 @@ export const CAMPUS_PLACES: readonly DistrictZone[] = [
     priority: 25,
     shapes: [{ type: 'polygon', points: [[W.minX, -1000], [-1250, -1000], [-1250, -680], [W.minX, -680]] }],
   },
+  {
+    id: 'fkfs',
+    title: 'FKFS & Rennteam',
+    subtitle: 'Forschungsinstitut · Pfaffenwaldring 12',
+    priority: 25,
+    shapes: [{ type: 'circle', x: 424, z: -695, r: 70 }],
+  },
 ];
 
-/** All eighteen banner zones: the twelve districts and six landmark places. */
+/** All twenty-one banner zones: the fourteen districts and seven landmark places. */
 export const CAMPUS_ZONES: readonly DistrictZone[] = [...CAMPUS_DISTRICTS, ...CAMPUS_PLACES];

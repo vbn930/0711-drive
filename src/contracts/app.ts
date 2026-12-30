@@ -120,6 +120,10 @@ export interface RoadEdgeBarrier {
   width: number;
 }
 
+export interface RoadGuardRail {
+  points: [number, number][];
+}
+
 export interface CampusRoadsAsset {
   schema: 'campus-roads/0.1';
   attribution: string;
@@ -129,6 +133,8 @@ export interface CampusRoadsAsset {
   /** Closed parking lot polygons [x0, z0, x1, z1, ...]. */
   parkingAreas: number[][];
   edgeBarriers: RoadEdgeBarrier[];
+  /** Continuous border guard rails just inside the edge, behind road-end barriers. */
+  guardRails?: RoadGuardRail[];
 }
 export type CreateRoadLayer = (roads: readonly RoadPolyline[], heights: HeightSampler) => ChunkLayer;
 
@@ -177,7 +183,8 @@ export type DistrictId =
   | 'informatik' | 'allmandring' | 'campuswald'
   | 'nwz' | 'bibliothek' | 'guesthouse'
   | 'fraunhofer' | 'hdm' | 'hlrs' | 'dlr_mpa'
-  | 'arena2036' | 'sportzentrum' | 'iswa_bandtaele' | 'pfaffenwald_west';
+  | 'arena2036' | 'sportzentrum' | 'iswa_bandtaele' | 'pfaffenwald_west'
+  | 'greenteam' | 'fkfs' | 'dachswald';
 
 export interface DistrictZone {
   id: DistrictId;
@@ -236,6 +243,7 @@ export type CreatePropsLayer = (
   map: CampusMapData,
   heights: HeightSampler,
   edgeBarriers?: readonly RoadEdgeBarrier[],
+  guardRails?: readonly RoadGuardRail[],
 ) => VegetationBundle;
 export type CreateCameraController = (aspect: number) => CameraController;
 export type CreateDistrictTracker = (zones: readonly DistrictZone[], roads: readonly RoadPolyline[]) => DistrictTracker;

@@ -1,10 +1,10 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-// Match both generators' default raw-input lookup; only missing files justify a skip.
+import { osmCachePath } from '../../scripts/world/osm-cache.mjs';
+
+// Match every generator's default raw-input lookup; only missing files justify a skip.
 export function rawOsmAvailable() {
-  const paths = [process.env.OSM_RAW_XML, path.resolve('data/osm/campus-raw.osm.xml'),
-    path.join(process.env.VD_GEODATA_CACHE || path.join(os.homedir(), '.cache', 'vaihingen-drive-geodata'), 'osm', 'campus-v03-raw.osm.xml')];
+  const paths = [process.env.OSM_RAW_XML, path.resolve('data/osm/campus-raw.osm.xml'), osmCachePath()];
   for (const p of paths) {
     if (!p) continue;
     try {

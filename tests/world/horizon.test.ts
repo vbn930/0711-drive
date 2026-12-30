@@ -65,7 +65,7 @@ describe('W11: horizon apron', () => {
     expect(Array.isArray(apron.mesh.material)).toBe(false);
 
     const list = triangles(apron.mesh);
-    expect(list.length).toBeLessThan(3_100);
+    expect(list.length).toBeLessThan(3_300);
     // Ground faces up; the only other faces are the upright lip along the edge.
     const lip = list.filter((t) => Math.abs(t.normalY) < 1e-6);
     expect(list.every((t) => t.normalY > 0 || Math.abs(t.normalY) < 1e-6)).toBe(true);

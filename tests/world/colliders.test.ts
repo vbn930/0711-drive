@@ -310,7 +310,7 @@ describe('W1-W3: v0.3 campus geodata, seams, roads, and static colliders', () =>
     }
   });
 
-  it('W3/G2: keeps simplified wall segments and footprints within 0.05 m (bidirectional) and 1% area of LoD2 ground rings across all 1,447 buildings', () => {
+  it('W3/G2: keeps simplified wall segments and footprints within 0.05 m (bidirectional) and 1% area of LoD2 ground rings across all buildings', () => {
     const raw = JSON.parse(fs.readFileSync(COLLIDERS_PATH, 'utf8')) as unknown;
     const parsed = parseCollidersFile(raw);
 
@@ -492,7 +492,7 @@ describe('W1-W3: v0.3 campus geodata, seams, roads, and static colliders', () =>
       }
     }
 
-    expect(checkedBuildings).toBe(1447);
+    expect(checkedBuildings).toBe(manifest.chunks.reduce((n, c) => n + c.buildings.count, 0));
     expect(worstFpOrigToSimp).toBeLessThanOrEqual(0.05);
     expect(worstFpSimpToOrig).toBeLessThanOrEqual(0.05);
     expect(worstSegOrigToSimp).toBeLessThanOrEqual(0.05);
@@ -512,6 +512,14 @@ describe('W1-W3: v0.3 campus geodata, seams, roads, and static colliders', () =>
   it('committed roads.json stays within 260 KiB with ODbL provenance and paved + gravel roads', () => {
     const onDisk = fs.readFileSync(ROADS_PATH, 'utf8');
     expect(utf8Bytes(onDisk)).toBeLessThanOrEqual(MAX_ROADS_BYTES);
+    const roadsJson = JSON.parse(onDisk);
+    expect(roadsJson.guardRails?.length ?? 0).toBeGreaterThan(0);
+    // The old east edge at x=250 is interior now: no leftover road-end barrier there.
+    expect(
+      roadsJson.edgeBarriers.some(
+        (b: { x: number; z: number; nx: number }) => b.x > 240 && b.x < 250 && b.nx > 0.5,
+      ),
+    ).toBe(false);
 
     const osmSource = JSON.parse(fs.readFileSync(OSM_SOURCE_PATH, 'utf8')) as { rawXmlSha256: string };
     const data = JSON.parse(onDisk);

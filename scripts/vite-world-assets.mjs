@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 
 /**
  * Maps static world asset trees into dev server URLs and dist/ build output:
@@ -53,6 +54,46 @@ function findNestedMountDirs(sourceDir, allSourceDirs) {
   return allSourceDirs.filter(
     (other) => other !== sourceDir && isInsideDir(other, sourceDir),
   );
+}
+
+const gzipCache = new Map();
+
+function acceptsGzip(req) {
+  return /\bgzip\b/i.test(String(req.headers['accept-encoding'] ?? ''));
+}
+
+/** Serves a world file; raw binary terrain is gzip-encoded on the wire like the JSON assets. */
+function sendWorldFile(req, res, fullPath, stat) {
+  res.statusCode = 200;
+  res.setHeader('Content-Type', getMimeType(fullPath));
+  res.setHeader('Cache-Control', 'no-cache');
+  const ext = path.extname(fullPath).toLowerCase();
+  if (ext === '.bin' && acceptsGzip(req)) {
+    const cached = gzipCache.get(fullPath);
+    const body = cached && cached.mtimeMs === stat.mtimeMs
+      ? cached.body
+      : (() => {
+          const compressed = zlib.gzipSync(fs.readFileSync(fullPath), { level: 6 });
+          gzipCache.set(fullPath, { mtimeMs: stat.mtimeMs, body: compressed });
+          return compressed;
+        })();
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Vary', 'Accept-Encoding');
+    res.setHeader('Content-Length', String(body.length));
+    res.end(req.method === 'HEAD' ? undefined : body);
+    return;
+  }
+  res.setHeader('Content-Length', String(stat.size));
+  if (req.method === 'HEAD') {
+    res.end();
+    return;
+  }
+  const stream = fs.createReadStream(fullPath);
+  stream.on('error', () => {
+    if (!res.headersSent) res.statusCode = 500;
+    res.end();
+  });
+  stream.pipe(res);
 }
 
 function copyTreeByteForByte(srcDir, dstDir, excludedDirs = []) {
@@ -152,22 +193,51 @@ export function worldAssetsPlugin(mounts = DEFAULT_MOUNTS) {
           return;
         }
 
-        res.statusCode = 200;
-        res.setHeader('Content-Type', getMimeType(fullPath));
-        res.setHeader('Content-Length', String(stat.size));
-        res.setHeader('Cache-Control', 'no-cache');
+        sendWorldFile(req, res, fullPath, stat);
+      });
+    },
 
-        if (req.method === 'HEAD') {
-          res.end();
+    configurePreviewServer(server) {
+      const previewOutDir = path.resolve(rootDir, 'dist');
+      server.middlewares.use((req, res, next) => {
+        if (!req.url || (req.method !== 'GET' && req.method !== 'HEAD')) {
+          next();
           return;
         }
-
-        const stream = fs.createReadStream(fullPath);
-        stream.on('error', () => {
-          if (!res.headersSent) res.statusCode = 500;
-          res.end();
-        });
-        stream.pipe(res);
+        const rawPath = req.url.split(/[?#]/, 1)[0];
+        let decodedPath;
+        try {
+          decodedPath = decodeURIComponent(rawPath);
+        } catch {
+          next();
+          return;
+        }
+        if (!decodedPath.startsWith('/world/') || !decodedPath.toLowerCase().endsWith('.bin')) {
+          next();
+          return;
+        }
+        const relPath = decodedPath.slice(1);
+        if (!isSafeRelativePath(relPath)) {
+          next();
+          return;
+        }
+        const fullPath = path.resolve(previewOutDir, relPath);
+        if (!isInsideDir(fullPath, previewOutDir)) {
+          next();
+          return;
+        }
+        let stat;
+        try {
+          stat = fs.statSync(fullPath);
+        } catch {
+          next();
+          return;
+        }
+        if (!stat.isFile()) {
+          next();
+          return;
+        }
+        sendWorldFile(req, res, fullPath, stat);
       });
     },
 

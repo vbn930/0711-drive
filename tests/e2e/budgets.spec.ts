@@ -8,6 +8,8 @@ import { test } from './displayGuard.ts';
 import { ORIGIN, OUT_DIR, follow, hook, open, settle, state, stats, teleport } from './helpers.ts';
 
 const SPOT_IDS = ['spawn', 'nwz', 'underpass', 'allmandring_west', 'fraunhofer', 'pfaffenwald'] as const;
+/** New eastern column: the lane in front of the Greenteam/Racing Teams hall at Pfaffenwaldring 10/2. */
+const EXTRA_BUDGET_SPOTS = [{ name: 'greenteam_hall', x: 291, z: -651, heading: 0 }] as const;
 
 /** Places a hand-made building adds in buildings.json; it must really be drawn near there. */
 const BUILDING_SPOTS = (JSON.parse(fs.readFileSync(path.resolve('assets/world/buildings/buildings.json'), 'utf8')) as {
@@ -71,6 +73,16 @@ async function measure(page: Page, profile: 'desktop' | 'mobile') {
       expect(pose, `fastTravel seed for ${name}`).toBeDefined();
       await teleport(page, pose!.x, pose!.z, pose!.heading);
     }
+    const s = await settle(page);
+    expect(s.profile).toBe(profile);
+    expect(s.drawCalls).toBeGreaterThan(0);
+    expect(s.triangles).toBeGreaterThan(0);
+    expect(s.worldTextureBytes / MiB).toBeLessThanOrEqual(limit.textureMiB);
+    spots[name] = { drawCalls: s.drawCalls, triangles: s.triangles, textureMiB: +(s.worldTextureBytes / MiB).toFixed(1) };
+  }
+
+  for (const { name, x, z, heading } of EXTRA_BUDGET_SPOTS) {
+    await teleport(page, x, z, heading);
     const s = await settle(page);
     expect(s.profile).toBe(profile);
     expect(s.drawCalls).toBeGreaterThan(0);
