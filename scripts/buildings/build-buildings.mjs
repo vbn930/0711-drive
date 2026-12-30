@@ -13,6 +13,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { buildProjection, withProjection } from './night-projection.mjs';
 import { parseBuildingsData } from '../../src/buildings3d/data.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -126,8 +127,10 @@ for (const building of data.buildings) {
   if (building.colliderSource) {
     building.colliders = JSON.parse(fs.readFileSync(path.join(root, building.colliderSource), 'utf8')).ground;
   }
+  const near = fs.readFileSync(path.join(root, building.source, path.basename(building.detailedGlb, '.gz')));
   for (const file of [building.detailedGlb, building.distantGlb]) {
-    const glb = fs.readFileSync(path.join(root, building.source, path.basename(file, '.gz')));
+    const source = file === building.detailedGlb ? near : fs.readFileSync(path.join(root, building.source, path.basename(file, '.gz')));
+    const glb = file === building.distantGlb ? withProjection(source, buildProjection(building.id, near, source, building.worldPosition[1])) : source;
     const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8'));
     for (const material of json.materials) materialNames.add(material.extras.sharedMaterial);
     const packed = zlib.gzipSync(glb, { level: 9 });
