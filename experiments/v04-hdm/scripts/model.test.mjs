@@ -10,7 +10,7 @@ import {lod2Surfaces,heightMap,terrainAt} from '../../../tools/building-kit/lib/
 import {turn} from '../../../tools/building-kit/lib/views.js';
 import {makeFrame,toXZ} from '../../../tools/building-kit/parts/frame.js';
 import {signedAreaXZ} from '../../../tools/building-kit/parts/mesh-builder.js';
-import {SHARED_MATERIALS} from '../../../tools/building-kit/parts/shared-palette.js';
+import {SHARED_MATERIALS,hexToLinearRgb} from '../../../tools/building-kit/parts/shared-palette.js';
 const c=loadConfig('hdm');
 const models=Object.fromEntries(['near','far'].map(lod=>[lod,parseGlb(Buffer.from(generate(lod)))]));
 const tris=Object.fromEntries(['near','far'].map(lod=>[lod,triangles(models[lod]).list]));
@@ -120,5 +120,44 @@ test('north round aperture is physically cut and backed with glazing, not a past
   const [wx,wz]=toXZ(f,.4,.55);
   const wall=rays(tris[lod],[wx,y,wz],[-f.nx,0,-f.nz],1)[0];
   assert.ok(wall&&wall.d<.4);assert.equal(wall.t.material,lod==='near'?'window_frame':'concrete_precast');
+ }
+});
+
+function shellChroma(model){
+ const sum=[0,0,0];let area=0;
+ const toSrgb=c=>c<=.0031308?12.92*c:1.055*c**(1/2.4)-.055;
+ for(const t of triangles(model).list){
+  if(!['concrete_precast','metal_panel'].includes(t.material)||Math.abs(t.n[1])>=.2)continue;
+  const p=model.parts[t.part],mean=hexToLinearRgb(SHARED_MATERIALS[t.material].meanColour),stride=p.color.length/(p.position.length/3);
+  assert.ok(stride===3||stride===4);
+  for(let i=0;i<3;i++){const tint=t.id.reduce((s,j)=>s+p.color[j*stride+i],0)/3;sum[i]+=toSrgb(mean[i]*tint)*t.area;}
+  area+=t.area;
+ }
+ assert.ok(area>20000,'actual vertical shell coverage');const rgb=sum.map(v=>v/area),avg=rgb.reduce((a,b)=>a+b,0)/3;
+ return rgb.map(v=>v-avg);
+}
+test('exported near and far preserve vertical shell chroma within 0.020',()=>{
+ const near=shellChroma(parseGlb(fs.readFileSync(c.files.near))),far=shellChroma(parseGlb(fs.readFileSync(c.files.far)));
+ const delta=Math.hypot(...near.map((v,i)=>v-far[i]));console.log('HdM shell chroma delta',delta.toFixed(6));assert.ok(delta<=.020,'visible shell tint shifts across LOD: '+delta);
+});
+
+test('actual exports preserve car height across the full original 7m passage capsule and endcaps',()=>{
+ const route=JSON.parse(fs.readFileSync(new URL('../../../assets/world/campus/route.json',import.meta.url),'utf8')).passThrough.find(p=>p.buildingId==='DEBW_5221000QulG');
+ assert.equal(route.corridorHalfWidthM,3.5);assert.equal(route.centerline.length,2);
+ const [a,b]=route.centerline,dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),r=route.corridorHalfWidthM;
+ // Filter only by the actual capsule's world-axis bounds, to speed up rays.
+ const corners=[...route.centerline.flatMap(([x,z])=>[local([x-r,0,z-r]),local([x-r,0,z+r]),local([x+r,0,z-r]),local([x+r,0,z+r])])];
+ const x0=Math.min(...corners.map(p=>p[0])),x1=Math.max(...corners.map(p=>p[0])),z0=Math.min(...corners.map(p=>p[2])),z1=Math.max(...corners.map(p=>p[2]));
+ for(const lod of ['near','far']){
+  const target=tris[lod].filter(t=>Math.max(...t.v.map(p=>p[0]))>=x0&&Math.min(...t.v.map(p=>p[0]))<=x1&&Math.max(...t.v.map(p=>p[2]))>=z0&&Math.min(...t.v.map(p=>p[2]))<=z1);
+  let min=Infinity,covered=0,checked=0;
+  for(let s=-r;s<=len+r;s+=.25)for(let q=-r;q<=r;q+=.25){
+   if(Math.hypot(Math.max(-s,0,s-len),q)>r)continue;
+   const wx=a[0]+(s*dx+q*dz)/len,wz=a[1]+(s*dz-q*dx)/len,h=terrainAt(wx,wz),[x,,z]=local([wx,0,wz]);
+   assert.ok(Number.isFinite(h));checked++;
+   const hit=rays(target,[x,h+.01,z],[0,1,0])[0];
+   if(hit){covered++;min=Math.min(min,hit.d+.01);assert.ok(hit.d+.01>=1.7,lod+' car-height obstruction '+wx+','+wz);}
+  }
+  assert.ok(checked>3000&&covered>2000);console.log(lod+' full passage capsule:',checked,'samples',covered,'roof hits, minimum clearance',min.toFixed(3),'m');
  }
 });

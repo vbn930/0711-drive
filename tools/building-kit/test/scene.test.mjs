@@ -1,13 +1,17 @@
 // Deterministic synthetic cases for the game-scene checks; no binary fixtures.
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MeshCollector } from '../parts/mesh-builder.js';
 import { box, makeFrame, paint } from '../parts/frame.js';
 import { packToGlb } from '../parts/glb-writer.js';
-import { parseGlb } from '../lib/glb.mjs';
+import { parseGlb, readGlb } from '../lib/glb.mjs';
 import { VEHICLE_BOX } from '../../../src/contracts/drive.ts';
 import { BODY_DISC_RADIUS } from '../../../src/contracts/drive.ts';
-import { passageCheck, wallColliderCheck, groundContactCheck, checkSceneBuilding } from '../lib/scene.mjs';
+import { loadConfig, REPO } from '../lib/config.mjs';
+import { terrainAt } from '../lib/lod2.mjs';
+import { passageCheck, wallColliderCheck, groundContactCheck, checkSceneBuilding, applyKnownScene, loadGameScene } from '../lib/scene.mjs';
 
 const F = makeFrame(0, 0, 0), wall = paint('concrete_precast', '#a5a39b');
 const makeModel = (draw) => { const mesh = new MeshCollector(); draw(mesh); return parseGlb(Buffer.from(packToGlb('m', mesh.finalize()))); };
@@ -84,4 +88,161 @@ test('checkSceneBuilding composes the three checks without files or a browser', 
     scene: { segments: [], buildings: { buildings: [] } }, footprints: footprint, terrain,
   });
   assert.deepEqual(r.checks.map((x) => [x.name, x.result]), [['passage', 'pass'], ['walls and colliders', 'pass'], ['ground contact', 'pass']]);
+});
+
+const movedModel = (model, dx = 0, dy = 0, dz = 0) => ({ ...model, parts: model.parts.map((p) => ({ ...p, position: p.position.map((v, i) => i % 3 === 0 ? v + dx : i % 3 === 1 ? v + dy : v + dz) })) });
+
+test('passage catches a crossing confined to a footprint hole and one shorter than the sampling step', () => {
+  const wallAcross = makeModel((m) => box(m, F, wall, [-1, 1], [-0.2, 0.2], [0, 5]));
+  const openSides = [[[-9, -9], [-4, -9], [-4, 9], [-9, 9]], [[4, -9], [9, -9], [9, 9], [4, 9]]];
+  const e = entry(openSides);
+  // large courtyard hole: the route lies entirely inside the hole but inside the outer footprint
+  const holed = [{ outer: square(10), holes: [square(8)] }];
+  const viaHole = passageCheck({ config: config(), entry: e, near: wallAcross, far: wallAcross, segments: [{ ax: 0, az: -4, bx: 0, bz: 4, label: 'hole route' }], footprints: holed, terrain, car: VEHICLE_BOX });
+  assert.equal(viaHole.result, 'fail');
+  assert.match(viaHole.detail, /near GLB triangle/);
+  // 0.18 m route crossing a 0.04 m thick footprint sliver: shorter than the old 0.2 m sample step
+  const sliver = [{ outer: [[-5, -0.02], [5, -0.02], [5, 0.02], [-5, 0.02]], holes: [] }];
+  const short = passageCheck({ config: config(), entry: e, near: wallAcross, far: wallAcross, segments: [{ ax: 0, az: -0.09, bx: 0, bz: 0.09, label: 'short route' }], footprints: sliver, terrain, car: VEHICLE_BOX });
+  assert.equal(short.result, 'fail');
+  assert.match(short.detail, /near GLB triangle/);
+});
+
+test('ground contact requires coverage at every support in far LOD too (far moved 200 m sideways fails)', () => {
+  const model = boxModel();
+  const c = config(true);
+  const sideways = groundContactCheck({ config: c, entry: entry(), near: model, far: movedModel(model, 200, 0, 0), terrain });
+  assert.equal(sideways.result, 'fail');
+  assert.match(sideways.detail, /far\/config: .*no local model geometry/);
+  const raised = groundContactCheck({ config: c, entry: entry(), near: model, far: movedModel(model, 0, 0.5, 0), terrain });
+  assert.equal(raised.result, 'fail');
+  assert.match(raised.detail, /far\/config: gap/);
+});
+
+test('known ground gaps are frozen one by one: a second 0.10 m gap beside a frozen 0.20 m gap fails', () => {
+  const frozen = { lod: 'near', placement: 'config', kind: 'gap', x: 1, z: 2, gapM: 0.2 };
+  const known = { synthetic: { 'ground contact': { samples: [frozen] } } };
+  const check = (sampleFailures) => ({ name: 'ground contact', result: 'fail', sampleFailures });
+  const apply = (sampleFailures) => applyKnownScene('synthetic', [check(sampleFailures)], known)[0];
+  assert.equal(apply([frozen]).result, 'not checked');
+  assert.equal(apply([{ ...frozen, gapM: 0.15 }]).result, 'not checked');
+  const second = { lod: 'near', placement: 'config', kind: 'gap', x: 1.4, z: 2.2, gapM: 0.1 };
+  const hiddenBefore = apply([frozen, second]);
+  assert.equal(hiddenBefore.result, 'fail');
+  assert.match(hiddenBefore.detail, /new gap sample/);
+  assert.match(hiddenBefore.detail, /0\.10 m/);
+  const grown = apply([{ ...frozen, gapM: 0.25 }]);
+  assert.equal(grown.result, 'fail');
+  assert.match(grown.detail, /grew 0\.20 -> 0\.25 m/);
+  // the same place in another LOD/placement or with another failure kind is a new sample
+  for (const change of [{ lod: 'far' }, { placement: 'runtime' }, { kind: 'coverage', gapM: null }]) {
+    assert.equal(apply([{ ...frozen, ...change }]).result, 'fail', JSON.stringify(change));
+  }
+});
+
+test('known uncovered ground samples are frozen by position, not by count', () => {
+  const frozen = { lod: 'far', placement: 'config', kind: 'coverage', x: -389.709, z: -233.631 };
+  const known = { synthetic: { 'ground contact': { samples: [frozen] } } };
+  const check = (sampleFailures) => ({ name: 'ground contact', result: 'fail', sampleFailures });
+  const apply = (sampleFailures) => applyKnownScene('synthetic', [check(sampleFailures)], known)[0];
+  assert.equal(apply([frozen]).result, 'not checked');
+  // same count and LOD, different location, fails
+  const moved = apply([{ ...frozen, x: frozen.x + 0.5 }]);
+  assert.equal(moved.result, 'fail');
+  assert.match(moved.detail, /new coverage sample/);
+  // an extra uncovered sample fails too
+  const extra = apply([frozen, { lod: 'far', placement: 'config', kind: 'coverage', x: 1, z: 2 }]);
+  assert.equal(extra.result, 'fail');
+  assert.match(extra.detail, /new coverage sample/);
+  // turning a frozen uncovered sample into a gap fails
+  const changed = apply([{ ...frozen, kind: 'gap', gapM: 0.05 }]);
+  assert.equal(changed.result, 'fail');
+  assert.match(changed.detail, /changed to gap/);
+});
+
+test('Mensa uncovered samples are frozen by identity: an extra or different sample fails after known', () => {
+  const scene = loadGameScene();
+  const id = 'mensa';
+  const c = loadConfig(id), e = scene.buildings.buildings.find((b) => b.id === id);
+  const known = JSON.parse(fs.readFileSync(path.join(REPO, 'tools/building-kit/scene-known.json'), 'utf8'));
+  const near = readGlb(c.files.near), far = readGlb(c.files.far);
+  const raw = groundContactCheck({ config: c, entry: e, near, far, terrain: terrainAt });
+  assert.equal(raw.result, 'fail');
+  assert.equal(applyKnownScene(id, [raw], known)[0].result, 'not checked');
+  const coverage = raw.sampleFailures.filter((f) => f.kind === 'coverage');
+  assert.ok(coverage.length >= 33, `${coverage.length} frozen uncovered samples`);
+  const extra = { lod: 'far', placement: 'config', kind: 'coverage', x: 1234.567, z: -1234.567, gapM: null };
+  const withExtra = applyKnownScene(id, [{ ...raw, sampleFailures: [...raw.sampleFailures, extra] }], known)[0];
+  assert.equal(withExtra.result, 'fail');
+  assert.match(withExtra.detail, /new coverage sample/);
+  const replaced = [...raw.sampleFailures];
+  const firstAt = replaced.findIndex((f) => f.kind === 'coverage');
+  // keep the old frozen first uncovered location and count, move a later uncovered sample elsewhere
+  const at = replaced.findIndex((f, i) => i > firstAt && f.kind === 'coverage');
+  assert.ok(at > firstAt && firstAt >= 0);
+  replaced[at] = { ...replaced[at], x: 1234.567, z: -1234.567 };
+  const different = applyKnownScene(id, [{ ...raw, sampleFailures: replaced }], known)[0];
+  assert.equal(different.result, 'fail');
+  assert.match(different.detail, /new coverage sample/);
+});
+
+test('ground outline follows placement rotation: a rectangular support rotated 90 degrees on the ground passes', () => {
+  const rectangle = [[-4, -2], [4, -2], [4, 2], [-4, 2]];
+  const block = makeModel((m) => box(m, F, wall, [-4, 4], [-2, 2], [-0.3, 5]));
+  const c = { id: 'synthetic', position: [0, 0, 0], rotationDeg: 0, axesDeg: 0, ground: { points: rectangle, bottom: -0.3 } };
+  const rotated = entry([rectangle]);
+  rotated.worldPosition = [10, 0, 20];
+  rotated.rotationYRad = Math.PI / 2;
+  const r = groundContactCheck({ config: c, entry: rotated, near: block, far: block, terrain });
+  assert.equal(r.result, 'pass');
+});
+
+test('ground contact compares terrain at the clipped footing instead of an outline point down the slope', () => {
+  const outline = [[-4.25, -2], [4, -2], [4, 2], [-4.25, 2]];
+  const c = { ...config(true), ground: { points: outline, bottom: -0.17 } };
+  const terrain = (x) => Math.min(0, (x + 4) * 0.6);
+  const near = makeModel((m) => box(m, F, wall, [-4, 4], [-2, 2], [-0.17, 5]));
+  const nearContact = groundContactCheck({ config: c, entry: entry(), near, far: near, terrain });
+  assert.equal(nearContact.result, 'pass');
+  const lifted = groundContactCheck({ config: c, entry: entry(), near, far: movedModel(near, 0, 0.3, 0), terrain });
+  assert.equal(lifted.result, 'fail');
+  assert.ok(lifted.sampleFailures.some((sample) => sample.lod === 'far' && sample.gapM > 0.12));
+});
+
+test('moving a tunnel side collider 0.5 m or 1.0 m outward fails the default 0.40 m tolerance', () => {
+  const model = makeModel((m) => {
+    box(m, F, wall, [-2.2, -2.0], [-5, 5], [-0.3, 5]);
+    box(m, F, wall, [2.0, 2.2], [-5, 5], [-0.3, 5]);
+  });
+  const tunnel = (offset) => entry([[[-2, -5], [-2, 5]], [[2 + offset, -5], [2 + offset, 5]]]);
+  assert.equal(wallColliderCheck({ entry: tunnel(0), near: model, terrain }).result, 'pass');
+  for (const offset of [0.5, 1.0]) {
+    const r = wallColliderCheck({ entry: tunnel(offset), near: model, terrain });
+    assert.equal(r.result, 'fail', `offset ${offset}`);
+    assert.match(r.detail, /exceed their limit/);
+  }
+  // named exceptions do not cover tunnel walls even for the ETI id
+  const etiTunnel = { ...tunnel(0.5), id: 'eti' };
+  assert.equal(wallColliderCheck({ entry: etiTunnel, near: model, terrain }).result, 'fail');
+});
+
+test('a registered building with a missing GLB fails instead of becoming not checked', () => {
+  const c = { ...config(true), files: { near: path.join(REPO, 'does-not-exist-near.glb'), far: path.join(REPO, 'does-not-exist-far.glb') } };
+  const r = checkSceneBuilding('synthetic', { config: c, entry: entry(), scene: { segments: [], buildings: { buildings: [] } } });
+  assert.equal(r.checks[0].result, 'fail');
+  assert.match(r.checks[0].detail, /missing near, far GLB/);
+});
+
+test('each new ground outline rejects a raised far LOD fixture', () => {
+  const scene = loadGameScene();
+  const known = JSON.parse(fs.readFileSync(path.join(REPO, 'tools/building-kit/scene-known.json'), 'utf8'));
+  for (const id of ['informatik', 'nwz2', 'library', 'mensa']) {
+    const c = loadConfig(id), e = scene.buildings.buildings.find((b) => b.id === id);
+    const near = readGlb(c.files.near), far = readGlb(c.files.far);
+    const normal = groundContactCheck({ config: c, entry: e, near, far, terrain: terrainAt });
+    assert.equal(normal.result, id === 'informatik' ? 'pass' : 'fail', `${id} normal baseline`);
+    const raisedCheck = groundContactCheck({ config: c, entry: e, near, far: movedModel(far, 0, 0.5, 0), terrain: terrainAt });
+    assert.equal(raisedCheck.result, 'fail', `${id} raised far must fail`);
+    assert.equal(applyKnownScene(id, [raisedCheck], known)[0].result, 'fail', `${id} raised far must not be hidden by known baseline`);
+  }
 });

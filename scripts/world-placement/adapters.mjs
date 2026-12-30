@@ -32,6 +32,7 @@ function validateSign(original,next,changes,bounds){
     finite(next.yaw,'yaw',-Math.PI,Math.PI);
     finite(next.height,'height',0.001,100);
     finite(next.totalHeight,'totalHeight',0.001,100);
+    if(next.type==='parody_mesh'&&Object.keys(changes).some(k=>!['x','z','yaw'].includes(k)))fieldError('parody','fixed approved local mesh dimensions; only x/z/yaw may change');
     if (next.mount === 'posts') {
       if (own(changes,'elevation')) fieldError('elevation','only facade/overpass signs use elevation');
       if (next.height > next.totalHeight) fieldError('height','cannot exceed totalHeight for posts');

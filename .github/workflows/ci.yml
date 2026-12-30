@@ -67,3 +67,38 @@ jobs:
             test-results/
           retention-days: 7
           if-no-files-found: warn
+
+  browser_weather:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - job: browser-weather
+            name: Browser weather (software WebGL)
+          - job: browser-eti
+            name: Browser ETI shelter (software WebGL)
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.24.0'
+      - name: Run independent software-renderer weather tests
+        env:
+          CHECK_JOB: ${{ matrix.job }}
+        run: node scripts/ci/run.mjs "$CHECK_JOB"
+      - name: Save short-lived weather evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: review-${{ matrix.job }}
+          path: |
+            output/ci/logs/
+            test-results/
+            output/playwright/
+          retention-days: 7
+          if-no-files-found: warn
