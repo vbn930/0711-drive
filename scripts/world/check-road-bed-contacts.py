@@ -142,9 +142,9 @@ def main():
                 if bf is None or v is None:continue
                 station_max=max(station_max,abs(v-bf))
                 if abs(v-bf)>.04:station_sites.append((part['id'],key,x,z,bf,v))
-    with (a.out/'moved-anchors.csv').open('w',newline='') as f:
+    with (a.out/'moved-anchors.csv').open('w',newline='',encoding='utf-8') as f:
         w=csv.writer(f);w.writerow(['type','id','x','z','priorGroundY','newGroundY','deltaM']);w.writerows(moved)
-    with (a.out/'buildings-contact.csv').open('w',newline='') as f:
+    with (a.out/'buildings-contact.csv').open('w',newline='',encoding='utf-8') as f:
         w=csv.writer(f);w.writerow(['building','addresses','samples','maxAdditionalContactErrorM','maxGroundChangeM','worstSite']);w.writerows(building_results)
     # Largest actual surface change at coarse and refined vertices (extrema
     # of the common refinement of the two piecewise-linear surfaces).
@@ -163,7 +163,7 @@ def main():
                     xx=x+d['x']+i*d['spacing'];zz=z+d['z']+j*d['spacing'];chg=new(xx,zz)-old(xx,zz)
                     if abs(chg)>abs(maxchange[0]):maxchange=(chg,(xx,zz,c['id'],'detail'))
     summary={'anchorCounts':dict(counts),'movedCounts':dict(Counter(q[0] for q in moved)),'missing':missing,'maxDynamicAnchorChangeM':max(abs(q[-1]) for q in moved),'buildingsChecked':len(building_results),'buildingGroundSamples':sum(q[2] for q in building_results),'maxAdditionalBuildingContactErrorM':max(q[3] for q in building_results),'buildingContactErrorsAbove10cm':new_contact_errors,'maxStationGroundChangeM':station_max,'stationSitesOver4cm':station_sites,'largestGroundChangeM':maxchange}
-    (a.out/'summary.json').write_text(json.dumps(summary,indent=2,ensure_ascii=False)+'\n')
+    (a.out/'summary.json').write_text(json.dumps(summary,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
     print(json.dumps({**summary,'buildingContactErrorsAbove10cm':len(new_contact_errors),'stationSitesOver4cm':len(station_sites)},indent=2))
     if missing or new_contact_errors or station_sites:raise SystemExit(1)
 
