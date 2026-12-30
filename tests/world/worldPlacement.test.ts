@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+// @ts-expect-error node:crypto has no local type shim in this suite
 import {createHash} from 'node:crypto';
 import {spawnSync as nodeSpawnSync} from 'node:child_process';
 const process = (globalThis as unknown as {process:{pid:number;platform:string;execPath:string}}).process;
@@ -470,7 +471,7 @@ describe('world placement overrides in isolated tree',()=>{
     })!;
     expect(pieceId).toBeDefined();
     const row=rows.find(r=>furniturePieceId(r)===pieceId)!;
-    const original={...row,id:pieceId,heading:0};
+    const original:Record<string,any>={...row,id:pieceId,heading:0};
     const turned={...original,heading:1.234};
     const turnedResult=checkPlacement({root:temp,type:'furniture',original,effective:turned,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string;detail:string}>;
     expect(turnedResult.some(c=>c.status==='fail'||c.status==='not_checked')).toBe(false);
@@ -491,7 +492,7 @@ describe('world placement overrides in isolated tree',()=>{
     write(temp,'data/world-placement-known-contacts.json',JSON.stringify(tempKnown,null,2)+'\n');
     const deeperResult=checkPlacement({root:temp,type:'furniture',original,effective:original,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string;detail:string}>;
     expect(deeperResult.some(c=>c.check==='roads'&&c.status==='fail'&&c.detail.includes('deeper than frozen'))).toBe(true);
-    const newResult=checkPlacement({root:temp,type:'furniture',original,effective:{...original,kind:'bench'},buildings:state.buildings,signs:state.signs,furniture:state.furniture});
+    const newResult=checkPlacement({root:temp,type:'furniture',original,effective:{...original,kind:'bench'},buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{status:string}>;
     expect(newResult.some(c=>c.status==='fail')).toBe(true);
   });
   it('furniture override application is deterministic without source XML',()=>{
