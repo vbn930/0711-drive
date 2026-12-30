@@ -313,6 +313,103 @@ def case_record_pin_transaction(root: Path):
     assert leftovers(base, base / "local", base / "cache") == [], leftovers(base, base / "local", base / "cache")
 
 
+def case_record_pin_staging_interrupt(root: Path):
+    old = b"old pinned raw xml bytes"
+    new = b"new bytes for staging interrupt test"
+    base, module, local, cache, source, archive = seed_pin(root / "staging-interrupt", old, with_cache=False)
+    old_archive, old_source = archive.read_bytes(), source.read_bytes()
+    module.download = lambda _url, target: stage_download(target, new)
+    real_write_bytes = Path.write_bytes
+    calls = {"n": 0}
+
+    def interrupt_second_txn_write(path, data):
+        if path.name.endswith(".txn"):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise KeyboardInterrupt("injected staging interrupt")
+        return real_write_bytes(path, data)
+
+    Path.write_bytes = interrupt_second_txn_write
+    try:
+        try:
+            run_main(module, ["--record-pin"])
+        except KeyboardInterrupt as error:
+            assert str(error) == "injected staging interrupt", str(error)
+        else:
+            raise AssertionError("expected KeyboardInterrupt during staging")
+    finally:
+        Path.write_bytes = real_write_bytes
+    assert calls["n"] == 2, calls
+    assert local.read_bytes() == old
+    assert not cache.exists()
+    assert archive.read_bytes() == old_archive
+    assert source.read_bytes() == old_source
+    assert leftovers(base, base / "local", base / "cache") == [], leftovers(base, base / "local", base / "cache")
+
+
+def case_record_pin_commit_interrupt(root: Path):
+    old = b"old pinned raw xml bytes"
+    new = b"new bytes for commit interrupt test"
+    base, module, local, cache, source, archive = seed_pin(root / "commit-interrupt", old, with_cache=False)
+    old_archive, old_source = archive.read_bytes(), source.read_bytes()
+    module.download = lambda _url, target: stage_download(target, new)
+    real_replace = os.replace
+    calls = {"n": 0}
+
+    def interrupt_second_replace(src, dst):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise KeyboardInterrupt("injected commit interrupt")
+        return real_replace(src, dst)
+
+    os.replace = interrupt_second_replace
+    try:
+        try:
+            run_main(module, ["--record-pin"])
+        except KeyboardInterrupt as error:
+            assert str(error) == "injected commit interrupt", str(error)
+        else:
+            raise AssertionError("expected KeyboardInterrupt during commit")
+    finally:
+        os.replace = real_replace
+    assert calls["n"] == 2, calls
+    assert local.read_bytes() == old
+    assert not cache.exists()
+    assert archive.read_bytes() == old_archive
+    assert source.read_bytes() == old_source
+    assert leftovers(base, base / "local", base / "cache") == [], leftovers(base, base / "local", base / "cache")
+
+    # Interrupt immediately after os.replace returns: the just-replaced target
+    # must still roll back even before it is appended to `committed`.
+    base, module, local, cache, source, archive = seed_pin(root / "commit-interrupt-after", old, with_cache=False)
+    old_archive, old_source = archive.read_bytes(), source.read_bytes()
+    module.download = lambda _url, target: stage_download(target, new)
+    calls = {"n": 0}
+
+    def interrupt_after_second_replace(src, dst):
+        calls["n"] += 1
+        real_replace(src, dst)
+        if calls["n"] == 2:
+            raise KeyboardInterrupt("injected post-replace interrupt")
+
+    os.replace = interrupt_after_second_replace
+    try:
+        try:
+            run_main(module, ["--record-pin"])
+        except KeyboardInterrupt as error:
+            assert str(error) == "injected post-replace interrupt", str(error)
+        else:
+            raise AssertionError("expected KeyboardInterrupt after replace")
+    finally:
+        os.replace = real_replace
+    assert calls["n"] == 2, calls
+    assert local.read_bytes() == old
+    assert not cache.exists()
+    assert archive.read_bytes() == old_archive
+    assert source.read_bytes() == old_source
+    assert leftovers(base, base / "local", base / "cache") == [], leftovers(base, base / "local", base / "cache")
+
+
 def case_bundled_archive(root: Path):
     archive_source = REPO_ROOT / "data/osm/campus-raw.osm.xml.gz"
     source_source = REPO_ROOT / "data/osm/SOURCE.json"
@@ -407,6 +504,10 @@ def main():
         case_record_pin_refresh(root)
     elif scenario == "record-pin-transaction":
         case_record_pin_transaction(root)
+    elif scenario == "record-pin-staging-interrupt":
+        case_record_pin_staging_interrupt(root)
+    elif scenario == "record-pin-commit-interrupt":
+        case_record_pin_commit_interrupt(root)
     elif scenario == "concurrent":
         case_concurrent(root)
     elif scenario == "bundled-archive":

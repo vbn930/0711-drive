@@ -4,7 +4,11 @@ Standard library only. Writes to data/osm/campus-raw.osm.xml (git-ignored)
 and mirrors a copy to the local geodata cache. Without a local/cache copy it
 verifies and materializes the tracked bundled archive offline. `--record-pin`
 downloads the live extract and transactionally updates SOURCE.json, the
-bundled archive, the local copy and the shared cache.
+bundled archive, the local copy and the shared cache; it is single-writer
+maintenance and must not overlap another `--record-pin` process. Ordinary
+in-process errors and KeyboardInterrupt clean staged files and roll back
+committed targets before returning/re-raising; hard kills or power loss are
+not crash-atomic and may require rerunning verification/refresh.
 
   python -I -X utf8 scripts/world/fetch-osm.py --verify-only
   python -I -X utf8 scripts/world/fetch-osm.py --record-pin
@@ -141,7 +145,10 @@ def deterministic_gzip(data: bytes) -> bytes:
 
 
 def apply_transaction(updates: list[tuple[Path, bytes, bool]]) -> bool:
-    """Stage every target first, then replace atomically with rollback on failure."""
+    """Stage every target first, then replace with rollback on ordinary failure or interrupt.
+
+    Single-writer only; this does not claim crash atomicity across files.
+    """
     staged: list[tuple[Path, Path, bool]] = []
     originals: list[tuple[Path, bytes | None]] = []
     try:
@@ -153,9 +160,11 @@ def apply_transaction(updates: list[tuple[Path, bytes, bool]]) -> bool:
             temp.write_bytes(data)
             if temp.read_bytes() != data:
                 raise OSError(f"staged bytes differ for {target}")
-    except Exception as error:  # noqa: BLE001
+    except BaseException as error:
         for _, temp, _ in staged:
             temp.unlink(missing_ok=True)
+        if not isinstance(error, Exception):
+            raise
         print(f"FAIL: could not stage pinned update: {error}; existing files unchanged", file=sys.stderr)
         return False
     committed: list[Path] = []
@@ -175,7 +184,12 @@ def apply_transaction(updates: list[tuple[Path, bytes, bool]]) -> bool:
                 os.replace(temp, target)
                 committed.append(target)
         return True
-    except Exception as error:  # noqa: BLE001
+    except BaseException as error:
+        # os.replace may have completed just before the interrupt/exception;
+        # its temp is gone, so include that target in rollback as well.
+        for target, temp, create_only in staged:
+            if not create_only and target not in committed and not temp.exists():
+                committed.append(target)
         restored = True
         for target, original in reversed(originals):
             if target not in committed:
@@ -189,6 +203,8 @@ def apply_transaction(updates: list[tuple[Path, bytes, bool]]) -> bool:
                 restored = False
         for _, temp, _ in staged:
             temp.unlink(missing_ok=True)
+        if not isinstance(error, Exception):
+            raise
         suffix = "previous files restored" if restored else "rollback incomplete"
         print(f"FAIL: could not publish pinned update: {error}; {suffix}", file=sys.stderr)
         return False

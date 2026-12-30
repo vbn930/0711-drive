@@ -116,6 +116,14 @@ describe('fetch-osm shared cache safety', () => {
     runCase('record-pin-transaction');
   });
 
+  it.skipIf(!python)('--record-pin cleans staged temps and propagates KeyboardInterrupt during staging', () => {
+    runCase('record-pin-staging-interrupt');
+  });
+
+  it.skipIf(!python)('--record-pin rolls back partial replacement and propagates KeyboardInterrupt during commit', () => {
+    runCase('record-pin-commit-interrupt');
+  });
+
   it.skipIf(!python)('publishes the shared cache atomically with two concurrent writers', () => {
     runCase('concurrent');
   });
