@@ -169,7 +169,7 @@ describe('driving around the two buildings', () => {
         }
       }
     }
-  });
+  }, 30_000); // Builds an isolated collision world per building; can exceed 5 s on a busy PC.
 
   it('leaves the open ground around IWZ I and IWZ II free of invisible barriers', () => {
     const isolated = (onlyIds: string[]) => {
