@@ -11,7 +11,7 @@ const related = [
   {pattern:/^(assets\/world\/signs\/|src\/signs\/|scripts\/signs\/|scripts\/build-signs\.mjs$)/,
     tests:['tests/signs/signs.test.ts','tests/signs/generator.test.ts']},
   {pattern:/^(assets\/world\/street-furniture\.json$|scripts\/build-street-furniture\.mjs$|src\/streetFurniture\/|tests\/unit\/streetFurniture\/)/,
-    tests:['tests/world/worldPlacement.test.ts','tests/unit/streetFurniture/asset.test.ts','tests/unit/streetFurniture/layer.test.ts','tests/unit/streetFurniture/batching.test.ts','tests/unit/streetFurniture/objects.test.ts','tests/unit/streetFurniture/trafficSigns.test.ts']},
+    tests:['tests/world/worldPlacement.test.ts','tests/unit/streetFurniture/asset.test.ts','tests/unit/streetFurniture/layer.test.ts','tests/unit/streetFurniture/runtimeLod.test.ts','tests/unit/streetFurniture/batching.test.ts','tests/unit/streetFurniture/objects.test.ts','tests/unit/streetFurniture/trafficSigns.test.ts']},
   {pattern:/^(scripts\/world-placement\/|data\/world-placement-overrides\.json$|tests\/world\/worldPlacement\.test\.ts$)/,
     tests:['tests/world/worldPlacement.test.ts','tests/world/buildingsData.test.ts','tests/world/buildingLayer.test.ts','tests/signs/signs.test.ts','tests/unit/streetFurniture/asset.test.ts','tests/unit/streetFurniture/layer.test.ts']},
 ];

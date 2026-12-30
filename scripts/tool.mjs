@@ -78,7 +78,10 @@ async function world(args, full=false) {
       add(`${entity.type} ${entity.id} ${check.check}`,check.status,check.detail,r.file);
     }
     if(records.length===before) add('world placement','not_checked','no check records',r.file);
-    if(r.code!==0&&!records.slice(before).some(x=>x.status==='fail'))add('world placement','fail','tool exited '+r.code,r.file);
+    if(r.code!==0&&!records.slice(before).some(x=>x.status==='fail')){
+      if(r.code===2)add('world placement','not_checked','placement checks incomplete (not_checked present)',r.file);
+      else add('world placement','fail','tool exited '+r.code,r.file);
+    }
     // The EDITOR command defaults to overridden entries when an override exists.
     // For check all, enumerate the existing CLI's list and explicitly call check for every omitted ID.
     if(full && args.length===1 && fs.existsSync(path.join(root,'data/world-placement-overrides.json'))){

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const EPS=1e-8, CONTACT=.01, WORSEN=.05, MAX_MOVE=2, MAX_GROUND_CHANGE=.30;
 import {switchCap} from './adapters.mjs';
-import {KIND_TRIANGLES, furniturePlacementRefusal, loadStreetFurnitureWorld, round2} from '../build-street-furniture.mjs';
+import {KIND_TRIANGLES, furnitureFootprintShapes, furniturePieceId, furniturePlacementRefusal, loadStreetFurnitureWorld, round2} from '../build-street-furniture.mjs';
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 const vec=(p,n)=>Array.isArray(p)&&p.length===n&&p.every(finite);
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
@@ -100,6 +100,10 @@ function signShapes(s){
     return capsule([s.x-d[0],s.z-d[1]],[s.x+d[0],s.z+d[1]],.12);
   });
 }
+function furnitureShapes(f){
+  if(!finite(f?.x)||!finite(f?.z)||!finite(f?.heading)||typeof f.kind!=='string')throw Error('invalid furniture pose or kind');
+  return furnitureFootprintShapes(f).map(s=>capsule(s.a,s.b,s.r));
+}
 function terrainAccessor(root,read){
   const m=read('assets/world/campus/manifest.json');
   if(m.heightsPack?.file!=='heights.bin')throw Error('unexpected height pack path');
@@ -138,42 +142,36 @@ function terrainSamples(shapes,anchor){
 const obstacle=(key,shapes,reason='')=>({key,shapes,reason});
 const anchor=(type,e)=>type==='building'?[e.worldPosition[0],e.worldPosition[2]]:[e.x,e.z];
 const summary=items=>items.length?items.slice(0,10).join(', ')+(items.length>10?' … ('+items.length+' total)':''):'none';
-function checkFurniture({root,original,effective}){
+export function checkPlacement({root,type,original,effective,buildings,signs,furniture}){
   const out=[], result=(check,status,detail)=>out.push({check,status,detail});
-  if(!original||!effective||!effective.id||original.id!==effective.id){result('geometry','fail','Expected original/effective entries of the same furniture piece ID.');return out;}
-  if(typeof original.kind!=='string'||!Number.isFinite(KIND_TRIANGLES[original.kind]?.near)){result('geometry','fail','Unknown street furniture kind.');return out;}
-  if(![effective.x,effective.y,effective.z,effective.heading].every(finite)||Math.abs(effective.heading)>Math.PI+0.001+EPS){
-    result('geometry','fail','Furniture pose needs finite x/y/z/heading within [-PI, PI] (0.001 rounding).');return out;
-  }
-  result('geometry','pass','Finite furniture pose, heading and known kind.');
-  if(effective.removed===true){
-    result('removal','pass','Piece removed by override; the generator omits it from the asset.');
-    return out;
-  }
-  let world;
-  try{world=loadStreetFurnitureWorld(root);}catch(error){result('placement','not_checked','Evidence unavailable: '+String(error.message??error));return out;}
-  const refusal=furniturePlacementRefusal(world,original.kind,effective.x,effective.z);
-  result('placement',refusal?'fail':'pass',refusal?refusal:'Position satisfies the generator station, building-clearance, road-lane and terrain rules.');
-  const terrain=world.heightAt(effective.x,effective.z);
-  if(terrain===null||!Number.isFinite(terrain)){result('terrain','fail','Position is outside DGM terrain coverage.');return out;}
-  const expected=round2(terrain),delta=Math.abs(effective.y-expected);
-  result('terrain',delta>0.011?'fail':'pass','Asset y '+effective.y.toFixed(2)+' m versus DGM height '+expected.toFixed(2)+' m (delta '+delta.toFixed(3)+' m).');
-  return out;
-}
-export function checkPlacement({root,type,original,effective,buildings,signs}){
-  const out=[], result=(check,status,detail)=>out.push({check,status,detail});
-  if(type==='furniture')return checkFurniture({root,original,effective});
   const read=relative=>JSON.parse(fs.readFileSync(path.join(root,relative),'utf8'));
   const tryCheck=(name,fn)=>{try{fn();}catch(e){result(name,'not_checked','Evidence unavailable or unsupported: '+String(e.message??e));}};
-  if(!['building','sign'].includes(type)||!original||!effective||!effective.id||original.id!==effective.id){result('geometry','fail','Expected original/effective entries of the same building or sign ID.');return out;}
-  const make=type==='building'?buildingShapes:signShapes;
+  if(!['building','sign','furniture'].includes(type)||!original||!effective||!effective.id||original.id!==effective.id){result('geometry','fail','Expected original/effective entries of the same building, sign or furniture piece ID.');return out;}
+  let world=null;
+  if(type==='furniture'){
+    if(typeof original.kind!=='string'||!Number.isFinite(KIND_TRIANGLES[original.kind]?.near)){result('geometry','fail','Unknown street furniture kind.');return out;}
+    try{world=loadStreetFurnitureWorld(root);}catch{world=null;}
+  }
+  const make=type==='building'?buildingShapes:type==='sign'?signShapes:furnitureShapes;
   let before,after;
   try{before=make(original);after=make(effective);}catch(e){result('geometry','fail',String(e.message??e));return out;}
-  result('geometry','pass',type==='building'?'Finite model transform, simple nondegenerate collider rings, positive circles, validated optional 3D surface/volume shape structure.':'Finite sign pose, positive dimensions, supported mount/type and plate yaw; conservative board envelope.');
+  result('geometry','pass',type==='building'?'Finite model transform, simple nondegenerate collider rings, positive circles, validated optional 3D surface/volume shape structure.':type==='sign'?'Finite sign pose, positive dimensions, supported mount/type and plate yaw; conservative board envelope.':'Finite furniture pose, heading and known kind; conservative plan footprint.');
+  if(type==='furniture'&&effective.removed===true){
+    result('removal','pass','Piece removed by override; the generator omits it from the asset.');
+    // A removed piece has no pose, terrain contact or static-feature clearance left to screen.
+    return out;
+  }
   const a=anchor(type,original),b=anchor(type,effective),horizontal=length(a,b);
-  const dy=type==='building'?effective.worldPosition[1]-original.worldPosition[1]:(effective.elevation??0)-(original.elevation??0);
+  const dy=type==='building'?effective.worldPosition[1]-original.worldPosition[1]:type==='sign'?(effective.elevation??0)-(original.elevation??0):effective.y-original.y;
   const move=Math.hypot(horizontal,dy);
   result('displacement',move>MAX_MOVE+EPS?'fail':'pass',move.toFixed(3)+'m anchor displacement (horizontal '+horizontal.toFixed(3)+'m, vertical '+dy.toFixed(3)+'m), maximum '+MAX_MOVE+'m.');
+  if(type==='furniture'){
+    if(!world)result('placement','not_checked','Furniture spatial rules unavailable (manifest/colliders/roads/station/heights).');
+    else{
+      const refusal=furniturePlacementRefusal(world,original.kind,effective.x,effective.z);
+      result('placement',refusal?'fail':'pass',refusal?refusal:'Position satisfies the generator station, building-clearance, road-lane and terrain rules.');
+    }
+  }
   if(type==='building'){
     const d=effective.switchDistanceM,m=effective.switchDistanceMobileM,cap=switchCap(effective.id);
     const valid=finite(d)&&finite(m)&&d>0&&m>0&&m<d;
@@ -195,8 +193,17 @@ export function checkPlacement({root,type,original,effective,buildings,signs}){
     });
     const surfaces=effective.colliders.surfaces?.length??0,volumes=effective.colliders.volumes?.length??0;
     if(surfaces||volumes||effective.id==='mensa')result('vertical_geometry','not_checked',surfaces+' surface triangles, '+volumes+' volumes; Mensa under-bridge clearance and terrace elevation require existing geometry/collider alignment tests; 2D screen does not certify 3D surfaces.');
-  }else result('switch_distance','not_checked','Not a per-sign field in current asset schema.');
+  }else if(type==='sign') result('switch_distance','not_checked','Not a per-sign field in current asset schema.');
+  // Furniture has no switch distance, building placement dependencies, collider source, LoD2 registry or 3D surface/volume geometry; those building/sign-only checks do not apply.
   tryCheck('terrain',()=>{
+    if(type==='furniture'){
+      if(!world)throw Error('DGM spatial rules unavailable; cannot evaluate furniture terrain height');
+      const terrain=world.heightAt(effective.x,effective.z);
+      if(terrain===null||!Number.isFinite(terrain)){result('terrain','fail','Position is outside DGM terrain coverage.');return;}
+      const expected=round2(terrain),delta=Math.abs(effective.y-expected);
+      result('terrain',delta>0.011?'fail':'pass','Asset y '+effective.y.toFixed(2)+' m versus DGM height '+expected.toFixed(2)+' m (delta '+delta.toFixed(3)+' m).');
+      return;
+    }
     const h=terrainAccessor(root,read),oldPts=terrainSamples(before,a),newPts=terrainSamples(after,b);
     const oldY=oldPts.map(h),newY=newPts.map(h);
     if(newY.some(y=>y===null)){result('terrain','fail','Effective anchor or footprint edge sample lies outside manifest DGM coverage.');return;}
@@ -271,6 +278,12 @@ export function checkPlacement({root,type,original,effective,buildings,signs}){
     const features=entries=>entries.filter(v=>type!=='sign'||v.id!==effective.id).map(v=>obstacle(v.id,signShapes(v),v.mount==='posts'?'':'other sign facade/overpass vertical clearance unknown'));
     screen('signs',features(signs),'Other effective signs, conservative board/post envelope (visual only; signs have no runtime collider)',features(read('assets/world/signs/signs.json').signs));
   });
+  if(type==='furniture')tryCheck('furniture',()=>{
+    if(!Array.isArray(furniture))throw Error('effective furniture entries missing');
+    const features=entries=>entries.filter(v=>v.id!==effective.id&&v.removed!==true).map(v=>obstacle(v.id,furnitureShapes(v)));
+    const baseline=Object.values(read('assets/world/street-furniture.json').zones).flat().map(v=>({...v,id:furniturePieceId(v)}));
+    screen('furniture',features(furniture),'Other effective street furniture pieces, conservative plan footprints',features(baseline));
+  });
   tryCheck('vegetation',()=>{
     const v=read('assets/world/vegetation.json'),f=[];
     if(v.schema!=='campus-vegetation/0.2'||!v.chunks)throw Error('unsupported vegetation');
@@ -302,6 +315,6 @@ export function checkPlacement({root,type,original,effective,buildings,signs}){
     s.footprints.forEach((v,i)=>f.push(obstacle('station-footprint:'+v.id+':'+i,[polygon([unpackRing(v.ring)])])));
     screen('props_station',f,'Committed physical gate, edge-barrier and station colliders/footprints');
   });
-  result('vertical_clearance','not_checked','No exact mesh-surface/underside/canopy clearance or façade attachment verification; use scene review. Planar overlaps may be intentional but are not silently deemed safe.');
+  result('vertical_clearance','not_checked','No exact mesh-surface/underside/canopy clearance, passage height or façade attachment verification; use scene review. Planar overlaps may be intentional but are not silently deemed safe.');
   return out;
 }

@@ -44,7 +44,7 @@ const pick=(record,type)=>Object.fromEntries([...(type==='furniture'?['kind','y'
 function compact(value){
   if(typeof value==='string')return value;
   if(Array.isArray(value))return {items:value.slice(0,12),count:value.length,remaining:Math.max(0,value.length-12)};
-  if(value?.counts&&value.results){const findings=value.results.flatMap(r=>r.checks.filter(c=>c.status!=='pass').map(c=>({type:r.type,id:r.id,...c,detail:shorten(c.detail)})));return {ok:value.ok,complete:value.complete,counts:value.counts,findings:findings.slice(0,12),remaining:Math.max(0,findings.length-12)};}
+  if(value?.counts&&value.results){const findings=value.results.flatMap(r=>r.checks.filter(c=>c.status!=='pass').map(c=>({type:r.type,id:r.id,...c,detail:shorten(c.detail)})));return {ok:value.ok,complete:value.complete,verdict:value.verdict,counts:value.counts,findings:findings.slice(0,12),remaining:Math.max(0,findings.length-12)};}
   if(value?.original&&value?.effective&&value.type)return {...value,original:pick(value.original,value.type),effective:pick(value.effective,value.type)};
   if(value?.record&&value.type)return {...value,record:pick(value.record,value.type)};
   if(value?.stdout!==undefined||value?.stderr!==undefined){const {stdout,stderr,...summary}=value;return {...summary,outputChars:stdout.length+stderr.length};}
@@ -201,11 +201,14 @@ async function main(){
       p.effective={...p.effective,...normalizeAliases(p.type,changes,p.effective)};
       try{const validated=validateProposal(root,p.type,p.id,changes);if(p.type==='furniture')p.effective=validated;}catch(e){p.previewError=String(e.message??e);}
     }
-    const results=selected.map(p=>({type:p.type,id:p.id,checks:[...(p.previewError?[{check:'proposal_validation',status:'fail',detail:p.previewError}]:[]),...(adapterFor(p.type).check??checkPlacement)({root,type:p.type,original:p.original,effective:p.effective,buildings:state.buildings,signs:state.signs})]}));
+    const results=selected.map(p=>({type:p.type,id:p.id,checks:[...(p.previewError?[{check:'proposal_validation',status:'fail',detail:p.previewError}]:[]),...(adapterFor(p.type).check??checkPlacement)({root,type:p.type,original:p.original,effective:p.effective,buildings:state.buildings,signs:state.signs,furniture:state.furniture})]}));
     const checks=results.flatMap(r=>r.checks);
     const counts=Object.fromEntries(['pass','fail','not_checked'].map(k=>[k,checks.filter(c=>c.status===k).length]));
-    const ok=counts.fail===0;
-    write({ok,complete:counts.not_checked===0,counts,results});if(!ok)process.exitCode=1;return;
+    const ok=counts.fail===0&&counts.not_checked===0;
+    const verdict=counts.fail?'fail':counts.not_checked?'incomplete':'pass';
+    write({ok,complete:counts.not_checked===0,verdict,counts,results});
+    if(!ok)process.exitCode=counts.fail?1:2;
+    return;
   }
   throw Error('Unknown action: '+action);
 }

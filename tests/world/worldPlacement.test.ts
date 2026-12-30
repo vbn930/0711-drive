@@ -15,7 +15,7 @@ import {checkPlacement} from '../../scripts/world-placement/check.mjs';
 // @ts-expect-error plain Node ESM
 import {verifyPublicDist} from '../../scripts/world-placement/verify-dist.mjs';
 // @ts-expect-error plain Node ESM
-import {applyFurnitureOverrides,buildStreetFurnitureAsset,furniturePieceId,furniturePlacementRefusal,loadStreetFurnitureWorld,round2,serializeAsset} from '../../scripts/build-street-furniture.mjs';
+import {applyFurnitureOverrides,buildStreetFurnitureAsset,furnitureConflict,furniturePieceId,furniturePlacementRefusal,loadStreetFurnitureWorld,round2,serializeAsset} from '../../scripts/build-street-furniture.mjs';
 type LocalFs={
   mkdtempSync(prefix:string):string; mkdirSync(p:string,options:{recursive:boolean}):void;
   cpSync(src:string,dst:string,options:{recursive:boolean}):void;
@@ -42,13 +42,16 @@ function copyScripts(root:string){
   disk.cpSync(path.resolve(project,'scripts/world-placement'),path.resolve(root,'scripts/world-placement'),{recursive:true});
   for(const rel of ['scripts/build-street-furniture.mjs','scripts/build-roads.mjs','scripts/signs/solve.mjs','scripts/signs/obstacles.mjs'])copyProjectFile(root,rel);
 }
-function safeMove(world:{heightAt:(x:number,z:number)=>number|null},row:Record<string,any>,kind:string){
+function safeMove(world:{heightAt:(x:number,z:number)=>number|null},row:Record<string,any>,kind:string,others:Array<Record<string,any>>=[]){
   const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  const id=furniturePieceId(row);
   for(const d of [0.5,1,2,3,5,8,12,20]){
     for(const [ux,uz] of dirs){
       const x=Math.round((row.x+ux*d)*100)/100,z=Math.round((row.z+uz*d)*100)/100;
       if(x===row.x&&z===row.z)continue;
-      if(furniturePlacementRefusal(world,kind,x,z)===null)return [x,z];
+      if(furniturePlacementRefusal(world,kind,x,z)!==null)continue;
+      if(furnitureConflict({...row,id,x,z},others)!==null)continue;
+      return [x,z];
     }
   }
   throw new Error('no safe move found');
@@ -200,7 +203,7 @@ describe('world placement overrides in isolated tree',()=>{
     expect(effectiveAssetBytes(temp,'furniture')).toEqual(originalBytes);
     const row=rowsOf(asset).find(r=>r.kind==='bench')!;
     const id=furniturePieceId(row), world=loadStreetFurnitureWorld(temp);
-    const [nx,nz]=safeMove(world,row,'bench');
+    const [nx,nz]=safeMove(world,row,'bench',rowsOf(asset).filter(r=>furniturePieceId(r)!==id));
     expect(setOverride(temp,'furniture',id,{x:nx,z:nz},'move bench').changed).toBe(true);
     let effective=effectiveFurniture(temp);
     let moved=rowsOf(effective).find(r=>furniturePieceId(r)===id)!;
@@ -287,7 +290,7 @@ describe('world placement overrides in isolated tree',()=>{
   });
   it('furniture CLI lists, finds near, sets, removes and resets with the shared store',()=>{
     const asset=json(temp,F), row=rowsOf(asset).find(r=>r.kind==='bench')!, id=furniturePieceId(row);
-    const world=loadStreetFurnitureWorld(temp), [nx,nz]=safeMove(world,row,'bench');
+    const world=loadStreetFurnitureWorld(temp), [nx,nz]=safeMove(world,row,'bench',rowsOf(asset).filter(r=>furniturePieceId(r)!==id));
     copyScripts(temp);
     const cli=path.resolve(temp,'scripts/world-placement/cli.mjs');
     const run=(...args:string[])=>spawnSync(process.execPath,[cli,...args],{cwd:temp,encoding:'utf8'});
@@ -295,14 +298,16 @@ describe('world placement overrides in isolated tree',()=>{
     expect(list.count).toBe(asset.stats.totalPlacements);
     const near=JSON.parse(run('find','furniture','--x',String(row.x),'--z',String(row.z),'--radius','2','--json').stdout);
     expect(near.items[0].id).toBe(id);
+    const checkRun=run('check','furniture',id,'--json');
+    expect(checkRun.status).toBe(2);
+    const check=JSON.parse(checkRun.stdout);
+    expect(check.ok).toBe(false);expect(check.verdict).toBe('incomplete');
     const set=run('set','furniture',id,'--x',String(nx),'--z',String(nz),'--reason','cli move','--json');
     expect(set.status).toBe(0);expect(JSON.parse(set.stdout).record.x).toBe(nx);
     const setHeading=run('set','furniture',id,'--yaw','0.5','--reason','cli turn','--json');
     expect(setHeading.status).toBe(0);expect(JSON.parse(setHeading.stdout).record.heading).toBe(0.5);
     const shown=JSON.parse(run('show','furniture',id,'--json').stdout);
     expect(shown.effective.x).toBe(nx);expect(shown.effective.heading).toBe(0.5);
-    const check=JSON.parse(run('check','furniture',id,'--json').stdout);
-    expect(check.ok).toBe(true);
     const removed=run('remove','furniture',id,'--reason','cli remove','--json');
     expect(removed.status).toBe(0);
     const afterRemove=JSON.parse(run('find','furniture','--x',String(row.x),'--z',String(row.z),'--radius','2','--json').stdout);
@@ -312,7 +317,104 @@ describe('world placement overrides in isolated tree',()=>{
     expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
     expect(effectiveAssetBytes(temp,'furniture')).toEqual(read(temp,F));
   });
-  it('furniture generator applies overrides deterministically and no-override output stays byte-identical',()=>{
+  it('furniture move across a real zone border changes zones, bounds and counts, and comes back byte-identical',()=>{
+    const originalBytes=read(temp,F), asset=json(temp,F), rows=rowsOf(asset);
+    const manifest=json(temp,'assets/world/campus/manifest.json');
+    const chunks=manifest.chunks as Array<{id:string;worldPosition:[number,number,number]}>;
+    const row=rows.find(r=>r.osmNodeId==='1718458879')!, id=furniturePieceId(row);
+    const world=loadStreetFurnitureWorld(temp);
+    expect(world.findChunk(row.x,row.z)?.id).toBe('c_2026_21593');
+    const others=rows.filter(r=>furniturePieceId(r)!==id);
+    let target:number[]|null=null;
+    for(let dx=1;dx<=60&&!target;dx++)for(let dz=0;dz<=25&&!target;dz++)for(const sign of [1,-1]){
+      if(target)break;
+      const x=Math.round((row.x+dx)*100)/100,z=Math.round((row.z+dz*sign)*100)/100;
+      if(world.findChunk(x,z)?.id!=='c_2027_21593')continue;
+      if(furniturePlacementRefusal(world,'206',x,z)!==null)continue;
+      if(furnitureConflict({...row,id,x,z},others)!==null)continue;
+      target=[x,z];break;
+    }
+    expect(target).toBeTruthy();
+    const applied=applyFurnitureOverrides(asset,{[id]:{changes:{x:target![0],z:target![1]},reason:'cross zone'}},{heightAt:world.heightAt,world});
+    expect(applied.zones.c_2027_21593.some((r:Record<string,any>)=>furniturePieceId(r)===id)).toBe(true);
+    expect(applied.zones.c_2026_21593.some((r:Record<string,any>)=>furniturePieceId(r)===id)).toBe(false);
+    expect(setOverride(temp,'furniture',id,{x:target![0],z:target![1]},'cross zone').changed).toBe(true);
+    const moved=effectiveFurniture(temp);
+    expect(moved.zones.c_2026_21593.length).toBe(asset.zones.c_2026_21593.length-1);
+    expect(moved.zones.c_2027_21593.length).toBe(asset.zones.c_2027_21593.length+1);
+    expect(moved.zones.c_2027_21593.some((r:Record<string,any>)=>furniturePieceId(r)===id)).toBe(true);
+    expect(moved.zones.c_2026_21593.some((r:Record<string,any>)=>furniturePieceId(r)===id)).toBe(false);
+    expect(moved.zones.c_2027_21593).toEqual(applied.zones.c_2027_21593);
+    expect(moved.zones.c_2026_21593).toEqual(applied.zones.c_2026_21593);
+    for(const [chunkId,zoneRows] of Object.entries(moved.zones as Record<string,Array<Record<string,any>>>)){
+      const chunk=chunks.find(c=>c.id===chunkId);expect(chunk).toBeDefined();
+      const [ox,,oz]=chunk!.worldPosition,size=manifest.chunkSize as number;
+      for(const r of zoneRows){
+        expect(r.x).toBeGreaterThanOrEqual(ox);expect(r.x).toBeLessThan(ox+size);
+        expect(r.z).toBeGreaterThanOrEqual(oz);expect(r.z).toBeLessThan(oz+size);
+      }
+    }
+    expect(moved.stats.totalPlacements).toBe(asset.stats.totalPlacements);
+    expect(moved.stats.byKind).toEqual(asset.stats.byKind);
+    expect(moved.stats.occupiedZones).toBe(Object.keys(moved.zones).length);
+    const movedRow=rowsOf(moved).find((r:Record<string,any>)=>furniturePieceId(r)===id)!;
+    expect(movedRow.y).toBe(round2(world.heightAt(target![0],target![1])!));
+    expect(setOverride(temp,'furniture',id,{x:row.x,z:row.z},'back across border').changed).toBe(true);
+    expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
+    expect(effectiveAssetBytes(temp,'furniture')).toEqual(originalBytes);
+  });
+  it('furniture check runs the shared safety screens and flags trees and displacement',()=>{
+    const state=loadState(temp), asset=json(temp,F), rows=rowsOf(asset);
+    const row=rows.find(r=>r.kind==='bench')!;
+    const original={...row,id:furniturePieceId(row)};
+    const normal=checkPlacement({root:temp,type:'furniture',original,effective:original,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string;detail:string}>;
+    const names=new Set(normal.map(c=>c.check));
+    for(const name of ['geometry','displacement','placement','terrain','roads','lod2','replacements','signs','vegetation','props_station','vertical_clearance','furniture'])expect(names.has(name)).toBe(true);
+    const vegetation=json(temp,'assets/world/vegetation.json');
+    let tree:number[]|null=null;
+    for(const list of Object.values(vegetation.chunks as Record<string,number[][]>))for(const t of list){
+      if(Math.hypot(t[0]-row.x,t[1]-row.z)>10){tree=[t[0],t[1]];break;}
+    }if(!tree)for(const list of Object.values(vegetation.chunks as Record<string,number[][]>)){const t=list[0];tree=[t[0],t[1]];break;}
+    expect(tree).toBeTruthy();
+    const world=loadStreetFurnitureWorld(temp);
+    const moved={...original,x:tree![0],z:tree![1],y:round2(world.heightAt(tree![0],tree![1])!)};
+    const findings=checkPlacement({root:temp,type:'furniture',original,effective:moved,buildings:state.buildings,signs:state.signs,furniture:state.furniture}) as Array<{check:string;status:string;detail:string}>;
+    expect(findings.some(c=>c.check==='vegetation'&&c.status==='fail')).toBe(true);
+    expect(findings.some(c=>c.check==='displacement'&&c.status==='fail')).toBe(true);
+  });
+  it('furniture refuses placing one piece on another and check reports the overlap',()=>{
+    const asset=json(temp,F), rows=rowsOf(asset), benches=rows.filter(r=>r.kind==='bench');
+    const a=benches[0], b=benches[1];
+    expect(a).toBeDefined();expect(b).toBeDefined();
+    const idA=furniturePieceId(a), world=loadStreetFurnitureWorld(temp);
+    expect(()=>setOverride(temp,'furniture',idA,{x:b.x,z:b.z},'onto another bench')).toThrow(/overlaps another piece/);
+    expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
+    expect(()=>applyFurnitureOverrides(asset,{[idA]:{changes:{x:b.x,z:b.z},reason:'onto another bench'}},{heightAt:world.heightAt,world})).toThrow(/overlaps another piece/);
+    copyScripts(temp);
+    const cli=path.resolve(temp,'scripts/world-placement/cli.mjs');
+    const run=(...args:string[])=>spawnSync(process.execPath,[cli,...args],{cwd:temp,encoding:'utf8'});
+    const result=run('check','furniture',idA,'--x',String(b.x),'--z',String(b.z),'--json');
+    expect(result.status).toBe(1);
+    const parsed=JSON.parse(result.stdout);
+    expect(parsed.ok).toBe(false);
+    expect(parsed.findings.some((v:{check:string;detail:string})=>v.check==='proposal_validation'||v.check==='furniture')&&parsed.findings.some((v:{detail:string})=>v.detail.includes('overlaps another piece'))).toBe(true);
+  });
+  it('furniture not_checked never reports ok:true or exits 0 and shows an incomplete verdict',()=>{
+    const asset=json(temp,F), row=rowsOf(asset).find(r=>r.kind==='bench')!, id=furniturePieceId(row);
+    copyScripts(temp);
+    const cli=path.resolve(temp,'scripts/world-placement/cli.mjs');
+    const run=(...args:string[])=>spawnSync(process.execPath,[cli,...args],{cwd:temp,encoding:'utf8'});
+    const jsonRun=run('check','furniture',id,'--json');
+    expect(jsonRun.status).toBe(2);
+    const parsed=JSON.parse(jsonRun.stdout);
+    expect(parsed.ok).toBe(false);expect(parsed.complete).toBe(false);expect(parsed.verdict).toBe('incomplete');
+    expect(parsed.counts.not_checked).toBeGreaterThan(0);
+    const textRun=run('check','furniture',id);
+    expect(textRun.status).toBe(2);
+    expect(textRun.stdout).toContain('incomplete');
+    expect(textRun.stdout).toContain('not_checked');
+  });
+  it('furniture override application is deterministic without source XML',()=>{
     const sourceBytes=read(project,F), sourceText=new TextDecoder().decode(sourceBytes), sourceAsset=JSON.parse(sourceText);
     const row=rowsOf(sourceAsset).find(r=>r.kind==='bench')!, id=furniturePieceId(row);
     const overrides={[id]:{changes:{removed:true},reason:'remove bench'}};
@@ -320,10 +422,18 @@ describe('world placement overrides in isolated tree',()=>{
     const appliedTwice=serializeAsset(applyFurnitureOverrides(sourceAsset,overrides));
     expect(appliedOnce).toBe(appliedTwice);
     expect(appliedOnce).not.toBe(sourceText);
+  });
+  it('furniture generator applies overrides deterministically and no-override output stays byte-identical',(context)=>{
+    const sourceBytes=read(project,F), sourceText=new TextDecoder().decode(sourceBytes), sourceAsset=JSON.parse(sourceText);
+    const row=rowsOf(sourceAsset).find(r=>r.kind==='bench')!, id=furniturePieceId(row);
+    const overrides={[id]:{changes:{removed:true},reason:'remove bench'}};
+    const appliedOnce=serializeAsset(applyFurnitureOverrides(sourceAsset,overrides));
     const sourceJson=json(project,'data/osm/SOURCE.json');
     const cachePath=path.join((os as unknown as {homedir():string}).homedir(),'.cache','vaihingen-drive-geodata','osm','campus-v03-raw.osm.xml');
-    const osmPath=[path.resolve(project,sourceJson.rawXmlPath||''),cachePath].find(p=>disk.existsSync(p));
-    if(!osmPath)return;
+    const env=(process as unknown as {env?:Record<string,string|undefined>}).env??{};
+    const osmPath=[env.STREET_FURNITURE_OSM,path.resolve(project,sourceJson.rawXmlPath||'data/osm/campus-raw.osm.xml'),cachePath]
+      .filter((p):p is string=>Boolean(p)).find(p=>disk.existsSync(p));
+    if(!osmPath){context.skip('pinned OSM XML unavailable: set STREET_FURNITURE_OSM or provide the local cached extract');return;}
     const args={
       xml:read(project,osmPath),sourceJson,
       manifest:json(project,'assets/world/campus/manifest.json'),

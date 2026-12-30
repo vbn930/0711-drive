@@ -419,6 +419,89 @@ export function furniturePieceId(row) {
 
 export const FURNITURE_FIELDS = Object.freeze(['x', 'z', 'heading', 'removed']);
 
+const FURNITURE_SIGN_WIDTHS = Object.freeze({
+  '205': 0.9, '206': 0.9, '240': 0.6, '260': 0.6, '239': 0.42, '250': 0.6,
+  '274.1': 0.84, '301': 0.9, '314': 0.42,
+});
+
+function furnitureLocalPoint(row, lx, lz = 0) {
+  const c = Math.cos(row.heading), s = Math.sin(row.heading);
+  return [row.x + lx * c + lz * s, row.z - lx * s + lz * c];
+}
+
+/** Conservative plan footprints shared by validation and the placement checker. */
+export function furnitureFootprintShapes(row) {
+  if (!Number.isFinite(row?.x) || !Number.isFinite(row?.z) || !Number.isFinite(row?.heading) || typeof row?.kind !== 'string') {
+    throw new Error('invalid furniture pose or kind');
+  }
+  const place = (halfLength, radius) => {
+    const a = furnitureLocalPoint(row, -halfLength);
+    const b = furnitureLocalPoint(row, halfLength);
+    return [{ a, b, r: radius }];
+  };
+  switch (row.kind) {
+    case 'roadLamp': return place(0, 0.12);
+    case 'pedestrianLamp': return place(0, 0.10);
+    case 'postBollard': return place(0, 0.10);
+    case 'sphereBollard': return place(0, 0.22);
+    case 'bench': return place(0.75, 0.25);
+    case 'cycleRack': return place(0.40, 0.05);
+    case 'concreteBlock': return place(0.25, 0.225);
+    case 'bin': {
+      return [{ a: furnitureLocalPoint(row, 0), b: furnitureLocalPoint(row, 0.195), r: 0.18 }];
+    }
+    default: {
+      const width = FURNITURE_SIGN_WIDTHS[row.kind];
+      if (width === undefined) throw new Error(`unknown furniture kind ${row.kind}`);
+      const radius = 0.06;
+      return place(width / 2 - radius, radius);
+    }
+  }
+}
+
+function furniturePointSegment(point, a, b) {
+  const dx = b[0] - a[0], dz = b[1] - a[1];
+  const den = dx * dx + dz * dz;
+  const t = den ? Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dz) / den)) : 0;
+  return Math.hypot(point[0] - (a[0] + t * dx), point[1] - (a[1] + t * dz));
+}
+
+function furnitureOrientation(a, b, c) {
+  return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+}
+
+function furnitureSegmentsIntersect(a, b, c, d) {
+  const abC = furnitureOrientation(a, b, c), abD = furnitureOrientation(a, b, d);
+  const cdA = furnitureOrientation(c, d, a), cdB = furnitureOrientation(c, d, b);
+  if (abC * abD < 0 && cdA * cdB < 0) return true;
+  return furniturePointSegment(a, c, d) <= 1e-8 || furniturePointSegment(b, c, d) <= 1e-8 ||
+    furniturePointSegment(c, a, b) <= 1e-8 || furniturePointSegment(d, a, b) <= 1e-8;
+}
+
+/** Same contact tolerance as the read-only placement check (10 mm contact band). */
+export function furnitureShapesContact(a, b, tolerance = 0.01) {
+  const distance = furnitureSegmentsIntersect(a.a, a.b, b.a, b.b)
+    ? 0
+    : Math.min(
+      furniturePointSegment(a.a, b.a, b.b), furniturePointSegment(a.b, b.a, b.b),
+      furniturePointSegment(b.a, a.a, a.b), furniturePointSegment(b.b, a.a, a.b),
+    );
+  return distance - a.r - b.r <= tolerance;
+}
+
+export function furnitureConflict(row, others) {
+  const shapes = furnitureFootprintShapes(row);
+  for (const other of others) {
+    if (!other || other.removed === true) continue;
+    if (other.id !== undefined && row.id !== undefined && other.id === row.id) continue;
+    const otherShapes = furnitureFootprintShapes(other);
+    for (const a of shapes) for (const b of otherShapes) {
+      if (furnitureShapesContact(a, b)) return other.id ?? furniturePieceId(other);
+    }
+  }
+  return null;
+}
+
 export function furniturePlacementRefusal(world, kind, x, z) {
   if (!world.findChunk(x, z)) return 'outside campus chunk bounds';
   const height = world.heightAt(x, z);
@@ -432,7 +515,7 @@ export function furniturePlacementRefusal(world, kind, x, z) {
 }
 
 /** Validation shared by override loading and deterministic regeneration. */
-export function validateFurnitureChanges(original, changes, world) {
+export function validateFurnitureChanges(original, changes, world, others = null) {
   const fail = (message) => { throw new Error(`World placement: ${message}`); };
   const own = (object, key) => Object.hasOwn(object, key);
   if (!changes || typeof changes !== 'object' || Array.isArray(changes) || !Object.keys(changes).length) {
@@ -464,6 +547,12 @@ export function validateFurnitureChanges(original, changes, world) {
     if (own(changes, 'x') || own(changes, 'z')) {
       next.y = round2(world.heightAt(next.x, next.z));
     }
+    if (others) {
+      const conflict = furnitureConflict({ ...next, id: original.id ?? furniturePieceId(original) }, others);
+      if (conflict) {
+        fail(`furniture ${original.id ?? furniturePieceId(original)} overlaps another piece ${conflict}`);
+      }
+    }
   }
   return next;
 }
@@ -481,6 +570,8 @@ export function applyFurnitureOverrides(asset, overrides, { heightAt = null, wor
   const seen = new Set();
   const zones = {};
   const byKind = {};
+  const finalRows = [];
+  const overriddenRows = new Map();
   let totalPlacements = 0;
   for (const chunkId of Object.keys(asset.zones)) {
     const rows = [];
@@ -488,6 +579,7 @@ export function applyFurnitureOverrides(asset, overrides, { heightAt = null, wor
       const id = furniturePieceId(row);
       if (!Object.hasOwn(overrides, id)) {
         rows.push(row);
+        finalRows.push({ id, row });
         continue;
       }
       seen.add(id);
@@ -514,14 +606,30 @@ export function applyFurnitureOverrides(asset, overrides, { heightAt = null, wor
         }
         next.y = round2(height);
       }
-      rows.push(next);
+      const destinationChunk = world ? world.findChunk(next.x, next.z) : null;
+      if (world && !destinationChunk) {
+        throw new Error(`World placement: furniture ${id} has no destination chunk at ${next.x}, ${next.z}`);
+      }
+      const targetChunk = destinationChunk ? destinationChunk.id : chunkId;
+      if (!zones[targetChunk]) zones[targetChunk] = [];
+      zones[targetChunk].push(next);
+      finalRows.push({ id, row: next });
+      overriddenRows.set(id, next);
     }
-    if (rows.length) {
-      rows.sort(sortFurnitureRows);
-      zones[chunkId] = rows;
-      totalPlacements += rows.length;
-      for (const row of rows) byKind[row.kind] = (byKind[row.kind] || 0) + 1;
-    }
+    if (rows.length) { zones[chunkId] = (zones[chunkId] ?? []).concat(rows); }
+  }
+  for (const [id, row] of overriddenRows) {
+    const conflict = furnitureConflict(
+      { ...row, id },
+      finalRows.filter((entry) => entry.id !== id).map((entry) => ({ ...entry.row, id: entry.id })),
+    );
+    if (conflict) throw new Error(`World placement: furniture ${id} overlaps another piece ${conflict}`);
+  }
+  for (const chunkId of Object.keys(zones)) {
+    const rows = zones[chunkId];
+    rows.sort(sortFurnitureRows);
+    totalPlacements += rows.length;
+    for (const row of rows) byKind[row.kind] = (byKind[row.kind] || 0) + 1;
   }
   const unknown = ids.filter((id) => !seen.has(id));
   if (unknown.length) throw new Error(`World placement: override references unknown furniture id ${unknown[0]}`);
