@@ -33,6 +33,8 @@ export interface SharedMaterialSet {
   setPreparer(preparer: GpuPreparer | null): void;
   /** Switches windows and lamps and redraws the reflected sky. Never changes a shader program. */
   setLight(light: LightPreset): void;
+  prepareEnvironmentSkies(skies: readonly LightPreset["sky"][]): void;
+  setWeatherWetness(wet: number, snow: number): void;
   /** Copy of a material whose roofs turn into the aerial image with distance. */
   roofVariant(name: string, roof: AerialRoof): THREE.MeshStandardMaterial;
   /** Adds the made ground to a terrain material. `ready` switches it on. */
@@ -137,6 +139,7 @@ export interface SharedMaterialOptions {
   maxAnisotropy: number;
   loadImage?: LoadImage;
   requestTimeoutMs?: number;
+  decorateGroundMaterial?: (material: THREE.MeshStandardMaterial) => void;
 }
 
 export function createSharedMaterials(options: SharedMaterialOptions): SharedMaterialSet {
@@ -153,6 +156,10 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
   const maps = new Map<string, THREE.Texture>();
   let preparer: GpuPreparer | null = null;
   let environment: THREE.Texture | null = null;
+  const environments = new Map<LightPreset['sky'], THREE.Texture>();
+  const roofMaterials = new Set<THREE.MeshStandardMaterial>();
+  const weatherWet = { value: 0 };
+  const weatherSnow = { value: 0 };
   let light: LightPreset | null = null;
   let imageBytes = 0;
   let disposed = false;
@@ -185,6 +192,7 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
       material.depthWrite = false;
     }
     addNightLight(name, material);
+    if (name === 'asphalt' || name === 'paving') options.decorateGroundMaterial?.(material);
     materials.set(name, material);
   }
 
@@ -194,21 +202,27 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
     return material;
   };
 
-  /** Renders the reflected sky once the renderer is known. */
-  const drawEnvironment = () => {
-    if (disposed || !preparer?.createEnvironment) return;
-    const sky = drawSky(light?.sky ?? data.sky);
-    if (!sky) return;
-    let next: THREE.Texture;
+  /** Prepare the three fixed skies before interactive play; transitions just select a cached texture. */
+  const ensureEnvironment = (key: LightPreset['sky']): THREE.Texture | null => {
+    if (disposed || !preparer?.createEnvironment) return null;
+    const existing = environments.get(key);
+    if (existing) return existing;
+    const sky = drawSky(key ?? data.sky);
+    if (!sky) return null;
     try {
-      next = preparer.createEnvironment(sky);
-    } finally {
-      sky.dispose();
-    }
-    environment?.dispose();
-    environment = next;
+      const next = preparer.createEnvironment(sky);
+      environments.set(key, next);
+      return next;
+    } finally { sky.dispose(); }
+  };
+  const drawEnvironment = () => {
+    environment = ensureEnvironment(light?.sky ?? null);
+    if (!environment) return;
     for (const [name, material] of materials) {
       if (data.materials[name].envMapIntensity > 0) material.envMap = environment;
+    }
+    for (const material of roofMaterials) {
+      if (data.materials[material.name].envMapIntensity > 0) material.envMap = environment;
     }
   };
 
@@ -248,11 +262,14 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
 
   const roofVariant = (name: string, roof: AerialRoof) => {
     const material = get(name).clone();
+    roofMaterials.add(material);
+    material.addEventListener('dispose', () => roofMaterials.delete(material));
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uAerial = { value: roof.texture };
       shader.uniforms.uAerialRect = { value: new THREE.Vector4(...roof.rect) };
       shader.uniforms.uRoofMinY = { value: roof.minY };
       shader.uniforms.uRoofFade = roof.fade;
+      shader.uniforms.uWeatherSnow = weatherSnow;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec4 vRoof;')
         .replace(
@@ -262,7 +279,7 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nvarying vec4 vRoof;\nuniform sampler2D uAerial;\nuniform vec4 uAerialRect;\nuniform float uRoofMinY;\nuniform vec2 uRoofFade;',
+          '#include <common>\nvarying vec4 vRoof;\nuniform sampler2D uAerial;\nuniform vec4 uAerialRect;\nuniform float uRoofMinY;\nuniform vec2 uRoofFade;\nuniform float uWeatherSnow;',
         )
         .replace(
           '#include <color_fragment>',
@@ -270,7 +287,8 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
           vec2 roofUv = (vRoof.xz - uAerialRect.xy) / uAerialRect.zw;
           vec3 aerial = texture2D(uAerial, vec2(roofUv.x, 1.0 - roofUv.y)).rgb;
           float isRoof = step(0.7, vRoof.w) * step(uRoofMinY, vRoof.y);
-          diffuseColor.rgb = mix(diffuseColor.rgb, aerial, isRoof * smoothstep(uRoofFade.x, uRoofFade.y, length(vViewPosition)));`,
+          diffuseColor.rgb = mix(diffuseColor.rgb, aerial, isRoof * smoothstep(uRoofFade.x, uRoofFade.y, length(vViewPosition)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.87, 0.91), isRoof * uWeatherSnow * 0.62);`,
         );
     };
     material.customProgramCacheKey = () => 'building-roof';
@@ -293,6 +311,7 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
         uPaving: { value: paving },
         uGrass: { value: grass },
         uGroundLuma: { value: luma },
+        uWeatherWet: weatherWet, uWeatherSnow: weatherSnow,
         uGroundFade: { value: new THREE.Vector2(...data.groundFadeM[profile]) },
       });
       shader.vertexShader = shader.vertexShader
@@ -306,11 +325,13 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
           uniform float uGroundReady;
           uniform sampler2D uGroundMask, uAsphalt, uPaving, uGrass;
           uniform vec3 uGroundLuma;
-          uniform vec2 uGroundFade;`,
+          uniform vec2 uGroundFade;
+          uniform float uWeatherWet, uWeatherSnow;`,
         )
         .replace(
           '#include <map_fragment>',
           `#include <map_fragment>
+          float weatherPavement = 0.0;
           if (uGroundReady > 0.0) {
             vec3 zone = texture2D(uGroundMask, vGround / ${chunkSize.toFixed(1)}).rgb;
             float cover = zone.r + zone.g + zone.b;
@@ -327,13 +348,18 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
               float lawn = smoothstep(0.3, 0.7, zone.b + (grass.g - uGroundLuma.b) * 1.6 * zone.b * (1.0 - zone.b) * 4.0);
               float hard = smoothstep(0.35, 0.65, zone.r / max(zone.r + zone.g, 0.001));
               vec3 paved = mix(textureGrad(uPaving, tile, tileDx, tileDy).rgb, textureGrad(uAsphalt, tile, tileDx, tileDy).rgb, hard);
+              weatherPavement = made * (1.0 - lawn);
+              paved *= 1.0 - 0.34 * uWeatherWet;
               vec3 surface = mix(paved, grass, lawn);
+              surface = mix(surface, vec3(0.82, 0.87, 0.91), uWeatherSnow * mix(0.32, 0.58, lawn));
               float mean = mix(mix(uGroundLuma.g, uGroundLuma.r, hard), uGroundLuma.b, lawn);
               float match = clamp(dot(around, vec3(0.2126, 0.7152, 0.0722)) / mean, 0.6, 1.25);
               diffuseColor.rgb = mix(diffuseColor.rgb, surface * mix(1.0, match, 0.5), made);
             }
           }`,
-        );
+        )
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          roughnessFactor = mix(roughnessFactor, 0.42, uWeatherWet * weatherPavement);`);
     };
     terrain.customProgramCacheKey = () => `made-ground-${chunkSize}-${tile}`;
     return { ready };
@@ -343,7 +369,8 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
   const warmup: BuildingMaterialWarmup[] = [...materials].filter(([name]) => !GROUND_MATERIALS.includes(name as GroundMaterial))
     .map(([, material]) => ({ material, colorAlpha: true }));
   // Pavements of the station are models with a ground material, and take shadows.
-  if (materials.has('paving')) warmup.push({ material: get('paving'), colorAlpha: true, receiveShadow: true });
+  for (const name of ['paving', 'asphalt']) if (materials.has(name))
+    warmup.push({ material: get(name), colorAlpha: true, receiveShadow: true });
   const placeholder = new THREE.Texture();
   const firstRoof = [...materials.keys()].find((name) => name.startsWith('roof_') || name === 'render');
   const keep: THREE.Material[] = [];
@@ -355,6 +382,7 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
   if (hasGround) {
     const material = new THREE.MeshStandardMaterial({ map: placeholder, roughness: 0.94, metalness: 0 });
     addGround(material, placeholder, 250);
+    options.decorateGroundMaterial?.(material);
     warmup.push({ material, receiveShadow: true });
     keep.push(material);
   }
@@ -390,6 +418,25 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
       if (!environment) drawEnvironment();
     },
 
+    prepareEnvironmentSkies(skies) {
+      for (const sky of skies) ensureEnvironment(sky);
+      drawEnvironment();
+    },
+
+    setWeatherWetness(wet, snow) {
+      weatherWet.value = wet;
+      weatherSnow.value = snow;
+      for (const name of ['asphalt', 'paving']) {
+        const material = materials.get(name);
+        if (!material) continue;
+        material.color.setRGB(1 - 0.32 * wet, 1 - 0.32 * wet, 1 - 0.32 * wet);
+        material.roughness = THREE.MathUtils.lerp(data.materials[name].roughness, 0.42, wet);
+        material.color.r = THREE.MathUtils.lerp(material.color.r, 0.82, snow * 0.32);
+        material.color.g = THREE.MathUtils.lerp(material.color.g, 0.87, snow * 0.32);
+        material.color.b = THREE.MathUtils.lerp(material.color.b, 0.91, snow * 0.32);
+      }
+    },
+
     setLight(next) {
       if (disposed) return;
       const sameSky = light ? light.sky === next.sky : next.sky === null;
@@ -400,19 +447,25 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
         else if (GLOWING.includes(name)) material.emissiveIntensity = next.windows * LAMPS;
         else if (name === 'far_windows') material.emissiveIntensity = next.windows * FAR_WINDOWS;
       }
+      for (const material of roofMaterials) material.envMapIntensity = data.materials[material.name].envMapIntensity * next.reflections;
       if (!sameSky) drawEnvironment();
     },
 
     get gpuTextureBytes() {
-      const env = environment?.image as { width?: number; height?: number } | undefined;
-      return imageBytes + (env?.width ?? 0) * (env?.height ?? 0) * 8;
+      let bytes = imageBytes;
+      for (const tex of environments.values()) {
+        const env = tex.image as { width?: number; height?: number } | undefined;
+        bytes += (env?.width ?? 0) * (env?.height ?? 0) * 8;
+      }
+      return bytes;
     },
 
     dispose() {
       if (disposed) return;
       disposed = true;
       for (const controller of activeLoads) controller.abort(new Error('Building material set is disposed'));
-      environment?.dispose();
+      for (const texture of environments.values()) texture.dispose();
+      environments.clear();
       environment = null;
       for (const map of maps.values()) map.dispose();
       for (const material of materials.values()) {

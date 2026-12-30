@@ -12,3 +12,4 @@ assets/world/** text eol=lf
 *.ttf binary
 
 experiments/**/*.json text eol=lf
+data/signs/parody/*.svg text eol=lf

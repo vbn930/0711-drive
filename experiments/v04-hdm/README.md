@@ -1,6 +1,6 @@
 # HdM — Nobelstraße 10 (main building and long east wing)
 
-Independently authored exterior candidate, not an architectural survey or a production replacement. The scope is exactly `DEBW_5221000Qc2p` (Nobelstraße 10) and `DEBW_5221000QulG` (Nobelstraße) in the committed LGL source. **N8** `DEBW_522pp00005r`, **N10a/Würfel** `DEBW_522uJ000015`, and `DEBW_5221000Qwnz` are excluded. There are no game manifest/collider changes, no HdM name lettering or logo on the geometry, no original photo, artwork or new texture embedded or redistributed.
+Independently authored exterior model registered in the game; not an architectural survey. The scope is exactly `DEBW_5221000Qc2p` (Nobelstraße 10) and `DEBW_5221000QulG` (Nobelstraße) in the committed LGL source. **N8** `DEBW_522pp00005r`, **N10a/Würfel** `DEBW_522uJ000015`, and `DEBW_5221000Qwnz` are excluded. The standard building registry replaces only the two stated bodies, with generated car-height colliders; no HdM name lettering or logo, original photo, artwork or new texture is embedded or redistributed.
 
 ## Reproduce
 
@@ -30,9 +30,20 @@ The optional grey build writes to ignored `output/hdm-grey`. Uses existing share
 
 ## Verification
 
-- Near 19,412 triangles / 5 draws / 1,232,668 bytes; far 1,360 triangles / 2 draws / 95,012 bytes. Zero embedded images or textures; shared materials only.
-- Kit mesh and world checks: 28 + 8 pass, no waivers. LoD2 best shift 0 m, 43,327 of 43,378 source roof cells (99.9%) covered, mean 0.02 m roof height difference; minimum independent foundation depth 0.932 m (3,450 sampled points).
-- Actual GLB ray test across the full width and length of mapped 4.5 m road strip: 779 samples each LOD, 772 hit overhead geometry, **minimum vertical clearance 4.882 m**, no samples blocked below 4.5 m. This checks model geometry only, not public/legal access, actual surveyed clearance, driving behavior or future game colliders.
+- Near 19,316 triangles / 5 draws / 1,226,716 bytes; far 1,444 triangles / 2 draws / 100,220 bytes. Zero embedded images or textures; shared materials only.
+- Kit mesh and world checks: 28 + 8 pass, no waivers. LoD2 best shift 0 m, 43,327 of 43,378 source roof cells (99.9%) covered, mean 0.02 m roof height difference; minimum independent foundation depth 0.932 m (3,422 sampled points).
+- Actual GLB ray test across the full width and length of mapped 4.5 m road strip: 779 samples each LOD, 772 hit overhead geometry, **minimum vertical clearance 4.882 m**, no samples blocked below 4.5 m. The original fallback road corridor and near/far models remain clear at car height; the mapped strip is not evidence of public/legal access or actual surveyed clearance.
 - Excluded-object roof cell checks sample N8 (2,443), N10a (702), Qwnz (344) each LOD, excluding cells within two metres of target source footprint; no modeled overlap. Separate structures unaffected.
-- LF/CRLF scripts, source JSON and kit config produce byte-identical GLBs. Seven Node model tests verify deterministic bytes, strict mesh/world checks, terrain foundations, mapped bridge clearance, excluded structures, terminal glazing/translucent roof and actual circular apertures.
-- Exact roof canopy placement, the complete passage and circulation layout, exact facade elevations and window counts, full real-hardware rendering/mobile performance, actual in-game collisions, and inaccessible views remain unverified. No runtime registration.
+- LF/CRLF scripts, source JSON and kit config produce byte-identical GLBs. Nine Node model tests verify deterministic bytes, strict mesh/world checks, terrain foundations, mapped bridge clearance, excluded structures, terminal glazing/translucent roof and actual circular apertures.
+- Exact roof canopy placement, the complete passage and circulation layout, exact facade elevations and window counts, full real-hardware rendering/mobile performance, physical-device performance and inaccessible views remain unverified.
+
+## Game integration
+
+- Registry: 80 m desktop / 40 m mobile switch, deferred GLB fetch, compressed near 242,505 B and far 24,899 B. Only Qc2p and QulG replaced.
+- Reproducible 26 outline polygons and 13 support circles via `scripts/build-colliders.mjs`; aligned near/far support centers and pale tower stack. Model and fallback road sampled through production collision queries: 909 clear poses and 900 sweeps per LOD, no blocked poses or contacts.
+- The full pinned OpenStreetMap XML was SHA256-verified; furniture regeneration and deterministic check are byte-identical to base (no omissions or moves added).
+- Desktop and emulated phone: four visible actual near/far/fallback acceptance tests passed; the geometry and physics checks use independent expected bounds and the mapped route.
+
+- Actual exported vertical shell area-weighted chroma delta 0.000481 (previous 0.038013; maximum 0.020), for the palette correction alone. The subsequent full original pass-through correction shifts three support positions and recesses the lower ground wall, without changing roof coverage.
+
+- Existing 22 m pass-through (full 7 m capsule with both endcaps, not merely mapped 4.5 m strip) remains clear at car height after moving actual supports and recessing the zone 81 lower wall in both models and matching colliders. Conservative actual triangle distance from corridor centerline: near 3.534977 m, far 3.514200 m (radius 3.5 m); near/far minimum sampled overhead clearance 3.856/4.200 m, above 1.7 m car height. Original mapped strip remains 4.882 m minimum. Production three-disc car sweeps in both directions along full route at nine offsets ±2.2 m, including endpoints, no blocked poses or contacts; existing I6 five-passage regression passes without changes.

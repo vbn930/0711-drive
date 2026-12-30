@@ -116,6 +116,8 @@ export interface CollisionWorld {
    * cliffs and the perimeter. null = no contact.
    */
   resolveCircle(fromX: number, fromZ: number, toX: number, toZ: number, radius: number): Contact | null;
+  /** Conservative ground-light distance cutoffs in equal slope sectors [-.4,.4]. */
+  headlightOcclusion?(x:number,y:number,z:number,fx:number,fz:number,out:Float32Array):void;
   /** No collider within radius, not inside a footprint, inside the tiles, grade <= maxGrade. */
   isClear(x: number, z: number, radius: number, maxGrade?: number): boolean;
 }

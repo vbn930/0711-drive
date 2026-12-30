@@ -529,6 +529,12 @@ body,
       calc(12px + var(--safe-left));
   }
 
+  /* The wrapped touch attribution remains outside a tall pause/credits card.
+     Only the modal body scrolls; the 44px action buttons stay visible. */
+  .has-touch-controls .overlay {
+    padding-bottom: calc(56px + var(--safe-bottom));
+  }
+
   .modal-card {
     padding: 14px 18px;
   }
@@ -704,4 +710,64 @@ body,
   to {
     transform: rotate(360deg);
   }
+}
+
+.environment-display {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  max-width: 230px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.3;
+  margin-top: 4px;
+}
+.environment-display a {
+  color: var(--accent);
+  pointer-events: auto;
+  text-decoration: underline;
+}
+.environment-display a[hidden] { display: none; }
+.environment-control {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  margin-top: 12px;
+}
+.environment-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.environment-field select {
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+  border-radius: 9px;
+  border: 1px solid rgba(255,255,255,.25);
+  background: #1e293b;
+  color: #f8fafc;
+  font: inherit;
+  font-size: 14px;
+  padding: 6px;
+}
+.environment-field select:focus-visible { outline: 2px solid #93c5fd; }
+.environment-privacy {
+  grid-column: 1/-1;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* Short landscape: keep the weather controls above the sticky action row. */
+@media (max-height: 360px) {
+  .has-touch-controls .modal-card { padding: 8px 14px; }
+  .has-touch-controls .modal-actions { margin-top: 5px; gap: 6px; }
+  .has-touch-controls .modal-sub { margin-bottom: 5px; }
+  .has-touch-controls .quality-control { gap: 3px; margin-bottom: 2px; }
+  .has-touch-controls .modal-body { scrollbar-width: thin; }
 }
