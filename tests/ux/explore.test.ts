@@ -230,12 +230,13 @@ describe('fast travel (U3 & U5)', () => {
     const seed = FAST_TRAVEL_POINTS[3].seed;
     const initial = { ...seed, x: seed.x + 1 };
     const arrival = { ...seed, x: seed.x + 2 };
-    const find = vi.fn().mockReturnValueOnce(initial).mockReturnValueOnce(arrival);
+    const find = vi.fn().mockReturnValueOnce(initial).mockReturnValue(arrival);
     const m = setupMenu({ find });
     m.menu.open();
     await expect(m.menu.travel('mensa')).resolves.toBe(true);
     expect(m.deps.ensureLoaded).toHaveBeenCalledWith(initial.x, initial.z);
-    expect(find).toHaveBeenCalledTimes(2);
+    expect(find).toHaveBeenCalledTimes(3);
+    expect(m.deps.ensureLoaded).toHaveBeenCalledWith(arrival.x,arrival.z);
     expect(m.deps.place).toHaveBeenCalledWith(arrival);
     expect(m.deps.place).not.toHaveBeenCalledWith(initial);
   });

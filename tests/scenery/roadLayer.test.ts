@@ -571,6 +571,17 @@ describe('Cold road preparation work limit',()=>{
     prep!.commit();
     const snapshot=(o:THREE.Object3D)=>collectMeshes(o).map(m=>({name:m.name,positions:[...m.geometry.getAttribute('position').array],indices:[...m.geometry.index!.array]}));
     const sliced=snapshot(far);
+    // A cached near template remains valid if a promotion is cancelled
+    // before commit (e.g. the driver changes direction while it uploads).
+    layer.setStride({...chunk,stride:4});
+    const cachedAttempt=layer.prepareStride?.(chunk)!;
+    expect(cachedAttempt.step()).toEqual({done:true,work:0});
+    cachedAttempt.cancel();
+    expect(far.children).toHaveLength(0);
+    const retry=layer.prepareStride?.(chunk)!;
+    expect(retry.step()).toEqual({done:true,work:0});
+    retry.commit();
+    expect(snapshot(far)).toEqual(sliced);
     layer.unmount(chunk.id);
     const synchronous=layer.mount(chunk)!;
     expect(snapshot(synchronous)).toEqual(sliced);

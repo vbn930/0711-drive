@@ -159,6 +159,7 @@ export const createFastTravelMenu: CreateFastTravelMenu = (host, points, deps, o
     isOpen = false;
     generation++;
     busy = false;
+    delete overlay.dataset.travelling;
     overlay.hidden = true;
     restoreFocus?.focus?.();
     restoreFocus = null;
@@ -168,31 +169,38 @@ export const createFastTravelMenu: CreateFastTravelMenu = (host, points, deps, o
   async function travel(id: FastTravelId): Promise<boolean> {
     const point = points.find((p) => p.id === id);
     if (!point || busy) return false;
+    if (!isOpen) open();
     const mine = generation;
     busy = true;
+    overlay.dataset.travelling = 'true';
     const fail = () => {
       status.textContent = `${point.label} is not reachable right now.`;
       return false;
     };
     try {
-      const pose = deps.find(point.seed, deps.activeHalfLength(), FAST_TRAVEL_MAX_RADIUS_M);
+      let pose = deps.find(point.seed, deps.activeHalfLength(), FAST_TRAVEL_MAX_RADIUS_M);
       if (!pose) return fail();
       status.textContent = `Travelling to ${point.label}…`;
-      await deps.ensureLoaded(pose.x, pose.z);
-      if (mine !== generation) return false;
-      // Loading a replacement building can change which collision groups are active.
-      // Recheck the original destination against the now-current geometry.
-      // Both searches are within 25 m of the same seed. The streamer's
-      // minimum 80 m preparation radius covers every possible new pose.
-      const arrival = deps.find(point.seed, deps.activeHalfLength(), FAST_TRAVEL_MAX_RADIUS_M);
-      if (!arrival) return fail();
-      deps.place(arrival);
-      close();
-      return true;
+      // After replacement building colliders appear, the clear pose can move.
+      // Even a small move can change the set of chunks in the near radius,
+      // so prepare the actual rechecked arrival rather than assuming a margin.
+      for (let attempt=0;attempt<4;attempt++) {
+        await deps.ensureLoaded(pose.x, pose.z);
+        if (mine !== generation) return false;
+        const arrival = deps.find(point.seed, deps.activeHalfLength(), FAST_TRAVEL_MAX_RADIUS_M);
+        if (!arrival) return fail();
+        if (arrival.x === pose.x && arrival.z === pose.z) {
+          deps.place(arrival);
+          close();
+          return true;
+        }
+        pose = arrival;
+      }
+      return fail();
     } catch {
       return mine === generation ? fail() : false;
     } finally {
-      if (mine === generation) busy = false;
+      if (mine === generation) { busy = false; delete overlay.dataset.travelling; }
     }
   }
 
