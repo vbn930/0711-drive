@@ -4,6 +4,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import {loadGameTerrain} from '../world/game-terrain.mjs';
 const EPS=1e-8, CONTACT=.01, WORSEN=.05, MAX_MOVE=2, MAX_GROUND_CHANGE=.30;
 import {switchCap} from './adapters.mjs';
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
@@ -110,24 +111,9 @@ function signShapes(s){
     return capsule([s.x-d[0],s.z-d[1]],[s.x+d[0],s.z+d[1]],.12);
   });
 }
-function terrainAccessor(root,read){
-  const m=read('assets/world/campus/manifest.json');
-  if(m.heightsPack?.file!=='heights.bin')throw Error('unexpected height pack path');
-  const pack=fs.readFileSync(path.join(root,'assets/world/campus/heights.bin'));
-  if(pack.length!==m.heightsPack.bytes||m.heightsPack.encoding!=='int16-le')throw Error('invalid height pack');
-  const tiles=m.chunks;
-  return p=>{
-    const meta=tiles.find(c=>{const [x,,z]=c.worldPosition,t=c.terrain;return p[0]>=x&&p[0]<=x+(t.width-1)*t.spacing&&p[1]>=z&&p[1]<=z+(t.height-1)*t.spacing;});
-    if(!meta)return null;
-    const t=meta.terrain,[x,,z]=meta.worldPosition;
-    if(t.encoding!=='int16-le'||t.width<2||t.height<2||!finite(t.spacing)||t.spacing<=0||!finite(t.scale)||!finite(t.offset)||!Number.isInteger(t.byteOffset)||t.byteOffset<0||t.byteOffset+t.width*t.height*2>pack.length)throw Error('invalid tile terrain metadata');
-    const gx=(p[0]-x)/t.spacing,gz=(p[1]-z)/t.spacing;
-    const i=Math.min(Math.floor(gx),t.width-2),j=Math.min(Math.floor(gz),t.height-2),fx=gx-i,fz=gz-j;
-    const h=(dx,dz)=>pack.readInt16LE(t.byteOffset+2*((j+dz)*t.width+i+dx))*t.scale+t.offset;
-    const nw=h(0,0),ne=h(1,0),sw=h(0,1),se=h(1,1);
-    // Exact SW–NE triangulation from src/world3d/terrain.ts.
-    return fx+fz<=1?nw+fx*(ne-nw)+fz*(sw-nw):se+(1-fx)*(sw-se)+(1-fz)*(ne-se);
-  };
+function terrainAccessor(root){
+  const {heightAt}=loadGameTerrain(root);
+  return p=>heightAt(p[0],p[1]);
 }
 function terrainSamples(shapes,anchor){
   const points=[anchor];
@@ -248,7 +234,7 @@ function checkFacadeWall(root,read,s){
     backZ=-.015;
     yMin=null;yMax=null;
   }
-  const h=terrainAccessor(root,read),groundY=h([s.x,s.z]);
+  const h=terrainAccessor(root),groundY=h([s.x,s.z]);
   if(groundY===null)throw Error('terrain height unavailable for wall sign lower edge');
   if(yMin===null){const elev=s.elevation??3;yMin=groundY+elev;yMax=yMin+s.height;}
   if(!faces.length)return {status:'fail',detail:'No vertical wall face was found behind the sign.'};
@@ -331,7 +317,7 @@ export function checkPlacement({root,type,original,effective,buildings,signs}){
     result('switch_distance',finite(d)&&finite(m)&&m>0&&d>m&&d<=170?'pass':'fail',`Parody desktop ${d}m; mobile ${m}m, same sign layer and shared material.`);
   }else result('switch_distance','not_checked','Not a per-sign field in current asset schema.');
   tryCheck('terrain',()=>{
-    const h=terrainAccessor(root,read),oldPts=terrainSamples(before,a),newPts=terrainSamples(after,b);
+    const h=terrainAccessor(root),oldPts=terrainSamples(before,a),newPts=terrainSamples(after,b);
     const oldY=oldPts.map(h),newY=newPts.map(h);
     if(newY.some(y=>y===null)){result('terrain','fail','Effective anchor or footprint edge sample lies outside manifest DGM coverage.');return;}
     if(type==='sign'){

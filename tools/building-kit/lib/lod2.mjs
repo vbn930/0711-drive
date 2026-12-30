@@ -1,11 +1,11 @@
 // The LoD2 body and the terrain of the game world, read in Node.
 import fs from 'node:fs';
-import {readSourceTerrain} from '../../../scripts/world/source-terrain.mjs';
+import {loadGameTerrain} from '../../../scripts/world/game-terrain.mjs';
 import path from 'node:path';
 import { REPO } from './config.mjs';
 
 const campus = path.join(REPO, 'assets/world/campus');
-let manifest = null, heights = null;
+let manifest = null, gameTerrain = null;
 const load = () => { manifest ??= JSON.parse(fs.readFileSync(path.join(campus, 'manifest.json'), 'utf8')); return manifest; };
 
 /** Surfaces of the given LoD2 ids in world coordinates: [{ kind, rings: [[[x, y, z], ...], ...] }]. */
@@ -27,15 +27,8 @@ export function lod2Surfaces(ids) {
 }
 
 export function terrainAt(x, z) {
-  heights ??= readSourceTerrain(load());
-  const size = load().chunkSize, c = manifest.chunks.find(({ worldPosition: [cx, , cz] }) => x >= cx && x <= cx + size && z >= cz && z <= cz + size);
-  if (!c) return NaN;
-  const t = c.terrain, fx = (x - c.worldPosition[0]) / t.spacing, fz = (z - c.worldPosition[2]) / t.spacing;
-  const ix = Math.min(t.width - 2, Math.floor(fx)), iz = Math.min(t.height - 2, Math.floor(fz)), u = fx - ix, v = fz - iz;
-  const h = (i, k) => heights.readInt16LE(t.byteOffset + (k * t.width + i) * 2) * t.scale + t.offset;
-  const nw = h(ix, iz), ne = h(ix + 1, iz), sw = h(ix, iz + 1), se = h(ix + 1, iz + 1);
-  // Same SW–NE diagonal as the production terrain mesh.
-  return u + v <= 1 ? nw + u * (ne - nw) + v * (sw - nw) : se + (1 - u) * (sw - se) + (1 - v) * (ne - se);
+  gameTerrain ??= loadGameTerrain(REPO);
+  return gameTerrain.heightAt(x, z) ?? NaN;
 }
 
 /** Highest surface per cell of a plan grid. `polygons` are lists of rings; a triangle is one ring of three points. */

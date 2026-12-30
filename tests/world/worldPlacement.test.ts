@@ -117,6 +117,7 @@ describe('world placement overrides in isolated tree',()=>{
   it('uses exact original CRLF bytes and refuses unsafe proposal from real CLI without creating overrides',()=>{
     const crlf=new TextDecoder().decode(read(temp,B)).replace(/\r?\n/g,'\r\n');write(temp,B,crlf);
     expect(new TextDecoder().decode(effectiveAssetBytes(temp,'building'))).toBe(crlf);
+    disk.mkdirSync(path.resolve(temp,'scripts/world'),{recursive:true});disk.cpSync(path.resolve(project,'scripts/world/game-terrain.mjs'),path.resolve(temp,'scripts/world/game-terrain.mjs'),{recursive:false});
     disk.mkdirSync(path.resolve(temp,'scripts'),{recursive:true});disk.cpSync(path.resolve(project,'scripts/world-placement'),path.resolve(temp,'scripts/world-placement'),{recursive:true});
     const b=loadState(temp).buildings.find((r:{id:string})=>r.id==='mensa');
     const cli=path.resolve(temp,'scripts/world-placement/cli.mjs');
@@ -163,7 +164,7 @@ describe('world placement overrides in isolated tree',()=>{
     const roadSign=state.signs.find((r:{id:string})=>r.id==='NB-11');
     const wallSign=state.signs.find((r:{id:string})=>r.id==='NB-05');
     expect(run('sign',roadSign,{...roadSign,x:roadSign.x+1.9}).some(c=>c.check==='roads'&&c.status==='fail')).toBe(true);
-    expect(run('sign',wallSign,{...wallSign,x:wallSign.x+1.9}).some(c=>c.check==='lod2'&&c.status==='fail')).toBe(true);
+    expect(run('sign',wallSign,{...wallSign,x:wallSign.x+2.5,z:wallSign.z-1.9}).some(c=>c.check==='lod2'&&c.status==='fail')).toBe(true);
     expect(run('building',b,{...b,worldPosition:[b.worldPosition[0],b.worldPosition[1]-1,b.worldPosition[2]]}).some(c=>c.check==='terrain'&&c.status==='fail')).toBe(true);
     expect(run('building',b,{...b,switchDistanceM:200}).some(c=>c.check==='switch_distance'&&c.status==='fail')).toBe(true);
     expect(run('building',b,{...b,colliders:{outlines:[[[0,0],[1,1],[0,0]]],circles:[]}}).some(c=>c.check==='geometry'&&c.status==='fail')).toBe(true);

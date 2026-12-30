@@ -10,7 +10,7 @@
  *   node scripts/build-street-furniture.mjs [--osm <file>] [--out <file>] [--check] [--report]
  */
 import fs from 'node:fs';
-import {readSourceTerrain} from './world/source-terrain.mjs';
+import {loadGameTerrain} from './world/game-terrain.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -91,45 +91,9 @@ function resolveOsmPath(sourceJson, explicitPath) {
   );
 }
 
-/** Pinned original source DGM1 for stable placement/fallback y; the runtime
- * re-seats every rendered prop on the current terrain triangle. */
-function createTerrainSampler(manifest) {
-  const packed=readSourceTerrain(manifest);
-  const size = manifest.chunkSize;
-  const chunks = manifest.chunks;
-
-  const findChunk = (x, z) =>
-    chunks.find(
-      (c) =>
-        x >= c.worldPosition[0] &&
-        x < c.worldPosition[0] + size &&
-        z >= c.worldPosition[2] &&
-        z < c.worldPosition[2] + size,
-    ) ?? null;
-
-  const heightAt = (x, z) => {
-    const chunk = findChunk(x, z);
-    if (!chunk) return null;
-    const t = chunk.terrain;
-    const fx = (x - chunk.worldPosition[0]) / t.spacing;
-    const fz = (z - chunk.worldPosition[2]) / t.spacing;
-    const i0 = Math.max(0, Math.min(t.width - 1, Math.floor(fx)));
-    const j0 = Math.max(0, Math.min(t.height - 1, Math.floor(fz)));
-    const i1 = Math.min(t.width - 1, i0 + 1);
-    const j1 = Math.min(t.height - 1, j0 + 1);
-    const tx = Math.max(0, Math.min(1, fx - i0));
-    const tz = Math.max(0, Math.min(1, fz - j0));
-    const sample = (i, j) => packed.readInt16LE(t.byteOffset + 2 * (j * t.width + i)) * t.scale + t.offset;
-    const h00 = sample(i0, j0);
-    const h10 = sample(i1, j0);
-    const h01 = sample(i0, j1);
-    const h11 = sample(i1, j1);
-    const h0 = h00 + (h10 - h00) * tx;
-    const h1 = h01 + (h11 - h01) * tx;
-    return h0 + (h1 - h0) * tz;
-  };
-
-  return { findChunk, heightAt };
+/** Same gameplay terrain heights as rendering, physics and props. */
+function createTerrainSampler() {
+  return loadGameTerrain(ROOT);
 }
 
 function inStationArea(x, z) {
@@ -245,7 +209,7 @@ function normalizeAngle(rad) {
 }
 
 function buildSpatialWorld(manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset) {
-  const { findChunk, heightAt } = createTerrainSampler(manifest);
+  const { findChunk, heightAt } = createTerrainSampler();
   const roadSegs = [];
   for (const road of roadsAsset.roads) {
     const isPaved = road.surface !== 'gravel';
