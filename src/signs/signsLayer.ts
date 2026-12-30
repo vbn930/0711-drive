@@ -248,8 +248,8 @@ async function loadFonts(base: string): Promise<FontFace[]> {
 }
 
 /** Split committed signs into atlas entries and valid parody meshes; a valid replacement hides its old sign. */
-export function partitionCampusSigns(all: readonly CampusSignRecord[], heights: HeightSampler): { signs: SignRecord[]; parodies: ParodySignRecord[] } {
-  const parodies = all.filter(isParody).filter((s) => validParody(s, heights));
+export function partitionCampusSigns(all: readonly CampusSignRecord[], heights: HeightSampler, detailedBuildingIds: ReadonlySet<string> = new Set()): { signs: SignRecord[]; parodies: ParodySignRecord[] } {
+  const parodies = all.filter(isParody).filter((s) => validParody(s, heights, detailedBuildingIds));
   const replacements = new Set(parodies.map((s) => s.parody.replaceSignId).filter(Boolean));
   const signs = all.filter((s): s is SignRecord => !isParody(s) && !replacements.has(s.id));
   return { signs, parodies };
@@ -262,12 +262,13 @@ export async function createSignsLayer(
   profile: QualityProfile,
   maxAnisotropy: number,
   hostLevel: (id:string)=>'near'|'far'|null = ()=>null,
+  detailedBuildingIds: ReadonlySet<string> = new Set(),
 ): Promise<SignsLayer> {
   const base = `${assetBase}derived/signs/`;
   const [response, fonts] = await Promise.all([fetch(`${base}signs.json`), loadFonts(base)]);
   if (!response.ok) throw new Error(`Campus sign data failed to load (${response.status})`);
   const { signs:all } = parseSignsAsset(await response.json());
-  const { signs, parodies } = partitionCampusSigns(all, heights);
+  const { signs, parodies } = partitionCampusSigns(all, heights, detailedBuildingIds);
 
   const spec = ATLAS[profile];
   const canvas = document.createElement('canvas');

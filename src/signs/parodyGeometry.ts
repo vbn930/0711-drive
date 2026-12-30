@@ -14,13 +14,13 @@ function validGeometry(g:ParodyGeometry,cap:number):boolean{
  return g.position.every(Number.isFinite)&&g.normal.every(Number.isFinite)&&g.color.every(v=>Number.isFinite(v)&&v>=0&&v<=1);
 }
 /** Reject a bad optional geometry without removing its original replacement. */
-export function validParody(s:ParodySignRecord,heights:HeightSampler):boolean{
+export function validParody(s:ParodySignRecord,heights:HeightSampler,detailedBuildingIds:ReadonlySet<string>=new Set()):boolean{
  const p=s.parody,cap=CAPS[s.id];
  if(!p||!cap||!Array.isArray(p.footprint)||!p.footprint.every(q=>q.length===2&&q.every(Number.isFinite))
    ||!/^([0-9a-f]{64})$/.test(p.sourceSha256)||![s.x,s.z,s.yaw,p.baseY,p.switchDistanceM,p.switchDistanceMobileM].every(Number.isFinite)
    ||p.switchDistanceMobileM<=0||p.switchDistanceMobileM>=p.switchDistanceM||!validGeometry(p.near,cap)||!validGeometry(p.far,12)||!p.near.position.length)return false;
- if(s.mount==='facade'&&(!p.hostBuildingId||!['arena2036','hdm'].includes(p.hostBuildingId)||p.far.position.length||p.footprint.length))return false;
- if(s.mount!=='facade'&&p.hostBuildingId!==undefined)return false;
+ if(s.mount==='facade'&&(!p.hostBuildingId||!detailedBuildingIds.has(p.hostBuildingId)||p.maxWallGapM===undefined||!Number.isFinite(p.maxWallGapM)||p.maxWallGapM<=0||p.maxWallGapM>.15||p.far.position.length||p.footprint.length))return false;
+ if(s.mount!=='facade'&&(p.hostBuildingId!==undefined||p.maxWallGapM!==undefined))return false;
  if(s.mount==='posts'&&(p.footprint.length<3||heights.heightAt(s.x,s.z)===null))return false;
  const samples=p.footprint.map(q=>{const [x,z]=parodyXZ(s,...q);return heights.heightAt(x,z);});
  if(samples.some(v=>v===null))return false;

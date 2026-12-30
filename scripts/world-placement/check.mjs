@@ -231,11 +231,14 @@ function wallFacesNear(root,read,x,z){
   if(!buildingsRead)throw Error('wall data unavailable near sign');
   return faces;
 }
-function checkFacadeWall(root,read,s,buildings){
-  if(s.type==='parody_mesh'&&s.parody?.hostBuildingId){
+function checkFacadeWall(root,read,s,buildings,original){
+  if(s.type==='parody_mesh'&&(s.parody?.hostBuildingId!==undefined||s.parody?.maxWallGapM!==undefined||original.parody?.hostBuildingId!==undefined||original.parody?.maxWallGapM!==undefined)){
+    // The limit is certified with the original placement, not adjustable by a
+    // placement proposal. Never fall back to a LoD2 wall for a detailed sign.
+    if(!s.parody?.hostBuildingId||s.parody.maxWallGapM!==original.parody?.maxWallGapM)return {status:'fail',detail:'Detailed facade sign has no host or changed its certified wall gap limit.'};
     const host=buildings?.find(b=>b.id===s.parody.hostBuildingId),detail=checkDetailedWall(root,s,host,WALL_GAP_MAX);
     if(detail.status!=='pass')return detail;
-    const h=terrainAccessor(root,read),groundY=h([s.x,s.z]);
+    const h=terrainAccessor(root),groundY=h([s.x,s.z]);
     if(groundY===null||detail.yMin<=groundY+1e-4)return {status:'fail',detail:'Detailed sign lower edge not above actual terrain.'};
     const corridors=read('assets/world/colliders.json').corridors;
     if(!Array.isArray(corridors))throw Error('passage data unavailable');
@@ -605,7 +608,7 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
     result('terrain',min< -MAX_GROUND_CHANGE-EPS||max>MAX_GROUND_CHANGE+EPS?'fail':'pass','Relative to baseline, '+min.toFixed(3)+'..'+max.toFixed(3)+'m change in model Y minus DGM Y over '+deltas.length+' samples; positive=float risk, negative=buried risk; threshold ±'+MAX_GROUND_CHANGE+'m. Absolute mesh-ground contact not certified.');
   });
   if(type==='sign'&&effective.mount==='facade')tryCheck('wall',()=>{
-    const w=checkFacadeWall(root,read,effective,buildings);
+    const w=checkFacadeWall(root,read,effective,buildings,original);
     result('wall',w.status,w.detail);
   });
   const special=type==='sign'&&effective.mount!=='posts';

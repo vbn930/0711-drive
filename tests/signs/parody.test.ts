@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
+import os from 'node:os';
+import path from 'node:path';
 import * as THREE from 'three';
 import {expect,it} from 'vitest';
 // @ts-expect-error offline source builder
@@ -15,6 +17,11 @@ import {isPoseClear} from '../../src/physics/index.ts';
 
 const raw=JSON.parse(fs.readFileSync('assets/world/signs/signs.json','utf8')),records=parseSignsAsset(raw).signs.filter(isParody);
 const config=JSON.parse(fs.readFileSync('data/signs/parody/placements.json','utf8'));
+const buildings=JSON.parse(fs.readFileSync('assets/world/buildings/buildings.json','utf8')).buildings;
+const detailedBuildingIds=new Set(buildings.filter(b=>typeof b.detailedGlb==='string').map(b=>b.id));
+const signs=parseSignsAsset(raw).signs;
+const runPlacement=(o,e)=>checkPlacement({root:process.cwd(),type:'sign',original:o,effective:e,buildings,signs}) as {check:string;status:string;detail:string}[];
+const wallCheck=(o,e)=>runPlacement(o,e).find(c=>c.check==='wall');
 const posts=records.filter(s=>s.mount==='posts'), walls=records.filter(s=>s.mount==='facade');
 it('all six exact approved SVGs produce deterministic budgeted geometry, only five photo-backed active',()=>{
  expect(records.map(r=>r.id)).toEqual(['parody-hdm-lawn','parody-hlrs','parody-arena','parody-hdm-strip','parody-zve']);
@@ -33,7 +40,7 @@ it('all six exact approved SVGs produce deterministic budgeted geometry, only fi
 it('approved post bases, actual terrain, solid footprint and car approach agree',()=>{
  const {world}=createGame();
  for(const s of posts){
-  expect(validParody(s,heights)).toBe(true);
+  expect(validParody(s,heights,detailedBuildingIds)).toBe(true);
   const pose={x:s.x,z:s.z,heading:s.yaw};
   expect(isPoseClear(world,pose,2.4)).toBe(true);
   const {colliders,footprints}=parodySolid(s);expect(colliders.length).toBe(4);expect(footprints.length).toBe(1);
@@ -67,7 +74,7 @@ it('actual layer untextured, nonemissive, one active LOD, distant loose sign hid
 it('valid HLRZ replaces NB-23; missing or broken HLRZ keeps it, never both',()=>{
  const all=parseSignsAsset(raw).signs;
  const hlrs=all.find(s=>s.id==='parody-hlrs')!;
- const state=list=>{const {signs,parodies}=partitionCampusSigns(list,heights);const ids=r=>r.map(s=>s.id);
+ const state=list=>{const {signs,parodies}=partitionCampusSigns(list,heights,detailedBuildingIds);const ids=r=>r.map(s=>s.id);
   const keep=ids(signs).includes('NB-23'),show=ids(parodies).includes('parody-hlrs');
   expect(keep&&show).toBe(false);expect(keep||show).toBe(true);return {keep,show};};
  expect(state(all).keep).toBe(false);expect(state(all).show).toBe(true);
@@ -77,7 +84,17 @@ it('valid HLRZ replaces NB-23; missing or broken HLRZ keeps it, never both',()=>
  const b=state(all.map(s=>s.id==='parody-hlrs'?broken:s));
  expect(b.keep).toBe(true);expect(b.show).toBe(false);
 });
-it('every enabled grounded parody sign passes checkPlacement and fails road, wall, high and low',()=>{
+it('every enabled parody sign passes every applicable checkPlacement screen',()=>{
+ expect(records.length).toBe(config.entries.filter(p=>p.enabled).length);
+ const common=['geometry','displacement','switch_distance','terrain','roads','lod2','replacements','signs','vegetation','props_station','vertical_clearance'];
+ for(const s of records){
+  const checks=runPlacement(s,s);
+  const names=s.mount==='facade'?[...common,'wall']:common;
+  expect(checks.map(c=>c.check).sort(),s.id+' check inventory').toEqual(names.sort());
+  expect(checks.filter(c=>c.status!=='pass'),s.id).toEqual([]);
+ }
+});
+it('every enabled grounded parody sign fails road, wall, high and low mutations',()=>{
  const buildings=JSON.parse(fs.readFileSync('assets/world/buildings/buildings.json','utf8')).buildings;
  const signs=parseSignsAsset(raw).signs;
  const roads=JSON.parse(fs.readFileSync('assets/world/roads.json','utf8')).roads;
@@ -98,7 +115,6 @@ it('every enabled grounded parody sign passes checkPlacement and fails road, wal
   return best.q;};
  expect(records.length).toBeGreaterThan(0);
  for(const s of posts){
-  expect(run(s,s).filter(c=>c.status==='fail'),s.id).toEqual([]);
   const rd=roadPoint(s.x,s.z);
   expect(run(s,{...s,x:rd[0],z:rd[1]}).some(c=>c.check==='roads'&&c.status==='fail'),s.id+' road').toBe(true);
   const wp=wallPoint(s.x,s.z);
@@ -114,7 +130,7 @@ it('detailed delivered near facade attachment certifies actual back coverage; fl
  const wc=(o,e)=>checkPlacement({root:process.cwd(),type:'sign',original:o,effective:e,buildings,signs}).find(c=>c.check==='wall');
  expect(walls.map(s=>s.id)).toEqual(['parody-arena','parody-hdm-strip']);
  for(const s of walls){
-  expect(validParody(s,heights)).toBe(true);
+  expect(validParody(s,heights,detailedBuildingIds)).toBe(true);
   expect(parodySolid(s)).toEqual({colliders:[],footprints:[]});
   expect(s.parody.far.position).toEqual([]);
   expect(wc(s,s)?.status,s.id).toBe('pass');
@@ -146,4 +162,71 @@ it('photo-backed ZWE pylon is grounded, has exact solid base and no unsupported 
  const signs=parseSignsAsset(raw).signs;
  const results=checkPlacement({root:process.cwd(),type:'sign',original:s,effective:s,buildings,signs});
  for(const name of ['terrain','roads','lod2','replacements','signs','vegetation','props_station'])expect(results.find(c=>c.check===name)?.status,name).toBe('pass');
+});
+
+it('Arena outward shift by exactly 0.12m exceeds its wall gap allowance',()=>{
+ const s=walls.find(s=>s.id==='parody-arena')!;
+ expect(wallCheck(s,s)?.status).toBe('pass');
+ const shifted={...s,x:s.x+.12*Math.sin(s.yaw),z:s.z+.12*Math.cos(s.yaw)};
+ const result=wallCheck(s,shifted);
+ console.log('ARENA_FLOAT_012',result);
+ expect(result?.status).toBe('fail');
+});
+it('mirrored-X near position reverses winding and fails detailed wall certification',()=>{
+ for(const s of walls){
+  const mirrored={...s,parody:{...s.parody,near:{...s.parody.near,position:s.parody.near.position.map((v,i)=>i%3===0?-v:v)}}};
+  const result=wallCheck(s,mirrored);
+  console.log('MIRRORED_X',s.id,result);
+  expect(result?.status,s.id).toBe('fail');
+  expect(result?.detail).toContain('winding');
+  const recomputed={...mirrored,parody:{...mirrored.parody,near:{...mirrored.parody.near,
+   normal:s.parody.near.normal.map((v,i)=>i%3===0?v:-v)}}};
+  expect(wallCheck(s,recomputed)?.status,s.id+' mirrored with recomputed normals').toBe('fail');
+ }
+});
+it('a facade sign can use any actual detailed building host declared in the registry',()=>{
+ const s=walls[0];
+ const host=buildings.find(b=>b.id==='library');
+ expect(host?.detailedGlb).toBeTruthy();
+ const other={...s,parody:{...s.parody,hostBuildingId:host.id}};
+ expect(validParody(other,heights,detailedBuildingIds)).toBe(true);
+ expect(partitionCampusSigns([other],heights,detailedBuildingIds).parodies).toEqual([other]);
+ expect(validParody({...other,parody:{...other.parody,hostBuildingId:'bad-host'}},heights,detailedBuildingIds)).toBe(false);
+});
+
+it('full facade placement checks catch a non-wall switch-distance regression',()=>{
+ for(const s of walls){
+  const mutated={...s,parody:{...s.parody,switchDistanceM:171}};
+  const checks=runPlacement(s,mutated);
+  expect(checks.find(c=>c.check==='wall')?.status).toBe('pass');
+  expect(checks.find(c=>c.check==='switch_distance')?.status).toBe('fail');
+  expect(checks.filter(c=>c.status!=='pass').map(c=>c.check)).toContain('switch_distance');
+ }
+});
+it('offline placement provenance and host selection follow data, not approved SVG ID',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'parody-placements-'));
+ try{
+  fs.mkdirSync(path.join(root,'data/signs'),{recursive:true});
+  fs.cpSync('data/signs/parody',path.join(root,'data/signs/parody'),{recursive:true});
+  fs.mkdirSync(path.join(root,'assets/world/buildings'),{recursive:true});
+  fs.copyFileSync('assets/world/buildings/buildings.json',path.join(root,'assets/world/buildings/buildings.json'));
+  const c=structuredClone(config),p=c.entries.find(p=>p.id==='arena');
+  p.hostBuildingId='library';
+  p.placementMethod='approved schematic and campus geometry estimate';
+  const file=path.join(root,'data/signs/parody/placements.json');
+  fs.writeFileSync(file,JSON.stringify(c));
+  const other=buildParodies(root).find(s=>s.id==='parody-arena');
+  expect(other.parody.hostBuildingId).toBe('library');
+  expect(other.position.method).toBe(p.placementMethod);
+  expect(validParody(other,heights,detailedBuildingIds)).toBe(true);
+  p.hostBuildingId='bad-host';fs.writeFileSync(file,JSON.stringify(c));
+  expect(()=>buildParodies(root)).toThrow('Missing detailed host');
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+it('certified per-sign wall gap allowance cannot be raised by a placement proposal',()=>{
+ const s=walls.find(s=>s.id==='parody-arena')!;
+ expect(wallCheck(s,{...s,parody:{...s.parody,maxWallGapM:.15}})?.status).toBe('fail');
+ expect(wallCheck(s,{...s,parody:{...s.parody,maxWallGapM:.16}})?.status).toBe('fail');
+ const {hostBuildingId,maxWallGapM,...legacy}=s.parody;
+ expect(wallCheck(s,{...s,parody:legacy})?.status).toBe('fail');
 });

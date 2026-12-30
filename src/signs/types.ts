@@ -62,6 +62,8 @@ export interface ParodySignRecord extends Omit<SignRecord, 'type'> {
     replaceSignId?: string;
     /** A facade mark is visible only with the certified detailed near host. */
     hostBuildingId?: string;
+    /** Maximum gap to the delivered wall, in metres; never above the global 0.15m cap. */
+    maxWallGapM?: number;
   };
 }
 export type CampusSignRecord = SignRecord | ParodySignRecord;

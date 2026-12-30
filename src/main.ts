@@ -191,7 +191,7 @@ class DriveApp {
       ),
       loadCampusRoads(assetBase),
       adoptBootResource(
-        createSignsLayer(assetBase, runtime.heights, profile, renderer.capabilities.getMaxAnisotropy(), id=>runtime.buildingLevel(id)),
+        createSignsLayer(assetBase, runtime.heights, profile, renderer.capabilities.getMaxAnisotropy(), id=>runtime.buildingLevel(id), runtime.detailedBuildingIds),
         stale, (layer) => stagedLayers.add(layer), (layer) => layer.dispose(),
       ).catch((err: unknown) => {
         console.warn('Could not load campus signs; driving remains available', err);

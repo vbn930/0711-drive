@@ -76,14 +76,48 @@ function coverage(polygons,r){
  }
  return {pass:true,scanlines:checks.length};
 }
-export function checkDetailedWall(root,s,entry,gapLimit=.15){
+/** Verify the authored flat normals agree with the actual triangle winding.
+ * Facade SVG extrusions have -Z backs and +Z front/overlay faces. Checking
+ * those faces independently of the supplied normals also rejects a reflected
+ * mesh whose normals have been reflected/recomputed to match its bad winding.
+ */
+function checkSignWinding(geometry,back){
+ const {position:g,normal:n}=geometry;
+ if(!Array.isArray(n)||n.length!==g.length||!n.every(finite))throw Error('invalid sign mesh normals');
+ let front=0;
+ for(let i=0;i<g.length;i+=9){
+  const [a,b,c]=[0,3,6].map(j=>g.slice(i+j,i+j+3));
+  const u=b.map((v,k)=>v-a[k]),v=c.map((w,k)=>w-a[k]);
+  const normal=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],length=Math.hypot(...normal);
+  if(length<=1e-12)throw Error('degenerate sign triangle');
+  const unit=normal.map(v=>v/length);
+  for(const j of [0,3,6]){
+   const supplied=n.slice(i+j,i+j+3),l=Math.hypot(...supplied);
+   if(Math.abs(l-1)>1e-4||unit.reduce((sum,z,k)=>sum+z*supplied[k],0)/l<.999)
+    throw Error('sign triangle winding disagrees with outward authored normals');
+  }
+  if(Math.max(a[2],b[2],c[2])-Math.min(a[2],b[2],c[2])<=1e-8){
+   if(Math.abs(a[2]-back)<=1e-8){
+    if(unit[2]>=-.999)throw Error('sign back winding is not inward-facing (-Z)');
+   }else{
+    if(unit[2]<=.999)throw Error('sign front winding is not outward-facing (+Z)');
+    front++;
+   }
+  }
+ }
+ if(!front)throw Error('sign mesh has no outward-facing front');
+}
+export function checkDetailedWall(root,s,entry,globalGapLimit=.15){
  try{
+  const gapLimit=s.parody?.maxWallGapM;
+  if(!finite(gapLimit)||gapLimit<=0||gapLimit>globalGapLimit||gapLimit>.15)throw Error('invalid sign-specific wall gap limit');
   if(!entry||entry.id!==s.parody?.hostBuildingId)throw Error('required host building not found');
   const g=s.parody.near.position;
   if(!Array.isArray(g)||!g.length||g.length%9||!g.every(finite)||!finite(s.parody.baseY))throw Error('invalid sign mesh');
   const xyz=[0,1,2].map(k=>g.filter((_,i)=>i%3===k));
   const rect={x0:Math.min(...xyz[0]),x1:Math.max(...xyz[0]),y0:Math.min(...xyz[1])+s.parody.baseY,y1:Math.max(...xyz[1])+s.parody.baseY};
   const back=Math.min(...xyz[2]);
+  checkSignWinding(s.parody.near,back);
   if(rect.x1<=rect.x0||rect.y1<=rect.y0)throw Error('invalid sign envelope');
   if(!Array.isArray(entry.worldPosition)||entry.worldPosition.length!==3||!entry.worldPosition.every(finite)||!finite(entry.rotationYRad))throw Error('invalid host transform');
   const [ox,oy,oz]=entry.worldPosition,c=Math.cos(entry.rotationYRad),sn=Math.sin(entry.rotationYRad),C=Math.cos(s.yaw),S=Math.sin(s.yaw);
