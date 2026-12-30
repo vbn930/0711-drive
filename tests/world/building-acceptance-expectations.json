@@ -1790,7 +1790,7 @@
         ],
         "topY": [
           21.98,
-          22.0
+          22
         ],
         "planBounds": {
           "x": [
@@ -1814,7 +1814,7 @@
         ],
         "topY": [
           21.98,
-          22.0
+          22
         ],
         "planBounds": {
           "x": [
@@ -1919,6 +1919,151 @@
           "x": -1019,
           "z": 495.97,
           "heading": 2.288616382062515
+        }
+      }
+    }
+  },
+  "rennteam": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 4500,
+        "maxTriangles": 15000,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          -1.051,
+          -1.049
+        ],
+        "topY": [
+          8.702,
+          8.704
+        ],
+        "planBounds": {
+          "x": [
+            -16.66,
+            21.44
+          ],
+          "z": [
+            -13.77,
+            6.94
+          ],
+          "toleranceM": 0.15
+        }
+      },
+      "far": {
+        "minValidTriangles": 650,
+        "maxTriangles": 700,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          -1.051,
+          -1.049
+        ],
+        "topY": [
+          8.702,
+          8.704
+        ],
+        "planBounds": {
+          "x": [
+            -16.66,
+            21.44
+          ],
+          "z": [
+            -13.77,
+            6.94
+          ],
+          "toleranceM": 0.15
+        }
+      },
+      "wallProbes": [
+        {
+          "from": [
+            0,
+            2,
+            10
+          ],
+          "to": [
+            0,
+            2,
+            0
+          ],
+          "expectedBoundary": [
+            0,
+            5.649
+          ],
+          "maxErrorM": 0.15
+        },
+        {
+          "from": [
+            -23,
+            2,
+            2
+          ],
+          "to": [
+            -15,
+            2,
+            2
+          ],
+          "expectedBoundary": [
+            -16.5,
+            2
+          ],
+          "maxErrorM": 0.15
+        }
+      ],
+      "routes": [
+        {
+          "name": "west link of existing Pfaffenwaldring 10/2 access lane",
+          "start": [
+            -40,
+            -14
+          ],
+          "end": [
+            -20,
+            -14
+          ],
+          "halfWidthM": 1,
+          "groundY": [
+            11.1,
+            11.7
+          ],
+          "minClearanceM": 2.5
+        }
+      ],
+      "basis": "Supplied eight-point plan and LoD2 crest, separately authored prop footprints from standalone workshop, existing east map road access samples. Bounds include props. Model coordinates are relative to (290,10.515,-639); route grades use world Y.",
+      "colliderBounds": {
+        "x": [
+          -16.66,
+          21.44
+        ],
+        "z": [
+          -13.77,
+          6.94
+        ],
+        "toleranceM": 0.15
+      }
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": 291,
+          "z": -651,
+          "heading": 0
+        },
+        "far": {
+          "x": 290,
+          "z": -775,
+          "heading": 0
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": 291,
+          "z": -651,
+          "heading": 0
+        },
+        "far": {
+          "x": 290,
+          "z": -735,
+          "heading": 0
         }
       }
     }
