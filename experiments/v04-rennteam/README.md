@@ -9,7 +9,7 @@ Standalone model of the workshop of the two Formula Student teams, OSM way [5310
 - LGL DOP20 shows greener/mottled roof on west half, brown/grey east half; represented by different vertex tints on the same shared painted material, not an aerial image texture. No source photo or downloaded texture embedded. Photo-informed horizontal corrugated sheet: new reusable 256px `metal_corrugated_sharp` in the same shared kit, with 14 coarse ribs per 2 m (142.9 mm, previous 125 mm) and brighter silver/dark trough waveform; 90° rotated UV; original shared texture unchanged. `metal_polished` uses the existing 256px neutral frame map with higher metalness and low roughness for a round steel pipe. Anthracite frame, 10 north apertures, single continuous upper ribbon with narrow opening wings and pale panels, unchanged grating-ramp and roof rail; the chimney has 2.793 m exposed design height above the corrected roof (previous 1.707 m) while retaining the source crest. Recessed west notch balcony retained. Existing `glass` samples a narrow un-striped neutral UV strip for clear-looking reflection, with shared night emission; no invented interiors or unseen south windows.
 - Surroundings separately generated with distinct logical components: parody banner, pale container, generic blue parked van with fictional checker pattern, green and purple original beach flags, blue two-post wayfinding panel (address only, no institution logo), bicycle rack and generic bicycles, mesh fence. Their dimensions and placements are photo-informed; not a surveying or parking inventory. The standalone `colliders.json` states per-component local plan rings, including the actual balcony slab (its underside can be below 2.5 m relative to terrain) and entry ramp. For eventual integration, treat ramp as a walkable slope and balcony slab as a height-aware surface, not a solid invisible full-height wall; runtime registration and car path clearance are **not checked**.
 
-### Photo orientation (approximate)
+### Photo orientation and calibration
  
 | Source | Inferred view | Observation and uncertainty |
 |---|---|---|
@@ -19,7 +19,7 @@ Standalone model of the workshop of the two Formula Student teams, OSM way [5310
 | R4, supplied privately | N/NW toward western notch — exact azimuth **unverified** | Same flags, sign, bikes, visible recess and raised balcony, north access roadway and notch support interpretation. |
 | P5, project authority 2016–17 exterior winter photograph | North frontage, high west on image right; exact camera/azimuth **unverified** | Lower openings extend over length; low east rail left, upper band alternating light panels and dark glass right; historical photo predates current props. |
 
-Private R1–R4 photographs are **viewing only**, no photo or private permalink in the repository or PR. Camera poses are approximations, not measured geotags; day photos have no authentic night comparison. Viewer uses synthetic paving/grass colors on the real terrain patch, no surrounding tree/building recreation, thus background appearance and shadow comparisons are approximate.
+Private R1–R4 photographs are **viewing only**, no photo or private permalink in the repository or PR. Four poses were fitted by the existing `tools/building-kit/kit.mjs photos` solver, grey first and then color, using marked building landmarks. These are fitted estimates, not measured geotags. R4 is an approximate viewer pose only, not a successful fit; day photos have no authentic night comparison. Viewer uses synthetic paving/grass colors on the real terrain patch, no surrounding tree/building recreation, thus background appearance and shadow comparisons are approximate.
 
 ### Public source references (viewing only where photo rights are unclear)
 
@@ -40,13 +40,27 @@ The owner selected **RENNDREAM** (purple) and **GREENDREAM** (green). `chosen` i
 |---|---|
 | 1. West notch continuous roof | Source west eaves 466.419/466.431 m, main notch 467.510/467.511 m; former flat proxy gap 1.086 m. P5 high/low image height 269/160 px implies approximately 5.93 m high at 3.527 m low. Both west portions now share 466.425 m / 5.910 m relative; no separate west step or roof overdraw. P5 perspective/occlusion makes precise measurement uncertain. |
 | 2. Upper ribbon | One 15.520 m dark perimeter, height 1.358 m (local Y 3.562–4.920), five alternating infill/main pane/narrow wing modules, 0.990 m metal strip above. P5 visible ribbon ~63 px and strip ~45 px; clear-looking reflective glass, not a transparent interior model. |
-| 3. Ten north openings | Exact east-to-west D-W-W-D-W-W-D-W-W-D; common Y 2.909822 lintel, all 1.78 m wide. Centres 307.160, 304.261, 301.362, 298.463, 295.563, 292.371, 289.273, 286.175, 283.077, 279.979 m world X; consecutive X spacing 2.899–3.192 m to accommodate the real setback. First door and ramp remain in the previous collider position. Lower sills follow local DGM; true door/window height survey not checked. |
+| 3. Ten north openings | Exact east-to-west D-W-W-D-W-W-D-W-W-D; common Y 2.909822 lintel, all 1.78 m wide. Centres 307.162, 303.813, 300.464, 297.115, 293.774, 290.866, 287.958, 285.049, 282.141, 279.233 m world X; four east and six main openings; consecutive X spacing 2.908–3.350 m across the measured setback. Fitted P5 horizontal center RMS improved from 41.91 to 10.20 px. First door and ramp remain in the previous collider position. Lower sills follow local DGM; true door/window height survey not checked. |
 | 4. Low-part length | DOP20 licensed annotated crop: roof seam about x=528.5 px; west and east south corners around 331.5 and 683.5 px (35.0 m). Converted seam X≈292.93 m, rounded 292.9. Low projected length 15.67 m / entire 35.23 m =44.5%; relative to P5 exposed main frontage 31.25 m =50.1%. P5 low width ~650 of 1321 px =49.2%; previous split X294.58 gave 13.99 m, 44.8% of exposed frontage. Aerial seam and perspective are approximate, not surveyed. |
 | 5. Sheet metal | Coarser 14 ribs / 2 m vs prior 16; sharper high-contrast procedural shared 256 px sheet (new map 3,418 B, original map SHA unchanged). No per-building texture or new material above 256px. |
-| 6. Chimney | Round pipe 0.31 m diameter, 24 near/8 far radial segments, polished shared material (metalness .82/roughness .13), crest unchanged. Above corrected roof 2.793 m vs 1.707 m, photo-fit placement approximate. |
-| 7. East banner + left door | Actual 40% of east face, right-aligned 0.52 m from edge, shallow folded white cloth near / flat far, fictitious purple solid logo; unlit dark left door. |
+| 6. Chimney | Round pipe 0.31 m diameter, 24 near/8 far radial segments, polished shared material (metalness .82/roughness .13), crest unchanged. Above corrected roof 2.793 m vs 1.707 m, R3 fitted tip shifted from (546.38, -78.41) to (496.38, 35.00) px for source (496, 35) px; resulting local pipe center X=-9.32, Z=-1.36 m. Exact surveyed position not checked. |
+| 7. East banner + left door | Actual 40% of east face, right-aligned 0.52 m from edge, shallow folded white cloth near / flat far, fictitious purple solid logo; unlit dark left door 0.85 m wide, placed immediately 0.30 m left of the banner; R1 fitted upper-right door edge moved from x=-33.47 to x=192.74 px (photo x=181 px). |
 | 8. Flags & lettering | Wide 1.35 m curved feather silhouettes, ~3.48 m cloth height; solid slanted capitals and symbols, two flags overlap/overhang sign as reference. No logo from a source photo. |
 | 9. Names | Final owner-approved RENNDREAM in purple and GREENDREAM in green, single `chosen` config. |
+
+### Camera-calibrated round
+
+The unchanged kit limits are RMS ≤12 px, maximum ≤20 px and camera eye clearance 0.8–3 m. Fitting was carried out using the exact regenerated GLBs in a separate kit checkout and pinned source LoD2/DGM stand-in (the current game map does not reach this site). No production source/map fixture or private photo is committed. The four accepted camera poses are reproduced in the standalone viewer.
+
+| Photo | Mark count | Final RMS / max (px) | Eye clearance (m) | Status |
+|---|---:|---:|---:|---|
+| P5 | 5 | 2.09 / 3.35 | 1.4 | Accepted |
+| R3 | 6 | 5.53 / 10.44 | 2.3 | Accepted |
+| R1 | 6 | 9.76 / 13.04 | 0.9 | Accepted |
+| R2 | 6 | 10.58 / 16.12 | 1.9 | Accepted |
+| R4 | 5 | 12.31 / 18.53 | 6.19 | Rejected: RMS and eye clearance |
+
+R4 trees and flags occlude reliable roof/window controls. A separate rejected diagnostic is retained, not an accepted camera. An earlier R3 occluded landmark was discarded after the solver produced an implausible below-ground pose. The P5 lower lintel has a remaining ~40–45 px (~0.9 m) vertical residual against the historical photograph; the current DGM/physical door clearance and colliders are preserved rather than burying the opening. The R2 low-roof held-out point also disagrees in height (photo 205,222; model 229.84,367.89); its uncertain source features do not justify forced reshaping. R2 far-window held-out top is (photo 677,510; model 662.64,519.04). R3/P5 outline fits use the corrected roof and ribbon, and R3 dark panel ends just above the ribbon under the visible metal strip. Actual camera geotags, neighboring real geometry and terrain at photo date remain unverified.
 
 P5 captures include an additional, expressly labelled **foreground-clipped facade diagnostic**: same camera and model as the full P5 render, viewer-only model clipping plane at local Z=-7.3 m to remove current movable props (ground unchanged) which do not appear in the historic P5 image; not a different asset or a claim that the props are gone. Camera geotags, true night imagery, true interior glass transparency, surveyed tier/door/window and prop placements, trademark clearance, runtime map/collider integration and physical hardware performance remain unverified. No new unsupported rear details; photos remain out of the repository/PR.
 
@@ -66,7 +80,7 @@ npm run dev
 | LOD | Triangles | Model draws | GLB bytes | Embedded images/textures |
 |---|---:|---:|---:|---:|
 | Near | 4,698 | 4 | 308,928 | 0 / 0 |
-| Far | 662 | 4 | 55,624 | 0 / 0 |
+| Far | 662 | 4 | 55,620 | 0 / 0 |
 
 Only `window_frame`, `metal_corrugated_sharp`, `glass`, `metal_polished`, each shared 256×256 px; polished material aliases the existing frame texture. One additional reusable 256px texture, no runtime registration or runtime asset changes. Collider JSON byte-identical to previous PR head (SHA256 a676666899a671fc57a13820d1296d2d1b9b0ea7a12188d041d890fc6378fe0b). Near and far use identical actual glass material with positive pane alpha for night; every non-window vertex alpha exactly 1 (no glowing walls, signs or metal). The standalone viewer uses the building kit's shared shader/lighting.
 

@@ -61,7 +61,7 @@ function door(mesh,f,u0,u1,y0,y1,near){
 const eNorth=edge(5),wNorth=edge(3),entrySpan=[.52,2.30],entryY=Math.max(ground(eNorth.f,1.3,0)+.07,.42);
 const commonLintel=entryY+2.12;
 export const northOpenings=Array.from({length:10},(_,i)=>({
- edge:i<5?5:3,center:i<5?1.41+i*2.9:2.30+(i-5)*3.10,
+ edge:i<4?5:3,center:i<4?1.41+i*3.35:.90+(i-4)*2.91,
  kind:i%3===0?'door':'window',width:1.78,top:commonLintel,
 }));
 export const ribbon={start:.035,end:frameOf(P[3],northCut).L-.035,bottom:roof.low+.035,top:roof.high-.99,modules:5};
@@ -81,7 +81,7 @@ function upper(mesh,near){
  }
  // Recessed west entry/balcony visible in R3/R4. No invented rear windows.
  const recess=edge(1);const r=recess.f,rr=recess.L;
- V(mesh,r,dark,.24,rr-.20,.018,.30,roof.high-.31);
+ V(mesh,r,dark,.24,rr-.20,.018,.30,ribbon.top+.06);
  window(mesh,r,.56,rr-.58,3.54,4.94,near,.52,true);
  door(mesh,r,.65,rr-.62,.43,commonLintel,near);
 }
@@ -127,7 +127,10 @@ function cylinder(mesh,mat,cx,cz,y0,y1,r,n){
   face(mesh,rootF,mat,[[cx,cz,y0],[x,z,y0],[xx,zz,y0]]);
  }
 }
-function chimney(mesh,far){cylinder(mesh,polished,-12.05,-2.80,roof.high-.05,roof.crest,.155,far?8:24);}
+// R3 fitted tip ray at the source crest intersects the roof behind the
+// visible west return: former placement projected off the top of the photo.
+export const chimneyXZ=[-9.32,-1.36];
+function chimney(mesh,far){cylinder(mesh,polished,...chimneyXZ,roof.high-.05,roof.crest,.155,far?8:24);}
 function balcony(mesh,far){
  const {f,L}=edge(1),u0=.48,u1=L-.45,d0=.02,d1=1.0,top=3.44;
  box(mesh,f,dark,[u0,u1],[d0,d1],[top-.14,top]);
@@ -162,10 +165,11 @@ function fill(mesh,f,mat,poly,point){
 function solidWord(mesh,f,mat,name,w,h,point){for(const poly of wordPolygons(name,w,h))fill(mesh,f,mat,poly,point);}
 function solidIcon(mesh,f,mat,type,w,h,point){for(const poly of solidIcons[type])fill(mesh,f,mat,poly.map(([u,y])=>[u*w,y*h]),point);}
 export const bannerFraction=.40;
+export const bannerDoorSpan=(()=>{const L=edge(6).L,right=L-.52-L*bannerFraction-.30;return [right-.85,right];})();
 function banner(mesh,far){
  const {f,L}=edge(6),u1=L-.52,u0=u1-L*bannerFraction,y0=1.63,y1=2.75,depth=.082;
  // A dark solid door is to the left of the white cloth, as R1 shows it.
- if(far)V(mesh,f,dark,.87,2.36,.075,.35,2.47);else box(mesh,f,dark,[.87,2.36],[.012,.075],[.35,2.47]);
+ if(far)V(mesh,f,dark,...bannerDoorSpan,.075,.35,2.47);else box(mesh,f,dark,bannerDoorSpan,[.012,.075],[.35,2.47]);
  const fold=(u,y)=>far?depth:depth+.022*Math.sin(u*8.3)+.018*Math.cos(y*13+u*2.9);
  const point=(u,y,offset=0)=>[u,fold(u,y)+offset,y];
  const n=far?1:5,m=far?1:3;

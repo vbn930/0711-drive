@@ -28,17 +28,19 @@ for(let j=0;j<height;j++)for(let i=0;i<width;i++){
 }
 ground.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));ground.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));ground.setIndex(idx);ground.computeVertexNormals();
 const groundMesh=new THREE.Mesh(ground,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96}));groundMesh.receiveShadow=true;scene.add(groundMesh);
-// Native camera positions are approximate, inferred from photos and DOP20, not
-// survey/geotag measurements. They are intentionally stable across LOD/time.
+// R1/R2/R3/P5 use accepted kit camera-fit poses (local Y);
+// private marked points remain outside Git. R4 is approximate because its
+// occluded landmarks failed both camera RMS/physical plausibility checks.
+// Every pose is intentionally stable across LOD/time, not a survey/geotag.
 const views={
- R1:{eye:[37.0,2.4,2.0],look:[17.0,2.2,-1.0],fov:59},
- R2:{eye:[24.0,2.50,-9.6],look:[15.5,1.9,-3.3],fov:56},
- R3:{eye:[-21.7,2.65,-13.6],look:[-11.9,3.8,-4.75],fov:49},
+ R1:{"eye":[24.921,1.356,-2.314],"look":[15.533114,4.714524,-1.547249],"fov":88.82,"fit":{"yaw":1.65229,"pitch":0.34251,"roll":0.09876}},
+ R2:{"eye":[23.285,2.301,-8.563],"look":[15.033956,2.3288,-2.913266],"fov":54,"fit":{"yaw":2.1712,"pitch":0.00278,"roll":0.01128}},
+ R3:{"eye":[-22.389,3.03,-11.391],"look":[-14.227439,2.595637,-5.629034],"fov":45.65,"fit":{"yaw":-2.18553,"pitch":-0.04345,"roll":-0.0381}},
  R4:{eye:[-12.0,2.48,-15.0],look:[-11.9,2.65,-5.0],fov:56},
- P5:{eye:[.85,2.75,-32.0],look:[.85,3.0,-.8],fov:49},
+ P5:{"eye":[3.462,2.615,-27.984],"look":[2.818845,2.25118,-18.011338],"fov":52.24,"fit":{"yaw":3.07719,"pitch":-0.03639,"roll":-0.0018}},
  // Historical P5 predates today's parked van/container/flags. This optional
  // diagnostic keeps its exact same pose but clips the model foreground only.
- 'P5-facade':{eye:[.85,2.75,-32.0],look:[.85,3.0,-.8],fov:49,clipForeground:true},
+ 'P5-facade':{...{"eye":[3.462,2.615,-27.984],"look":[2.818845,2.25118,-18.011338],"fov":52.24,"fit":{"yaw":3.07719,"pitch":-0.03639,"roll":-0.0018}},clipForeground:true},
  roof:{eye:[0,34,4],look:[0,1.3,0],fov:58},
  north:{eye:[6,5,-27],look:[0,3,-2],fov:52},
  south:{eye:[0,6,26],look:[0,3,0],fov:54}
@@ -62,6 +64,7 @@ function set(change={}){
  const clipping=v.clipForeground?[new THREE.Plane(new THREE.Vector3(0,0,1),7.3)]:null;
  for(const m of shared.materials.values()){m.clippingPlanes=clipping;m.needsUpdate=true;}
  camera.position.fromArray(v.eye);controls.target.fromArray(v.look);camera.fov=v.fov;camera.updateProjectionMatrix();controls.update();
+ if(v.fit){camera.rotation.order='YXZ';camera.rotation.set(v.fit.pitch,v.fit.yaw,v.fit.roll);camera.updateMatrixWorld(true);}
  for(const k of Object.keys(state))document.getElementById(k).value=state[k];
  R.render(scene,camera);
 }

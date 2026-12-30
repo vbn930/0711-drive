@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
-import {generate,northOpenings,ribbon,bannerFraction} from './model.mjs';
+import {generate,northOpenings,ribbon,bannerFraction,bannerDoorSpan,chimneyXZ} from './model.mjs';
 import {origin,lod2,dgm,roof,sourceRoof,tiers,footprint,footprintWorld,bottom,terrainAt,splitX,northCut,edge,frameOf} from './site.mjs';
 import {audit} from './audit.mjs';
 import {chosen,drafts,wordPolygons,solidIcons} from './marks.mjs';
@@ -122,14 +122,14 @@ for(const lod of ['near','far']){
  test(lod+': polished round chimney reaches original crest above corrected roof',()=>{
   const t=tris[lod].list.filter(q=>q.material==='metal_polished');assert.ok(t.length>=(lod==='near'?96:32));
   assert.ok(Math.abs(bounds(t).max[1]-roof.crest)<1e-6);assert.ok(roof.crest-roof.high>2.7);
-  const b=bounds(t);assert.ok(b.max[0]-b.min[0]>.30&&b.max[2]-b.min[2]>.30);assert.ok(lib.materials.metal_polished.metalness>.8&&lib.materials.metal_polished.roughness<.15);
+  const b=bounds(t);assert.ok(b.max[0]-b.min[0]>.30&&b.max[2]-b.min[2]>.30);assert.ok(Math.abs((b.max[0]+b.min[0])/2-chimneyXZ[0])<1e-4&&Math.abs((b.max[2]+b.min[2])/2-chimneyXZ[1])<1e-4);assert.ok(lib.materials.metal_polished.metalness>.8&&lib.materials.metal_polished.roughness<.15);
  });
  test(lod+': east cloth occupies 40% of face, dark solid left door distinct from glass',()=>{
   const {f,L}=edge(6);assert.equal(bannerFraction,.40);
   const cloth=tris[lod].list.filter(t=>t.material==='window_frame'&&(()=>{const[u,y,d]=span(t,f);return u[0]>L*.5&&u[1]<L&&y[0]>=1.6299&&y[1]<=2.7501&&d[0]>.04&&d[1]<.13&&t.color.split(',').slice(0,3).every(v=>+v>230);})());
   assert.ok(cloth.length>=2);const u=cloth.flatMap(t=>t.v.map(p=>proj(f,p)[0]));assert.ok(Math.abs((Math.max(...u)-Math.min(...u))/L-.40)<.001);
-  const door=tris[lod].list.filter(t=>t.material==='window_frame'&&(()=>{const[u,y,d]=span(t,f);return u[0]>=.8699&&u[1]<=2.3601&&y[0]>=.3499&&y[1]<=2.4701&&d[0]>.065&&d[1]<.08&&t.color.split(',').slice(0,3).every(v=>+v<40);})());assert.ok(door.length>=2);
-  assert.ok(door.some(t=>{const[u,y]=span(t,f);return u[1]-u[0]>1.48&&y[1]-y[0]>2.1;}));
+  const door=tris[lod].list.filter(t=>t.material==='window_frame'&&(()=>{const[u,y,d]=span(t,f);return u[0]>=bannerDoorSpan[0]-.0001&&u[1]<=bannerDoorSpan[1]+.0001&&y[0]>=.3499&&y[1]<=2.4701&&d[0]>.065&&d[1]<.08&&t.color.split(',').slice(0,3).every(v=>+v<40);})());assert.ok(door.length>=2);
+  assert.ok(door.some(t=>{const[u,y]=span(t,f);return u[1]-u[0]>.84&&y[1]-y[0]>2.1;}));
  });
 }
 function channelRange(name){const b=fs.readFileSync(new URL('../../v04-buildings/materials/'+lib.materials[name].file,import.meta.url));let chunks=[],i=8;while(i<b.length){const n=b.readUInt32BE(i);if(b.toString('ascii',i+4,i+8)==='IDAT')chunks.push(b.subarray(i+8,i+8+n));i+=12+n;}const raw=inflateSync(Buffer.concat(chunks)),row=lib.materials[name].size*3+1;let lo=255,hi=0;for(let j=1;j<row;j+=3){lo=Math.min(lo,raw[j]);hi=Math.max(hi,raw[j]);}return hi-lo;}
