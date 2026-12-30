@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {loadGameTerrain} from '../world/game-terrain.mjs';
 const EPS=1e-8, CONTACT=.01, WORSEN=.05, MAX_MOVE=2, MAX_GROUND_CHANGE=.30;
 import {switchCap} from './adapters.mjs';
 import {KIND_TRIANGLES, furnitureFootprintShapes, furnitureHeight, furnitureOutlineShapes, furniturePieceId, furniturePlacementRefusal, isSameMastPair, loadStreetFurnitureWorld, round2} from '../build-street-furniture.mjs';
@@ -120,24 +121,9 @@ function furnitureShapes(f){
   if(!finite(f?.x)||!finite(f?.z)||!finite(f?.heading)||typeof f.kind!=='string')throw Error('invalid furniture pose or kind');
   return furnitureFootprintShapes(f).map(s=>capsule(s.a,s.b,s.r));
 }
-function terrainAccessor(root,read){
-  const m=read('assets/world/campus/manifest.json');
-  if(m.heightsPack?.file!=='heights.bin')throw Error('unexpected height pack path');
-  const pack=fs.readFileSync(path.join(root,'assets/world/campus/heights.bin'));
-  if(pack.length!==m.heightsPack.bytes||m.heightsPack.encoding!=='int16-le')throw Error('invalid height pack');
-  const tiles=m.chunks;
-  return p=>{
-    const meta=tiles.find(c=>{const [x,,z]=c.worldPosition,t=c.terrain;return p[0]>=x&&p[0]<=x+(t.width-1)*t.spacing&&p[1]>=z&&p[1]<=z+(t.height-1)*t.spacing;});
-    if(!meta)return null;
-    const t=meta.terrain,[x,,z]=meta.worldPosition;
-    if(t.encoding!=='int16-le'||t.width<2||t.height<2||!finite(t.spacing)||t.spacing<=0||!finite(t.scale)||!finite(t.offset)||!Number.isInteger(t.byteOffset)||t.byteOffset<0||t.byteOffset+t.width*t.height*2>pack.length)throw Error('invalid tile terrain metadata');
-    const gx=(p[0]-x)/t.spacing,gz=(p[1]-z)/t.spacing;
-    const i=Math.min(Math.floor(gx),t.width-2),j=Math.min(Math.floor(gz),t.height-2),fx=gx-i,fz=gz-j;
-    const h=(dx,dz)=>pack.readInt16LE(t.byteOffset+2*((j+dz)*t.width+i+dx))*t.scale+t.offset;
-    const nw=h(0,0),ne=h(1,0),sw=h(0,1),se=h(1,1);
-    // Exact SW–NE triangulation from src/world3d/terrain.ts.
-    return fx+fz<=1?nw+fx*(ne-nw)+fz*(sw-nw):se+(1-fx)*(sw-se)+(1-fz)*(ne-se);
-  };
+function terrainAccessor(root){
+  const {heightAt}=loadGameTerrain(root);
+  return p=>heightAt(p[0],p[1]);
 }
 function terrainSamples(shapes,anchor){
   const points=[anchor];
@@ -258,7 +244,7 @@ function checkFacadeWall(root,read,s){
     backZ=-.015;
     yMin=null;yMax=null;
   }
-  const h=terrainAccessor(root,read),groundY=h([s.x,s.z]);
+  const h=terrainAccessor(root),groundY=h([s.x,s.z]);
   if(groundY===null)throw Error('terrain height unavailable for wall sign lower edge');
   if(yMin===null){const elev=s.elevation??3;yMin=groundY+elev;yMax=yMin+s.height;}
   if(!faces.length)return {status:'fail',detail:'No vertical wall face was found behind the sign.'};
@@ -542,7 +528,7 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
         return evidence;
       };
       tryCheck('ground_contact',()=>{
-        const {config,models}=getEvidence(),h=terrainAccessor(root,read);
+        const {config,models}=getEvidence(),h=terrainAccessor(root);
         const r=groundContactCheck({config,entry:effective,near:models.near,far:models.far,terrain:(x,z)=>{const y=h([x,z]);return y===null?NaN:y;}});
         result('ground_contact',r.result==='pass'?'pass':r.result==='fail'?'fail':'not_checked',r.detail);
       });
@@ -555,7 +541,7 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
         result('source_lod2',r.status,r.detail);
       });
       tryCheck('pose_alignment',()=>{
-        const {models}=getEvidence(),h=terrainAccessor(root,read);
+        const {models}=getEvidence(),h=terrainAccessor(root);
         const r=wallColliderCheck({entry:effective,near:models.near,terrain:(x,z)=>{const y=h([x,z]);if(y===null||!finite(y))throw Error('terrain height unavailable for pose alignment');return y;}});
         result('pose_alignment',r.result==='pass'?'pass':'fail',r.detail);
       });
@@ -563,7 +549,7 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
         const roads=read('assets/world/roads.json');
         if(!Array.isArray(roads.roads))throw Error('roads data missing for passage check');
         const route=read('assets/world/campus/route.json');
-        const {config,models}=getEvidence(),h=terrainAccessor(root,read);
+        const {config,models}=getEvidence(),h=terrainAccessor(root);
         const footprints=loadLod2Footprints(root,effective.hideLod2Ids);
         const r=passageCheck({config,entry:effective,near:models.near,far:models.far,segments:sceneSegments(roads.roads,route),footprints,terrain:(x,z)=>{const y=h([x,z]);if(y===null||!finite(y))throw Error('terrain height unavailable for passage check');return y;}});
         result('passage',r.result==='pass'?'pass':'fail',r.detail);
@@ -583,7 +569,7 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
       result('terrain',delta>0.011?'fail':'pass','Asset y '+effective.y.toFixed(2)+' m versus DGM height '+expected.toFixed(2)+' m (delta '+delta.toFixed(3)+' m).');
       return;
     }
-    const h=terrainAccessor(root,read),oldPts=terrainSamples(before,a),newPts=terrainSamples(after,b);
+    const h=terrainAccessor(root),oldPts=terrainSamples(before,a),newPts=terrainSamples(after,b);
     const oldY=oldPts.map(h),newY=newPts.map(h);
     if(newY.some(y=>y===null)){result('terrain','fail','Effective anchor or footprint edge sample lies outside manifest DGM coverage.');return;}
     if(type==='sign'){
@@ -762,7 +748,7 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
       if(!finite(effective.y))throw Error('piece base height unavailable');
       baseY=effective.y;
     }else{
-      const ground=terrainAccessor(root,read)([x,z]);
+      const ground=terrainAccessor(root)([x,z]);
       if(ground===null||!finite(ground))throw Error('terrain height unavailable for sign clearance');
       baseY=ground;
     }

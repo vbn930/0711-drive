@@ -39,6 +39,10 @@ export function manifestProblem(body) {
     if (!object(chunk) || !nonemptyString(chunk.id) || !finiteTuple(chunk.worldPosition, 3) || byId.has(chunk.id)) return '잘못되었거나 중복된 청크 항목입니다.';
     const terrain = chunk.terrain;
     if (!object(terrain) || terrain.file !== pack.file || terrain.width !== pack.gridWidth || terrain.height !== pack.gridHeight || terrain.spacing !== pack.spacing) return `청크 ${chunk.id}의 terrain이 올바르지 않습니다.`;
+    const d=terrain.detail;
+    if(d!==undefined){
+      if(!object(d)||!(positiveInt(d.width)&&positiveInt(d.height)&&d.width>=2&&d.height>=2&&d.width<=101&&d.height<=101&&Number.isFinite(d.spacing)&&d.spacing>0&&terrain.spacing%d.spacing===0&&Number.isFinite(d.x)&&Number.isFinite(d.z)&&d.x>0&&d.z>0&&d.x+(d.width-1)*d.spacing<manifest.chunkSize&&d.z+(d.height-1)*d.spacing<manifest.chunkSize&&[d.x,d.z,d.x+(d.width-1)*d.spacing,d.z+(d.height-1)*d.spacing].every(v=>v%terrain.spacing===0)&&finiteTuple(d.heightsMm,d.width*d.height)))return `Invalid terrain detail for ${chunk.id}`;
+    }
     if (!object(chunk.buildings) || !nonemptyString(chunk.buildings.file) || !object(chunk.roofTexture) || !nonemptyString(chunk.roofTexture.file) ||
         !Array.isArray(chunk.ortho) || chunk.ortho.length === 0 || !chunk.ortho.every((entry) => object(entry) && nonemptyString(entry.file) && positiveInt(entry.size))) return `청크 ${chunk.id}의 파일 경로가 올바르지 않습니다.`;
     byId.set(chunk.id, chunk);

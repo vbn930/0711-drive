@@ -29,8 +29,8 @@ export const halls=[
 ];
 const F=makeFrame(0,0,0);
 const wall=paint('concrete_precast','#a6a49e'),roof=paint('concrete_precast','#77746c'),grey=paint('concrete_precast','#b6b6b6');
-const glass=paint('glass','#343a3b',.66),frame=paint('window_frame','#46494b'),slab=paint('concrete_precast','#d2bea8'),farGlass=paint('far_windows','#454c49',.48),blind=paint('window_frame','#777c78',.25),darkRibbon=paint('concrete_precast','#65767a');
-const {windowStrip,towerGlass}=createIwzFacade({grade,glass,frame,blind,railColor:'#b9bdc0',pipeColor:'#b0b4b7'});
+const glass=paint('glass','#343a3b',.66),frame=paint('window_frame','#46494b'),slab=paint('concrete_precast','#d2bea8'),farGlass=paint('far_windows','#454c49',.48),blind=paint('window_frame','#817c76',.25),darkRibbon=paint('concrete_precast','#65767a');
+const {windowStrip,towerGlass}=createIwzFacade({grade,glass,frame,blind,slatColor:'#5c5853',railColor:'#b9bdc0',pipeColor:'#b0b4b7'});
 const coords=(a,b)=>[...new Set(rectangles.flatMap(r=>[r[a],r[b]]))].sort((a,b)=>a-b);
 export function coreGrid(){
  const xs=coords(1,2),zs=coords(3,4),ys=[bottom,...new Set(rectangles.map(r=>r[5]))].sort((a,b)=>a-b);
@@ -121,10 +121,14 @@ export function facadeSide(s){
 const ribbonResponse={north:[1.87,1.97,2.09],south:[1.85,1.93,2.00],east:[1.66,1.76,1.88],west:[2.05,2.15,2.28]};
 const towerResponse={north:[.32,.40,.36],south:[.60,.73,.79],east:[.51,.64,.69],west:[.74,.86,.92]};
 const correct=(mean,table,s)=>mean.map((v,i)=>v*table[facadeSide(s)][i]);
+// P1 bright blind/ribbon band is warm grey, not green. Retain the
+// measured per-side daylight brightness response, then remove the green
+// cast only from this ribbon paint (not tower glazing, concrete or IWZ I).
+const warmRibbon=rgb=>{const c=[Math.max(rgb[0],rgb[1]*1.035),rgb[1],Math.min(rgb[2],rgb[1]*.965)];const l=v=>v[0]*.2126+v[1]*.7152+v[2]*.0722,k=l(rgb)/l(c);return c.map(v=>v*k);};
 export function ribbonPalette(s,lo,hi){
  const margin=spanMargin(s),f=outwardFrame(s);
  const near=areaMean(m=>windowStrip(m,f,margin,s.length-margin,lo,hi,{pitch:2.55,blinds:true,slatted:true}),0,s.length,lo,hi);
- return {near,far:samplePaint('concrete_precast',correct(near,ribbonResponse,s)),before:materialMean(darkRibbon)};
+ return {near,far:samplePaint('concrete_precast',warmRibbon(correct(near,ribbonResponse,s))),before:materialMean(darkRibbon)};
 }
 export function towerPalette(s){
  const f=outwardFrame(s),width=s.length*.26,u=(s.length-width)/2,y0=Math.max(grade+.3,s.base+.15),y1=s.roof-1.6;

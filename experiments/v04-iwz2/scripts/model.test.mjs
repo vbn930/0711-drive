@@ -80,7 +80,16 @@ test('window/blind geometry and near night alpha unchanged; far glow faces and a
  const keys=['position','normal','uv','color','index'];
  const near=models.near.parts,far=models.far.parts;
  assert.equal(componentDigest(near.find(p=>p.material==='glass'),keys),'299e70e771a0193ef932c4057d7a4f1b9031df69ca0d6e2bcc0e35808423e2b9');
- assert.equal(componentDigest(near.find(p=>p.material==='window_frame'),keys),'c196fed45941fabfd02743029e671590f1c1c08294f8f5d8ae8d8145377fa949');
+ // The only allowed near colour delta is the explicit ribbon blind/slat
+ // palette. Invert that small RGB mapping, then require the ORIGINAL full
+ // component digest (positions, normals, UVs, per-vertex alpha, indices and
+ // every other RGB). No geometry/alpha assertion or historic hash removed.
+ const frame=near.find(p=>p.material==='window_frame'),color=frame.color.slice();
+ const warmToOld={'55,49,44':[46,49,46],'37,33,29':[31,33,32],'64,57,52':[54,57,54],'62,55,50':[52,55,52],'71,64,57':[59,64,59],'68,61,55':[57,61,57],'77,70,63':[65,70,65],'57,51,46':[48,51,48],'75,68,61':[63,68,63]};
+ let warmVertices=0;
+ for(let i=0;i<color.length;i+=4){const rgb=Array.from(color.slice(i,i+3)).map(v=>Math.round(v*255)),old=warmToOld[rgb.join(',')];if(old){assert.ok(rgb[0]>rgb[1]&&rgb[1]>rgb[2]);warmVertices++;color.set(old.map(v=>v/255),i);}}
+ assert.equal(warmVertices,24768,'only ribbon blind/slat vertices recoloured');
+ assert.equal(componentDigest({...frame,color},keys),'c196fed45941fabfd02743029e671590f1c1c08294f8f5d8ae8d8145377fa949');
  const distant=far.find(p=>p.material==='far_windows');
  assert.equal(componentDigest(distant,['position','normal','uv','index']),'048f4057a63086dcd85f63de5e7727f1badb8306ce2059e76a4757abade37975');
  const alpha=Float64Array.from(distant.color.filter((_,i)=>i%4===3));

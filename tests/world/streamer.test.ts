@@ -1,5 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { createRoadLayer, parseCampusRoadsAsset } from '../../src/layers/roadLayer.ts';
+import { createFlatHeightSampler } from '../helpers/fakeWorld.ts';
 import type { ChunkContext, ChunkLayer, QualityProfile } from '../../src/contracts/app.ts';
 import {
   ChunkStreamer,
@@ -458,6 +462,7 @@ function makeHarness(
     load?: (id: string) => Promise<LoadedChunkPayload>;
     preparer?: GpuPreparer;
     nextFrame?: (callback: () => void) => void;
+    ensureTimeoutMs?: number;
   } = {},
 ) {
   const facadeLib = makeFakeFacadeLib();
@@ -477,6 +482,7 @@ function makeHarness(
     now: () => clock.ms,
     preparer: options.preparer,
     nextFrame: options.nextFrame,
+    ensureTimeoutMs: options.ensureTimeoutMs,
     loadChunkDataFn: async (_url, chunk) => {
       calls.set(chunk.id, (calls.get(chunk.id) ?? 0) + 1);
       return load(chunk.id);
@@ -1533,5 +1539,189 @@ describe('campus-tile/0.2 and replacements in the streamer', () => {
     };
     expect(await vertices(nwzOnly[0])).toBeGreaterThan(0);
     expect(await vertices({ ...nwzOnly[0], replacements: [ref] })).toBe(0);
+  });
+});
+
+describe('Road layer CPU preparation is atomic and abortable',()=>{
+  it('keeps visible coarse terrain while pending, runs one step per frame, commits then cancels on exit',async()=>{
+    const chunk=manifest.chunks.find(c=>c.id==='c_2030_21596')!, id=chunk.id;
+    const facade=makeFakeFacadeLib(),frames:Array<()=>void>=[], events:string[]=[];
+    const streamer=new ChunkStreamer({manifestUrl:'/world/pilot/manifest.json',manifest:{...manifest,chunks:[chunk]},route,texturesManifest,facadeLib:facade,profile:'mobile',maxAnisotropy:2,loadChunkDataFn:async(_url,c)=>loadLocalPayload(c.id),loadTextureFn:async()=>({texture:new THREE.Texture(),gpuBytes:64}),nextFrame:fn=>void frames.push(fn)});
+    let serial=0;
+    const layer:ChunkLayer={
+      id:'sliced-test',
+      mount(ctx){events.push('mount:'+ctx.stride);return new THREE.Group()},
+      setStride(ctx){events.push('stride:'+ctx.stride)},
+      prepareStride(){const n=++serial;let i=0;return{step(){events.push('step:'+n+':'+(++i));return {done:i===3,work:32}},commit(){events.push('commit:'+n)},cancel(){events.push('cancel:'+n)}}},
+      unmount(){events.push('unmount')},dispose(){},
+    };
+    streamer.addLayer(layer);streamer.update(-375,-125);
+    for(let i=0;i<50&&!streamer.getLoadedChunkIds().includes(id);i++){
+      await new Promise(r=>setTimeout(r,5)); if(!streamer.getLoadedChunkIds().includes(id))frames.shift()?.();
+    }
+    expect(streamer.getLoadedChunkIds()).toContain(id);expect(events).toEqual(['mount:4']);expect(strideOf(streamer,id)).toBe(4);
+    expect(drawn(streamer.root.getObjectByName(id))).toBe(true);
+    // Driving (no arrival wait) keeps one small road preparation step per frame.
+    for(let i=1;i<=3;i++){
+      const count=events.length;frames.shift()?.();
+      expect(events.length).toBe(count+1);expect(events.at(-1)).toBe('step:1:'+i);
+      expect(strideOf(streamer,id)).toBe(4);expect(drawn(streamer.root.getObjectByName(id))).toBe(true);
+    }
+    frames.shift()?.();expect(strideOf(streamer,id)).toBe(4); // prepared terrain, no swap yet
+    frames.shift()?.();
+    expect(strideOf(streamer,id)).toBe(1);expect(events.slice(-2)).toEqual(['commit:1','stride:1']);
+    streamer.update(-625,-125);expect(strideOf(streamer,id)).toBe(4);
+    streamer.update(-375,-125);frames.shift()?.();expect(events.at(-1)).toBe('step:2:1');expect(strideOf(streamer,id)).toBe(4);
+    streamer.update(5000,5000);expect(events.slice(-2)).toEqual(['cancel:2','unmount']);
+    while(frames.length)frames.shift()?.();expect(events.includes('commit:2')).toBe(false);
+    streamer.disposeAll();facade.dispose();
+  });
+  it('restores the original visible geometry and layer stride after a failed promotion',async()=>{
+    const chunk=manifest.chunks.find(c=>c.id==='c_2030_21596')!, id=chunk.id;
+    const facade=makeFakeFacadeLib(),frames:Array<()=>void>=[], events:string[]=[];
+    const streamer=new ChunkStreamer({manifestUrl:'/world/pilot/manifest.json',manifest:{...manifest,chunks:[chunk]},route,texturesManifest,facadeLib:facade,profile:'mobile',maxAnisotropy:2,loadChunkDataFn:async(_url,c)=>loadLocalPayload(c.id),loadTextureFn:async()=>({texture:new THREE.Texture(),gpuBytes:64}),nextFrame:fn=>void frames.push(fn)});
+    let stride=4;
+    streamer.addLayer({id:'failed-road',mount(){return new THREE.Group()},setStride(ctx){stride=ctx.stride;events.push('restore:'+stride)},prepareStride(){return{step(){return{done:true,work:1}},commit(){stride=1;throw Error('injected road commit failure')},cancel(){events.push('cancel')}}},unmount(){},dispose(){}});
+    streamer.update(-375,-125);
+    for(let i=0;i<50&&!streamer.getLoadedChunkIds().includes(id);i++){
+      await new Promise(r=>setTimeout(r,5));if(!streamer.getLoadedChunkIds().includes(id))frames.shift()?.();
+    }
+    const mesh=streamer.root.getObjectByName(id+'_terrain') as THREE.Mesh;
+    const original=mesh.geometry;let disposed=false;original.addEventListener('dispose',()=>{disposed=true});
+    frames.shift()?.();frames.shift()?.();frames.shift()?.();
+    expect(strideOf(streamer,id)).toBe(4);expect(stride).toBe(4);expect(mesh.geometry).toBe(original);expect(disposed).toBe(false);expect(drawn(mesh)).toBe(true);expect(events).toEqual(['restore:4','cancel']);
+    streamer.disposeAll();facade.dispose();
+  });
+
+  it('uses the faster scheduler only for bounded CPU slices, never terrain, uploads or commit',async()=>{
+    const chunk=manifest.chunks.find(c=>c.id==='c_2030_21596')!, id=chunk.id;
+    const facade=makeFakeFacadeLib(),normal:Array<()=>void>=[],cpu:Array<()=>void>=[],events:string[]=[];
+    const gpu:GpuPreparer={uploadTexture(){events.push('texture')},uploadObjects(objects){expect(objects).toHaveLength(1);events.push('upload')},dispose(){}};
+    const streamer=new ChunkStreamer({manifestUrl:'/world/pilot/manifest.json',manifest:{...manifest,chunks:[chunk]},route,texturesManifest,facadeLib:facade,profile:'mobile',maxAnisotropy:2,loadChunkDataFn:async(_url,c)=>loadLocalPayload(c.id),loadTextureFn:async()=>({texture:new THREE.Texture(),gpuBytes:64}),preparer:gpu,nextFrame:fn=>void normal.push(fn),nextRoadCpuFrame:fn=>void cpu.push(fn)});
+    let steps=0;
+    streamer.addLayer({id:'sliced-test',mount(){return new THREE.Group()},setStride(){},prepareStride(){return{step(){events.push('cpu');return{done:++steps===2,work:32}},uploadObjects(){return [new THREE.Group(),new THREE.Group()]},commit(){events.push('commit')},cancel(){events.push('cancel')}}},unmount(){},dispose(){}});
+    streamer.update(-375,-125);
+    for(let i=0;i<50&&!streamer.getLoadedChunkIds().includes(id);i++){
+      await new Promise(r=>setTimeout(r,5));if(!streamer.getLoadedChunkIds().includes(id))normal.shift()?.();
+    }
+    expect(strideOf(streamer,id)).toBe(4);expect(cpu).toHaveLength(1);expect(normal).toHaveLength(0);
+    cpu.shift()?.();expect(events).toEqual(['cpu']);expect(cpu).toHaveLength(1);
+    cpu.shift()?.();expect(events).toEqual(['cpu','cpu']);expect(cpu).toHaveLength(0);expect(normal).toHaveLength(1);
+    normal.shift()?.();expect(events).toEqual(['cpu','cpu']); // detached terrain preparation
+    for(let i=1;i<=3;i++){
+      normal.shift()?.();expect(cpu).toHaveLength(0);expect(events.filter(e=>e==='upload')).toHaveLength(i);expect(strideOf(streamer,id)).toBe(4);
+    }
+    normal.shift()?.();expect(events.at(-1)).toBe('commit');expect(strideOf(streamer,id)).toBe(1);
+    streamer.disposeAll();facade.dispose();
+  });
+
+});
+
+describe('Start and arrival wait bounds', () => {
+  const settleTurn = () => new Promise<void>((r) => setTimeout(r, 0));
+
+  async function drainFrames(queue: Array<() => void>, isDone: () => boolean, maxFrames: number) {
+    let frames = 0;
+    while (!isDone() && frames < maxFrames) {
+      await settleTurn();
+      const next = queue.shift();
+      if (next) {
+        next();
+        frames++;
+      } else {
+        await new Promise<void>((r) => setTimeout(r, 1));
+      }
+    }
+    return frames;
+  }
+
+  it('finishes near-radius road slices in far fewer frames while the start waits', async () => {
+    const roads = parseCampusRoadsAsset(JSON.parse(fs.readFileSync(path.resolve('assets/world/roads.json'), 'utf8')));
+    const roadLayer = createRoadLayer(roads, createFlatHeightSampler());
+    const queue: Array<() => void> = [];
+    const h = makeHarness({ profile: 'desktop', nextFrame: (cb) => void queue.push(cb) });
+    h.streamer.addLayer(roadLayer);
+    let resolved = false;
+    let failure: unknown;
+    const ready = h.streamer.ensureLoaded(-145, -66).then(() => { resolved = true; }, (err) => { failure = err; });
+    try {
+      const frames = await drainFrames(queue, () => resolved, 600);
+      expect(failure).toBeUndefined();
+      expect(resolved, `frames ${frames}`).toBe(true);
+      expect(frames, `frames ${frames}`).toBeLessThan(80);
+      expect(h.streamer.isReady(-145, -66)).toBe(true);
+    } finally {
+      h.dispose();
+    }
+    await ready.catch(() => {});
+  });
+
+  it('keeps a required 249 m tile resident when detail scale shrinks during an arrival', async () => {
+    const queue: Array<() => void> = [];
+    const h = makeHarness({ profile: 'desktop', nextFrame: (cb) => void queue.push(cb) });
+    let resolved = false;
+    let failure: unknown;
+    const ready = h.streamer.ensureLoaded(-249, -249).then(() => { resolved = true; }, (err) => { failure = err; });
+    // Shrinks unload radius to 248 m while the pin's near radius stays 250 m.
+    h.streamer.setViewDistanceScale(0.55);
+    try {
+      const frames = await drainFrames(queue, () => resolved, 400);
+      expect(failure).toBeUndefined();
+      expect(resolved, `frames ${frames}`).toBe(true);
+      expect(h.calls.get('c_2032_21596')).toBe(1);
+      expect(h.calls.get('c_2031_21595')).toBe(1);
+      expect(h.streamer.getLoadedChunkIds()).toContain('c_2032_21596');
+    } finally {
+      h.dispose();
+    }
+    await ready.catch(() => {});
+  });
+
+  it('cancels an arrival, releases its pin and accepts a new trip at once', async () => {
+    const chunkA = manifest.chunks.find((c) => c.id === 'c_2029_21596')!;
+    const chunkB = manifest.chunks.find((c) => c.id === 'c_2032_21596')!;
+    const pendingA = createDeferred<LoadedChunkPayload>();
+    const queue: Array<() => void> = [];
+    const h = makeHarness({
+      chunks: [chunkA, chunkB],
+      load: (id) => id === chunkA.id ? pendingA.promise : Promise.resolve(loadLocalPayload(id)),
+      nextFrame: (cb) => void queue.push(cb),
+      ensureTimeoutMs: 60_000,
+    });
+    const abort = new AbortController();
+    const first = h.streamer.ensureLoaded(-625, -125, abort.signal);
+    await settleTurn();
+    expect(h.calls.get(chunkA.id)).toBe(1);
+    abort.abort();
+    await expect(first).rejects.toThrow(/Arrival cancelled/);
+    await settleTurn();
+    expect(h.streamer.inFlightCount).toBe(0);
+    let resolved = false;
+    const second = h.streamer.ensureLoaded(125, -125).then(() => { resolved = true; });
+    try {
+      await drainFrames(queue, () => resolved, 200);
+      expect(resolved).toBe(true);
+      expect(h.streamer.getLoadedChunkIds()).toContain(chunkB.id);
+      expect(h.calls.get(chunkA.id)).toBe(1);
+    } finally {
+      h.dispose();
+    }
+    await second.catch(() => {});
+    pendingA.resolve(loadLocalPayload(chunkA.id));
+  });
+
+  it('bounds a hung arrival with an error instead of waiting forever', async () => {
+    const h = makeHarness({
+      chunks: nwzOnly,
+      load: () => new Promise<LoadedChunkPayload>(() => {}),
+      nextFrame: () => {},
+      ensureTimeoutMs: 20,
+    });
+    try {
+      await expect(h.streamer.ensureLoaded(NWZ.x, NWZ.z)).rejects.toThrow(/timed out after 20 ms/);
+      expect(h.streamer.inFlightCount).toBe(0);
+    } finally {
+      h.dispose();
+    }
   });
 });

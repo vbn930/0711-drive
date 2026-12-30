@@ -3,7 +3,7 @@ import {
   type HeightSampler,
   type WorldSurfaceSample,
 } from '../contracts/world.ts';
-import { sampleTerrainHeight, sampleTerrainTriangle } from './terrain.ts';
+import { sampleTerrainHeight, sampleTerrainTriangle, terrainDetailGrid, type TerrainDetailGrid } from './terrain.ts';
 import type { ChunkManifest } from './types.ts';
 
 export interface TerrainTileRecord {
@@ -14,6 +14,7 @@ export interface TerrainTileRecord {
   height: number;
   spacing: number;
   heights: Float32Array;
+  detail?:TerrainDetailGrid;
 }
 
 export interface TerrainHeightSamplerOptions {
@@ -86,6 +87,7 @@ export class TerrainHeightSampler implements HeightSampler {
       tile.spacing,
       x - tile.originX,
       z - tile.originZ,
+      tile.detail,
     );
   }
 
@@ -99,6 +101,7 @@ export class TerrainHeightSampler implements HeightSampler {
       tile.spacing,
       x - tile.originX,
       z - tile.originZ,
+      tile.detail,
     );
     const road = this.isRoad(x, z);
     return {
@@ -171,6 +174,7 @@ export function createTerrainHeightSampler(
       height: chunk.terrain.height,
       spacing: chunk.terrain.spacing,
       heights,
+      detail:terrainDetailGrid(chunk.terrain.detail),
     });
   }
   return new TerrainHeightSampler({ chunkSize, tiles, isRoad });

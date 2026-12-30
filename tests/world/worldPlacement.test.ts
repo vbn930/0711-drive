@@ -46,7 +46,7 @@ function copyScripts(root:string){
   disk.mkdirSync(path.resolve(root,'scripts'),{recursive:true});
   disk.cpSync(path.resolve(project,'scripts/world-placement'),path.resolve(root,'scripts/world-placement'),{recursive:true});
   for(const rel of [
-    'scripts/build-street-furniture.mjs','scripts/build-roads.mjs','scripts/signs/solve.mjs','scripts/signs/obstacles.mjs',
+    'scripts/build-street-furniture.mjs','scripts/build-roads.mjs','scripts/signs/solve.mjs','scripts/signs/obstacles.mjs','scripts/world/game-terrain.mjs','scripts/world/source-terrain.mjs',
     'scripts/street-furniture-known-contacts.mjs','scripts/street-furniture-overhead.mjs',
     'tools/building-kit/lib/glb.mjs','tools/building-kit/lib/geometry.mjs','tools/building-kit/lib/scene.mjs','tools/building-kit/lib/config.mjs','tools/building-kit/lib/lod2.mjs','tools/building-kit/lib/views.js',
     'src/world3d/buildings.ts','src/world3d/types.ts','src/buildings3d/data.ts','src/contracts/drive.ts',
@@ -660,7 +660,7 @@ describe('world placement overrides in isolated tree',()=>{
     const roadSign=state.signs.find((r:{id:string})=>r.id==='NB-11');
     const wallSign=state.signs.find((r:{id:string})=>r.id==='NB-05');
     expect(run('sign',roadSign,{...roadSign,x:roadSign.x+1.9}).some(c=>c.check==='roads'&&c.status==='fail')).toBe(true);
-    expect(run('sign',wallSign,{...wallSign,x:wallSign.x+1.9}).some(c=>c.check==='lod2'&&c.status==='fail')).toBe(true);
+    expect(run('sign',wallSign,{...wallSign,x:wallSign.x+2.5,z:wallSign.z-1.9}).some(c=>c.check==='lod2'&&c.status==='fail')).toBe(true);
     expect(run('building',b,{...b,worldPosition:[b.worldPosition[0],b.worldPosition[1]-1,b.worldPosition[2]]}).some(c=>c.check==='terrain'&&c.status==='fail')).toBe(true);
     expect(run('building',b,{...b,switchDistanceM:200}).some(c=>c.check==='switch_distance'&&c.status==='fail')).toBe(true);
     expect(run('building',b,{...b,colliders:{outlines:[[[0,0],[1,1],[0,0]]],circles:[]}}).some(c=>c.check==='geometry'&&c.status==='fail')).toBe(true);

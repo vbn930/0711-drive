@@ -6,6 +6,7 @@ import { resolveRelativeUrl, type FetchLike } from '../world3d/loader.ts';
 import { onNextFrame, REQUEST_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS, type BuiltChunk } from '../world3d/streamer.ts';
 
 import { buildingInteractionPoints, toModelXZ, type BuildingEntry, type BuildingsData, type GroundEntry } from './data.ts';
+import { parseFarNight } from './farNight.ts';
 import { GROUND_MATERIALS, type AerialRoof, type LoadImage, type SharedMaterialSet } from './materials.ts';
 
 /** Back to the far model only this much beyond the switch distance, so it cannot flicker. */
@@ -83,7 +84,7 @@ export interface BuildingLayer extends ChunkLayer {
   /** Call once per frame with the camera position. */
   updateView(x: number, z: number): void;
   /** Resolves when the buildings around a destination are ready or have failed. Never rejects. */
-  ensureLoaded(x: number, z: number): Promise<void>;
+  ensureLoaded(x: number, z: number, signal?: AbortSignal): Promise<void>;
   /** Game startup: optional replacement models must not delay the first playable frame. */
   deferStart(): void;
   /** Called after the first interactive paint; resumes without waiting for car motion. */
@@ -277,6 +278,7 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
     progress();
     const gltf = await loader.parseAsync(buffer, '');
     const model = new THREE.Group();
+    const farNight = level === 'far' ? parseFarNight(gltf.parser.json.extras?.farNight) : null;
     model.name = `${entry.id}:${level}`;
     model.add(gltf.scene);
     const meshes: THREE.Mesh[] = [];
@@ -294,6 +296,10 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
         if (aerial && slot.roof) {
           const fade = level === 'far' ? ALWAYS_AERIAL : slot.roofFade;
           o.material = materials.roofVariant(name, { ...slot.roof, minY: entry.roofMinY, fade });
+          o.userData.ownMaterial = true;
+        }
+        if (farNight && !GROUND_MATERIALS.includes(name as never) && !name.startsWith('roof_')) {
+          o.material = materials.farNightVariant(o.material as THREE.MeshStandardMaterial, farNight, !!o.userData.ownMaterial);
           o.userData.ownMaterial = true;
         }
       });
@@ -473,7 +479,8 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
       }
     },
 
-    ensureLoaded(x, z) {
+    ensureLoaded(x, z, signal) {
+      if (signal?.aborted) return Promise.resolve();
       const pin = { x, z };
       pins.add(pin);
       if (startPoint === undefined) startPoint = pin;
@@ -486,6 +493,7 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
       return new Promise<void>((resolve) => {
         const finish = () => {
           clearTimeout(timer);
+          signal?.removeEventListener('abort', finish);
           waiters.delete(check);
           pins.delete(pin);
           // Nothing of the new place has been seen yet, so its ground need not fade in.
@@ -505,6 +513,7 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
           finish();
         };
         const timer = setTimeout(finish, ENSURE_TIMEOUT_MS);
+        signal?.addEventListener('abort', finish, { once: true });
         waiters.add(check);
         check();
       });

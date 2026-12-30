@@ -110,6 +110,9 @@
   padding: 12px 12px calc(var(--touch-bottom-reserve, 80px) + var(--safe-bottom));
   background: rgba(15, 23, 42, 0.65);
 }
+.fast-travel-overlay[data-travelling="true"] {
+  background: #0f172a;
+}
 .fast-travel-overlay[hidden] {
   display: none;
 }

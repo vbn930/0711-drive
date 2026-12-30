@@ -105,7 +105,7 @@ describe('station in the campus world', () => {
       const px = x + (out[0] / length) * (Math.min(a.half, b.half) - 0.3);
       const pz = z + (out[1] / length) * (Math.min(a.half, b.half) - 0.3);
       if (length < 0.1 || heights.heightAt(px, pz) === null || groundPlan.isLot(px, pz)) continue;
-      const chunk = campusManifest.chunks.find(({ worldPosition: [ox, , oz] }) => x >= ox && x < ox + 250 && z >= oz && z < oz + 250)!;
+      const chunk = campusManifest.chunks.find(({ worldPosition: [ox, , oz] }) => px >= ox && px < ox + 250 && pz >= oz && pz < oz + 250)!;
       const group = layer.mount({ id: chunk.id, originX: chunk.worldPosition[0], originZ: chunk.worldPosition[2], size: 250, stride: 1 })!;
       const asphalt = group.children.find((c) => c.name.startsWith('road-asphalt'))!;
       ray.set(new THREE.Vector3(px, 300, pz), new THREE.Vector3(0, -1, 0));

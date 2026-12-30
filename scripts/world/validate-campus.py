@@ -437,6 +437,11 @@ def main() -> int:
     world_notice = (world_dir / "ODbL-NOTICE.md").read_text(encoding="utf-8")
     check("dl-de/by-2-0" in world_notice and "www.lgl-bw.de" in world_notice, "world notice LGL attribution")
 
+    # Verify exact original source reconstruction; do not loosen source accuracy.
+    sys.path.insert(0, str(WORLD_SCRIPTS_DIR))
+    from steep_ground import check_correction
+    raw_source_pack = check_correction(campus)
+
     # 6. Optional source DGM1 accuracy check (full 101x101 grid per chunk, vectorized)
     if args.against_source:
         sys.path.insert(0, str(WORLD_SCRIPTS_DIR))
@@ -445,7 +450,9 @@ def main() -> int:
         worst = 0.0
         total_vertices = 0
         for chunk in chunks:
-            grid = heights[(chunk["ix"], chunk["iy"])]
+            t = chunk["terrain"]
+            chunk_raw = raw_source_pack[t["byteOffset"]:t["byteOffset"]+t["bytes"]]
+            grid = np.frombuffer(chunk_raw,dtype="<i2").reshape(t["height"],t["width"]).astype(float)*t["scale"] + t["offset"]
             h_rows, w_cols = grid.shape
             spacing = chunk["terrain"]["spacing"]
             col_grid, row_grid = np.meshgrid(

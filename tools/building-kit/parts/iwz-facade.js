@@ -1,6 +1,6 @@
 import {box,beam,paint,plate} from './frame.js';
 /** Shared IWZ facade parts. Palette and floor datum supplied by each building. */
-export function createIwzFacade({grade,glass,frame,blind,railColor='#777a77',pipeColor='#8c8f89'}){
+export function createIwzFacade({grade,glass,frame,blind,slatColor='#555957',railColor='#777a77',pipeColor='#8c8f89'}){
 function windowStrip(mesh,f,u0,u1,y0,y1,{pitch=2.15,material=glass,mullions=true,blinds=false,slatted=false}={}){
  const width=u1-u0;if(width<.5||y1-y0<.5)return;
  const n=Math.max(1,Math.round(width/pitch)),gap=mullions?.11:.045;
@@ -16,7 +16,7 @@ function windowStrip(mesh,f,u0,u1,y0,y1,{pitch=2.15,material=glass,mullions=true
    const depth=[.085,.102],height=y1-y0,lo=y0+height*.24,hi=y1-.045;
    const shadePaint={...blind,color:[...blind.color.slice(0,3).map(v=>v*(.70+code*.03)),blind.color[3]]};
    box(mesh,f,shadePaint,[a+gap*.75,b-gap*.75],depth,[lo,hi]);
-   const slatPaint=paint('window_frame','#555957'),nSlat=7;
+   const slatPaint=paint('window_frame',slatColor),nSlat=7;
    for(let j=1;j<=nSlat;j++){
     const y=lo+(hi-lo)*j/(nSlat+1);
     box(mesh,f,slatPaint,[a+gap*.80,b-gap*.80],[.103,.118],[y-.018,y+.018]);

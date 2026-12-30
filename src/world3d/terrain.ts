@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { TerrainMeta } from './types.ts';
+import type { TerrainMeta, TerrainDetailMeta } from './types.ts';
 
 export function decodeTerrainI16(
   buffer: ArrayBuffer,
@@ -22,6 +22,21 @@ export function decodeTerrainI16(
   return out;
 }
 
+export interface TerrainDetailGrid {
+  x:number; z:number; spacing:number; width:number; height:number;
+  heights:Float32Array;
+}
+const detailCache = new WeakMap<TerrainDetailMeta,TerrainDetailGrid>();
+export function terrainDetailGrid(meta:TerrainDetailMeta|undefined):TerrainDetailGrid|undefined {
+  if(!meta)return undefined;
+  const cached=detailCache.get(meta);if(cached)return cached;
+  const detail={x:meta.x,z:meta.z,spacing:meta.spacing,width:meta.width,height:meta.height,heights:Float32Array.from(meta.heightsMm,v=>v*.001)};
+  detailCache.set(meta,detail);return detail;
+}
+function insideDetail(d:TerrainDetailGrid,x:number,z:number):boolean {
+  return x>=d.x&&z>=d.z&&x<=d.x+(d.width-1)*d.spacing&&z<=d.z+(d.height-1)*d.spacing;
+}
+
 /**
  * Sample terrain height in chunk-local coordinates (lx east, lz south).
  * Uses SW-NE cell diagonal triangulation matching CONTRACT.md section 5.1.
@@ -34,7 +49,9 @@ export function sampleTerrainHeight(
   spacing: number,
   lx: number,
   lz: number,
+  detail?:TerrainDetailGrid,
 ): number {
+  if(detail&&insideDetail(detail,lx,lz))return sampleTerrainHeight(detail.heights,detail.width,detail.height,detail.spacing,lx-detail.x,lz-detail.z);
   const maxX = (width - 1) * spacing;
   const maxZ = (height - 1) * spacing;
   const cx = lx < 0 ? 0 : lx > maxX ? maxX : lx;
@@ -76,7 +93,9 @@ export function sampleTerrainTriangle(
   spacing: number,
   lx: number,
   lz: number,
+  detail?:TerrainDetailGrid,
 ): TerrainTriangleSample {
+  if(detail&&insideDetail(detail,lx,lz))return sampleTerrainTriangle(detail.heights,detail.width,detail.height,detail.spacing,lx-detail.x,lz-detail.z);
   const maxX = (width - 1) * spacing;
   const maxZ = (height - 1) * spacing;
   const cx = lx < 0 ? 0 : lx > maxX ? maxX : lx;
@@ -157,7 +176,9 @@ export function buildTerrainGeometry(
   stride = 1,
   chunkSize = 250,
   skirtDepth = 3,
+  detail?:TerrainDetailGrid,
 ): THREE.BufferGeometry {
+  const refined = stride===1 ? detail : undefined;
   const safeStride = Math.max(1, stride);
   const cols: number[] = [];
   for (let c = 0; c < width; c += safeStride) cols.push(c);
@@ -172,7 +193,8 @@ export function buildTerrainGeometry(
   const gridVertCount = gw * gh;
 
   const skirtVertCount = skirtDepth > 0 ? 2 * gw + 2 * gh : 0;
-  const totalVerts = gridVertCount + skirtVertCount;
+  const detailOffset=gridVertCount+skirtVertCount;
+  const totalVerts = detailOffset+(refined?refined.width*refined.height:0);
 
   const positions = new Float32Array(totalVerts * 3);
   const normals = new Float32Array(totalVerts * 3);
@@ -203,13 +225,16 @@ export function buildTerrainGeometry(
     }
   }
 
-  const gridTriCount = (gw - 1) * (gh - 1) * 2;
+  const removed=refined? Math.round((refined.width-1)*refined.spacing/spacing)*Math.round((refined.height-1)*refined.spacing/spacing)*2:0;
+  const added=refined?(refined.width-1)*(refined.height-1)*2:0;
+  const gridTriCount = (gw - 1) * (gh - 1) * 2-removed+added;
   const skirtTriCount = skirtDepth > 0 ? ((gw - 1) * 2 + (gh - 1) * 2) * 2 : 0;
   const indices = new Uint32Array((gridTriCount + skirtTriCount) * 3);
   let ptr = 0;
 
   for (let gr = 0; gr < gh - 1; gr++) {
     for (let gc = 0; gc < gw - 1; gc++) {
+      if(refined&&insideDetail(refined,cols[gc]*spacing,rows[gr]*spacing)&&insideDetail(refined,cols[gc+1]*spacing,rows[gr+1]*spacing))continue;
       const nw = gr * gw + gc;
       const ne = nw + 1;
       const sw = nw + gw;
@@ -222,6 +247,19 @@ export function buildTerrainGeometry(
       indices[ptr++] = sw;
       indices[ptr++] = se;
       indices[ptr++] = ne;
+    }
+  }
+
+  if(refined){
+    for(let j=0;j<refined.height;j++)for(let i=0;i<refined.width;i++){
+      const vi=detailOffset+j*refined.width+i,x=refined.x+i*refined.spacing,z=refined.z+j*refined.spacing;
+      positions.set([x,refined.heights[j*refined.width+i],z],vi*3);
+      normals.set(computeHeightfieldNormal(refined.heights,refined.width,refined.height,refined.spacing,i,j),vi*3);
+      uvs.set([x/chunkSize,1-z/chunkSize],vi*2);
+      if(i+1<refined.width&&j+1<refined.height){
+        const ne=vi+1,sw=vi+refined.width,se=sw+1;
+        indices.set([vi,sw,ne,sw,se,ne],ptr);ptr+=6;
+      }
     }
   }
 
@@ -277,6 +315,7 @@ export function buildTerrainGeometry(
     pushSkirtEdge(east, [1, 0, 0]);
   }
 
+  if(ptr!==indices.length)throw Error("terrain detail cell accounting mismatch");
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
