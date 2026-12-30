@@ -108,6 +108,14 @@ describe('fetch-osm shared cache safety', () => {
     runCase('record-pin-cache-refusal');
   });
 
+  it.skipIf(!python)('--record-pin updates SOURCE, local, cache and deterministic archive for offline fresh checkout', () => {
+    runCase('record-pin-refresh');
+  });
+
+  it.skipIf(!python)('--record-pin rolls back and fails closed on injected staging/commit failures', () => {
+    runCase('record-pin-transaction');
+  });
+
   it.skipIf(!python)('publishes the shared cache atomically with two concurrent writers', () => {
     runCase('concurrent');
   });

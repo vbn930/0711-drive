@@ -1,9 +1,9 @@
 // Fixed job actions: no branch/PR text is interpolated into a shell command.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {browserGroups,flattenBrowserReport,guardBrowserSelection} from './browser-groups.mjs';
+import {osmCachePath} from '../world/osm-cache.mjs';
 const job=process.argv[2],known=['build','unit','regeneration','campus-data','browser','browser-weather','browser-eti','browser-signs'];
 if(!known.includes(job))throw Error('Unknown CI job');
 const folder=path.resolve('output/ci/logs',job);
@@ -11,20 +11,12 @@ fs.mkdirSync(folder,{recursive:true});
 const venvBase=path.resolve('output/ci-venv');
 const venvLockFile=venvBase+'.lock';
 let heldVenvLock=false,privateVenv=null;
-// Clean the worktree venv under an atomic lock; a concurrent command gets a
-// private temporary venv instead of racing on clear/install.
-function pidAlive(pid){try{process.kill(pid,0);return true;}catch(e){return e?.code==='EPERM';}}
+// Use the shared worktree venv only when its lock is uncontended. Never
+// remove or reclaim another process's lock: any contention (including a stale
+// lock from a crashed run) gets a private temporary venv removed on exit.
 function takeVenvLock(){
  try{fs.writeFileSync(venvLockFile,String(process.pid),{flag:'wx'});heldVenvLock=true;return true;}
- catch(e){if(e?.code!=='EEXIST')throw e;}
- try{
-  const pid=Number(fs.readFileSync(venvLockFile,'utf8').trim());
-  if(pid&&!pidAlive(pid)){
-   try{fs.unlinkSync(venvLockFile);}catch{}
-   try{fs.writeFileSync(venvLockFile,String(process.pid),{flag:'wx'});heldVenvLock=true;return true;}catch{}
-  }
- }catch{}
- return false;
+ catch(e){if(e?.code==='EEXIST')return false;throw e;}
 }
 function releaseVenvLock(){
  if(!heldVenvLock)return;heldVenvLock=false;
@@ -79,6 +71,13 @@ function ensurePythonVenv(venv=venvBase){
  add('python-venv','fail','no Python 3 or uv available to provision scripts/world/requirements.txt');
  return null;
 }
+function provisionPinnedOsm(){
+ const base=basePython();
+ if(base)return step('osm-source-provision',base[0],[...base.slice(1),'-I','-X','utf8','scripts/world/fetch-osm.py']);
+ if(spawnSync('uv',['--version'],{encoding:'utf8'}).status===0)return step('osm-source-provision','uv',['run','--no-project','python','-I','-X','utf8','scripts/world/fetch-osm.py']);
+ add('osm-source-provision','fail','no Python 3 or uv available to provision pinned OSM XML');
+ return false;
+}
 function unit(worldPython){
  const file=path.join(folder,'vitest.json'),r=use('vitest',process.execPath,['node_modules/vitest/vitest.mjs','run','--reporter=json','--outputFile='+file],worldPython?{WORLD_PYTHON:worldPython}:{});
  try{
@@ -123,9 +122,11 @@ function modelChecks(){
 function regen(){
  node('road-ground-clearance',['scripts/world/check-road-ground.mjs','--check']);
  nodeTests('road-ground-bound',['scripts/world/road-ground-bound.test.mjs']);
- const rawOsm=[process.env.OSM_RAW_XML,process.env.SIGN_OSM,path.join(process.cwd(),'data/osm/campus-raw.osm.xml'),path.join(process.env.VD_GEODATA_CACHE||path.join(os.homedir(),'.cache','vaihingen-drive-geodata'),'osm','campus-v03-raw.osm.xml')].filter(Boolean).find(file=>fs.existsSync(file));
+ const findRawOsm=()=>[process.env.OSM_RAW_XML,process.env.SIGN_OSM,path.join(process.cwd(),'data/osm/campus-raw.osm.xml'),osmCachePath()].filter(Boolean).find(file=>fs.existsSync(file));
+ let rawOsm=findRawOsm();
+ if(!rawOsm&&provisionPinnedOsm())rawOsm=findRawOsm();
  if(rawOsm)node('road-grade-sources',['scripts/world/road-grade-sources.mjs','--check','--osm',rawOsm]);
- else missing('road-grade-sources','pinned OSM XML unavailable; set OSM_RAW_XML');
+ else missing('road-grade-sources','pinned OSM XML unavailable; set OSM_RAW_XML or provide bundled archive');
  node('steep-road-full-gate',['scripts/world/check-steep-roads.mjs','--check']);
  nodeTests('road-bed-gate-regressions',['scripts/world/road-bed-gate.test.mjs']);
  nodeTests('road-footprint-regressions',['scripts/world/road-footprint.test.mjs']);
