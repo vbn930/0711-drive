@@ -407,7 +407,7 @@ function farModel(mesh, ctx) {
   box(mesh, F, wall, k.u, k.v, [v.kitchenSoffit, k.top], 1 | 2 | 4 | 8 | 32);
   roofFace(mesh, F, paint('render', '#a59c90'), k.u, k.v, k.top);
   box(mesh, F, dark, [-9.4, k.u[1]], [-39.7, k.v[1]], [GROUND, v.kitchenSoffit], 15);
-  box(mesh, F, dark, [k.u[0], -9.4], [-17, k.v[1]], [GROUND, v.kitchenSoffit], 1 | 2 | 8 | 32);
+  box(mesh, F, dark, [k.u[0], -9.4], [-17, k.v[1]], [GROUND, v.kitchenSoffit], 2 | 8 | 32);
   for (const [y0, y1] of [v.kitchenBands.top, v.kitchenBands.middle]) {
     const strip = (side, x, y, a, e) => { const f = sideFrame(F, side, x, y); face(mesh, f, dark, [[a, 0.04, y0], [e, 0.04, y0], [e, 0.04, y1], [a, 0.04, y1]]); };
     for (let i = 0; i < 6; i++) strip('N', k.u[1], k.v[0], 0.4 + i * 6.45, 6.4 + i * 6.45);
@@ -485,7 +485,7 @@ function farModel(mesh, ctx) {
   roofFace(mesh, F, grey, s.u, s.v, L3); roofFace(mesh, F, grey, w.u, w.v, L3);
   roofFace(mesh, F, grey, [s.u[1], hu[0]], [-16.6, 21.7], L3); roofFace(mesh, F, grey, [-21.8, hu[0]], [21.7, 28.2], L3);
   box(mesh, F, white, [-24.9, hu[0]], [-16.6, 21.6], [GROUND, v.spanSoffit], noBottom);
-  box(mesh, F, white, [-21.8, hu[0]], [21.6, 28.1], [GROUND, v.spanSoffit], noBottom);
+  box(mesh, F, white, [-21.8, hu[0]], [21.6, 28.1], [GROUND, v.spanSoffit], noBottom & ~2);
   box(mesh, F, wall, [s.u[1], hu[0] - 0.02], [-16.6, 21.7], [v.spanSoffit, L2], 63);
   for (let i = 0; i < 4; i++) for (const u of [s.u[0] + 0.2, s.u[1] - 0.2]) box(mesh, F, wall, [u - 0.2, u + 0.2], [s.v[0] + i * 12, s.v[0] + i * 12 + 0.4], [GROUND, v.spanSoffit], 15);
   box(mesh, F, white, r.u, r.v, [L3, r.top], 15);

@@ -11,7 +11,7 @@ import { VEHICLE_BOX } from '../../../src/contracts/drive.ts';
 import { BODY_DISC_RADIUS } from '../../../src/contracts/drive.ts';
 import { loadConfig, REPO } from '../lib/config.mjs';
 import { terrainAt } from '../lib/lod2.mjs';
-import { passageCheck, wallColliderCheck, groundContactCheck, checkSceneBuilding, applyKnownScene, loadGameScene } from '../lib/scene.mjs';
+import { passageCheck, wallColliderCheck, groundContactCheck, checkSceneBuilding, applyKnownScene, loadGameScene, staleKnownBuildings } from '../lib/scene.mjs';
 
 const F = makeFrame(0, 0, 0), wall = paint('concrete_precast', '#a5a39b');
 const makeModel = (draw) => { const mesh = new MeshCollector(); draw(mesh); return parseGlb(Buffer.from(packToGlb('m', mesh.finalize()))); };
@@ -140,6 +140,21 @@ test('known ground gaps are frozen one by one: a second 0.10 m gap beside a froz
   }
 });
 
+test('stale scene-known entries fail: passing check, missing check, unknown building and stale sample', () => {
+  const passing = applyKnownScene('synthetic', [{ name: 'ground contact', result: 'pass', detail: 'no gap' }], { synthetic: { 'ground contact': { samples: [] } } })[0];
+  assert.equal(passing.result, 'fail');
+  assert.match(passing.detail, /stale known entry: ground contact no longer fails \(pass\)/);
+  const missingEntry = applyKnownScene('synthetic', [{ name: 'passage', result: 'pass' }], { synthetic: { 'ground contact': { samples: [] } } });
+  assert.equal(missingEntry.find((c) => c.name === 'ground contact').result, 'fail');
+  assert.match(missingEntry.find((c) => c.name === 'ground contact').detail, /stale known entry: check "ground contact" is not present/);
+  assert.deepEqual(staleKnownBuildings(['synthetic'], { synthetic: {}, ghost: { 'ground contact': { samples: [] } } }), ['ghost']);
+  const current = { lod: 'near', placement: 'config', kind: 'gap', x: 1, z: 2, gapM: 0.2 };
+  const stale = { lod: 'near', placement: 'config', kind: 'gap', x: 3, z: 4, gapM: 0.2 };
+  const still = applyKnownScene('synthetic', [{ name: 'ground contact', result: 'fail', detail: 'x', sampleFailures: [current] }], { synthetic: { 'ground contact': { samples: [current, stale] } } })[0];
+  assert.equal(still.result, 'fail');
+  assert.match(still.detail, /stale known sample at 3\.00, 4\.00/);
+});
+
 test('known uncovered ground samples are frozen by position, not by count', () => {
   const frozen = { lod: 'far', placement: 'config', kind: 'coverage', x: -389.709, z: -233.631 };
   const known = { synthetic: { 'ground contact': { samples: [frozen] } } };
@@ -228,8 +243,18 @@ test('each new ground outline rejects a raised far LOD fixture', () => {
     const near = readGlb(c.files.near), far = readGlb(c.files.far);
     const normal = groundContactCheck({ config: c, entry: e, near, far, terrain: terrainAt });
     assert.equal(normal.result, 'pass', `${id} normal baseline`);
-    const raisedCheck = groundContactCheck({ config: c, entry: e, near, far: movedModel(far, 0, 2, 0), terrain: terrainAt });
-    assert.equal(raisedCheck.result, 'fail', `${id} raised far must fail`);
-    assert.equal(applyKnownScene(id, [raisedCheck], known)[0].result, 'fail', `${id} raised far must not be hidden by known baseline`);
+    // After deepening the footings 0.5 m is below detection for three real models: measured failure thresholds
+    // are informatik 0.454 m, NWZ II 0.655 m, library 0.596 m, Mensa 0.782 m; use the smallest 0.01 m step that fails.
+    const raise = ({ informatik: 0.46, nwz2: 0.66, library: 0.60, mensa: 0.79 })[id];
+    assert.ok(raise > 0.12 && Number.isFinite(raise), `${id} has a measured smallest failure raise`);
+    const raisedCheck = groundContactCheck({ config: c, entry: e, near, far: movedModel(far, 0, 0.5, 0), terrain: terrainAt });
+    assert.equal(raisedCheck.result, id === 'informatik' ? 'fail' : 'pass', `${id} 0.5 m raise is ${id === 'informatik' ? 'detected' : 'below detection'}`);
+    const smallest = groundContactCheck({ config: c, entry: e, near, far: movedModel(far, 0, raise, 0), terrain: terrainAt });
+    assert.equal(smallest.result, 'fail', `${id} ${raise} m raise must fail`);
+    if (raise > 0.01) {
+      const justBelow = groundContactCheck({ config: c, entry: e, near, far: movedModel(far, 0, raise - 0.01, 0), terrain: terrainAt });
+      assert.equal(justBelow.result, 'pass', `${id} ${(raise - 0.01).toFixed(2)} m raise is the largest non-failing step`);
+    }
+    assert.equal(applyKnownScene(id, [smallest], known)[0].result, 'fail', `${id} raised far must not be hidden by known baseline`);
   }
 });
