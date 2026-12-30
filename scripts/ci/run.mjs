@@ -1,5 +1,6 @@
 // Fixed job actions: no branch/PR text is interpolated into a shell command.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {browserGroups,flattenBrowserReport,guardBrowserSelection} from './browser-groups.mjs';
@@ -62,6 +63,10 @@ function modelChecks(){
 }
 function regen(){
  node('road-ground-clearance',['scripts/world/check-road-ground.mjs','--check']);
+ nodeTests('road-ground-bound',['scripts/world/road-ground-bound.test.mjs']);
+ const rawOsm=[process.env.OSM_RAW_XML,process.env.SIGN_OSM,path.join(process.cwd(),'data/osm/campus-raw.osm.xml'),path.join(process.env.VD_GEODATA_CACHE||path.join(os.homedir(),'.cache','vaihingen-drive-geodata'),'osm','campus-v03-raw.osm.xml')].filter(Boolean).find(file=>fs.existsSync(file));
+ if(rawOsm)node('road-grade-sources',['scripts/world/road-grade-sources.mjs','--check','--osm',rawOsm]);
+ else missing('road-grade-sources','pinned OSM XML unavailable; set OSM_RAW_XML');
  node('steep-road-full-gate',['scripts/world/check-steep-roads.mjs','--check']);
  nodeTests('road-bed-gate-regressions',['scripts/world/road-bed-gate.test.mjs']);
  nodeTests('road-footprint-regressions',['scripts/world/road-footprint.test.mjs']);

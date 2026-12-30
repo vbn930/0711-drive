@@ -16,8 +16,9 @@ def generate_detail(raw,final,m,roads,terrain,campus_dir:Path):
     r=roads['roads']
     old,X,Z=unpack(raw,m);coarse,_,_=unpack(final,m)
     def sample(grid,x,z):
-        gx=(x-X)/2.5;gz=(z-Z)/2.5;i=int(gx);j=int(gz);u=gx-i;v=gz-j
-        nw,ne,sw,se=grid[j,i],grid[j,i+1],grid[j+1,i],grid[j+1,i+1]
+        gx=(x-X)/2.5;gz=(z-Z)/2.5
+        i=max(0,min(grid.shape[1]-2,int(gx)));j=max(0,min(grid.shape[0]-2,int(gz)))
+        u=gx-i;v=gz-j;nw,ne,sw,se=grid[j,i],grid[j,i+1],grid[j+1,i],grid[j+1,i+1]
         return nw+u*(ne-nw)+v*(sw-nw) if u+v<=1 else se+(1-u)*(sw-se)+(1-v)*(ne-se)
     x0,z0=-1225.,575.;x1,z1=-1195.,602.5;st=.625;nc=round((x1-x0)/st)+1;nr=round((z1-z0)/st)+1;n=nc*nr
     xx,zz=np.meshgrid(x0+np.arange(nc)*st,z0+np.arange(nr)*st);
@@ -28,6 +29,11 @@ def generate_detail(raw,final,m,roads,terrain,campus_dir:Path):
     rr=[];cc=[];vv=[];lo=[];hi=[];flags=[];wids=[]
     def row(ids,coeff,l,h,flag=None,way=-1):
      k=len(lo);rr.extend([k]*len(ids));cc.extend(ids);vv.extend(coeff);lo.append(l);hi.append(h);flags.append(flag);wids.append(way)
+    def tri_terms(x,z):
+        gx=(x-x0)/st;gz=(z-z0)/st;i=min(int(gx),nc-2);j=min(int(gz),nr-2);u=gx-i;v=gz-j
+        nw=j*nc+i;ne=nw+1;sw=nw+nc;se=sw+1
+        return ([nw,ne,sw],[1-u-v,u,v]) if u+v<=1 else ([se,sw,ne],[u+v-1,1-u,1-v])
+    def in_patch(x,z):return x0-1e-9<=x<=x1+1e-9 and z0-1e-9<=z<=z1+1e-9
     for ri,road in enumerate(r):
      p=np.array(road['points'])
      if p[:,0].max()+road['halfWidth']<x0 or p[:,0].min()-road['halfWidth']>x1 or p[:,1].max()+road['halfWidth']<z0 or p[:,1].min()-road['halfWidth']>z1:continue
@@ -51,6 +57,29 @@ def generate_detail(raw,final,m,roads,terrain,campus_dir:Path):
        ids=np.array(sorted(nodes));dx=xx.ravel()[ids]-a[0];dz=zz.ravel()[ids]-a[1];along=np.clip(dx*ux+dz*uz,0,L);dist=np.hypot(dx-along*ux,dz-along*uz);value=np.interp(s[k]+along,t,y);weight=1/(.4+dist)**2
        scores[ids]+=value*weight;weights[ids]+=weight
     print('roads',sorted(set(wids)),flush=True)
+    # Off-road banks must not become steeper than the prior terrain measured
+    # over the same 1 m outward strip beside every asphalt edge in this patch.
+    for ri,road in enumerate(r):
+     p=np.array(road['points'])
+     if p[:,0].max()+road['halfWidth']+1<x0 or p[:,0].min()-road['halfWidth']-1>x1 or p[:,1].max()+road['halfWidth']+1<z0 or p[:,1].min()-road['halfWidth']-1>z1:continue
+     w=road['halfWidth']
+     for a,c in zip(p[:-1],p[1:]):
+      d=c-a;L=np.hypot(*d)
+      if L<1e-9:continue
+      u=d/L;nvec=np.array([-u[1],u[0]])
+      for ss in np.arange(0,L+1e-9,.05):
+       base=a+u*ss
+       for side in (-1,1):
+        p0=base+nvec*side*w;p1=base+nvec*side*(w+1.)
+        if not (in_patch(*p0) and in_patch(*p1)):continue
+        v0=sample(old,*p0);v1=sample(old,*p1);limit=max(.0005,abs(v1-v0)-.0005)
+        ids0,c0=tri_terms(*p0);ids1,c1=tri_terms(*p1)
+        coef={}
+        for k,v in zip(ids1,c1):coef[k]=coef.get(k,0.)+v
+        for k,v in zip(ids0,c0):coef[k]=coef.get(k,0.)-v
+        ids=list(coef);vals=list(coef.values())
+        for sign in (1.,-1.):
+         row(ids,[sign*v for v in vals],-1e6,limit)
     active=weights>0;desired[active]=scores[active]/weights[active]
     # Full original footprint contact: retain ground within prior-to-foundation interval.
     for c in m['chunks']:
@@ -63,7 +92,13 @@ def generate_detail(raw,final,m,roads,terrain,campus_dir:Path):
        for ring in sf['rings']:
         pts=np.asarray(ring).reshape(-1,3)+[wx,0,wz]
         for a,c0 in zip(pts,np.roll(pts,-1,axis=0)):
-         for t in segment_breaks(a,c0,st,x0,z0):
+         base=segment_breaks(a,c0,st,x0,z0);cuts=set(base)
+         for t0,t1 in zip(base[:-1],base[1:]):
+          if t1-t0<1e-12:continue
+          xa,ya,za=a+(c0-a)*t0;xb,yb,zb=a+(c0-a)*t1
+          fa,fb=sample(old,xa,za)-ya,sample(old,xb,zb)-yb
+          if fa*fb<0:cuts.add(float(t0+(t1-t0)*(-fa)/(fb-fa)))
+         for t in sorted(cuts):
           x,y,z=a+t*(c0-a)
           if not(x0<=x<=x1 and z0<=z<=z1):continue
           gx=(x-x0)/st;gz=(z-z0)/st;i=min(int(gx),nc-2);j=min(int(gz),nr-2);u=gx-i;v=gz-j;nw=j*nc+i;ne=nw+1;sw=nw+nc;se=sw+1

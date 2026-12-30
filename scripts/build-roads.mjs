@@ -612,6 +612,7 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
 
   // Extract roads, parking areas, and edge barriers
   const roads = [];
+  const roadSources = [];
   const rawBarriers = [];
   const portalBarriers = [];
   const parkingAreas = [];
@@ -724,6 +725,11 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
         name: t.name || '',
         surface: cls.surface,
       });
+      const info = { wayId: String(wid), highway: String(t.highway) };
+      for (const key of ['service', 'incline', 'width', 'surface', 'smoothness', 'bridge', 'tunnel', 'layer', 'name', 'motor_vehicle', 'vehicle']) {
+        if (t[key] !== undefined) info[key] = String(t[key]);
+      }
+      roadSources.push(info);
     }
   }
 
@@ -789,8 +795,9 @@ export function buildRoads({ osmXmlPath, campusDir = CAMPUS_DIR, outputPath = DE
     parkingAreaCount: parkingAreas.length,
     edgeBarrierCount: edgeBarriers.length,
     skippedBridges,
+    roadSources,
   };
-  return { output, json, bytes, stats };
+  return { output, json, bytes, stats, roadSources };
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));

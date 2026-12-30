@@ -138,9 +138,24 @@ def generate(raw,m,roads,terrain,prior_raw,campus_dir=ROOT/'assets/world/campus'
         if station: candidates.append((ns,coeff,old_y-y-.015,old_y-y+.015,True))
         else:
             candidates.append((ns,coeff,min(old_y,ground)-y-.035,max(old_y,ground)-y+.035,False))
+    def grid_sample(grid,x,z):
+        gx=(x-x0)/STEP;gz=(z-z0)/STEP;i=min(int(gx),nc-2);j=min(int(gz),nr-2);u=gx-i;v=gz-j
+        nw,ne,sw,se=grid[j,i],grid[j,i+1],grid[j+1,i],grid[j+1,i+1]
+        return float(nw+u*(ne-nw)+v*(sw-nw) if u+v<=1 else se+(1-u)*(sw-se)+(1-v)*(ne-se))
     def ring(points):
         for a,b in zip(points,np.roll(points,-1,axis=0)):
-            for t0 in segment_breaks(a,b,STEP,x0,z0):
+            base=segment_breaks(a,b,STEP,x0,z0)
+            cuts=set(base)
+            # The max of |new-foundation|-|prior-foundation| can sit where the
+            # prior terrain crosses the foundation (an abs kink), not only on
+            # grid lines/diagonals. Include those exact crossings too.
+            for t0,t1 in zip(base[:-1],base[1:]):
+                if t1-t0<1e-12:continue
+                x0_,y0_,z0_=a+(b-a)*t0;x1_,y1_,z1_=a+(b-a)*t1
+                for f0,f1 in [(grid_sample(prior,x0_,z0_)-y0_,grid_sample(prior,x1_,z1_)-y1_),
+                              (grid_sample(original,x0_,z0_)-y0_,grid_sample(original,x1_,z1_)-y1_)]:
+                    if f0*f1<0:cuts.add(float(t0+(t1-t0)*(-f0)/(f1-f0)))
+            for t0 in sorted(cuts):
                 x,y,z=a+(b-a)*t0
                 contact(x,z,ground=y)
     for c in m['chunks']:

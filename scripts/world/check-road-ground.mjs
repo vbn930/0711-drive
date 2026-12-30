@@ -31,6 +31,14 @@ const footprint=createFootprintAudit(m.chunks,size,lotRingsOf(rawBuildings.groun
 for(const p of expectedRawRoadFootprint(rawRoads,m,rawBuildings.ground))footprint.addExpected(p);
 const openings=read('assets/world/station/station.json').parts.flatMap(p=>p.openings);
 const SAFE=.02,EPS=1e-8;
+// Upper bound for road floating above ground outside declared bridges. No
+// committed road ribbon is a bridge (both unmodeled tunnel approaches are
+// closed by ground edge barriers). Derived from the audited committed mesh:
+// maximum above-ground separation is 0.074003 m (markings), asphalt 0.060012,
+// shoulders 0.056012, gravel 0.055011; limit leaves 5.997 mm detection margin.
+export const MAX_ROAD_ABOVE_GROUND_M=.08;
+const DIAG_LIFT=process.argv.includes('--diagnostic-lift')?+(process.argv[process.argv.indexOf('--diagnostic-lift')+1]):0;
+if(!Number.isFinite(DIAG_LIFT))throw Error('Invalid --diagnostic-lift');
 const round=(x,n=6)=>+x.toFixed(n);
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
 const area=p=>Math.abs(p.reduce((s,a,i)=>s+a[0]*p[(i+1)%p.length][1]-a[1]*p[(i+1)%p.length][0],0))/2;
@@ -64,7 +72,7 @@ const parking=roads.parkingAreas.map((flat,id)=>{const ring=[];for(let i=0;i<fla
  }
  return p;
 });
-const aggregates={},records=[];const blank=()=>({pairs:0,area:0,unsafeArea:0,aboveArea:0,maxExcess:-Infinity,minExcess:Infinity,unsafeFaces:0});
+const aggregates={},records=[];const blank=()=>({pairs:0,area:0,unsafeArea:0,aboveArea:0,floatingArea:0,maxExcess:-Infinity,minExcess:Infinity,unsafeFaces:0});
 function auditTile(c,stride,opened){const [ox,,oz]=c.worldPosition,{width,height,spacing}=c.terrain;const geo=buildTerrainGeometry(data.get(c.id),width,height,spacing,stride,size,3,terrainDetailGrid(c.terrain.detail));
  if(opened)cutGroundOpenings(geo,openings,ox,oz);
  const cell=spacing*stride,grid=new Map;
@@ -85,12 +93,13 @@ function auditTile(c,stride,opened){const [ox,,oz]=c.worldPosition,{width,height
   const scenario=stride===1?(opened?'near-station-open':'near'):(r.owner===c.id?'far-hypothetical':'far-cross-owner');
   for(let ix=Math.max(0,Math.floor((x0-ox)/cell));ix<=Math.min(Math.ceil(size/cell)-1,Math.floor((x1-ox)/cell));ix++)for(let iz=Math.max(0,Math.floor((z0-oz)/cell));iz<=Math.min(Math.ceil(size/cell)-1,Math.floor((z1-oz)/cell));iz++)for(const g of grid.get(ix+':'+iz)??[]){if(seen.has(g))continue;seen.add(g);
    const p=intersect(r,g);if(p.length<3)continue;const a=area(p);if(a<=EPS)continue;
-   const d=q=>g.y(q)-r.y(q);let max=-Infinity,min=Infinity;for(const q of p){const e=d(q);if(e>max){max=e;if(!worst||e>worst.excess)worst={x:q[0],z:q[1],excess:e,roadY:r.y(q),groundY:g.y(q),bareY:heights.heightAt(...q),wheelDriveY:drive.sample(...q)?.driveY,wheelSurface:drive.sample(...q)?.kind};}min=Math.min(min,e);}
+   const d=q=>g.y(q)-r.y(q)-DIAG_LIFT;let max=-Infinity,min=Infinity;for(const q of p){const e=d(q);if(e>max){max=e;if(!worst||e>worst.excess)worst={x:q[0],z:q[1],excess:e,roadY:r.y(q)+DIAG_LIFT,groundY:g.y(q),bareY:heights.heightAt(...q),wheelDriveY:drive.sample(...q)?.driveY,wheelSurface:drive.sample(...q)?.kind};}min=Math.min(min,e);}
    face.pairs++;face.area+=a;face.maxExcess=Math.max(face.maxExcess,max);face.minExcess=Math.min(face.minExcess,min);
    if(max> -SAFE){face.unsafeArea+=area(clip(p,q=>d(q)+SAFE));if(max>0)face.aboveArea+=area(clip(p,d));}
+   if(min< -MAX_ROAD_ABOVE_GROUND_M){const fp=clip(p,q=>-d(q)-MAX_ROAD_ABOVE_GROUND_M);const fa=fp.length>=3?area(fp):0;if(fa>EPS)face.floatingArea+=fa;}
   }
-  if(!face.pairs)continue;const key=scenario+'|'+r.kind,A=aggregates[key]??=blank();for(const k of ['pairs','area','unsafeArea','aboveArea'])A[k]+=face[k];A.maxExcess=Math.max(A.maxExcess,face.maxExcess);A.minExcess=Math.min(A.minExcess,face.minExcess);
-  if(face.unsafeArea>EPS){A.unsafeFaces++;records.push({scenario,kind:r.kind,owner:r.owner,terrain:c.id,face:r.id,area:round(face.area),unsafeArea:round(face.unsafeArea),aboveArea:round(face.aboveArea),minExcess:round(face.minExcess),...Object.fromEntries(Object.entries(worst).map(([k,v])=>[k,typeof v==='number'?round(v):v]))});}
+  if(!face.pairs)continue;const key=scenario+'|'+r.kind,A=aggregates[key]??=blank();for(const k of ['pairs','area','unsafeArea','aboveArea','floatingArea'])A[k]+=face[k];A.maxExcess=Math.max(A.maxExcess,face.maxExcess);A.minExcess=Math.min(A.minExcess,face.minExcess);
+  if(face.unsafeArea>EPS||face.floatingArea>EPS){A.unsafeFaces++;records.push({scenario,kind:r.kind,owner:r.owner,terrain:c.id,face:r.id,area:round(face.area),unsafeArea:round(face.unsafeArea),aboveArea:round(face.aboveArea),floatingArea:round(face.floatingArea),minExcess:round(face.minExcess),...Object.fromEntries(Object.entries(worst).map(([k,v])=>[k,typeof v==='number'?round(v):v]))});}
  }
  geo.dispose();
 }
@@ -108,6 +117,8 @@ const footprintReport=footprint.report();
 const report={schema:'road-ground-audit/1',footprint:footprintReport,safeSeparationM:SAFE,counts,byOwner,roadAreas,backFaces,degenerateFaces,submittedArea:round(submittedArea),nearArea:round(nearArea),uncoveredNearArea:round(submittedArea-nearArea),crossOwnerArea:round(crossOwnerArea),summaries,parking:parking.map(p=>Object.fromEntries(Object.entries(p).map(([k,v])=>[k,typeof v==='number'?(Number.isFinite(v)?round(v):null):v]))),top,topNear,topFarCross,notes:['Areas are plan area of each submitted actual road face intersecting terrain; overlapping roads may double-count. Positive excess means ground is above the road; unsafe means separation below 0.02m. Zero plan area vertical skirts excluded. Back-facing submitted road triangles separately counted, not claimed visible from above.','near-station-open is supplemental actual cut terrain for station chunks, near is complete fallback terrain. Road overlays disabled on stride4 owner chunks, far-hypothetical is diagnostic only; far-cross-owner can really occur on mixed LOD boundaries.','Parking has no separate elevated mesh; parking ground triangles are the drawn surface itself. No road versus ground separation applicable. Parking areas intersect actual near/far mesh triangles; wheelLift extrema sampled at intersection polygon centroids using actual surface classifier.']};
 const out=path.resolve(process.argv.includes('--out')?process.argv[process.argv.indexOf('--out')+1]:path.join(root,'output/road-ground'));
 fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'summary.json'),JSON.stringify(report,null,2)+'\n');
-const keys=['scenario','kind','owner','terrain','face','x','z','area','unsafeArea','aboveArea','excess','minExcess','roadY','groundY','bareY','wheelDriveY','wheelSurface'];fs.writeFileSync(path.join(out,'violations.csv'),keys.join(',')+'\n'+records.map(r=>keys.map(k=>r[k]??'').join(',')).join('\n')+'\n');
-console.log(JSON.stringify({counts,backFaces,degenerateFaces,submittedArea:report.submittedArea,nearArea:report.nearArea,uncoveredNearArea:report.uncoveredNearArea,crossOwnerArea:report.crossOwnerArea,summaries,parkingCount:parking.length,parkingArea:parking.reduce((s,p)=>s+p.area,0),parkingNearArea:parking.reduce((s,p)=>s+p.nearArea,0),parkingFarArea:parking.reduce((s,p)=>s+p.farArea,0),top,topNear,topFarCross,footprint:{materials:footprintReport.materials.length,maxCellError:footprintReport.maxCellError,maxTileError:footprintReport.maxTileError,violations:footprintReport.violations},actualViolations:actual.length,diagnosticViolations:records.length-actual.length,violations:records.length},null,2));
-if(process.argv.includes('--check')&&(footprintReport.violations.length||actual.length||crossOwnerArea>1e-5||Math.abs(submittedArea-nearArea)>.01||Object.values(backFaces).some(n=>n>0)||Object.values(degenerateFaces).some(n=>n>0)))process.exitCode=1;
+const maxAbove=Math.max(0,...Object.entries(aggregates).filter(([k])=>k.startsWith('near|')||k.startsWith('near-station-open|')||k.startsWith('far-cross-owner|')).map(([,v])=>-v.minExcess));
+const keys=['scenario','kind','owner','terrain','face','x','z','area','unsafeArea','aboveArea','floatingArea','excess','minExcess','roadY','groundY','bareY','wheelDriveY','wheelSurface'];fs.writeFileSync(path.join(out,'violations.csv'),keys.join(',')+'\n'+records.map(r=>keys.map(k=>r[k]??'').join(',')).join('\n')+'\n');
+console.log(JSON.stringify({counts,backFaces,degenerateFaces,submittedArea:report.submittedArea,nearArea:report.nearArea,uncoveredNearArea:report.uncoveredNearArea,crossOwnerArea:report.crossOwnerArea,maxRoadAboveGroundM:Number(maxAbove.toFixed(6)),roadAboveGroundLimitM:MAX_ROAD_ABOVE_GROUND_M,diagnosticLiftM:DIAG_LIFT,summaries,parkingCount:parking.length,parkingArea:parking.reduce((s,p)=>s+p.area,0),parkingNearArea:parking.reduce((s,p)=>s+p.nearArea,0),parkingFarArea:parking.reduce((s,p)=>s+p.farArea,0),top,topNear,topFarCross,footprint:{materials:footprintReport.materials.length,maxCellError:footprintReport.maxCellError,maxTileError:footprintReport.maxTileError,violations:footprintReport.violations},actualViolations:actual.length,diagnosticViolations:records.length-actual.length,violations:records.length},null,2));
+const floatingViolations=records.filter(r=>(r.scenario==='near'||r.scenario==='near-station-open'||r.scenario==='far-cross-owner')&&(r.floatingArea??0)>0).length;
+if(process.argv.includes('--check')&&(footprintReport.violations.length||actual.length||floatingViolations||crossOwnerArea>1e-5||Math.abs(submittedArea-nearArea)>.01||Object.values(backFaces).some(n=>n>0)||Object.values(degenerateFaces).some(n=>n>0)))process.exitCode=1;

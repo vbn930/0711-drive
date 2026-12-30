@@ -87,13 +87,18 @@ centreline. Original foundation levels differ substantially at worst-05.
 
 The source validator checks seam continuity, exact pack hashes, source
 attribution and the fine perimeter. An independent ground-contact audit
-samples 1,447 LoD2 buildings and 220,785 ground points, and near/far station
-model vertices. It checks additional departure from the original foundation
-contact (it does not assert all pre-existing source contacts were perfect).
+splits 1,447 LoD2 building foundation rings at every terrain grid line,
+SW-NE diagonal and foundation/terrain crossing (246,901 samples), and also
+checks near/far station model vertices. It checks additional departure from
+the original foundation contact (maximum 0.0594 m against the 0.1 m gate; it
+does not assert all pre-existing source contacts were perfect). At the narrow
+frontage the maximum 1 m bank rise beside asphalt is 1.2122 m, not steeper
+than the 1.2132 m prior value.
 Trees, signs, lamps and furniture dynamically use the modified terrain
 sampler and retain their plan positions and existing assets; the moved-anchor
 CSV reports every sampled vertical delta. The largest sampled actual ground
-change is +4.720 m at world (-82.5, 475), c_2031_21594.
+change is +4.720 m at world (-82.5, 475), c_2031_21594. The per-road OSM
+source index is written/checked by `node scripts/world/road-grade-sources.mjs [--check]`.
 
 No additional terrain download is introduced for the original packed grid;
 the small detail is carried inline in the manifest, not as a second whole

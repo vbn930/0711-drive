@@ -32,10 +32,51 @@ def sampler(manifest,raw,detail):
         return height(grid,s,lx,lz)
     return sample
 
-def ring_points(ring,spacing):
+def segment_breaks_world(a,b,step,x0=0.,z0=0.):
+    cuts={0.,1.}
+    for lo,hi,origin in [(a[0],b[0],x0),(a[2],b[2],z0),(a[0]+a[2],b[0]+b[2],x0+z0)]:
+        if abs(hi-lo)<1e-12:continue
+        for k in range(math.floor((min(lo,hi)-origin)/step),math.ceil((max(lo,hi)-origin)/step)+1):
+            v=origin+k*step
+            if min(lo,hi)<=v<=max(lo,hi):
+                t=(v-lo)/(hi-lo)
+                if 0<t<1:cuts.add(float(t))
+    return cuts
+
+def ring_points_exact(ring,spacing,old,new,detail):
+    # Exact breakpoints of the piecewise-linear old/new surfaces along every
+    # ring edge: coarse grid lines and SW-NE diagonals, the refined patch's
+    # finer grid/diagonals, and zero crossings of new-or-old minus foundation.
+    dx0,dz0,dx1,dz1,ds=detail
     for a,b in zip(ring,np.roll(ring,-1,axis=0)):
-        count=max(1,int(np.ceil(np.linalg.norm((b-a)[[0,-1]])/spacing)))
-        for t in np.arange(count)/count:yield a+(b-a)*t
+        cuts=segment_breaks_world(a,b,2.5)
+        lo=[min(a[0],b[0]),min(a[2],b[2])];hi=[max(a[0],b[0]),max(a[2],b[2])]
+        if hi[0]>=dx0 and lo[0]<=dx1 and hi[1]>=dz0 and lo[1]<=dz1:
+            for lo_,hi_,org in [(a[0],b[0],0.),(a[2],b[2],0.),(a[0]+a[2],b[0]+b[2],0.)]:
+                if abs(hi_-lo_)<1e-12:continue
+                for k in range(math.floor((min(lo_,hi_)-org)/ds),math.ceil((max(lo_,hi_)-org)/ds)+1):
+                    v=org+k*ds
+                    if not (min(lo_,hi_)<=v<=max(lo_,hi_)):continue
+                    t=(v-lo_)/(hi_-lo_)
+                    if not (0<t<1):continue
+                    x,z=a[0]+t*(b[0]-a[0]),a[2]+t*(b[2]-a[2])
+                    if dx0-1e-9<=x<=dx1+1e-9 and dz0-1e-9<=z<=dz1+1e-9:cuts.add(float(t))
+        base=sorted(cuts)
+        def val(t):
+            x,z=a[0]+t*(b[0]-a[0]),a[2]+t*(b[2]-a[2]);y=a[1]+t*(b[1]-a[1])
+            return old(x,z),new(x,z),y
+        extra=set()
+        for lo_t,hi_t in zip(base[:-1],base[1:]):
+            bo,no,yo=val(lo_t);bh,nh,yh=val(hi_t)
+            if None in (bo,no,bh,nh):continue
+            for f0,f1 in [(no-yo,nh-yh),(bo-yo,bh-yh)]:
+                if f0*f1<0:
+                    extra.add(lo_t+(hi_t-lo_t)*(-f0)/(f1-f0))
+        cuts.update(extra)
+        ts=sorted(cuts)
+        count=max(1,int(np.ceil(np.linalg.norm((b-a)[[0,-2]])/spacing)))
+        ts=sorted(set(ts)|{float(t) for t in np.arange(count)/count})
+        for t in ts:yield a+(b-a)*t
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--out',type=Path,default=ROOT/'output/steep-roads/contacts');a=parser.parse_args();a.out.mkdir(parents=True,exist_ok=True)
@@ -63,12 +104,14 @@ def main():
     for q in read(WORLD/'buildings/buildings.json')['buildings']:record('detailed-building-anchor',q['id'],q['worldPosition'][0],q['worldPosition'][2])
     for c in m['chunks']:
         wx,_,wz=c['worldPosition']
+        d=c['terrain'].get('detail')
+        detail=(wx+d['x'],wz+d['z'],wx+d['x']+(d['width']-1)*d['spacing'],wz+d['z']+(d['height']-1)*d['spacing'],d['spacing']) if d else (1e30,1e30,-1e30,-1e30,1.)
         for b in read(CAMPUS/c['buildings']['file'])['buildings']:
             worst=0.;delta=0.;site=None;total=0
             for sf in b['surfaces']:
                 if sf['kind']!='ground':continue
                 for q in sf['rings']:
-                    for x,y,z in ring_points(np.asarray(q).reshape(-1,3)+[wx,0,wz],.5):
+                    for x,y,z in ring_points_exact(np.asarray(q).reshape(-1,3)+[wx,0,wz],.5,old,new,detail):
                         bf,v=old(x,z),new(x,z)
                         if bf is None or v is None:continue
                         total+=1

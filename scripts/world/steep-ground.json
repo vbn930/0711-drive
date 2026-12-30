@@ -34,7 +34,7 @@
         106.7
       ],
       "inset": [
-        64.0,
+        64,
         112.3
       ]
     }
@@ -42,7 +42,7 @@
   "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert); © OpenStreetMap contributors (ODbL 1.0)",
   "license": "DL-DE/BY-2.0 (height data), ODbL 1.0 (source road references)",
   "round1PackSha256": "eed200ef784cdffcf23026a60639318e05336448e7d5f3d4ffe6f0049ee2ab37",
-  "correctedPackSha256": "20eccc9cc593bc67393532177a26f068231c9ac61426e47334f5010dcb6a46a8",
+  "correctedPackSha256": "739d4f8735fb648b79fd57e580c7042496f07bba088af3627736b8ec848b4202",
   "method": "Smoothed DGM1 centreline and bounded crossfall, shared grid triangle constraints, constrained building and station contact, outside-road transition.",
   "round2Residuals": [
     {
@@ -66,8 +66,8 @@
       "segment": 0,
       "reason": "Meluner Straße 2 and Büsnauer Straße 91: 0.544 m default-strip/LoD2 overlap and 0.875 m opposite-side support gap; ground contact conflicts with the 2.5 m grid.",
       "stationRange": [
-        12.0,
-        25.0
+        12,
+        25
       ],
       "bounds": [
         -1215,
@@ -75,11 +75,11 @@
         -1202,
         593
       ],
-      "maxProjectedM": 15.0
+      "maxProjectedM": 15
     }
   ],
   "detailChunk": "c_2027_21593",
-  "detailSha256": "de4595f0632883b61cb3359dc2344d5463333f9bea7ba35ccc42e1a2dafd3360",
+  "detailSha256": "6b79061abc3ed377fa874ea8c17b2a903bba80189b4ed3de3f8ebc2cb23adaaf",
   "namedTransition": {
     "wayId": "1495776626",
     "region": [

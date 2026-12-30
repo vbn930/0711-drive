@@ -162,6 +162,10 @@ async function scene(target='all'){
 }
 async function regeneration(){
   commandResult(await run('road-ground-clearance',['scripts/world/check-road-ground.mjs','--check']));
+  const rawOsmCandidates=[process.env.OSM_RAW_XML,process.env.SIGN_OSM,path.join(root,'data/osm/campus-raw.osm.xml'),path.join(process.env.VD_GEODATA_CACHE||path.join(os.homedir(),'.cache','vaihingen-drive-geodata'),'osm','campus-v03-raw.osm.xml')].filter(Boolean);
+  const rawOsm=rawOsmCandidates.find(file=>fs.existsSync(file));
+  if(rawOsm&&fs.existsSync(path.join(root,'scripts/world/road-grade-sources.mjs')))commandResult(await run('road-grade-sources',['scripts/world/road-grade-sources.mjs','--check','--osm',path.resolve(rawOsm)]));
+  else add('road-grade-sources','not_checked','pinned OSM XML unavailable; set OSM_RAW_XML or place the cached campus-v03-raw.osm.xml');
   const scripts=['experiments/v04-buildings/scripts/build-materials.mjs','scripts/buildings/build-buildings.mjs','experiments/v04-station/scripts/build-station.mjs','scripts/station/build-station.mjs','experiments/v04-iz/scripts/build.mjs','experiments/v04-iz/scripts/build-colliders.mjs','experiments/v04-mensa/scripts/build.mjs','experiments/v04-iwz1/scripts/build.mjs','experiments/v04-iwz1/scripts/colliders.mjs','experiments/v04-iwz2/scripts/build.mjs','experiments/v04-generator/scripts/make-all.mjs'];
   // Include all subsequently integrated standalone v0.4 model experiments.
   // Their build.mjs interface follows the deterministic --check convention.
