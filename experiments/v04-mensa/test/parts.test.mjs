@@ -1,6 +1,10 @@
 // node --test experiments/v04-mensa/test/parts.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { makeFrame, paint, sideFrame, toXZ } from '../src/frame.js';
 import * as part from '../src/parts/index.js';
 import { bounds, dot, firstHit, flicker, make, openEdges, triangles, volume } from './helpers.mjs';
@@ -110,3 +114,25 @@ test('side frames look outwards on all four sides', () => {
   const want = { S: [0, 1], W: [-1, 0], N: [0, -1], E: [1, 0] };
   for (const [side, n] of Object.entries(want)) { const f = sideFrame(F, side, 0, 0); near(f.nx, n[0]); near(f.nz, n[1]); }
 });
+// A shared Mensa part must name every other model that imports it; each consumer regenerates byte for byte.
+const root = fileURLToPath(new URL('../../../', import.meta.url));
+const usesMensa = (dir) => fs.readdirSync(dir, { withFileTypes: true }).some((e) => {
+  if (['test', 'viewer', 'glb'].includes(e.name)) return false;
+  const full = path.join(dir, e.name);
+  return e.isDirectory() ? usesMensa(full) : /\.m?js$/.test(e.name) && fs.readFileSync(full, 'utf8').includes('v04-mensa/src/');
+});
+const sharedConsumers = fs.readdirSync(path.join(root, 'experiments'), { withFileTypes: true })
+  .filter((d) => d.isDirectory() && /^v04-/.test(d.name) && d.name !== 'v04-mensa')
+  .filter((d) => ['src', 'scripts'].some((sub) => fs.existsSync(path.join(root, 'experiments', d.name, sub)) && usesMensa(path.join(root, 'experiments', d.name, sub))))
+  .map((d) => {
+    const dir = path.join(root, 'experiments', d.name);
+    return { name: d.name, build: ['scripts/build.mjs', 'build-models.mjs'].map((f) => path.join(dir, f)).find((f) => fs.existsSync(f)) };
+  });
+test('shared Mensa parts name their consumers', () => assert.ok(sharedConsumers.length > 0));
+for (const { name, build } of sharedConsumers) {
+  test(`shared Mensa part consumer ${name} regenerates byte for byte`, () => {
+    assert.ok(build, `${name} imports a shared Mensa part but has no scripts/build.mjs or build-models.mjs`);
+    const r = spawnSync(process.execPath, [build, '--check'], { cwd: root, encoding: 'utf8' });
+    assert.equal(r.status, 0, `${name} does not match its generator output:\n${r.stdout}${r.stderr}`);
+  });
+}
