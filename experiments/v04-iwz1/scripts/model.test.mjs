@@ -132,13 +132,13 @@ test('exact original local envelope and collision bytes remain intact',()=>{
 // Independent continuous triangle/collider audit of delivered geometry, including
 // the far simplification and the pre-existing entrance. Runtime DGM exactly.
 // It rejects old 6abf441 model geometry without changing any wall outline.
-test('all near and far visible parts in the real car-height (0–1.7 m) band are within 0.40m of colliders',()=>{
+test('all near and far visible parts in the reachable 0–2.2 m band are within 0.40m of colliders',()=>{
  const rings=collisionData().colliders.outlines;
  const side=vs=>{const [x,,z]=vs[0].map((_,k)=>vs.reduce((s,p)=>s+p[k]/3,0));return z>43&&z<73&&x>11.8&&x<12.8?'east':'south';};
  for(const lod of ['near','far']){
   // The entrance canopy roof is 2.28–2.32 m above terrain, clear of the
-  // 1.7 m vehicle envelope; audit the actual car-height band.
-  const a=clearanceAudit(models[lod],{terrainAt,world,rings,clearance,side,maxHeight:1.7});
+  // 1.7 m vehicle envelope. Audit everything below that roof.
+  const a=clearanceAudit(models[lod],{terrainAt,world,rings,clearance,side,maxHeight:2.2});
   assert.ok(a.checked>300);assert.deepEqual(a.failures.slice(0,4),[],lod);
   if(lod==='near')assert.ok(Object.values(a.metalMin).every(p=>p.height>=2.5));
  }
