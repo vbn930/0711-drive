@@ -57,19 +57,28 @@ function crossAt(d){
 }
 const [southTower,northTower]=crossAt(towerEnd),[southMiddleA,northMiddleA]=crossAt(middleStart),[southMiddleB,northMiddleB]=crossAt(middleEnd);
 const outward=[(seamA[2]-seamB[2])/seamL,(seamB[0]-seamA[0])/seamL];
-// Rounded east end: follow a convex arc beyond the chord, almost vertical
-// sides from the low roof to the upper parapet. The arc is wholly within
-// the source polygon, no continuous shed roof down to the wing.
-// Cubic east arc joins the observed source perimeter tangents, without
-// a 90° corner at the south tower end. Sampled closed polygon (not a curve texture).
+// Rounded asymmetric east return: a tangent circular fillet (estimated
+// radius/sweep; not a surveyed contour) wraps the source south-east tower
+// corner back behind the recessed louver plane, then a cubic meets the
+// source perimeter endpoint. Almost vertical sides from low roof to parapet.
 const tangent=(a,b)=>{const l=dist(a,b);return [(b[0]-a[0])/l,(b[2]-a[2])/l];};
 const st=tangent(main.at(-2),last),nt=tangent(main[1],first);
-const cp1=[last[0]+st[0]*5.6,last[2]+st[1]*5.6],cp2=[first[0]+nt[0]*5.6,first[2]+nt[1]*5.6];
-const eastArc=[.025,.075,.19,.32,.5,.68,.81,.925,.975].map(t=>{
- const q=1-t;
- return round([q**3*last[0]+3*q*q*t*cp1[0]+3*q*t*t*cp2[0]+t**3*first[0],towerTop,q**3*last[2]+3*q*q*t*cp1[1]+3*q*t*t*cp2[1]+t**3*first[2]]);
+export const towerReturnRadius=3.5,towerReturnSweep=Math.PI*5/18;
+const returnStart=[last[0],towerTop,last[2]];
+const retN=[st[1],-st[0]],retC=[returnStart[0]+retN[0]*towerReturnRadius,returnStart[2]+retN[1]*towerReturnRadius];
+const retV=[returnStart[0]-retC[0],returnStart[2]-retC[1]];
+const fillet=Array.from({length:2},(_,i)=>{
+ const r=-towerReturnSweep*(i+1)/2;
+ return round([retC[0]+retV[0]*Math.cos(r)-retV[1]*Math.sin(r),towerTop,retC[1]+retV[0]*Math.sin(r)+retV[1]*Math.cos(r)]);
 });
-const towerOutline=[...main,...eastArc];
+const fa=Math.atan2(st[1],st[0])-towerReturnSweep,tf=[Math.cos(fa),Math.sin(fa)],fy=fillet.at(-1);
+const cp1=[fy[0]+tf[0]*8,fy[2]+tf[1]*8],cp2=[first[0]+nt[0]*5,first[2]+nt[1]*5];
+const eastArc=[.08,.18,.31,.46,.61,.75,.86,.93,.97,.992].map(t=>{
+ const q=1-t;
+ return round([q**3*fy[0]+3*q*q*t*cp1[0]+3*q*t*t*cp2[0]+t**3*first[0],towerTop,q**3*fy[2]+3*q*q*t*cp1[1]+3*q*t*t*cp2[1]+t**3*first[2]]);
+});
+export const towerReturn=[...fillet,...eastArc];
+const towerOutline=[...main,...towerReturn];
 const middleOutline=[southMiddleA,southMiddleB,northMiddleB,...wing.filter(p=>distance(p)>middleStart&&distance(p)<middleEnd&&p[2]<0),northMiddleA].map(([x,,z])=>[x,middleTop,z]);
 // The high and middle components overlap the low shell by 0.13m, but their
 // outward walls are slightly inset so no coplanar exterior wall seam. Their
@@ -84,7 +93,6 @@ const shortMiddle=middleOutline.map(([x,y,z])=>{
  return [x-along*.28*seamAxis[0],y,z-along*.28*seamAxis[1]];
 });
 export const tower=inset(towerOutline,.055),middle=inset(shortMiddle,.18);
-export const middleRoof=middle.map((p,i)=>i===0?round([p[0]+(middle[1][0]-p[0])*.42,p[1],p[2]+(middle[1][2]-p[2])*.42]):p);
 export const gapPoint=round([(southTower[0]+northTower[0])/2+outward[0]*2.8,wingPlateau,(southTower[2]+northTower[2])/2+outward[1]*2.8]);
 export const rows=[[2.45,4.70],[6.35,8.48],[10.23,12.38],[14.12,16.33]];
 export const wingRows=[[2.42,4.45],[5.72,7.88]];
@@ -137,12 +145,7 @@ function core(mesh,p){
   }
   cap(mesh,p,inner,true,v=>v[1]);
  });
- cap(mesh,p,middle,false,()=>wingPlateau-.13);
- cap(mesh,p,middleRoof,true,v=>v[1]);
- for(let i=0;i<middle.length;i++){
-  const j=(i+1)%middle.length,a=middle[i],b=middle[j],c=middleRoof[j],d=middleRoof[i],q=[[a[0],a[2],wingPlateau-.13],[b[0],b[2],wingPlateau-.13],[c[0],c[2],c[1]],[d[0],d[2],d[1]]];
-  face(mesh,F,p,q.slice(0,3));face(mesh,F,p,[q[0],q[2],q[3]]);
- }
+ closedVolume(mesh,p,middle,wingPlateau-.13,()=>cap(mesh,p,middle,true,v=>v[1]));
 }
 function edge(a,b){
  return {f:makeFrame(a[0],a[2],Math.atan2(b[2]-a[2],b[0]-a[0])),L:dist(a,b)};
@@ -269,22 +272,37 @@ function middleFacade(mesh,far){
   const a=middle[i],b=middle[(i+1)%middle.length],{f,L}=edge(a,b);
   if(L<1)continue;
   const end=i===1?Math.min(7.5,L*.68):L;
-  const start=i===0?.42*L*(15.92-(wingPlateau-.13))/(middleTop-(wingPlateau-.13))+.08:.08;
+  const start=.08;
   box(mesh,f,far?darkFar:dark,[start,end-.08],[.02,.08],[14.12,15.92]);
   if(!far)for(let u=start+1.02;u<end-.3;u+=1.3)box(mesh,f,trim,[u-.032,u+.032],[.10,.15],[14.14,15.90]);
  }
 }
 export const louverSpan=[southTower,southMiddleA];
+// Qualitatively modeled from the built front photos: wide top edge, bottom
+// apex toward the tower, slanted right edge shared with the middle-block
+// rising front fascia. Exact blade pitch/tilt/depth and fascia angle/elevation
+// are not measured; fractions and blade count are photo-informed estimates.
+// Low edge sits 2 cm into the low-wing roof plateau so the screen and fascia
+// are opaque closures down to the roof, with no open under-louver sky slit.
+export const louverProfile={apex:.06,topStart:.34,topEnd:.96,low:wingPlateau-.02,high:middleTop-.35,recess:[-.93,-.75]};
+const louverL=dist(southTower,southMiddleA);
+const louverApexU=louverL*louverProfile.apex,louverStartU=louverL*louverProfile.topStart,louverEndU=louverL*louverProfile.topEnd,louverExtU=louverL+.30;
+// Offset the shared diagonal by 3 cm from the screen side face so the two
+// closed solids overlap without coplanar faces.
+export const middleFascia=[[louverApexU-.03,louverProfile.low],[louverExtU,louverProfile.low],[louverExtU,middleTop],[louverEndU-.03,louverProfile.high]];
 function louvers(mesh,far){
- // A real recess: screen at the south gap, 0.85 m inside the exterior
+ // A real recess: screen at the south gap, 0.75–0.93 m inside the exterior
  // line between tower and middle block, not pasted on a solid white ramp.
- const a=southTower,b=southMiddleA,{f,L}=edge(a,b),y=wingPlateau+.55,high=middleTop-.35;
- const p=far?darkFar:dark,tip=L-.15,lo=.16;
- prismAlongD(mesh,f,p,[[tip,y],[tip,high],[lo,high]],-.93,-.75);
- if(!far)for(let h=y+.27;h<high-.15;h+=.46){
-  const u=tip-(tip-lo)*(h-y)/(high-y);
-  if(tip-u>.26)box(mesh,f,metal,[u+.06,tip-.04],[-.72,-.56],[h,h+.06]);
+ const a=southTower,b=southMiddleA,{f}=edge(a,b),{low,high,recess}=louverProfile;
+ const p=far?darkFar:dark;
+ prismAlongD(mesh,f,p,[[louverApexU,low],[louverStartU,high],[louverEndU,high]],recess[0],recess[1]);
+ if(!far)for(let h=low+.27;h<high-.15;h+=.46){
+  const t=(h-low)/(high-low),uL=louverApexU+(louverStartU-louverApexU)*t,uR=louverApexU+(louverEndU-louverApexU)*t;
+  if(uR-uL>.26)box(mesh,f,metal,[uL+.06,uR-.06],[-.72,-.56],[h,h+.06]);
  }
+ // Rising white front fascia of the middle block: a real slanted solid in
+ // front of the recessed louver screen, cresting at the middle-block top.
+ prismAlongD(mesh,f,far?whiteFar:white,middleFascia,-.92,-.74);
 }
 function liftedShell(mesh){
  // South end low white shell folds up over the existing grassy slope:

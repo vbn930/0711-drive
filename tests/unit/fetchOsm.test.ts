@@ -25,17 +25,29 @@ const proc = (globalThis as unknown as { process: NodeProcess }).process;
 const spawn = spawnSync as unknown as Spawn;
 const disk = fs as unknown as NodeFs;
 
+function probePython(base: string[]): boolean {
+  const probe = spawn(base[0], [...base.slice(1), '--version'], { encoding: 'utf8' });
+  return probe.status === 0 && /Python 3/.test(`${probe.stdout}${probe.stderr}`);
+}
+
 function pythonCommand(): string[] | null {
-  const candidates: string[][] = [
+  const configured: string[][] = [
+    ...(proc.env.WORLD_PYTHON ? [[proc.env.WORLD_PYTHON]] : []),
     ...(proc.env.VD_PYTHON ? [[proc.env.VD_PYTHON]] : []),
+  ];
+  if (configured.length) {
+    for (const base of configured) if (probePython(base)) return base;
+    throw new Error(
+      `Configured Python executable failed --version probe: ${configured.map((c) => c[0]).join(', ')}`,
+    );
+  }
+  const candidates: string[][] = [
     ['python3'],
     ['python'],
+    ['py', '-3'],
     ['uv', 'run', '--no-project', 'python'],
   ];
-  for (const base of candidates) {
-    const probe = spawn(base[0], [...base.slice(1), '--version'], { encoding: 'utf8' });
-    if (probe.status === 0 && /Python 3/.test(`${probe.stdout}${probe.stderr}`)) return base;
-  }
+  for (const base of candidates) if (probePython(base)) return base;
   return null;
 }
 
@@ -96,7 +108,39 @@ describe('fetch-osm shared cache safety', () => {
     runCase('record-pin-cache-refusal');
   });
 
+  it.skipIf(!python)('--record-pin updates SOURCE, local, cache and deterministic archive for offline fresh checkout', () => {
+    runCase('record-pin-refresh');
+  });
+
+  it.skipIf(!python)('--record-pin rolls back and fails closed on injected staging/commit failures', () => {
+    runCase('record-pin-transaction');
+  });
+
+  it.skipIf(!python)('--record-pin cleans staged temps and propagates KeyboardInterrupt during staging', () => {
+    runCase('record-pin-staging-interrupt');
+  });
+
+  it.skipIf(!python)('--record-pin rolls back partial replacement and propagates KeyboardInterrupt during commit', () => {
+    runCase('record-pin-commit-interrupt');
+  });
+
+  it.skipIf(!python)('--record-pin removes its own linked cache after post-link interrupt and reloads offline', () => {
+    runCase('record-pin-link-interrupt');
+  });
+
+  it.skipIf(!python)('--record-pin rollback preserves an unrelated racing cache of equal content', () => {
+    runCase('record-pin-racing-cache');
+  });
+
+  it.skipIf(!python)('--record-pin cleans up interrupts after temp creation and during temp close', () => {
+    runCase('record-pin-temp-creation-interrupt');
+  });
+
   it.skipIf(!python)('publishes the shared cache atomically with two concurrent writers', () => {
     runCase('concurrent');
+  });
+
+  it.skipIf(!python)('materializes the pinned bundled archive and fails closed on a corrupt archive', () => {
+    runCase('bundled-archive');
   });
 });
