@@ -474,7 +474,12 @@ class DriveApp {
           snapView(true);
           renderer.info.reset();
           renderer.render(scene,cam.camera);
-          tracker.reset(pose.x, pose.z, performance.now());
+          const departureDistrict=tracker.current;
+          const arrivalEvent=tracker.reset(pose.x, pose.z, performance.now());
+          // The loading fade can outlast the existing toast when travelling
+          // within the same district. Refresh the label only, not the
+          // tracker event or its normal driving cooldown / achievements.
+          if(!arrivalEvent&&tracker.current!==null&&tracker.current===departureDistrict)banner.refresh(tracker.current);
         },
       },
       () => {
