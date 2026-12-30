@@ -124,6 +124,18 @@ describe('fetch-osm shared cache safety', () => {
     runCase('record-pin-commit-interrupt');
   });
 
+  it.skipIf(!python)('--record-pin removes its own linked cache after post-link interrupt and reloads offline', () => {
+    runCase('record-pin-link-interrupt');
+  });
+
+  it.skipIf(!python)('--record-pin rollback preserves an unrelated racing cache of equal content', () => {
+    runCase('record-pin-racing-cache');
+  });
+
+  it.skipIf(!python)('--record-pin cleans up interrupts after temp creation and during temp close', () => {
+    runCase('record-pin-temp-creation-interrupt');
+  });
+
   it.skipIf(!python)('publishes the shared cache atomically with two concurrent writers', () => {
     runCase('concurrent');
   });

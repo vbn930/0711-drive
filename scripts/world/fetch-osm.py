@@ -57,11 +57,48 @@ def sha256_upper(path: Path) -> str:
     return h.hexdigest().upper()
 
 
+_RUN_TOKEN = f"{os.getpid()}-{os.urandom(8).hex()}"
+
+
+def _remove_owned_temps(parent: Path, name: str, suffix: str) -> None:
+    """Remove only temps carrying this run's token, never another run's files."""
+    prefix = f".{name}.{_RUN_TOKEN}."
+    try:
+        for path in parent.iterdir():
+            if path.name.startswith(prefix) and path.name.endswith(suffix):
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+    except OSError:
+        pass
+
+
 def _temp_path(parent: Path, name: str, suffix: str) -> Path:
     parent.mkdir(parents=True, exist_ok=True)
-    fd, raw = tempfile.mkstemp(prefix=f".{name}.", suffix=suffix, dir=str(parent))
-    os.close(fd)
-    return Path(raw)
+    try:
+        fd, raw = tempfile.mkstemp(prefix=f".{name}.{_RUN_TOKEN}.", suffix=suffix, dir=str(parent))
+    except BaseException:
+        _remove_owned_temps(parent, name, suffix)
+        raise
+    try:
+        os.close(fd)
+        fd = None
+        return Path(raw)
+    except BaseException:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        _remove_owned_temps(parent, name, suffix)
+        raise
+
+
+def _cleanup_txn_temps(updates: list[tuple[Path, bytes, bool]]) -> None:
+    """Remove only .txn temps created by this run, never another run's files."""
+    for target, _data, _create_only in updates:
+        _remove_owned_temps(target.parent, target.name, ".txn")
 
 
 def download(url: str, target: Path) -> Path:
@@ -163,6 +200,7 @@ def apply_transaction(updates: list[tuple[Path, bytes, bool]]) -> bool:
     except BaseException as error:
         for _, temp, _ in staged:
             temp.unlink(missing_ok=True)
+        _cleanup_txn_temps(updates)
         if not isinstance(error, Exception):
             raise
         print(f"FAIL: could not stage pinned update: {error}; existing files unchanged", file=sys.stderr)
@@ -188,7 +226,15 @@ def apply_transaction(updates: list[tuple[Path, bytes, bool]]) -> bool:
         # os.replace may have completed just before the interrupt/exception;
         # its temp is gone, so include that target in rollback as well.
         for target, temp, create_only in staged:
-            if not create_only and target not in committed and not temp.exists():
+            if target in committed:
+                continue
+            if create_only:
+                try:
+                    if temp.exists() and target.exists() and os.path.samefile(temp, target):
+                        committed.append(target)
+                except OSError:
+                    pass
+            elif not temp.exists():
                 committed.append(target)
         restored = True
         for target, original in reversed(originals):
@@ -211,6 +257,7 @@ def apply_transaction(updates: list[tuple[Path, bytes, bool]]) -> bool:
     finally:
         for _, temp, _ in staged:
             temp.unlink(missing_ok=True)
+        _cleanup_txn_temps(updates)
 
 
 def main() -> int:

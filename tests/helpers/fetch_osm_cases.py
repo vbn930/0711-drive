@@ -410,6 +410,163 @@ def case_record_pin_commit_interrupt(root: Path):
     assert leftovers(base, base / "local", base / "cache") == [], leftovers(base, base / "local", base / "cache")
 
 
+def case_record_pin_link_interrupt(root: Path):
+    old = b"old pinned raw xml bytes"
+    new = b"new bytes for post-link interrupt test"
+    base, module, local, cache, source, archive = seed_pin(root / "link-interrupt", old, with_cache=False)
+    old_archive, old_source = archive.read_bytes(), source.read_bytes()
+    module.download = lambda _url, target: stage_download(target, new)
+    real_link = os.link
+    calls = {"n": 0}
+
+    def interrupt_after_link(src, dst):
+        calls["n"] += 1
+        real_link(src, dst)
+        raise KeyboardInterrupt("injected post-link interrupt")
+
+    os.link = interrupt_after_link
+    try:
+        try:
+            run_main(module, ["--record-pin"])
+        except KeyboardInterrupt as error:
+            assert str(error) == "injected post-link interrupt", str(error)
+        else:
+            raise AssertionError("expected KeyboardInterrupt after os.link")
+    finally:
+        os.link = real_link
+    assert calls["n"] == 1, calls
+    assert local.read_bytes() == old
+    assert not cache.exists()
+    assert archive.read_bytes() == old_archive
+    assert source.read_bytes() == old_source
+    assert leftovers(base, base / "local", base / "cache") == [], leftovers(base, base / "local", base / "cache")
+
+    # The restored old pin must load offline from the bundled archive.
+    local.unlink()
+
+    def no_download(*_args, **_kwargs):
+        raise AssertionError("offline load attempted a download")
+
+    module.download = no_download
+    assert run_main(module, []) == 0
+    assert local.read_bytes() == old
+    assert cache.read_bytes() == old
+    assert leftovers(base, base / "local", base / "cache") == [], leftovers(base, base / "local", base / "cache")
+
+
+def case_record_pin_racing_cache(root: Path):
+    old = b"old pinned raw xml bytes"
+    new = b"new bytes for racing cache test"
+    base, module, local, cache, source, archive = seed_pin(root / "racing-cache", old, with_cache=False)
+    old_archive, old_source = archive.read_bytes(), source.read_bytes()
+    module.download = lambda _url, target: stage_download(target, new)
+    real_link = os.link
+    real_replace = os.replace
+    identity = base / "racing-identity"
+    calls = {"link": 0, "replace": 0}
+
+    def race_cache_then_exists(src, dst):
+        calls["link"] += 1
+        target = Path(dst)
+        target.write_bytes(Path(src).read_bytes())
+        real_link(dst, identity)
+        raise FileExistsError("racing cache already exists")
+
+    def interrupt_second_replace(src, dst):
+        calls["replace"] += 1
+        if calls["replace"] == 2:
+            raise KeyboardInterrupt("injected interrupt after racing cache")
+        return real_replace(src, dst)
+
+    os.link = race_cache_then_exists
+    os.replace = interrupt_second_replace
+    try:
+        try:
+            run_main(module, ["--record-pin"])
+        except KeyboardInterrupt as error:
+            assert str(error) == "injected interrupt after racing cache", str(error)
+        else:
+            raise AssertionError("expected KeyboardInterrupt during commit")
+    finally:
+        os.link = real_link
+        os.replace = real_replace
+    assert calls == {"link": 1, "replace": 2}, calls
+    assert cache.is_file() and cache.read_bytes() == new
+    assert os.path.samefile(cache, identity)
+    assert local.read_bytes() == old
+    assert archive.read_bytes() == old_archive
+    assert source.read_bytes() == old_source
+    assert leftovers(base, base / "local", base / "cache") == [], leftovers(base, base / "local", base / "cache")
+
+
+def case_record_pin_temp_creation_interrupt(root: Path):
+    old = b"old pinned raw xml bytes"
+    new = b"new bytes for temp creation interrupt test"
+    base, module, local, cache, source, archive = seed_pin(root / "temp-after-create", old, with_cache=False)
+    old_archive, old_source = archive.read_bytes(), source.read_bytes()
+    foreign_txn = base / "cache" / ".campus-v04-east-raw.osm.xml.other-run.txn"
+    foreign_txn.write_bytes(b"owned by another run")
+    module.download = lambda _url, target: stage_download(target, new)
+    real_temp_path = module._temp_path
+    calls = {"n": 0}
+
+    def interrupt_after_temp(parent, name, suffix):
+        path = real_temp_path(parent, name, suffix)
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise KeyboardInterrupt("injected post-temp-creation interrupt")
+        return path
+
+    module._temp_path = interrupt_after_temp
+    try:
+        try:
+            run_main(module, ["--record-pin"])
+        except KeyboardInterrupt as error:
+            assert str(error) == "injected post-temp-creation interrupt", str(error)
+        else:
+            raise AssertionError("expected KeyboardInterrupt after temp creation")
+    finally:
+        module._temp_path = real_temp_path
+    assert calls["n"] == 1, calls
+    assert local.read_bytes() == old
+    assert not cache.exists()
+    assert archive.read_bytes() == old_archive
+    assert source.read_bytes() == old_source
+    assert leftovers(base, base / "local", base / "cache") == [foreign_txn.name], leftovers(base, base / "local", base / "cache")
+    assert foreign_txn.read_bytes() == b"owned by another run"
+
+    # Interrupt inside _temp_path after mkstemp/os.close created the file.
+    base, module, local, cache, source, archive = seed_pin(root / "temp-close-interrupt", old, with_cache=False)
+    old_archive, old_source = archive.read_bytes(), source.read_bytes()
+    pre_staged = stage_download(local, new)
+    module.download = lambda _url, _target: pre_staged
+    real_close = os.close
+    closed = {"n": 0}
+
+    def interrupt_after_close(fd):
+        real_close(fd)
+        closed["n"] += 1
+        if closed["n"] == 1:
+            raise KeyboardInterrupt("injected temp close interrupt")
+
+    os.close = interrupt_after_close
+    try:
+        try:
+            run_main(module, ["--record-pin"])
+        except KeyboardInterrupt as error:
+            assert str(error) == "injected temp close interrupt", str(error)
+        else:
+            raise AssertionError("expected KeyboardInterrupt during temp close")
+    finally:
+        os.close = real_close
+    assert closed["n"] == 1, closed
+    assert local.read_bytes() == old
+    assert not cache.exists()
+    assert archive.read_bytes() == old_archive
+    assert source.read_bytes() == old_source
+    assert leftovers(base, base / "local", base / "cache") == [], leftovers(base, base / "local", base / "cache")
+
+
 def case_bundled_archive(root: Path):
     archive_source = REPO_ROOT / "data/osm/campus-raw.osm.xml.gz"
     source_source = REPO_ROOT / "data/osm/SOURCE.json"
@@ -508,6 +665,12 @@ def main():
         case_record_pin_staging_interrupt(root)
     elif scenario == "record-pin-commit-interrupt":
         case_record_pin_commit_interrupt(root)
+    elif scenario == "record-pin-link-interrupt":
+        case_record_pin_link_interrupt(root)
+    elif scenario == "record-pin-racing-cache":
+        case_record_pin_racing_cache(root)
+    elif scenario == "record-pin-temp-creation-interrupt":
+        case_record_pin_temp_creation_interrupt(root)
     elif scenario == "concurrent":
         case_concurrent(root)
     elif scenario == "bundled-archive":
