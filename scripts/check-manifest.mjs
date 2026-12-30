@@ -30,7 +30,7 @@ export function manifestProblem(body) {
   if (!Array.isArray(manifest.chunks) || manifest.chunks.length === 0) return '청크 목록이 비어 있습니다.';
   const pack = manifest.heightsPack;
   if (!object(pack) || !nonemptyString(pack.file)) return 'heightsPack.file 경로가 없습니다.';
-  if (pack.encoding !== 'int16-le' || !Number.isFinite(pack.scale) || !Number.isFinite(pack.offset)) return 'heightsPack 인코딩/스케일이 올바르지 않습니다.';
+  if (!['int16-le', 'int16-le-gradient-zigzag-split'].includes(pack.encoding) || !Number.isFinite(pack.scale) || !Number.isFinite(pack.offset)) return 'heightsPack 인코딩/스케일이 올바르지 않습니다.';
   if (!positiveInt(pack.gridWidth) || !positiveInt(pack.gridHeight) || !Number.isFinite(pack.spacing) || pack.spacing <= 0) return 'heightsPack 그리드가 올바르지 않습니다.';
   if (!Array.isArray(pack.chunkOrder) || pack.chunkOrder.length !== pack.chunkCount || pack.chunkCount !== manifest.chunks.length ||
       !pack.chunkOrder.every(nonemptyString) || new Set(pack.chunkOrder).size !== pack.chunkOrder.length) return 'heightsPack 청크 순서가 올바르지 않습니다.';

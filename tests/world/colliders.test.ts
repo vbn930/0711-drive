@@ -6,6 +6,8 @@ import { rawOsmAvailable } from '../helpers/rawOsm.mjs';
 import type { SegmentCollider } from '../../src/contracts/world.ts';
 import { WORLD_CHUNK_COUNT, WORLD_SEAM_COUNT } from '../../src/world/worldBounds.ts';
 import {
+  decodeHeightsPackI16,
+  int16GridToRawBytes,
   parseCollidersFile,
   validateCollidersFile,
 } from '../../src/world3d/index.ts';
@@ -158,17 +160,21 @@ describe('W1-W3: v0.3 campus geodata, seams, roads, and static colliders', () =>
     expect(heightsBuf.byteLength).toBe(hp.bytes);
     expect(await sha256Buf(heightsBuf)).toBe(hp.sha256);
 
-    const stride = hp.gridWidth * hp.gridHeight * 2;
     const grids = new Map<string, Float32Array>();
+    const decoded = decodeHeightsPackI16(
+      heightsBuf.buffer.slice(heightsBuf.byteOffset, heightsBuf.byteOffset + heightsBuf.byteLength),
+      hp as never,
+      manifest.chunks as never,
+    );
 
     for (let i = 0; i < manifest.chunks.length; i++) {
       const ch = manifest.chunks[i];
       expect(hp.chunkOrder[i]).toBe(ch.id);
-      const slice = heightsBuf.subarray(ch.terrain.byteOffset, ch.terrain.byteOffset + stride);
-      expect(slice.byteLength).toBe(ch.terrain.bytes);
-      expect(await sha256Buf(slice)).toBe(ch.terrain.sha256);
+      const i16 = decoded.get(ch.id)!;
+      const raw = int16GridToRawBytes(i16);
+      expect(raw.byteLength).toBe(ch.terrain.bytes);
+      expect(await sha256Buf(raw)).toBe(ch.terrain.sha256);
 
-      const i16 = new Int16Array(slice.buffer, slice.byteOffset, hp.gridWidth * hp.gridHeight);
       const f32 = new Float32Array(i16.length);
       for (let k = 0; k < i16.length; k++) {
         f32[k] = i16[k] * hp.scale + hp.offset;

@@ -1,5 +1,6 @@
 import { WORLD_CHUNK_SIZE } from '../world/worldBounds.ts';
 import { parseCollidersFile, type ParsedColliders } from './colliders.ts';
+import { decodeHeightsPackI16 } from './heightsCodec.ts';
 import { decodeTerrainI16 } from './terrain.ts';
 import {
   SUPPORTED_TEXTURES_SCHEMA,
@@ -195,47 +196,15 @@ export function decodeHeightsPack(
   pack: HeightsPackMeta,
   chunks: readonly ChunkManifest[],
 ): Map<string, Float32Array> {
-  const fail = (reason: string): never => {
-    throw new Error(`Invalid heights pack ${pack.file}: ${reason}`);
-  };
-  if (pack.encoding !== 'int16-le') fail(`unsupported encoding "${String(pack.encoding)}"`);
-  if (!Number.isFinite(pack.scale) || !Number.isFinite(pack.offset)) {
-    fail('scale and offset must be finite');
-  }
-  const order = pack.chunkOrder;
-  if (!Array.isArray(order) || order.length !== pack.chunkCount) {
-    fail('chunkOrder does not list chunkCount chunks');
-  }
-  if (order.length !== chunks.length || new Set(order).size !== order.length) {
-    fail(`expected each of the ${chunks.length} manifest chunks exactly once`);
-  }
-  const byId = new Map(chunks.map((c) => [c.id, c]));
-  const recordBytes = pack.gridWidth * pack.gridHeight * 2;
-  const expected = recordBytes * order.length;
-  if (buffer.byteLength !== expected || pack.bytes !== expected) {
-    fail(`expected ${expected} bytes, got ${buffer.byteLength} (manifest says ${pack.bytes})`);
-  }
-
-  const grid = {
-    width: pack.gridWidth,
-    height: pack.gridHeight,
-    scale: pack.scale,
-    offset: pack.offset,
-  };
+  const grids = decodeHeightsPackI16(buffer, pack, chunks);
+  const scale = pack.scale;
+  const offset = pack.offset;
   const result = new Map<string, Float32Array>();
-  order.forEach((id, i) => {
-    const chunk = byId.get(id);
-    if (!chunk) fail(`unknown chunk "${id}"`);
-    const { width, height, spacing } = chunk!.terrain;
-    if (width !== pack.gridWidth || height !== pack.gridHeight || spacing !== pack.spacing) {
-      fail(`chunk ${id} has a different terrain grid`);
-    }
-    const stated = recordOffset(chunk!.terrain);
-    if (stated !== undefined && stated !== i * recordBytes) {
-      fail(`chunk ${id} states byteOffset ${stated}, chunkOrder puts it at ${i * recordBytes}`);
-    }
-    result.set(id, decodeTerrainI16(buffer.slice(i * recordBytes, (i + 1) * recordBytes), grid));
-  });
+  for (const [id, i16] of grids) {
+    const heights = new Float32Array(i16.length);
+    for (let i = 0; i < i16.length; i++) heights[i] = i16[i] * scale + offset;
+    result.set(id, heights);
+  }
   return result;
 }
 

@@ -134,6 +134,37 @@ def _undirected_edge_key(a: tuple[float, float], b: tuple[float, float]) -> tupl
     return (a, b) if a <= b else (b, a)
 
 
+def decode_heights_chunk(raw: bytes, hp: dict, idx: int, width: int, height: int) -> tuple[bytes, np.ndarray]:
+    """Decode one chunk to its raw int16 little-endian bytes and signed grid."""
+    encoding = hp.get("encoding")
+    if encoding == "int16-le":
+        stride = width * height * 2
+        start = idx * stride
+        chunk_raw = raw[start : start + stride]
+        return chunk_raw, np.frombuffer(chunk_raw, dtype="<i2").reshape(height, width)
+    if encoding == "int16-le-gradient-zigzag-split":
+        n = width * height
+        total = n * int(hp["chunkCount"])
+        if len(raw) != total * 2:
+            raise ValueError(f"split heights length {len(raw)} != {total * 2}")
+        planes = np.frombuffer(raw, dtype=np.uint8)
+        lo = planes[idx * n : (idx + 1) * n].reshape(height, width).astype(np.int32)
+        hi = planes[total + idx * n : total + (idx + 1) * n].reshape(height, width).astype(np.int32)
+        zz = lo | (hi << 8)
+        delta = (zz >> 1) ^ -(zz & 1)
+        values = np.empty((height, width), dtype=np.int32)
+        values[0] = np.cumsum(delta[0], dtype=np.int32) & 0xFFFF
+        for r in range(1, height):
+            prev = values[r - 1]
+            inc = np.empty(width, dtype=np.int32)
+            inc[0] = prev[0] + delta[r, 0]
+            inc[1:] = (prev[1:] - prev[:-1]) + delta[r, 1:]
+            values[r] = np.cumsum(inc, dtype=np.int32) & 0xFFFF
+        signed = np.where(values >= 0x8000, values - 0x10000, values).astype("<i2")
+        return signed.tobytes(), signed
+    raise ValueError(f"unsupported heights encoding {encoding!r}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--campus", type=Path, default=CAMPUS_DIR)
@@ -170,6 +201,7 @@ def main() -> int:
 
     # 2. heights.bin integrity
     hp = manifest["heightsPack"]
+    check(hp["encoding"] in ("int16-le", "int16-le-gradient-zigzag-split"), f"heightsPack encoding {hp['encoding']!r}")
     heights_raw = file_check(campus, hp)
     chunk_stride = hp["gridWidth"] * hp["gridHeight"] * 2
     check(hp["chunkCount"] == EXPECTED_CHUNKS, f"heightsPack.chunkCount == {EXPECTED_CHUNKS}")
@@ -204,9 +236,9 @@ def main() -> int:
         t = chunk["terrain"]
         expected_offset = idx * chunk_stride
         check(t["file"] == "heights.bin" and t.get("byteOffset") == expected_offset, f"{cid} terrain pack offset")
-        slice_raw = heights_raw[expected_offset : expected_offset + chunk_stride]
-        check(len(slice_raw) == t["bytes"] and sha256_bytes(slice_raw) == t["sha256"], f"{cid} terrain slice sha256")
-        grid = np.frombuffer(slice_raw, dtype="<i2").reshape(t["height"], t["width"]) * t["scale"] + t["offset"]
+        raw_slice, decoded = decode_heights_chunk(heights_raw, hp, idx, t["width"], t["height"])
+        check(len(raw_slice) == t["bytes"] and sha256_bytes(raw_slice) == t["sha256"], f"{cid} decoded terrain slice sha256")
+        grid = decoded.astype(np.float64) * t["scale"] + t["offset"]
         check(abs(float(grid.min()) - t["minY"]) < 0.006 and abs(float(grid.max()) - t["maxY"]) < 0.006, f"{cid} min/max Y")
         heights[(chunk["ix"], chunk["iy"])] = grid
 

@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import { decodeHeightsPackI16, int16GridToRawBytes } from '../src/world3d/heightsCodec.ts';
 
 const worldBounds = JSON.parse(readFileSync(new URL('../data/world-bounds.json', import.meta.url), 'utf8'));
 const expectedChunks =
@@ -60,12 +61,18 @@ assert.ok(manifest.heightsPack, 'manifest.heightsPack missing');
 register('campus', manifest.heightsPack, lgl);
 const heightsBuf = read('campus/' + manifest.heightsPack.file);
 assert.equal(heightsBuf.byteLength, manifest.heightsPack.bytes, 'heights.bin length mismatch');
+const decodedHeights = decodeHeightsPackI16(
+  heightsBuf.buffer.slice(heightsBuf.byteOffset, heightsBuf.byteOffset + heightsBuf.byteLength),
+  manifest.heightsPack,
+  manifest.chunks,
+);
 
 for (const chunk of manifest.chunks) {
   assert.equal(chunk.terrain.file, manifest.heightsPack.file, `${chunk.id} terrain must reference heightsPack`);
   assert.equal(typeof chunk.terrain.byteOffset, 'number', `${chunk.id} terrain missing byteOffset`);
-  const slice = heightsBuf.subarray(chunk.terrain.byteOffset, chunk.terrain.byteOffset + chunk.terrain.bytes);
-  assert.equal(sha256(slice), chunk.terrain.sha256, `${chunk.id} heights.bin slice sha256 mismatch`);
+  const raw = int16GridToRawBytes(decodedHeights.get(chunk.id));
+  assert.equal(raw.byteLength, chunk.terrain.bytes, `${chunk.id} decoded terrain size mismatch`);
+  assert.equal(sha256(raw), chunk.terrain.sha256, `${chunk.id} decoded terrain sha256 mismatch`);
   for (const asset of [chunk.buildings, chunk.roofTexture, ...chunk.ortho]) {
     register('campus', asset, lgl);
   }

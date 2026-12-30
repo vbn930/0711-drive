@@ -4,7 +4,8 @@
 //   3. placing: the game's search for a free spot must never answer with a place inside an opening
 // Usage: node experiments/v04-station/scripts/test-opening.mjs   (about 20 seconds)
 import fs from 'node:fs';
-import { buildTerrainGeometry, decodeTerrainI16 } from '../../../src/world3d/terrain.ts';
+import { buildTerrainGeometry } from '../../../src/world3d/terrain.ts';
+import { decodeHeightsPack } from '../../../src/world3d/loader.ts';
 import { createCollisionWorld, discOffsets, findClearPose, isPoseClear } from '../../../src/physics/index.ts';
 import { createInitialVehicleState, stepVehicle } from '../../../src/sim/vehicle.ts';
 import { createHeights } from '../lib/heights.mjs';
@@ -14,6 +15,7 @@ import { cutOpenings } from '../lib/opening.mjs';
 const base = new URL('../../../assets/world/campus/', import.meta.url), heightAt = createHeights(base);
 const manifest = JSON.parse(fs.readFileSync(new URL('manifest.json', base))), size = manifest.chunkSize;
 const pack = fs.readFileSync(new URL(manifest.chunks[0].terrain.file, base));
+const decoded = decodeHeightsPack(pack.buffer.slice(pack.byteOffset, pack.byteOffset + pack.byteLength), manifest.heightsPack, manifest.chunks);
 let failed = 0; const check = (ok, text) => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${text}`); };
 
 // ---------- 1. the cut ----------
@@ -26,8 +28,8 @@ const tiles = manifest.chunks.filter(c => OPENINGS.some(o => o.ring.some(([x, z]
 console.log(`Openings: ${OPENINGS.map(o => `${o.id} ${area(o.ring).toFixed(1)} m2`).join(', ')}; tiles touched: ${tiles.map(t => t.id).join(', ')}`);
 for (const stride of [1, 4]) {
   let removed = 0, leftInside = 0, worst = 0, ms = 0, before = 0, after = 0;
-  for (const { terrain: t, worldPosition: [ox, , oz] } of tiles) {
-    const h = decodeTerrainI16(pack.buffer.slice(pack.byteOffset + t.byteOffset, pack.byteOffset + t.byteOffset + t.bytes), t);
+  for (const { id, terrain: t, worldPosition: [ox, , oz] } of tiles) {
+    const h = decoded.get(id);
     const g = buildTerrainGeometry(h, t.width, t.height, t.spacing, stride), rings = OPENINGS.map(o => o.ring.map(([x, z]) => [x - ox, z - oz]));
     const start = performance.now(), cut = cutOpenings({ attributes: g.attributes, index: g.index.array }, rings); ms += performance.now() - start;
     const flat = (P, I, f) => { let s = 0; for (let i = 0; i < I.length; i += 3) { const p = [0, 1, 2].map(j => [P[I[i + j] * 3], P[I[i + j] * 3 + 2]]); s += area(p); f?.(p); } return s; };

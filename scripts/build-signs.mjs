@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { decodeHeightsPackI16 } from '../src/world3d/heightsCodec.ts';
 import { latLonToWorld } from './build-roads.mjs';
 import { productionPanels } from './signs/text.mjs';
 import { PLACEMENTS, UNPLACED } from './signs/placements.mjs';
@@ -87,14 +88,21 @@ export function buildSigns({ research, osm, world }) {
 /** Nearest DGM1 sample of the packed terrain, metres above the height origin. */
 function terrainSampler(manifest) {
   const packed = fs.readFileSync(path.join(ROOT, 'assets/world/campus', manifest.heightsPack.file));
+  const grids = decodeHeightsPackI16(
+    packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength),
+    manifest.heightsPack,
+    manifest.chunks,
+  );
   const size = manifest.chunkSize;
   return (x, z) => {
     const chunk = manifest.chunks.find((c) => x >= c.worldPosition[0] && x < c.worldPosition[0] + size && z >= c.worldPosition[2] && z < c.worldPosition[2] + size);
     if (!chunk) return 0;
     const t = chunk.terrain;
+    const grid = grids.get(chunk.id);
+    if (!grid) return 0;
     const i = Math.round((x - chunk.worldPosition[0]) / t.spacing);
     const j = Math.round((z - chunk.worldPosition[2]) / t.spacing);
-    return packed.readInt16LE(t.byteOffset + 2 * (j * t.width + i)) * t.scale + t.offset;
+    return grid[j * t.width + i] * t.scale + t.offset;
   };
 }
 

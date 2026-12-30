@@ -118,6 +118,7 @@ describe('world placement overrides in isolated tree',()=>{
     const crlf=new TextDecoder().decode(read(temp,B)).replace(/\r?\n/g,'\r\n');write(temp,B,crlf);
     expect(new TextDecoder().decode(effectiveAssetBytes(temp,'building'))).toBe(crlf);
     disk.mkdirSync(path.resolve(temp,'scripts'),{recursive:true});disk.cpSync(path.resolve(project,'scripts/world-placement'),path.resolve(temp,'scripts/world-placement'),{recursive:true});
+    disk.mkdirSync(path.resolve(temp,'src/world3d'),{recursive:true});disk.cpSync(path.resolve(project,'src/world3d/heightsCodec.ts'),path.resolve(temp,'src/world3d/heightsCodec.ts'),{recursive:false});
     const b=loadState(temp).buildings.find((r:{id:string})=>r.id==='mensa');
     const cli=path.resolve(temp,'scripts/world-placement/cli.mjs');
     const run=(...args:string[])=>spawnSync(process.execPath,[cli,...args],{cwd:temp,encoding:'utf8'});

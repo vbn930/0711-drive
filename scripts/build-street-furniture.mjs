@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { decodeHeightsPackI16 } from '../src/world3d/heightsCodec.ts';
 import { latLonToWorld } from './build-roads.mjs';
 import { closestOnSegment, insideRing, ringDistance, ringPoints } from './signs/solve.mjs';
 
@@ -93,6 +94,11 @@ function resolveOsmPath(sourceJson, explicitPath) {
 /** Bilinear DGM1 terrain height sampler matching runtime HeightSampler. */
 function createTerrainSampler(manifest) {
   const packed = fs.readFileSync(path.join(ROOT, 'assets/world/campus', manifest.heightsPack.file));
+  const grids = decodeHeightsPackI16(
+    packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength),
+    manifest.heightsPack,
+    manifest.chunks,
+  );
   const size = manifest.chunkSize;
   const chunks = manifest.chunks;
 
@@ -117,7 +123,9 @@ function createTerrainSampler(manifest) {
     const j1 = Math.min(t.height - 1, j0 + 1);
     const tx = Math.max(0, Math.min(1, fx - i0));
     const tz = Math.max(0, Math.min(1, fz - j0));
-    const sample = (i, j) => packed.readInt16LE(t.byteOffset + 2 * (j * t.width + i)) * t.scale + t.offset;
+    const grid = grids.get(chunk.id);
+    if (!grid) throw new Error(`Missing decoded terrain for ${chunk.id}`);
+    const sample = (i, j) => grid[j * t.width + i] * t.scale + t.offset;
     const h00 = sample(i0, j0);
     const h10 = sample(i1, j0);
     const h01 = sample(i0, j1);

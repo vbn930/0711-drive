@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { decodeHeightsPackI16 } from '../src/world3d/heightsCodec.ts';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_JSON_PATH = path.join(ROOT_DIR, 'data', 'osm', 'SOURCE.json');
@@ -264,16 +265,18 @@ function loadHeightsSampler(campusDir, manifest) {
   const spacing = pack.spacing;
   const scale = pack.scale;
   const offset = pack.offset;
-  const strideBytes = gw * gh * 2;
+  const grids = decodeHeightsPackI16(
+    buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
+    pack,
+    manifest.chunks,
+  );
 
   const byOrigin = new Map();
-  const chunkById = new Map(manifest.chunks.map((c) => [c.id, c]));
-  for (let i = 0; i < pack.chunkOrder.length; i++) {
-    const ch = chunkById.get(pack.chunkOrder[i]);
-    if (!ch) continue;
+  for (const ch of manifest.chunks) {
+    const view = grids.get(ch.id);
+    if (!view) continue;
     const ox = Math.round(ch.worldPosition[0]);
     const oz = Math.round(ch.worldPosition[2]);
-    const view = new Int16Array(buf.buffer, buf.byteOffset + i * strideBytes, gw * gh);
     byOrigin.set(`${ox},${oz}`, { ox, oz, view });
   }
 

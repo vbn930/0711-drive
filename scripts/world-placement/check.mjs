@@ -4,6 +4,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { decodeHeightsPackI16 } from '../../src/world3d/heightsCodec.ts';
 const EPS=1e-8, CONTACT=.01, WORSEN=.05, MAX_MOVE=2, MAX_GROUND_CHANGE=.30;
 import {switchCap} from './adapters.mjs';
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
@@ -114,16 +115,19 @@ function terrainAccessor(root,read){
   const m=read('assets/world/campus/manifest.json');
   if(m.heightsPack?.file!=='heights.bin')throw Error('unexpected height pack path');
   const pack=fs.readFileSync(path.join(root,'assets/world/campus/heights.bin'));
-  if(pack.length!==m.heightsPack.bytes||m.heightsPack.encoding!=='int16-le')throw Error('invalid height pack');
+  if(pack.length!==m.heightsPack.bytes)throw Error('invalid height pack');
+  const decoded=decodeHeightsPackI16(pack.buffer.slice(pack.byteOffset,pack.byteOffset+pack.byteLength),m.heightsPack,m.chunks);
   const tiles=m.chunks;
   return p=>{
     const meta=tiles.find(c=>{const [x,,z]=c.worldPosition,t=c.terrain;return p[0]>=x&&p[0]<=x+(t.width-1)*t.spacing&&p[1]>=z&&p[1]<=z+(t.height-1)*t.spacing;});
     if(!meta)return null;
     const t=meta.terrain,[x,,z]=meta.worldPosition;
     if(t.encoding!=='int16-le'||t.width<2||t.height<2||!finite(t.spacing)||t.spacing<=0||!finite(t.scale)||!finite(t.offset)||!Number.isInteger(t.byteOffset)||t.byteOffset<0||t.byteOffset+t.width*t.height*2>pack.length)throw Error('invalid tile terrain metadata');
+    const grid=decoded.get(meta.id);
+    if(!grid)throw Error('missing decoded tile terrain');
     const gx=(p[0]-x)/t.spacing,gz=(p[1]-z)/t.spacing;
     const i=Math.min(Math.floor(gx),t.width-2),j=Math.min(Math.floor(gz),t.height-2),fx=gx-i,fz=gz-j;
-    const h=(dx,dz)=>pack.readInt16LE(t.byteOffset+2*((j+dz)*t.width+i+dx))*t.scale+t.offset;
+    const h=(dx,dz)=>grid[(j+dz)*t.width+i+dx]*t.scale+t.offset;
     const nw=h(0,0),ne=h(1,0),sw=h(0,1),se=h(1,1);
     // Exact SW–NE triangulation from src/world3d/terrain.ts.
     return fx+fz<=1?nw+fx*(ne-nw)+fz*(sw-nw):se+(1-fx)*(sw-se)+(1-fz)*(ne-se);

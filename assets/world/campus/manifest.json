@@ -69,7 +69,7 @@
  },
  "heightsPack": {
   "file": "heights.bin",
-  "encoding": "int16-le",
+  "encoding": "int16-le-gradient-zigzag-split",
   "chunkCount": 56,
   "gridWidth": 101,
   "gridHeight": 101,
@@ -135,7 +135,7 @@
    "c_2032_21593"
   ],
   "bytes": 1142512,
-  "sha256": "c25d12961a3a5c7fc0e6bc09ce5a6e0ae2ddbfefe00eef81054b21b9216c09ad"
+  "sha256": "f50abfcb912781fcfb23fd7027db04af9c0960e685a749035b57c49156a39eff"
  },
  "replacements": [],
  "route": "route.json",
