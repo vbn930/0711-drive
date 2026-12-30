@@ -1,17 +1,41 @@
 // Fixed job actions: no branch/PR text is interpolated into a shell command.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {browserGroups,flattenBrowserReport,guardBrowserSelection} from './browser-groups.mjs';
+import {osmCachePath} from '../world/osm-cache.mjs';
 const job=process.argv[2],known=['build','unit','regeneration','campus-data','browser','browser-weather','browser-eti','browser-signs'];
 if(!known.includes(job))throw Error('Unknown CI job');
 const folder=path.resolve('output/ci/logs',job);
 fs.mkdirSync(folder,{recursive:true});
+const venvBase=path.resolve('output/ci-venv');
+const venvLockFile=venvBase+'.lock';
+let heldVenvLock=false,privateVenv=null;
+// Use the shared worktree venv only when its lock is uncontended. Never
+// remove or reclaim another process's lock: any contention (including a stale
+// lock from a crashed run) gets a private temporary venv removed on exit.
+function takeVenvLock(){
+ try{fs.writeFileSync(venvLockFile,String(process.pid),{flag:'wx'});heldVenvLock=true;return true;}
+ catch(e){if(e?.code==='EEXIST')return false;throw e;}
+}
+function releaseVenvLock(){
+ if(!heldVenvLock)return;heldVenvLock=false;
+ try{if(fs.readFileSync(venvLockFile,'utf8').trim()===String(process.pid))fs.unlinkSync(venvLockFile);}catch{}
+}
+function reservePythonVenv(jobName){
+ if(takeVenvLock())return {venv:venvBase,shared:true};
+ const base=path.resolve('output');fs.mkdirSync(base,{recursive:true});
+ const venv=fs.mkdtempSync(path.join(base,`ci-venv-${jobName}-`));
+ return {venv,shared:false};
+}
+process.on('exit',()=>{
+ releaseVenvLock();
+ if(privateVenv){try{fs.rmSync(privateVenv,{recursive:true,force:true});}catch{}}
+});
 const results=[],commands=[];
 const add=(name,status,detail='')=>results.push({name,status,detail});
-const use=(name,exec,args=[])=>{
- const start=performance.now(),p=spawnSync(exec,args,{encoding:'utf8',shell:exec==='npm'&&process.platform==='win32',maxBuffer:64*1024*1024,env:{...process.env,NO_COLOR:'1',FORCE_COLOR:'0'}});
+const use=(name,exec,args=[],extraEnv={})=>{
+ const start=performance.now(),p=spawnSync(exec,args,{encoding:'utf8',shell:exec==='npm'&&process.platform==='win32',maxBuffer:64*1024*1024,env:{...process.env,NO_COLOR:'1',FORCE_COLOR:'0',...extraEnv}});
  const output=(p.stdout??'')+(p.stderr??'')+(p.error?'\n'+p.error:'');
  fs.writeFileSync(path.join(folder,name+'.log'),output);
  const result={code:p.status??1,stdout:p.stdout??'',text:output,seconds:((performance.now()-start)/1000).toFixed(2)};commands.push({name,exit:result.code,seconds:+result.seconds});return result;
@@ -20,8 +44,42 @@ function step(name,ex,args=[]){const r=use(name,ex,args);add(name,r.code===0?'pa
 const node=(name,args)=>step(name,process.execPath,args);
 const missing=(name,reason)=>add(name,'not_checked',reason);
 const readJson=(p)=>JSON.parse(fs.readFileSync(p,'utf8'));
-function unit(){
- const file=path.join(folder,'vitest.json'),r=use('vitest',process.execPath,['node_modules/vitest/vitest.mjs','run','--reporter=json','--outputFile='+file]);
+function basePython(){
+ const candidates=[];
+ if(process.env.VD_PYTHON)candidates.push([process.env.VD_PYTHON]);
+ candidates.push(['python3'],['python'],['py','-3']);
+ for(const c of candidates){
+  const r=spawnSync(c[0],[...c.slice(1),'--version'],{encoding:'utf8'});
+  if(r.status===0&&/Python 3/.test((r.stdout??'')+(r.stderr??'')))return c;
+ }
+ return null;
+}
+function ensurePythonVenv(venv=venvBase){
+ const win=process.platform==='win32';
+ const py=path.join(venv,win?'Scripts':'bin',win?'python.exe':'python');
+ const base=basePython();
+ if(base){
+  if(!step('python-venv',base[0],[...base.slice(1),'-m','venv','--clear',venv]))return null;
+  if(!step('python-deps',py,['-m','pip','install','-r','scripts/world/requirements.txt']))return null;
+  return py;
+ }
+ if(spawnSync('uv',['--version'],{encoding:'utf8'}).status===0){
+  if(!step('python-venv','uv',['venv','--clear',venv]))return null;
+  if(!step('python-deps','uv',['pip','install','--python',py,'-r','scripts/world/requirements.txt']))return null;
+  return py;
+ }
+ add('python-venv','fail','no Python 3 or uv available to provision scripts/world/requirements.txt');
+ return null;
+}
+function provisionPinnedOsm(){
+ const base=basePython();
+ if(base)return step('osm-source-provision',base[0],[...base.slice(1),'-I','-X','utf8','scripts/world/fetch-osm.py']);
+ if(spawnSync('uv',['--version'],{encoding:'utf8'}).status===0)return step('osm-source-provision','uv',['run','--no-project','python','-I','-X','utf8','scripts/world/fetch-osm.py']);
+ add('osm-source-provision','fail','no Python 3 or uv available to provision pinned OSM XML');
+ return false;
+}
+function unit(worldPython){
+ const file=path.join(folder,'vitest.json'),r=use('vitest',process.execPath,['node_modules/vitest/vitest.mjs','run','--reporter=json','--outputFile='+file],worldPython?{WORLD_PYTHON:worldPython}:{});
  try{
   const j=readJson(file);let n=0,f=0;
   for(const s of j.testResults)for(const t of s.assertionResults){n++;const status=t.status==='passed'?'pass':t.status==='failed'?'fail':'not_checked';if(status==='fail')f++;add(t.fullName,status,status==='fail'?(t.failureMessages??[]).join('\n'):t.status);}
@@ -64,9 +122,11 @@ function modelChecks(){
 function regen(){
  node('road-ground-clearance',['scripts/world/check-road-ground.mjs','--check']);
  nodeTests('road-ground-bound',['scripts/world/road-ground-bound.test.mjs']);
- const rawOsm=[process.env.OSM_RAW_XML,process.env.SIGN_OSM,path.join(process.cwd(),'data/osm/campus-raw.osm.xml'),path.join(process.env.VD_GEODATA_CACHE||path.join(os.homedir(),'.cache','vaihingen-drive-geodata'),'osm','campus-v03-raw.osm.xml')].filter(Boolean).find(file=>fs.existsSync(file));
+ const findRawOsm=()=>[process.env.OSM_RAW_XML,process.env.SIGN_OSM,path.join(process.cwd(),'data/osm/campus-raw.osm.xml'),osmCachePath()].filter(Boolean).find(file=>fs.existsSync(file));
+ let rawOsm=findRawOsm();
+ if(!rawOsm&&provisionPinnedOsm())rawOsm=findRawOsm();
  if(rawOsm)node('road-grade-sources',['scripts/world/road-grade-sources.mjs','--check','--osm',rawOsm]);
- else missing('road-grade-sources','pinned OSM XML unavailable; set OSM_RAW_XML');
+ else missing('road-grade-sources','pinned OSM XML unavailable; set OSM_RAW_XML or provide bundled archive');
  node('steep-road-full-gate',['scripts/world/check-steep-roads.mjs','--check']);
  nodeTests('road-bed-gate-regressions',['scripts/world/road-bed-gate.test.mjs']);
  nodeTests('road-footprint-regressions',['scripts/world/road-footprint.test.mjs']);
@@ -117,15 +177,27 @@ function browser(){
 }
 try{
  if(job==='campus-data'){
-  const venv=path.resolve('output/ci-venv');
-  if(step('python-venv','python3',['-m','venv',venv])&&step('python-deps',path.join(venv,'bin','python'),['-m','pip','install','-r','scripts/world/requirements.txt'])){step('campus-validator',path.join(venv,'bin','python'),['-I','-X','utf8','scripts/world/validate-campus.py']);step('road-bed-contact-audit',path.join(venv,'bin','python'),['-X','utf8','scripts/world/check-road-bed-contacts.py']);}
-  else missing('campus-validator','dependency setup failed');
+  const slot=reservePythonVenv(job);
+  if(!slot.shared)privateVenv=slot.venv;
+  const py=ensurePythonVenv(slot.venv);
+  if(py){
+   if(step('osm-source-provision',py,['-I','-X','utf8','scripts/world/fetch-osm.py'])){
+    step('campus-validator',py,['-I','-X','utf8','scripts/world/validate-campus.py']);
+    step('road-bed-contact-audit',py,['-X','utf8','scripts/world/check-road-bed-contacts.py']);
+   }else{
+    missing('campus-validator','pinned raw v0.3 OSM XML missing or checksum mismatch');
+    missing('road-bed-contact-audit','pinned raw v0.3 OSM XML missing or checksum mismatch');
+   }
+  }else{
+   missing('campus-validator','dependency setup failed');
+   missing('road-bed-contact-audit','dependency setup failed');
+  }
  }else if((!process.env.GITHUB_ACTIONS&&process.env.CI_REUSE_DEPS==='1')||step('npm-ci','npm',['ci'])){
   if(job==='build'){
    if(step('typecheck-and-build','npm',['run','build']))node('world-license-check',['scripts/check-world-licenses.mjs']);else missing('world-license-check','build failed');
    node('manifest',['scripts/check-manifest.mjs']);
   }
-  if(job==='unit')unit();
+  if(job==='unit'){const slot=reservePythonVenv(job);if(!slot.shared)privateVenv=slot.venv;const py=ensurePythonVenv(slot.venv);if(py)unit(py);else add('Vitest runner','fail','Python dependency provisioning failed');}
   if(job==='regeneration')regen();
   if(Object.hasOwn(browserGroups,job))browser();
  }else missing(job+' checks','npm ci failed');
