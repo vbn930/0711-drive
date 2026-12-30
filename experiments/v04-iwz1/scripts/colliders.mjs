@@ -6,7 +6,7 @@ import {turn} from '../../../tools/building-kit/lib/views.js';
 const root=fileURLToPath(new URL('../../../',import.meta.url));
 const file=fileURLToPath(new URL('../colliders.json',import.meta.url));
 export const canonicalColliderText=text=>text.replace(/\r\n/g,'\n');
-import {terrainAt} from '../../../tools/building-kit/lib/runtime-terrain.mjs';
+import {terrainAt} from '../../../tools/building-kit/lib/lod2.mjs';
 export {terrainAt};
 const d=JSON.parse(fs.readFileSync(root+'assets/world/colliders.json','utf8'));
 export const round=(n)=>+n.toFixed(3);
@@ -36,7 +36,7 @@ const distSeg=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,
 export function clearance(p,rings){let min=Infinity;for(const ring of rings){if(inside(p,ring))return 0;for(let k=0;k<ring.length;k++)min=Math.min(min,distSeg(p,ring[k],ring[(k+1)%ring.length]));}return min;}
 const nearby=d.footprints.flatMap(([i,rs])=>rs.map(r=>({id:d.ids[i],points:Array.from({length:r.length/2},(_,j)=>local(r[2*j],r[2*j+1]))}))).filter(r=>{const x=r.points.map(p=>p[0]),z=r.points.map(p=>p[1]);return Math.min(...x)<100&&Math.max(...x)>-100&&Math.min(...z)<110&&Math.max(...z)>-90;});
 export function routeProbe(points){
- const rings=[...modelOutlines(),entryCollider],orig=nearby.map(r=>r.points),all=nearby.filter(r=>!lod2Ids.includes(r.id)).map(r=>r.points).concat(rings);
+ const rings=[...modelOutlines(),...entryPostColliders],orig=nearby.map(r=>r.points),all=nearby.filter(r=>!lod2Ids.includes(r.id)).map(r=>r.points).concat(rings);
  let near=Infinity,fallback=Infinity,minY=Infinity,maxY=-Infinity,maxStep=0,last=null,n=0;
  for(let k=0;k<points.length-1;k++){
   const a=points[k],b=points[k+1],steps=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.25);
@@ -44,12 +44,15 @@ export function routeProbe(points){
  }
  return {samples:n,nearClearanceM:round(near),fallbackClearanceM:round(fallback),terrainY:[round(minY),round(maxY)],maxTerrainStepAtQuarterM:round(maxStep),radius1_02MPlanarOnly:near>1.02&&fallback>1.02};
 }
-// P1 shows the white enclosure reaching the ground. A separate local
-// footprint covers the existing low gabled canopy and its supports; every
-// wall outline stays byte-identical.
-export const entryCollider=[[-15.55,72.69],[-12.65,72.69],[-12.65,73.58],[-15.55,73.58]];
+// P1 shows the white entrance canopy on two ground-reaching support posts.
+// One local footprint per visible post (0.13 x 0.15 m each); the wall outlines
+// stay byte-identical and the 2.53 m gap between posts stays open.
+export const entryPostColliders=[
+ [[-15.50,73.43],[-15.37,73.43],[-15.37,73.58],[-15.50,73.58]],
+ [[-12.84,73.43],[-12.71,73.43],[-12.71,73.58],[-12.84,73.58]],
+];
 export function collisionData(){
- const outlines=[...modelOutlines(),entryCollider];
+ const outlines=[...modelOutlines(),...entryPostColliders];
  const routes=[
   {name:'west public road approach',points:[[-43.2,-50],[-43.2,30.4]],status:'OSM road centerline candidate'},
   {name:'west recessed pedestrian space',points:[[-43.2,30.4],[-9,30.4]],status:'planar candidate only; NO claim of vehicle access, no OSM road in gap'},

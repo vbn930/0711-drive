@@ -12,7 +12,8 @@ const clip=(poly,fn)=>{
 };
 // Clipping every original triangle against real 2.5m DGM cells and their
 // diagonals makes its clearance affine on each piece. Only then clip to
-// [0,2.5] metres above ground. No sampling can skip a low interior point.
+// [0, maxHeight] metres above ground (default 2.5; callers may pass the
+// vehicle envelope). No sampling can skip a low interior point.
 function* terrainPieces(v,t){
  const p=v.map(([x,y,z])=>{const [wX,wZ]=t.world(x,z);return [wX,y,wZ,x,z];});
  const b=bounds(p);const step=2.5;
@@ -73,11 +74,12 @@ export function clearanceAudit(model,ctx){
     if(!metalMin[side]||sample.height<metalMin[side].height)metalMin[side]=sample;
    }
   }
-  if(Math.min(...t.v.map(v=>v[1]))>upper+2.5||Math.max(...t.v.map(v=>v[1]))<lower)continue;
+  const top=ctx.maxHeight??2.5;
+  if(Math.min(...t.v.map(v=>v[1]))>upper+top||Math.max(...t.v.map(v=>v[1]))<lower)continue;
   checked++;
   if(convexRings.some(r=>t.v.every(v=>inConvex([v[0],v[2]],r))))continue;
   for(const poly of terrainPieces(t.v,ctx)){
-   const low=clip(clip(poly,v=>v[5]),v=>2.5-v[5]);
+   const low=clip(clip(poly,v=>v[5]),v=>top-v[5]);
    let worst=null;
    for(let j=1;j<low.length-1;j++){
     const f=distanceCertificate([low[0],low[j],low[j+1]],rings,ctx.clearance,.4);

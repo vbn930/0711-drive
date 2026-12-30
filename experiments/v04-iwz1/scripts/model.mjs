@@ -5,7 +5,7 @@ import {createIwzFacade,floorBands,ribbonBand,concreteFins} from '../../../tools
 import {packToGlb} from '../../../tools/building-kit/parts/glb-writer.js';
 import {SHARED_MATERIALS,hexToLinearRgb} from '../../../tools/building-kit/parts/shared-palette.js';
 import {attachedBalcony,attachedRods,terrainUpperBound} from '../../../tools/building-kit/parts/iwz-metal.js';
-import {terrainAt} from '../../../tools/building-kit/lib/runtime-terrain.mjs';
+import {terrainAt} from '../../../tools/building-kit/lib/lod2.mjs';
 
 export const origin=[-216.07,0,-330.78], rotationDeg=-3.868;
 export const lod2Ids=['DEBW_5221000Qxic','DEBW_5221000Qxtn','DEBW_5221000QyCg','DEBW_5221000QyM7','DEBW_5221000Qybu'];
