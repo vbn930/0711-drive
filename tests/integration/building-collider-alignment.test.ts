@@ -10,6 +10,7 @@ const cases = [
  {id:'nwz1',x0:-8,x1:90,z0:-137,z1:15,farSafe:true},
  {id:'library',x0:-8,x1:61,z0:-76,z1:8,farSafe:false},
  {id:'iz',x0:-35,x1:17,z0:-58,z1:61,farSafe:false},
+ {id:'zve',x0:-35,x1:36,z0:-30,z1:34,farSafe:false},
 ] as const;
 type Lod='near'|'far';
 async function loadMeshes(entry:typeof buildings.buildings[number],lod:Lod):Promise<THREE.Mesh[]>{

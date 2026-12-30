@@ -65,8 +65,8 @@ const outward=[(seamA[2]-seamB[2])/seamL,(seamB[0]-seamA[0])/seamL];
 const tangent=(a,b)=>{const l=dist(a,b);return [(b[0]-a[0])/l,(b[2]-a[2])/l];};
 const st=tangent(main.at(-2),last),nt=tangent(main[1],first);
 const cp1=[last[0]+st[0]*5.6,last[2]+st[1]*5.6],cp2=[first[0]+nt[0]*5.6,first[2]+nt[1]*5.6];
-const eastArc=Array.from({length:7},(_,i)=>{
- const t=(i+1)/8,q=1-t;
+const eastArc=[.025,.075,.19,.32,.5,.68,.81,.925,.975].map(t=>{
+ const q=1-t;
  return round([q**3*last[0]+3*q*q*t*cp1[0]+3*q*t*t*cp2[0]+t**3*first[0],towerTop,q**3*last[2]+3*q*q*t*cp1[1]+3*q*t*t*cp2[1]+t**3*first[2]]);
 });
 const towerOutline=[...main,...eastArc];
@@ -84,6 +84,7 @@ const shortMiddle=middleOutline.map(([x,y,z])=>{
  return [x-along*.28*seamAxis[0],y,z-along*.28*seamAxis[1]];
 });
 export const tower=inset(towerOutline,.055),middle=inset(shortMiddle,.18);
+export const middleRoof=middle.map((p,i)=>i===0?round([p[0]+(middle[1][0]-p[0])*.42,p[1],p[2]+(middle[1][2]-p[2])*.42]):p);
 export const gapPoint=round([(southTower[0]+northTower[0])/2+outward[0]*2.8,wingPlateau,(southTower[2]+northTower[2])/2+outward[1]*2.8]);
 export const rows=[[2.45,4.70],[6.35,8.48],[10.23,12.38],[14.12,16.33]];
 export const wingRows=[[2.42,4.45],[5.72,7.88]];
@@ -136,7 +137,12 @@ function core(mesh,p){
   }
   cap(mesh,p,inner,true,v=>v[1]);
  });
- closedVolume(mesh,p,middle,wingPlateau-.13,()=>cap(mesh,p,middle,true,v=>v[1]));
+ cap(mesh,p,middle,false,()=>wingPlateau-.13);
+ cap(mesh,p,middleRoof,true,v=>v[1]);
+ for(let i=0;i<middle.length;i++){
+  const j=(i+1)%middle.length,a=middle[i],b=middle[j],c=middleRoof[j],d=middleRoof[i],q=[[a[0],a[2],wingPlateau-.13],[b[0],b[2],wingPlateau-.13],[c[0],c[2],c[1]],[d[0],d[2],d[1]]];
+  face(mesh,F,p,q.slice(0,3));face(mesh,F,p,[q[0],q[2],q[3]]);
+ }
 }
 function edge(a,b){
  return {f:makeFrame(a[0],a[2],Math.atan2(b[2]-a[2],b[0]-a[0])),L:dist(a,b)};
@@ -263,8 +269,9 @@ function middleFacade(mesh,far){
   const a=middle[i],b=middle[(i+1)%middle.length],{f,L}=edge(a,b);
   if(L<1)continue;
   const end=i===1?Math.min(7.5,L*.68):L;
-  box(mesh,f,far?darkFar:dark,[.08,end-.08],[.02,.08],[14.12,15.92]);
-  if(!far)for(let u=1.1;u<end-.3;u+=1.3)box(mesh,f,trim,[u-.032,u+.032],[.10,.15],[14.14,15.90]);
+  const start=i===0?.42*L*(15.92-(wingPlateau-.13))/(middleTop-(wingPlateau-.13))+.08:.08;
+  box(mesh,f,far?darkFar:dark,[start,end-.08],[.02,.08],[14.12,15.92]);
+  if(!far)for(let u=start+1.02;u<end-.3;u+=1.3)box(mesh,f,trim,[u-.032,u+.032],[.10,.15],[14.14,15.90]);
  }
 }
 export const louverSpan=[southTower,southMiddleA];
@@ -273,9 +280,9 @@ function louvers(mesh,far){
  // line between tower and middle block, not pasted on a solid white ramp.
  const a=southTower,b=southMiddleA,{f,L}=edge(a,b),y=wingPlateau+.55,high=middleTop-.35;
  const p=far?darkFar:dark,tip=L-.15,lo=.16;
- prismAlongD(mesh,f,p,[[lo,y],[tip,y],[tip,high]],-.93,-.75);
+ prismAlongD(mesh,f,p,[[tip,y],[tip,high],[lo,high]],-.93,-.75);
  if(!far)for(let h=y+.27;h<high-.15;h+=.46){
-  const u=lo+(tip-lo)*(h-y)/(high-y);
+  const u=tip-(tip-lo)*(h-y)/(high-y);
   if(tip-u>.26)box(mesh,f,metal,[u+.06,tip-.04],[-.72,-.56],[h,h+.06]);
  }
 }

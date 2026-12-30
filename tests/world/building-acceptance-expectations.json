@@ -1353,5 +1353,574 @@
         }
       }
     }
+  },
+  "hdm": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 19000,
+        "maxTriangles": 30000,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          3.49,
+          3.69
+        ],
+        "topY": [
+          27.01,
+          27.21
+        ],
+        "planBounds": {
+          "x": [
+            -52.8,
+            55.37
+          ],
+          "z": [
+            -91.48,
+            85.1
+          ],
+          "toleranceM": 0.15
+        }
+      },
+      "far": {
+        "minValidTriangles": 1300,
+        "maxTriangles": 1500,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          3.49,
+          3.69
+        ],
+        "topY": [
+          27.01,
+          27.21
+        ],
+        "planBounds": {
+          "x": [
+            -52.8,
+            55.37
+          ],
+          "z": [
+            -91.48,
+            85.1
+          ],
+          "toleranceM": 0.15
+        }
+      },
+      "colliderBounds": {
+        "x": [
+          -52.785918,
+          55.349027
+        ],
+        "z": [
+          -87.315912,
+          81.67644
+        ],
+        "toleranceM": 0.1
+      },
+      "wallProbes": [
+        {
+          "from": [
+            -60,
+            9.694,
+            -42
+          ],
+          "to": [
+            -50,
+            9.694,
+            -42
+          ],
+          "expectedBoundary": [
+            -52.676293,
+            -42
+          ],
+          "maxErrorM": 0.2
+        },
+        {
+          "from": [
+            -20,
+            9.833,
+            -62
+          ],
+          "to": [
+            -20,
+            9.833,
+            -51
+          ],
+          "expectedBoundary": [
+            -20,
+            -52.870165
+          ],
+          "maxErrorM": 0.15
+        }
+      ],
+      "routes": [
+        {
+          "name": "mapped north HdM passage, not a speculative through-road",
+          "start": [
+            22.3787605,
+            -90.0146715
+          ],
+          "end": [
+            23.6452287,
+            -80.1776974
+          ],
+          "halfWidthM": 1.5,
+          "groundY": [
+            7.9,
+            9.05
+          ],
+          "minClearanceM": 4.5,
+          "roof": {
+            "fromM": 1,
+            "toM": 7.5,
+            "maxClearanceM": 6.1
+          }
+        }
+      ],
+      "basis": "Independent transformed LGL roof cells Qc2p+QulG x[-52.801687,55.365401],z[-91.479466,84.147111],y[3.59,27.11]; documented candidate red pole z85.1. Collision bounds from 23 source grounded cells plus photographed entrance and aligned support columns in model source. West/north wall probes from source main roof region0; actual OSM road segment from roads.json, actual committed DGM1 height range7.959–8.968m; model estimated soffit13.85m, 779 measured near/far rays minimum clearance4.882m. Source fallback corridor from route.json has assumed4m clearance, not 4.5m certification."
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": -551.64,
+          "z": 170.7,
+          "heading": 0.3
+        },
+        "far": {
+          "x": -567.54,
+          "z": 450.27,
+          "heading": 3.089
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": -551.64,
+          "z": 170.7,
+          "heading": 0.3
+        },
+        "far": {
+          "x": -463.58,
+          "z": 246.81,
+          "heading": -1.478
+        }
+      }
+    }
+  },
+  "arena2036": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 9000,
+        "maxTriangles": 30000,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          7.88,
+          7.9
+        ],
+        "topY": [
+          24.11,
+          24.14
+        ],
+        "planBounds": {
+          "x": [
+            -64.715,
+            65.321
+          ],
+          "z": [
+            -23.01,
+            23.58
+          ],
+          "toleranceM": 0.02
+        }
+      },
+      "far": {
+        "minValidTriangles": 700,
+        "maxTriangles": 1500,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          7.88,
+          7.9
+        ],
+        "topY": [
+          24.11,
+          24.14
+        ],
+        "planBounds": {
+          "x": [
+            -64.715,
+            65.255
+          ],
+          "z": [
+            -22.875,
+            23.445
+          ],
+          "toleranceM": 0.02
+        }
+      },
+      "colliderBounds": {
+        "x": [
+          -63.382,
+          63.305
+        ],
+        "z": [
+          -22.875,
+          23.445
+        ],
+        "toleranceM": 0.01
+      },
+      "wallProbes": [
+        {
+          "to": [
+            61,
+            9.52,
+            -17
+          ],
+          "expectedBoundary": [
+            63.2,
+            -17
+          ],
+          "maxErrorM": 0.12,
+          "from": [
+            68,
+            9.52,
+            -17
+          ]
+        },
+        {
+          "to": [
+            61,
+            9.51,
+            0
+          ],
+          "expectedBoundary": [
+            63.305,
+            0
+          ],
+          "maxErrorM": 0.12,
+          "from": [
+            68,
+            9.51,
+            0
+          ]
+        },
+        {
+          "to": [
+            -61,
+            9.466,
+            0
+          ],
+          "expectedBoundary": [
+            -63.382,
+            0
+          ],
+          "maxErrorM": 0.12,
+          "from": [
+            -68,
+            9.466,
+            0
+          ]
+        },
+        {
+          "to": [
+            -61,
+            9.58,
+            -22
+          ],
+          "expectedBoundary": [
+            -63.31,
+            -22
+          ],
+          "maxErrorM": 0.12,
+          "from": [
+            -68,
+            9.58,
+            -22
+          ]
+        },
+        {
+          "to": [
+            0,
+            9.1,
+            20
+          ],
+          "expectedBoundary": [
+            0,
+            23.445
+          ],
+          "maxErrorM": 0.12,
+          "from": [
+            0,
+            9.1,
+            28
+          ]
+        },
+        {
+          "to": [
+            0,
+            9.48,
+            -20
+          ],
+          "expectedBoundary": [
+            0,
+            -22.875
+          ],
+          "maxErrorM": 0.12,
+          "from": [
+            0,
+            9.48,
+            -28
+          ]
+        }
+      ],
+      "routes": [
+        {
+          "name": "east lobby narrow open recess probe (not car width)",
+          "start": [
+            64.15,
+            -15
+          ],
+          "end": [
+            64.15,
+            18
+          ],
+          "halfWidthM": 0.2,
+          "groundY": [
+            8.44,
+            8.62
+          ],
+          "minClearanceM": 2.5,
+          "roof": {
+            "fromM": 0,
+            "toM": 33,
+            "maxClearanceM": 5
+          }
+        },
+        {
+          "name": "west delivery narrow open recess probe (not car width)",
+          "start": [
+            -64,
+            -18
+          ],
+          "end": [
+            -64,
+            18
+          ],
+          "halfWidthM": 0.18,
+          "groundY": [
+            8.18,
+            8.62
+          ],
+          "minClearanceM": 2.5,
+          "roof": {
+            "fromM": 0,
+            "toM": 36,
+            "maxClearanceM": 8.2
+          }
+        },
+        {
+          "name": "east full vehicle-width approach",
+          "start": [
+            66.9,
+            -15
+          ],
+          "end": [
+            66.9,
+            18
+          ],
+          "halfWidthM": 1.3,
+          "groundY": [
+            8.41,
+            8.62
+          ],
+          "minClearanceM": 2.5
+        },
+        {
+          "name": "west full vehicle-width approach",
+          "start": [
+            -66.7,
+            -18
+          ],
+          "end": [
+            -66.7,
+            18
+          ],
+          "halfWidthM": 1.3,
+          "groundY": [
+            8.13,
+            8.64
+          ],
+          "minClearanceM": 2.5
+        }
+      ],
+      "basis": "Original LGL target body and independently authored ground-level wall offsets; east lobby narrower recessed lower east face and west loading recess. Car-width strips use actual terrain heights; narrow strips probe only open recessed geometry."
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": 92.7630994540532,
+          "z": -528.9843609208949,
+          "heading": -1.638305662262039
+        },
+        "far": {
+          "x": 96.40353584525351,
+          "z": -391.00448114532173,
+          "heading": -2.8363228109602203
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": 92.7630994540532,
+          "z": -528.9843609208949,
+          "heading": -1.638305662262039
+        },
+        "far": {
+          "x": 96.10070866956043,
+          "z": -439.5955944861546,
+          "heading": -2.695688419865906
+        }
+      }
+    }
+  },
+  "zve": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 10000,
+        "maxTriangles": 30000,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          -1.36,
+          -1.34
+        ],
+        "topY": [
+          21.98,
+          22.0
+        ],
+        "planBounds": {
+          "x": [
+            -26.09,
+            26.45
+          ],
+          "z": [
+            -21.12,
+            24.17
+          ],
+          "toleranceM": 0.65
+        }
+      },
+      "far": {
+        "minValidTriangles": 1300,
+        "maxTriangles": 1500,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          -1.36,
+          -1.34
+        ],
+        "topY": [
+          21.98,
+          22.0
+        ],
+        "planBounds": {
+          "x": [
+            -26.09,
+            26.45
+          ],
+          "z": [
+            -21.12,
+            24.17
+          ],
+          "toleranceM": 0.15
+        }
+      },
+      "colliderBounds": {
+        "x": [
+          -26.09,
+          26.45
+        ],
+        "z": [
+          -21.12,
+          24.17
+        ],
+        "toleranceM": 0.13
+      },
+      "wallProbes": [
+        {
+          "from": [
+            -32,
+            2.4,
+            3.41
+          ],
+          "to": [
+            -22,
+            2.4,
+            3.41
+          ],
+          "expectedBoundary": [
+            -26.03,
+            3.41
+          ],
+          "maxErrorM": 0.7
+        },
+        {
+          "from": [
+            -27.346883140054224,
+            0.2,
+            14.778106208957691
+          ],
+          "to": [
+            -19.443116859945775,
+            0.2,
+            8.651893791042308
+          ],
+          "expectedBoundary": [
+            -23.395,
+            11.715
+          ],
+          "maxErrorM": 0.13
+        }
+      ],
+      "routes": [
+        {
+          "name": "west exterior clear strip",
+          "start": [
+            -35,
+            -10
+          ],
+          "end": [
+            -35,
+            20
+          ],
+          "halfWidthM": 1.5,
+          "groundY": [
+            0,
+            2.1
+          ],
+          "minClearanceM": 5
+        }
+      ],
+      "basis": "LGL LoD2 DEBW_52230000Bkv source ground ring and DGM1: local x -26.09..26.45, z -21.12..24.17; retained model outline chord tolerance 0.13m, near facade projection up to 0.61m. Vertical crest Y21.99, source-ground-buried foundation Y-1.35. Model projections are height-filtered real GLB surfaces, not expanded obstacle polygons."
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": -932,
+          "z": 461.54,
+          "heading": 3.141592653589793
+        },
+        "far": {
+          "x": -1081.2,
+          "z": 526,
+          "heading": 2.1885051678377447
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": -932,
+          "z": 461.54,
+          "heading": 3.141592653589793
+        },
+        "far": {
+          "x": -1019,
+          "z": 495.97,
+          "heading": 2.288616382062515
+        }
+      }
+    }
   }
 }

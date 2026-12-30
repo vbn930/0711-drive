@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {generate} from './model.mjs';
+import {buildColliders} from './build-colliders.mjs';
 const args=process.argv.slice(2);
 if(args.some(a=>!['--check','--grey'].includes(a))||args.includes('--check')&&args.includes('--grey'))throw Error('Usage: build.mjs [--check | --grey]');
 const check=args.includes('--check'),clay=args.includes('--grey');
@@ -11,3 +12,5 @@ for(const lod of ['near','far']){
  if(check){if(!fs.existsSync(out)||!fs.readFileSync(out).equals(bytes)){console.error(name+': differs');process.exitCode=1;}else console.log(name+': identical '+bytes.length+' bytes');}
  else {fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(out,bytes); console.log(name+': '+bytes.length+' bytes'+(clay?' grey mass only':''));}
 }
+
+if(!clay)buildColliders(check);

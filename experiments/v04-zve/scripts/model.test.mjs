@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {generate,lod2Id,origin,bottom,foundation,groundAt,main,wing,rows,wingRows,entrance,tower,middle,gapPoint,colorAt,accents,louverSpan} from './model.mjs';
+import {generate,lod2Id,origin,bottom,foundation,groundAt,main,wing,rows,wingRows,entrance,tower,middle,middleRoof,gapPoint,colorAt,accents,louverSpan} from './model.mjs';
 import {loadConfig} from '../../../tools/building-kit/lib/config.mjs';
 import {parseGlb} from '../../../tools/building-kit/lib/glb.mjs';
 import {meshChecks,worldChecks} from '../../../tools/building-kit/lib/verify.mjs';
@@ -154,10 +154,23 @@ test('broad entrance ribbon reaches ground and joins the horizontal parapet',()=
  }
 });
 test('dark louver screen is physically recessed into the open gap',()=>{
- const [a,b]=louverSpan,L=Math.hypot(b[0]-a[0],b[2]-a[2]),nx=-(b[2]-a[2])/L,nz=(b[0]-a[0])/L,x=a[0]+(b[0]-a[0])*.78,z=a[2]+(b[2]-a[2])*.78;
+ const [a,b]=louverSpan,L=Math.hypot(b[0]-a[0],b[2]-a[2]),nx=-(b[2]-a[2])/L,nz=(b[0]-a[0])/L,x=a[0]+(b[0]-a[0])*.85,z=a[2]+(b[2]-a[2])*.85;
  for(const l of ['near','far']){
   const hit=rays(tris[l],[x+nx*1.6,12.4,z+nz*1.6],[-nx,0,-nz],3)[0];
   assert.ok(hit&&[l==='near'?'glass':'far_windows','metal_panel'].includes(hit.t.material),l+' dark screen missing');
   assert.ok(hit.d>2.12&&hit.d<2.58,l+' louver screen should be recessed, not stuck to wall');
  }
+});
+
+test('louver is widest at the top and the middle front corner slopes',()=>{
+ const [a,b]=louverSpan;
+ for(const l of ['near','far']){
+  const L=Math.hypot(b[0]-a[0],b[2]-a[2]),nx=-(b[2]-a[2])/L,nz=(b[0]-a[0])/L,x=a[0]+(b[0]-a[0])*.35,z=a[2]+(b[2]-a[2])*.35;
+  const hit=y=>rays(tris[l],[x+nx*1.6,y,z+nz*1.6],[-nx,0,-nz],3)[0];
+  const top=hit(16.3),low=hit(10.10);
+  assert.ok(top&&[l==='near'?'glass':'far_windows','metal_panel'].includes(top.t.material),l+' wide upper louver');
+  assert.ok(!low||![l==='near'?'glass':'far_windows','metal_panel'].includes(low.t.material),l+' narrow lower louver');
+ }
+ assert.ok(Math.hypot(middleRoof[0][0]-middle[0][0],middleRoof[0][2]-middle[0][2])>1.5);
+ assert.deepEqual(middleRoof.slice(1),middle.slice(1));
 });
