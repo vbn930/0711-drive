@@ -2,7 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-const job=process.argv[2],known=['build','unit','regeneration','campus-data','browser','browser-weather','browser-eti'];
+import {browserGroups,flattenBrowserReport,guardBrowserSelection} from './browser-groups.mjs';
+const job=process.argv[2],known=['build','unit','regeneration','campus-data','browser','browser-weather','browser-eti','browser-signs'];
 if(!known.includes(job))throw Error('Unknown CI job');
 const folder=path.resolve('output/ci/logs',job);
 fs.mkdirSync(folder,{recursive:true});
@@ -76,19 +77,15 @@ function regen(){
   nodeTests('building-kit',files);
  }else missing('building-kit tests','tool not present on branch');
  // Known JS-based model rebuilds, if the branch carries them.
- for(const id of ['v04-iz','v04-mensa','v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve']){
+ for(const id of ['v04-iz','v04-mensa','v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve','v04-rennteam']){
   const script=`experiments/${id}/scripts/build.mjs`;
   if(fs.existsSync(script))node(id+'-rebuild',[script,'--check']);
  }
- for(const id of ['v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve']){const f='experiments/'+id+'/scripts/model.test.mjs';if(fs.existsSync(f))nodeTests(id+'-model',[f]);}
+ for(const id of ['v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve','v04-rennteam']){const f='experiments/'+id+'/scripts/model.test.mjs';if(fs.existsSync(f))nodeTests(id+'-model',[f]);}
  if(fs.existsSync('experiments/v04-mensa/test'))nodeTests('mensa-model',fs.readdirSync('experiments/v04-mensa/test').filter(f=>f.endsWith('.test.mjs')).map(f=>'experiments/v04-mensa/test/'+f));
  if(fs.existsSync('scripts/scene-checks.mjs'))sceneChecks();
  if(fs.existsSync('scripts/model-checks.mjs'))modelChecks();
 }
-const grep='E1 cold start|E8 without WebGL2|E8 focus loss|E8 pause quality|M1 the touch UI|M5 the mobile profile|M7 R3 pause|touch multiline district banner|shows the models, switches near and far|keeps the LoD2 buildings and the game|starts without the buildings file|starts without the campus signs|settling ignores a short idle gap|settling waits for resident chunk IDs|shows the station near and far|starts without the station file|the Mensa switches between far and near|approved parody signs|missing sign data|loaded signs stop real car movement';
-const weatherGrep='weather/time: real campus 15 states|weather/time phone: manual settings|weather/time: offline startup';
-const etiGrep='weather/time: new ETI near passage';
-const browserGroups={browser:grep,'browser-weather':weatherGrep,'browser-eti':etiGrep};
 function browser(){
  missing('Frame time / FPS / performance budgets','software renderer is not representative; explicitly not checked');
  if(!process.env.CI_CHROMIUM_PATH&&!node('playwright-install',['node_modules/playwright/cli.js','install','--with-deps','chromium'])){missing('browser functions','browser install failed');return;}
@@ -96,18 +93,12 @@ function browser(){
  const cli=['node_modules/playwright/cli.js','test','--config','playwright.ci.config.ts','--project','chromium-swiftshader','--workers=1'];
  const list=use('browser-list',process.execPath,[...cli,'--list','--reporter=json']);
  const run=use('browser-functional',process.execPath,[...cli,'--grep',browserGroups[job],'--reporter=json']);
- const flatten=(suites)=>suites.flatMap(s=>[...(s.specs??[]).flatMap(p=>p.tests.map(t=>({id:p.id+':'+t.projectId,name:p.title,expected:t.expectedStatus,status:t.status,results:t.results}))),...flatten(s.suites??[])]);
  try{
-  const full=flatten(JSON.parse(list.stdout).suites),selected=flatten(JSON.parse(run.stdout).suites);
-  if(!selected.length)throw Error('No selected browser tests');
-  const chosen=new Set(selected.map(t=>t.id));let failures=0;
-  for(const t of full){
-   const groups=Object.entries(browserGroups).filter(([,pattern])=>new RegExp(pattern).test(t.name)).map(([key])=>key);
-   if(groups.length>1)throw Error('Overlapping browser partition: '+t.name);
-   const owner=groups[0];
-   if(owner===job&&!chosen.has(t.id))throw Error('Selected browser case missing from results: '+t.name);
-   if(owner!==job&&chosen.has(t.id))throw Error('Unexpected browser case selected: '+t.name);
-   if(!chosen.has(t.id))missing(t.name,owner?'covered by independent '+owner+' job; not checked in this job':'outside software functional allowlist');
+  const full=flattenBrowserReport(JSON.parse(list.stdout).suites),selected=flattenBrowserReport(JSON.parse(run.stdout).suites);
+  const partitioned=guardBrowserSelection(full,selected,job);let failures=0;
+  const chosen=new Set(selected.map(t=>t.id));
+  for(const t of partitioned){
+   if(!chosen.has(t.id))missing(t.name,t.group?'covered by independent '+t.group+' job; not checked in this job':'outside software functional allowlist');
   }
   for(const t of selected){const status=t.status==='expected'&&t.expected==='passed'?'pass':t.status==='skipped'?'not_checked':'fail';if(status==='fail')failures++;add(t.name,status,JSON.stringify(t.results.map(r=>({status:r.status,error:r.error?.message,duration:r.duration}))));}
   if(run.code!==0&&!failures)add('browser process','fail',`exit ${run.code}`);

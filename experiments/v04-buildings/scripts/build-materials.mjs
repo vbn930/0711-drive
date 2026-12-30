@@ -41,6 +41,7 @@ const M = {
   concrete_precast: { m: 4, rough: 0.8, metal: 0, env: 0, use: 'smooth light precast parts, balconies', draw: (x, y, u, v) => shade([216, 212, 205], (fbm(u, v, 4, 21) - 0.5) * 14 + (hash(x * 128 | 0, y * 128 | 0, 4) - 0.5) * 5) },
   metal_panel: { m: 4, rough: 0.42, metal: 0.35, env: 0.9, use: 'silver-grey steel or aluminium elements', draw: (x, y, u, v) => shade([203, 204, 206], (fbm(u, v, 3, 31, 3) - 0.5) * 12 + (noise(u, v, 256, 4, 32) - 0.5) * 5) },
   metal_corrugated: { m: 2, rough: 0.5, metal: 0.35, env: 0.8, use: 'trapezoidal sheet on halls', draw: (x, y, u, v) => shade([180, 184, 188], Math.sin(x * Math.PI * 16) * 22 + (fbm(u, v, 4, 41) - 0.5) * 10) },
+  metal_corrugated_sharp: { m: 2, rough: 0.40, metal: 0.34, env: 0.8, use: 'high contrast rolled silver steel, 14 ribs per 2 m; rotate UV for horizontal sheet', draw: (x, y, u, v) => { const t=mod(x*7,1), ridge=Math.cos(t*Math.PI*2); const g= ridge>0 ? 205+44*ridge : 172+116*ridge; return shade([g,g+2,g+4], (noise(u,v,14,4,451)-0.5)*5); } },
   stone: { m: 4, rough: 0.8, metal: 0, env: 0, use: 'sawn stone slabs 1.0 x 0.5 m', draw: (x, y, u, v) => { const t = tileCells(x, y, 1, 0.5), j = t.dx < 0.012 || t.dy < 0.012; return shade([201, 190, 168], (hash(mod(t.c, 4), t.r, 51) - 0.5) * 18 + (fbm(u, v, 8, 52) - 0.5) * 22 - (j ? 42 : 0)); } },
   brick: { m: 4, rough: 0.92, metal: 0, env: 0, use: 'brick, 25 x 8.3 cm courses', draw: (x, y, u, v) => { const t = tileCells(x, y, 0.25, 4 / 48), j = t.dx < 0.014 || t.dy < 0.014, k = hash(mod(t.c, 16), t.r, 61); return j ? shade([176, 168, 156], (fbm(u, v, 16, 62) - 0.5) * 16) : shade(mixc([156, 78, 58], [128, 62, 50], k), (fbm(u, v, 32, 63, 2) - 0.5) * 26); } },
   wood: { m: 2, rough: 0.78, metal: 0, env: 0, use: 'vertical boards 12.5 cm', draw: (x, y, u, v) => { const b = Math.floor(x / 0.125), g = noise(u, v, 128, 6, 71 + b) * 0.6 + noise(u, v, 64, 3, 91 + b) * 0.4; return shade(mixc([164, 122, 80], [138, 98, 62], hash(b, 0, 72)), (g - 0.5) * 34 - (mod(x, 0.125) < 0.01 ? 50 : 0)); } },
@@ -91,6 +92,8 @@ write('far_windows', FAR, far(false)); write('far_windows_night', FAR, far(true)
 materials.far_windows = { use: 'distant models only: drawn window rhythms', ...files.far_windows, emissive: files.far_windows_night, roughness: 0.4, metalness: 0.3, envMapIntensity: 0.6 };
 // Clear roof glass: the glass texture again, drawn see-through and from both sides. It adds no texture.
 materials.glass_roof = { ...materials.glass, use: 'see-through roof glass; same texture as glass', roughness: 0.12, metalness: 0, envMapIntensity: 0.8, opacity: 0.5 };
+// Polished steel uses the existing neutral 256 px sheet; no additional texture.
+materials.metal_polished = { ...materials.window_frame, use: 'reflective cylindrical stainless steel; same texture as window_frame', roughness: 0.13, metalness: 0.82, envMapIntensity: 1.05 };
 const all = Object.values(files), library = {
   schema: 'shared-materials/0.1',
   source: 'Drawn by scripts/build-materials.mjs from formulas with fixed seeds. No photo and no downloaded file is used.', licence: 'Own work of this project',
