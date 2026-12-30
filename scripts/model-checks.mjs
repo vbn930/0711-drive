@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { listIds, loadConfig, REPO } from '../tools/building-kit/lib/config.mjs';
 import { readGlb } from '../tools/building-kit/lib/glb.mjs';
+import { checkDeliveredNight } from './buildings/check-night-projection.mjs';
 import { applyPresentationKnown, presentationChecks } from '../tools/building-kit/lib/verify.mjs';
 
 const args = process.argv.slice(2);
@@ -25,7 +26,10 @@ try {
     const missing = ['near', 'far'].filter((lod) => !fs.existsSync(config.files[lod]));
     if (missing.length) return { id, checks: [{ name: 'model files', result: 'not_checked', detail: `missing ${missing.join(', ')} GLB` }] };
     const near = readGlb(config.files.near), far = readGlb(config.files.far);
-    return { id, checks: applyPresentationKnown(id, presentationChecks(config, near, far), near, far, known) };
+    const checks = applyPresentationKnown(id, presentationChecks(config, near, far), near, far, known);
+    const night = checkDeliveredNight(id);
+    if (night) checks.push(night);
+    return { id, checks };
   });
   const counts = { pass: 0, fail: 0, not_checked: 0 };
   for (const b of results) for (const c of b.checks) counts[c.result === 'not checked' ? 'not_checked' : c.result]++;

@@ -6,6 +6,7 @@ import { resolveRelativeUrl } from '../world3d/loader.ts';
 import { REQUEST_TIMEOUT_MS } from '../world3d/streamer.ts';
 import type { Bounds4 } from '../world3d/types.ts';
 import type { BuildingsData, GroundMaterial } from './data.ts';
+import { decorateFarNight, emptyFarNight, type FarNightProjection } from './farNight.ts';
 
 export type LoadImage = (url: string, signal?: AbortSignal) => Promise<TexImageSource>;
 
@@ -37,6 +38,8 @@ export interface SharedMaterialSet {
   setWeatherWetness(wet: number, snow: number): void;
   /** Copy of a material whose roofs turn into the aerial image with distance. */
   roofVariant(name: string, roof: AerialRoof): THREE.MeshStandardMaterial;
+  /** Far model's existing mesh, with the baked numeric facade projection. */
+  farNightVariant(source: THREE.MeshStandardMaterial, projection: FarNightProjection, owned: boolean): THREE.MeshStandardMaterial;
   /** Adds the made ground to a terrain material. `ready` switches it on. */
   addGround(terrain: THREE.MeshStandardMaterial, mask: THREE.Texture, chunkSize: number): { ready: THREE.IUniform<number> };
   readonly warmup: readonly BuildingMaterialWarmup[];
@@ -158,6 +161,8 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
   let environment: THREE.Texture | null = null;
   const environments = new Map<LightPreset['sky'], THREE.Texture>();
   const roofMaterials = new Set<THREE.MeshStandardMaterial>();
+  const farNightMaterials = new Set<THREE.MeshStandardMaterial>();
+  const farNightPower = { value: 0 };
   const weatherWet = { value: 0 };
   const weatherSnow = { value: 0 };
   let light: LightPreset | null = null;
@@ -221,7 +226,7 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
     for (const [name, material] of materials) {
       if (data.materials[name].envMapIntensity > 0) material.envMap = environment;
     }
-    for (const material of roofMaterials) {
+    for (const material of [...roofMaterials, ...farNightMaterials]) {
       if (data.materials[material.name].envMapIntensity > 0) material.envMap = environment;
     }
   };
@@ -292,6 +297,18 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
         );
     };
     material.customProgramCacheKey = () => 'building-roof';
+    return material;
+  };
+
+  const farNightVariant = (source: THREE.MeshStandardMaterial, projection: FarNightProjection, owned: boolean) => {
+    const material = owned ? source : source.clone();
+    if (!owned) {
+      material.onBeforeCompile = source.onBeforeCompile;
+      material.customProgramCacheKey = source.customProgramCacheKey;
+    }
+    decorateFarNight(material, projection, farNightPower);
+    farNightMaterials.add(material);
+    material.addEventListener('dispose', () => farNightMaterials.delete(material));
     return material;
   };
 
@@ -378,6 +395,17 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
     const material = roofVariant(firstRoof, { texture: placeholder, rect: [0, 0, 1, 1], minY: 0, fade: { value: new THREE.Vector2(0, 1) } });
     warmup.push({ material, colorAlpha: true });
     keep.push(material);
+    const farRoof = farNightVariant(roofVariant(firstRoof, { texture: placeholder, rect: [0, 0, 1, 1], minY: 0, fade: { value: new THREE.Vector2(0, 1) } }), emptyFarNight, true);
+    warmup.push({ material: farRoof, colorAlpha: true });
+    keep.push(farRoof);
+  }
+  // Far copies share programs. Compile each possible existing building material
+  // before the interactive frame, never at the night/LOD switch. Ground is excluded.
+  for (const [name, source] of materials) {
+    if (GROUND_MATERIALS.includes(name as GroundMaterial) || name.startsWith('roof_')) continue;
+    const material = farNightVariant(source, emptyFarNight, false);
+    warmup.push({ material, colorAlpha: true });
+    keep.push(material);
   }
   if (hasGround) {
     const material = new THREE.MeshStandardMaterial({ map: placeholder, roughness: 0.94, metalness: 0 });
@@ -391,6 +419,7 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
     get,
     warmup,
     roofVariant,
+    farNightVariant,
     addGround,
 
     async ensure(names) {
@@ -441,13 +470,14 @@ export function createSharedMaterials(options: SharedMaterialOptions): SharedMat
       if (disposed) return;
       const sameSky = light ? light.sky === next.sky : next.sky === null;
       light = next;
+      farNightPower.value = next.windows;
       for (const [name, material] of materials) {
         material.envMapIntensity = data.materials[name].envMapIntensity * next.reflections;
         if (name === 'glass') material.emissiveIntensity = next.windows;
         else if (GLOWING.includes(name)) material.emissiveIntensity = next.windows * LAMPS;
         else if (name === 'far_windows') material.emissiveIntensity = next.windows * FAR_WINDOWS;
       }
-      for (const material of roofMaterials) material.envMapIntensity = data.materials[material.name].envMapIntensity * next.reflections;
+      for (const material of [...roofMaterials, ...farNightMaterials]) material.envMapIntensity = data.materials[material.name].envMapIntensity * next.reflections;
       if (!sameSky) drawEnvironment();
     },
 
