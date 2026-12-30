@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {browserGroups,flattenBrowserReport,guardBrowserSelection} from './browser-groups.mjs';
-const job=process.argv[2],known=['build','unit','regeneration','campus-data','browser','browser-weather','browser-eti'];
+const job=process.argv[2],known=['build','unit','regeneration','campus-data','browser','browser-weather','browser-eti','browser-signs'];
 if(!known.includes(job))throw Error('Unknown CI job');
 const folder=path.resolve('output/ci/logs',job);
 fs.mkdirSync(folder,{recursive:true});
@@ -77,11 +77,11 @@ function regen(){
   nodeTests('building-kit',files);
  }else missing('building-kit tests','tool not present on branch');
  // Known JS-based model rebuilds, if the branch carries them.
- for(const id of ['v04-iz','v04-mensa','v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve']){
+ for(const id of ['v04-iz','v04-mensa','v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve','v04-rennteam']){
   const script=`experiments/${id}/scripts/build.mjs`;
   if(fs.existsSync(script))node(id+'-rebuild',[script,'--check']);
  }
- for(const id of ['v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve']){const f='experiments/'+id+'/scripts/model.test.mjs';if(fs.existsSync(f))nodeTests(id+'-model',[f]);}
+ for(const id of ['v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve','v04-rennteam']){const f='experiments/'+id+'/scripts/model.test.mjs';if(fs.existsSync(f))nodeTests(id+'-model',[f]);}
  if(fs.existsSync('experiments/v04-mensa/test'))nodeTests('mensa-model',fs.readdirSync('experiments/v04-mensa/test').filter(f=>f.endsWith('.test.mjs')).map(f=>'experiments/v04-mensa/test/'+f));
  if(fs.existsSync('scripts/scene-checks.mjs'))sceneChecks();
  if(fs.existsSync('scripts/model-checks.mjs'))modelChecks();

@@ -42,6 +42,30 @@ describe('CI browser test groups', () => {
     }
   }, 120_000);
 
+  it('moves only sign cases and preserves the exact pre-split selected inventory without overlap', () => {
+    // Freeze the previous selection rather than deriving it from the changed groups:
+    // dropping a case or relaxing a pattern must fail this migration regression.
+    const before = {
+      browser: 'E1 cold start|E8 without WebGL2|E8 focus loss|E8 pause quality|M1 the touch UI|M5 the mobile profile|M7 R3 pause|touch multiline district banner|shows the models, switches near and far|keeps the LoD2 buildings and the game|starts without the buildings file|starts without the campus signs|settling ignores a short idle gap|settling waits for resident chunk IDs|shows the station near and far|starts without the station file|the Mensa switches between far and near|approved parody signs|missing sign data|loaded signs stop real car movement',
+      'browser-weather': 'weather/time: real campus 15 states|weather/time phone: manual settings|weather/time: offline startup',
+      'browser-eti': 'weather/time: new ETI near passage',
+    };
+    const full = playwrightList();
+    const old = partitionBrowserTests(full, before);
+    const next = partitionBrowserTests(full);
+    const ids = (tests: CiTest[], group: string) => tests.filter(t => t.group === group).map(t => t.id).sort();
+    expect(Object.keys(browserGroups).sort()).toEqual(['browser', 'browser-eti', 'browser-signs', 'browser-weather']);
+    expect(next.filter(t => t.group !== null).map(t => t.id).sort()).toEqual(old.filter(t => t.group !== null).map(t => t.id).sort());
+    expect(ids(next, 'browser-weather')).toEqual(ids(old, 'browser-weather'));
+    expect(ids(next, 'browser-eti')).toEqual(ids(old, 'browser-eti'));
+    const signs = playwrightList(['--grep', 'approved parody signs|missing sign data|loaded signs stop real car movement']);
+    const signIds = signs.map(t => t.id).sort();
+    expect(signIds.length).toBe(4);
+    expect(ids(next, 'browser-signs')).toEqual(signIds);
+    expect(ids(next, 'browser')).toEqual(ids(old, 'browser').filter(id => !signIds.includes(id)));
+    expect(new Set(next.filter(t => t.group !== null).map(t => t.id)).size).toBe(next.filter(t => t.group !== null).length);
+  }, 120_000);
+
   it('shows describe titles in reported names so profile tests differ', () => {
     const report = {
       suites: [{
@@ -83,20 +107,20 @@ describe('CI browser test groups', () => {
     status: 'expected',
     results: [],
   });
-  const ownedByBrowser = test('browser-1', 'approved parody signs desktop actual near/far draw, no glow and day/night views');
-  const anotherBrowser = test('browser-2', 'approved parody signs mobile actual near/far draw, no glow and day/night views');
+  const ownedBySigns = test('signs-1', 'approved parody signs desktop actual near/far draw, no glow and day/night views');
+  const anotherSign = test('signs-2', 'approved parody signs mobile actual near/far draw, no glow and day/night views');
   const ownedByWeather = test('weather-1', 'weather/time: real campus 15 states, no late shader links or external requests');
 
   it('fails when an owned case is dropped from the results', () => {
-    expect(() => guardBrowserSelection([ownedByBrowser, anotherBrowser, ownedByWeather], [anotherBrowser], 'browser')).toThrow(/Selected browser case missing from results/);
+    expect(() => guardBrowserSelection([ownedBySigns, anotherSign, ownedByWeather], [anotherSign], 'browser-signs')).toThrow(/Selected browser case missing from results/);
   });
 
   it('fails when an extra case is selected', () => {
-    expect(() => guardBrowserSelection([ownedByBrowser, ownedByWeather], [ownedByBrowser, ownedByWeather], 'browser')).toThrow(/Unexpected browser case selected/);
+    expect(() => guardBrowserSelection([ownedBySigns, ownedByWeather], [ownedBySigns, ownedByWeather], 'browser-signs')).toThrow(/Unexpected browser case selected/);
   });
 
   it('fails when one title matches two groups', () => {
     const overlapping = test('overlap-1', 'approved parody signs weather/time phone: manual settings');
-    expect(() => guardBrowserSelection([overlapping], [overlapping], 'browser')).toThrow(/Overlapping browser partition/);
+    expect(() => guardBrowserSelection([overlapping], [overlapping], 'browser-signs')).toThrow(/Overlapping browser partition/);
   });
 });

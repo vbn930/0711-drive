@@ -1,8 +1,9 @@
 // Pure browser test inventory and partition guards shared by CI and unit tests.
-export const browserGrep='E1 cold start|E8 without WebGL2|E8 focus loss|E8 pause quality|M1 the touch UI|M5 the mobile profile|M7 R3 pause|touch multiline district banner|shows the models, switches near and far|keeps the LoD2 buildings and the game|starts without the buildings file|starts without the campus signs|settling ignores a short idle gap|settling waits for resident chunk IDs|shows the station near and far|starts without the station file|the Mensa switches between far and near|approved parody signs|missing sign data|loaded signs stop real car movement';
+export const browserGrep='E1 cold start|E8 without WebGL2|E8 focus loss|E8 pause quality|M1 the touch UI|M5 the mobile profile|M7 R3 pause|touch multiline district banner|shows the models, switches near and far|keeps the LoD2 buildings and the game|starts without the buildings file|starts without the campus signs|settling ignores a short idle gap|settling waits for resident chunk IDs|shows the station near and far|starts without the station file|the Mensa switches between far and near';
 export const weatherGrep='weather/time: real campus 15 states|weather/time phone: manual settings|weather/time: offline startup';
 export const etiGrep='weather/time: new ETI near passage';
-export const browserGroups={browser:browserGrep,'browser-weather':weatherGrep,'browser-eti':etiGrep};
+export const signsGrep='approved parody signs|missing sign data|loaded signs stop real car movement';
+export const browserGroups={browser:browserGrep,'browser-weather':weatherGrep,'browser-eti':etiGrep,'browser-signs':signsGrep};
 
 // Playwright's --grep matches project name, relative file, describe titles and test title joined by spaces.
 export function flattenBrowserReport(suites){
