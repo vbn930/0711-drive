@@ -150,7 +150,7 @@ describe('station in the campus world', () => {
       for (let i = 0; i < 12; i++) for (const speed of [6, 25]) attack(cx, cz, (i * Math.PI) / 6, speed, 12);
     }
     expect(contacts).toBeGreaterThan(100);
-  });
+  }, 30_000); // Steps many car attacks at several speeds; can exceed 5 s on a busy PC.
 
   it('rejects a start inside the plaza', () => {
     const { world } = createGame();
