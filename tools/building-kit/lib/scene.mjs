@@ -886,21 +886,33 @@ const sampleKey = (f) => `${f.lod}|${f.placement}|${Math.round(f.x * 1000)}|${Ma
  * Any new uncovered/failing sample or larger gap on a frozen sample fails again, even below the
  * largest frozen gap. */
 export function applyKnownScene(id, checks, known = {}) {
-  return checks.map((c) => {
-    const raw = known?.[id]?.[c.name];
-    if (c.result !== 'fail' || !raw) return c;
+  const entries = known?.[id] ?? {};
+  const names = new Set(checks.map((c) => c.name));
+  const out = checks.map((c) => {
+    const raw = entries[c.name];
+    if (!raw) return c;
+    if (c.result !== 'fail') return { ...c, result: 'fail', detail: `stale known entry: ${c.name} no longer fails (${c.result})${c.detail ? `: ${c.detail}` : ''}` };
     if (c.name === 'ground contact' && Array.isArray(c.sampleFailures)) {
       const frozen = new Map((raw.samples ?? []).map((s) => [sampleKey(s), s]));
-      const bad = [];
+      const seen = new Set(), bad = [];
       for (const f of c.sampleFailures) {
-        const k = frozen.get(sampleKey(f));
+        const key = sampleKey(f), k = frozen.get(key);
         if (!k) { bad.push(`new ${f.kind} sample at ${clean(f.x)}, ${clean(f.z)}${f.kind === 'gap' ? ` gap ${clean(f.gapM)} m` : ''}`); continue; }
+        seen.add(key);
         if ((k.kind ?? 'gap') !== f.kind) { bad.push(`sample ${clean(f.x)}, ${clean(f.z)} changed to ${f.kind}`); continue; }
         if (f.kind === 'gap' && f.gapM > k.gapM + 1e-4) bad.push(`frozen gap at ${clean(f.x)}, ${clean(f.z)} grew ${clean(k.gapM)} -> ${clean(f.gapM)} m`);
       }
+      for (const [key, s] of frozen) if (!seen.has(key)) bad.push(`stale known sample at ${clean(s.x)}, ${clean(s.z)}${s.kind === 'coverage' ? ' (no local model geometry)' : ''}`);
       if (!bad.length) return { ...c, result: 'not checked', detail: `known, not passed (${c.sampleFailures.length} frozen failing sample(s))${c.detail ? `: ${c.detail}` : ''}` };
       return { ...c, detail: `frozen known failure exceeded: ${bad.slice(0, 2).join('; ')}${bad.length > 2 ? ` +${bad.length - 2}` : ''}${c.detail ? `: ${c.detail}` : ''}` };
     }
     return { ...c, detail: `frozen known failure exceeded${c.detail ? `: ${c.detail}` : ''}` };
   });
+  for (const name of Object.keys(entries)) if (!names.has(name)) out.push({ name, result: 'fail', detail: `stale known entry: check "${name}" is not present` });
+  return out;
+}
+/** Scene-known building ids that are not configured scene buildings. */
+export function staleKnownBuildings(ids, known = {}) {
+  const present = new Set(ids);
+  return Object.keys(known ?? {}).filter((id) => !present.has(id));
 }

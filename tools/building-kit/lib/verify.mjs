@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { loadConfig, REPO, scultaPath, ACCEPTABLE } from './config.mjs';
 import { readGlb } from './glb.mjs';
-import { backsSeen, bounds, closedness, flicker, triangles, wrongNormals, zeroArea } from './geometry.mjs';
+import { backsSeen, bounds, closedness, flicker, oppositeCoplanar, triangles, wrongNormals, zeroArea } from './geometry.mjs';
 import { bestShift, heightMap, lod2Surfaces, terrainAt } from './lod2.mjs';
 import { waitForQuiet } from './quiet.mjs';
 import { turn, compass } from './views.js';
@@ -272,6 +272,16 @@ export function presentationChecks(config, near, far) {
     metrics: { maxChroma, maxBright, maxWindow, missingSides, sides },
     detail: `${parts.join('; ')}${missingSides.length ? `; missing side evidence: ${missingSides.join(', ')}` : ''}; shell colour Δ ${maxChroma.toFixed(3)}${worst ? ` (${worst.label})` : ''} limit ${MAX_CHROMA_DISTANCE.toFixed(3)}, brightness Δ ${maxBright.toFixed(3)} limit ${MAX_BRIGHTNESS_DISTANCE.toFixed(3)}, window share Δ ${(100 * maxWindow).toFixed(1)}% limit ${(100 * MAX_WINDOW_SHARE_DIFF).toFixed(0)}%`,
   });
+  const pairs = oppositeCoplanar(triangles(far).list);
+  const pairArea = pairs.reduce((sum, p) => sum + p.area, 0);
+  out.push({
+    name: 'far opposite coplanar faces',
+    result: pairs.length ? 'fail' : 'pass',
+    pairs,
+    detail: pairs.length
+      ? `${pairs.length} hidden back-to-back face pairs, total ${pairArea.toFixed(3)} m²; largest ${pairs[0].area.toFixed(3)} m² at local ${pairs[0].at.map((v) => v.toFixed(1)).join(', ')}`
+      : 'no opposite coplanar faces inside the far model',
+  });
   return out;
 }
 
@@ -279,8 +289,30 @@ export function presentationChecks(config, near, far) {
  * and HdM far colour baseline per side. Any changed/new glowing face, growth of total glow or
  * any side worse than its own baseline beyond rounding stays a failure. */
 export function applyPresentationKnown(id, checks, near, far, known = {}) {
+  const faceKey = (p) => p.at.map((v) => Math.round(v * 1000)).join('|');
+  const atText = (p) => p.at.map((v) => v.toFixed(1)).join(', ');
   return checks.map((c) => {
     const k = known?.[id]?.[c.name];
+    if (c.name === 'far opposite coplanar faces') {
+      if (!k) return c;
+      if (c.result === 'pass') return { ...c, result: 'fail', detail: `stale known opposite faces entry: check now passes (${c.detail})` };
+      const frozen = new Map((k.samples ?? []).map((s) => [faceKey(s), s]));
+      const used = new Set(), bad = [];
+      for (const p of c.pairs ?? []) {
+        const key = faceKey(p), baseline = frozen.get(key);
+        if (!baseline) { bad.push(`new opposite face pair at ${atText(p)} area ${p.area.toFixed(3)} m²`); continue; }
+        used.add(key);
+        if (p.area > baseline.areaM2 + AREA_TOLERANCE_M2) bad.push(`opposite face pair at ${atText(p)} grew ${baseline.areaM2.toFixed(3)} -> ${p.area.toFixed(3)} m²`);
+      }
+      for (const [key, baseline] of frozen) if (!used.has(key)) bad.push(`stale known opposite face pair at ${atText(baseline)}`);
+      const total = (c.pairs ?? []).reduce((s, p) => s + p.area, 0);
+      return {
+        ...c,
+        result: bad.length ? 'fail' : 'not checked',
+        detail: bad.length ? `frozen known opposite faces exceeded: ${bad.slice(0, 2).join('; ')}${bad.length > 2 ? ` +${bad.length - 2}` : ''}: ${c.detail}`
+          : `known, not passed (${c.pairs.length} declared opposite face pairs, ${total.toFixed(3)} m²): ${c.detail}`,
+      };
+    }
     if (!k) return c;
     if (c.result !== 'fail' && c.name !== 'night glow') return c;
     if (c.name === 'night glow') {

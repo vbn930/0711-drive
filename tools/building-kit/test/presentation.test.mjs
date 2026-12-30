@@ -179,6 +179,39 @@ test('ARENA2036 glow is a known fault, never pass; changed faces or total growth
   assert.match(grownCheck.detail, /total area/);
 });
 
+test('far opposite coplanar faces are reported; existing pairs are declared with place and area', () => {
+  const concrete = paint('concrete_precast', '#a5a39b');
+  const near = makeModel(shell(concrete));
+  const far = makeModel((m) => {
+    box(m, F, concrete, [-5, 0], [-5, 5], [0, 8]);
+    box(m, F, concrete, [0, 5], [-5, 5], [0, 8]);
+  });
+  const rawCheck = presentationChecks(cfg(), near, far).find((x) => x.name === 'far opposite coplanar faces');
+  assert.equal(rawCheck.result, 'fail');
+  assert.match(rawCheck.detail, /hidden back-to-back face pairs/);
+  assert.ok(rawCheck.pairs.length > 0);
+  const samples = rawCheck.pairs.map((p) => ({ at: p.at.map((v) => +v.toFixed(3)), areaM2: +p.area.toFixed(4) }));
+  const known = { eti: { 'far opposite coplanar faces': { samples } } };
+  const frozen = applyPresentationKnown('eti', [rawCheck], near, far, known)[0];
+  assert.equal(frozen.result, 'not checked');
+  assert.match(frozen.detail, /known, not passed/);
+  assert.match(frozen.detail, /declared opposite face pairs/);
+  const fixed = presentationChecks(cfg(), near, near).find((x) => x.name === 'far opposite coplanar faces');
+  assert.equal(fixed.result, 'pass');
+  const stale = applyPresentationKnown('eti', [fixed], near, near, known)[0];
+  assert.equal(stale.result, 'fail');
+  assert.match(stale.detail, /stale known opposite faces entry/);
+  const grown = makeModel((m) => {
+    box(m, F, concrete, [-5, 0], [-5, 5], [0, 8]);
+    box(m, F, concrete, [0, 5], [-5, 5], [0, 8]);
+    box(m, F, concrete, [-5, 0], [5, 8], [0, 8]);
+  });
+  const grownRaw = presentationChecks(cfg(), near, grown).find((x) => x.name === 'far opposite coplanar faces');
+  const grownResult = applyPresentationKnown('eti', [grownRaw], near, grown, known)[0];
+  assert.equal(grownResult.result, 'fail');
+  assert.match(grownResult.detail, /new opposite face pair|grew/);
+});
+
 test('a frozen colour baseline is per side; a side worse below the global maximum fails', () => {
   const base = {
     N: { chroma: 0.038, bright: 0.062, window: 0.076 },
