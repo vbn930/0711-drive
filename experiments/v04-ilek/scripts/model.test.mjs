@@ -62,3 +62,23 @@ test('covered connection shares source workshop boundary without plan penetratio
  assert.ok(overlap<1e-6);
  for(const p of [[16.93,-8.76],[17.36,-13.28],[24.32,-12.66]]){assert.ok(actual.some(x=>x[0]===p[0]&&x[1]===p[1]));assert.ok(connectorRing.some(x=>x[0]===p[0]&&x[1]===p[1]));}
 });
+
+test('lossless indexing keeps every delivered vertex attribute and ordered triangle, saves decoded bytes',()=>{
+ let saved=0;
+ for(const [lod,oldSha] of [['near','94a5298f7f811a3717d1980df34e67f03deec2249c67dd09f2707ccc36cfcff6'],['far','e3b949383678721cb9c86c73de488847237beecc383effd753f5d02a45c24c3d']]){
+  const before=parseGlb(Buffer.from(generate(lod,{indexed:false}))),after=parseGlb(Buffer.from(generate(lod)));
+  assert.equal(before.sha256,oldSha,'the unindexed reference is the exact original committed GLB');
+  assert.equal(after.triangles,before.triangles);assert.equal(after.drawCalls,before.drawCalls);
+  assert.equal(after.parts.length,before.parts.length);
+  for(let i=0;i<before.parts.length;i++){
+   const a=before.parts[i],b=after.parts[i];
+   assert.equal(a.material,b.material);assert.equal(a.mode,b.mode);assert.equal(a.index.length,b.index.length);
+   for(const [field,width] of [['position',3],['normal',3],['uv',2],['color',4]]){
+    const expanded=p=>Float64Array.from({length:p.index.length*width},(_,j)=>p[field][p.index[Math.floor(j/width)]*width+j%width]);
+    assert.deepEqual(expanded(a),expanded(b),`${lod}/${a.material}/${field}`);
+   }
+  }
+  assert.ok(after.bytes<before.bytes);saved+=before.bytes-after.bytes;
+ }
+ assert.ok(saved>=400000,`decoded GLB bytes saved ${saved}`);
+});

@@ -42,3 +42,14 @@ node tools/building-kit/kit.mjs check ilek --photos <outside-checkout-ref-folder
 ```
 
 Per-draw-call closedness in the kit is not applicable because the watertight envelope spans materials and separate decorative rods overlap at joints. The separate model regression verifies two closed, consistently oriented occupied envelope components across the shared-material seams; the kit's exterior ray-hole, flicker, zero-area and triangle checks are still required.
+
+### Decoded delivery budget follow-up
+
+The B190-only indexing pass shares only identical stored POSITION, TEXCOORD_0, normalized NORMAL and COLOR_0 vertices within each material; it preserves every triangle corner, material, winding, vertex attribute and exact original collision bytes. The deterministic model test expands both indexed and original triangle streams and checks exact equality; the unindexed baseline is hash-pinned to the original PR. No new quantization, simplification, texture, shared helper or limit change.
+
+| LOD | Original decoded delivered GLB | Indexed decoded delivered GLB | Original gzip | Indexed gzip |
+|---|---:|---:|---:|---:|
+| near | 1,227,668 | 815,252 | 355,583 | 306,337 |
+| far (including runtime night projection) | 140,676 | 115,868 | 43,992 | 41,096 |
+
+Decoded savings 437,224 bytes, gzip savings 52,142 bytes. Source far GLB 137,272 -> 112,464 bytes; delivery adds the same 3,404-byte projection data. The rendered triangle/draw counts remain 13,598/3 near, 1,496/2 far.

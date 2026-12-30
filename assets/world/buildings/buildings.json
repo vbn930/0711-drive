@@ -5164,14 +5164,14 @@
   },
   {
    "file": "models/ilek-far.glb.gz",
-   "bytes": 43992,
-   "sha256": "15e13600601e9efd4190b53ffb7e0559ef2bb951755f9b9aee13def1b4efb808",
+   "bytes": 41096,
+   "sha256": "81088cddc0dfd6d8b37f55aea561a098198d4e2eb78cba1db1fb6db60f68438c",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/ilek.glb.gz",
-   "bytes": 355583,
-   "sha256": "8b31c946da51cf09597c5d71bbe76e53422613738bf0401f6d231ab15719d73a",
+   "bytes": 306337,
+   "sha256": "a9cb1a52d65ca658bcec169140fa45cc207cb78a7689e1416bbaeb5847717c9e",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {

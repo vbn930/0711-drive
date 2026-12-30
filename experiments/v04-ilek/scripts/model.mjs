@@ -2,6 +2,7 @@ import { lod2Surfaces, terrainAt } from '../../../tools/building-kit/lib/lod2.mj
 import { MeshCollector, triangulatePolygonXZ, signedAreaXZ } from '../../../tools/building-kit/parts/mesh-builder.js';
 import { computeMaterialTint } from '../../../tools/building-kit/parts/shared-palette.js';
 import { packToGlb } from '../../../tools/building-kit/parts/glb-writer.js';
+import { compactVertices } from './compact-vertices.mjs';
 
 export const origin = [292, 0, -520];
 export const lod2Id = 'DEBW_5221000R0R4';
@@ -107,7 +108,7 @@ for(let i=0;i<=100;i++){const t=i/100,p=mix(longFoot,longTop,t);if(p[1]-groundAt
 const longEnd=mix(longFoot,longTop,cableT),bandHalf=.37;
 const cableBand=[add(longAnchor,scale(side,bandHalf)),add([longEnd[0],longEnd[2]],scale(side,bandHalf)),add([longEnd[0],longEnd[2]],scale(side,-bandHalf)),add(longAnchor,scale(side,-bandHalf))];
 export const collision={outlines:[wallRing,connectorRing,cableBand],circles:[...supportAngles.map(a=>[...anchorPosition(a),0.23]),[...longAnchor,.60]],surfaces:[]};
-export function generate(lod,{details=true}={}){
+export function generate(lod,{details=true,indexed=true}={}){
   const near=lod==='near', m=new MeshCollector(), A=angles(lod), n=A.length;m.far=!near;
   const ts=near?[0,.012,.028,.05,.075,.105,.14,.18,.23,.29,.35,.42,.49,.56,.59,.63,.70,.78,.86,.94,.985,1]:[0,.055,.15,.29,.47,.59,1];
   const eyeLimit=t=>{
@@ -200,5 +201,6 @@ export function generate(lod,{details=true}={}){
     tri(m,[a[0],connectorRoofY,a[1]],[b[0],connectorRoofY,b[1]],[c[0],connectorRoofY,c[1]],'roof_gravel','#62686b');
     tri(m,[c[0],connectorBottom,c[1]],[b[0],connectorBottom,b[1]],[a[0],connectorBottom,a[1]],...palette.footing);
   }
-  return packToGlb('ilek-'+lod,m.finalize());
+  const meshSet=m.finalize();
+  return packToGlb('ilek-'+lod,indexed?compactVertices(meshSet):meshSet);
 }
