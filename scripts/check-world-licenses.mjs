@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { decodeHeightsPackI16, int16GridToRawBytes } from '../src/world3d/heightsCodec.ts';
+import { parseChunkBuildings } from '../src/world3d/chunkBuildingsCodec.ts';
 
 const worldBounds = JSON.parse(readFileSync(new URL('../data/world-bounds.json', import.meta.url), 'utf8'));
 const expectedChunks =
@@ -76,6 +77,15 @@ for (const chunk of manifest.chunks) {
   for (const asset of [chunk.buildings, chunk.roofTexture, ...chunk.ortho]) {
     register('campus', asset, lgl);
   }
+  const decodedBuildings = parseChunkBuildings(read('campus/' + chunk.buildings.file).toString('utf8'));
+  assert.equal(decodedBuildings.schema, 'campus-tile/0.2', `${chunk.id} buildings schema`);
+  assert.equal(decodedBuildings.chunk, chunk.id, `${chunk.id} buildings chunk id`);
+  assert.equal(decodedBuildings.buildings.length, chunk.buildings.count, `${chunk.id} buildings count`);
+  assert.equal(
+    decodedBuildings.buildings.reduce((total, building) => total + building.surfaces.length, 0),
+    chunk.buildings.surfaces,
+    `${chunk.id} buildings surface count`,
+  );
 }
 
 const textures = Object.values(json('textures/textures.json').textures);

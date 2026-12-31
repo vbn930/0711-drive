@@ -5272,14 +5272,14 @@
   },
   {
    "file": "models/zve-far.glb.gz",
-   "bytes": 24515,
-   "sha256": "080ad57916700e0582ef7c4c334be0d85a4dee91a45eee48eca6a9c0f8698c70",
+   "bytes": 25107,
+   "sha256": "916d16d99c563706582bbc764c83927b371286bdf2eca60c91ad3b822258aae6",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/zve.glb.gz",
-   "bytes": 146938,
-   "sha256": "2e675713d22533d2e17b927e780d93a89c585d5d90f46394d8e4e03d8dda6e04",
+   "bytes": 147700,
+   "sha256": "1bbad7c7e8d4aee72c3db0bf216299df9142b9f11a1afd84c1f77401d4713815",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   }
  ]

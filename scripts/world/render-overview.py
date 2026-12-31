@@ -21,6 +21,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from buildings_codec import load_buildings_file  # noqa: E402
 from common import (  # noqa: E402
     ACTIVE_TILE_KEYS,
     CHUNK_SIZE,
@@ -106,7 +107,7 @@ def render_region(
         ox, _, oz = ch["worldPosition"]
         if ox + CHUNK_SIZE < w_min_x or ox > w_max_x or oz + CHUNK_SIZE < w_min_z or oz > w_max_z:
             continue
-        bdata = json.loads((campus_dir / ch["buildings"]["file"]).read_text(encoding="utf-8"))
+        bdata = load_buildings_file(campus_dir / ch["buildings"]["file"])
         for b in bdata["buildings"]:
             is_pt = b["id"] in pass_ids
             fill = (255, 0, 220, 145) if is_pt else (255, 215, 0, 110)

@@ -4,6 +4,7 @@ import zlib from 'node:zlib';
 import { parseGlb } from '../tools/building-kit/lib/glb.mjs';
 import { triangles } from '../tools/building-kit/lib/geometry.mjs';
 import { triangulatePolygon3D } from '../src/world3d/buildings.ts';
+import { parseChunkBuildings } from '../src/world3d/chunkBuildingsCodec.ts';
 
 const CELL = 8;
 const roots = new Map();
@@ -147,7 +148,7 @@ function cityChunkIndex(root, cache, chunk) {
   if (typeof chunk.buildings.file !== 'string' || !/^chunks\/[A-Za-z0-9_-]+\/buildings\.json$/.test(chunk.buildings.file)) {
     throw new Error(`city roof file path unavailable for ${chunk.id}`);
   }
-  const data = readJson(path.join(root, 'assets/world/campus', chunk.buildings.file), `city roof data for ${chunk.id}`);
+  const data = parseChunkBuildings(fs.readFileSync(path.join(root, 'assets/world/campus', chunk.buildings.file), 'utf8'));
   if (!Array.isArray(data.buildings)) throw new Error(`city roof data for ${chunk.id} is invalid`);
   const [ox, oy = 0, oz] = chunk.worldPosition;
   const items = [], blocked = [];

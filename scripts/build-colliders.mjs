@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseChunkBuildings } from '../src/world3d/chunkBuildingsCodec.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -467,7 +468,7 @@ export function buildCollidersData(campusDir = CAMPUS_DIR) {
 
   const buildingRecords = [];
   for (const chunk of sortedChunks) {
-    const bFile = JSON.parse(
+    const bFile = parseChunkBuildings(
       fs.readFileSync(path.join(campusDir, chunk.buildings.file), 'utf8'),
     );
     const [wx, , wz] = chunk.worldPosition;

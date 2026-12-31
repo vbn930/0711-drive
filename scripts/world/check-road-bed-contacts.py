@@ -6,6 +6,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from steep_ground import reference_packs
 from heights_codec import decode_pack_raw
+from buildings_codec import load_buildings_file
 
 ROOT=Path(__file__).resolve().parents[2]
 WORLD=ROOT/'assets/world';CAMPUS=WORLD/'campus'
@@ -108,7 +109,7 @@ def main():
         wx,_,wz=c['worldPosition']
         d=c['terrain'].get('detail')
         detail=(wx+d['x'],wz+d['z'],wx+d['x']+(d['width']-1)*d['spacing'],wz+d['z']+(d['height']-1)*d['spacing'],d['spacing']) if d else (1e30,1e30,-1e30,-1e30,1.)
-        for b in read(CAMPUS/c['buildings']['file'])['buildings']:
+        for b in load_buildings_file(CAMPUS/c['buildings']['file'])['buildings']:
             worst=0.;delta=0.;site=None;total=0
             for sf in b['surfaces']:
                 if sf['kind']!='ground':continue

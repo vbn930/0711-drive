@@ -4,12 +4,13 @@ import {box,makeFrame,paint,face,plate,beam,toXZ} from '../../../tools/building-
 import {columnRow} from '../../../tools/building-kit/parts/columns.js';
 import {packToGlb} from '../../../tools/building-kit/parts/glb-writer.js';
 import {terrainAt} from '../../../tools/building-kit/lib/lod2.mjs';
+import {parseChunkBuildings} from '../../../src/world3d/chunkBuildingsCodec.ts';
 import {turn} from '../../../tools/building-kit/lib/views.js';
 
 export const lod2Ids=['DEBW_5221000Qc2p','DEBW_5221000QulG'];
 export const excludedIds=['DEBW_522pp00005r','DEBW_522uJ000015','DEBW_5221000Qwnz'];
 export const origin=[-580,0,264],rotationDeg=-3.868;
-const chunkOrigin=[-750,0,250], source=JSON.parse(fs.readFileSync(new URL('../../../assets/world/campus/chunks/c_2029_21594/buildings.json',import.meta.url),'utf8'));
+const chunkOrigin=[-750,0,250], source=parseChunkBuildings(fs.readFileSync(new URL('../../../assets/world/campus/chunks/c_2029_21594/buildings.json',import.meta.url),'utf8'));
 const round=v=>Math.round(v*1e6)/1e6;
 const local=(x,y,z)=>turn([x+chunkOrigin[0]-origin[0],y,z+chunkOrigin[2]-origin[2]],-rotationDeg).map(round);
 export const world=(x,z)=>{let [wx,,wz]=turn([x,0,z],rotationDeg);return [wx+origin[0],wz+origin[2]];};

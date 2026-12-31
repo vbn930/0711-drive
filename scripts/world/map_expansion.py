@@ -39,6 +39,7 @@ import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
 import common  # noqa: E402
+from buildings_codec import load_buildings_file  # noqa: E402
 from common import (  # noqa: E402
     ACTIVE_TILE_KEYS,
     CHUNK_SIZE,
@@ -1150,7 +1151,7 @@ def build_classification_template(scope_doc: dict, world_root: Path) -> tuple[li
     for c in chunks:
         cid = c["id"]
         wx, _, wz = c["worldPosition"]
-        payload = load_json(world_root / "campus" / c["buildings"]["file"], {"buildings": []})
+        payload = load_buildings_file(world_root / "campus" / c["buildings"]["file"], default={"buildings": []})
         for b in payload.get("buildings", []):
             rings = []
             for s in b.get("surfaces", []):

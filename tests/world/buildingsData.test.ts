@@ -7,6 +7,7 @@ import {
   createGroundPlan, loadBuildingsData, parseBuildingsData, toModelXZ, toWorldXZ,
 } from '../../src/buildings3d/data.ts';
 import { splitReplacedBuildings } from '../../src/world3d/buildings.ts';
+import { parseChunkBuildings } from '../../src/world3d/chunkBuildingsCodec.ts';
 import type { BuildingData, PilotManifest } from '../../src/world3d/types.ts';
 
 const CAMPUS = path.resolve('assets/world/campus');
@@ -16,7 +17,7 @@ const data = parseBuildingsData(raw);
 
 const lod2 = (chunkId: string) => {
   const meta = manifest.chunks.find((c) => c.id === chunkId)!;
-  return { meta, buildings: json(meta.buildings.file).buildings as BuildingData[] };
+  return { meta, buildings: parseChunkBuildings(fs.readFileSync(path.join(CAMPUS, meta.buildings.file), 'utf8')).buildings as BuildingData[] };
 };
 const changed = (edit: (copy: any) => void) => {
   const copy = structuredClone(raw) as any;

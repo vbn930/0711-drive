@@ -1,6 +1,7 @@
 // The LoD2 body and the terrain of the game world, read in Node.
 import fs from 'node:fs';
 import {loadGameTerrain} from '../../../scripts/world/game-terrain.mjs';
+import {parseChunkBuildings} from '../../../src/world3d/chunkBuildingsCodec.ts';
 import path from 'node:path';
 import { REPO } from './config.mjs';
 
@@ -15,7 +16,7 @@ export function lod2Surfaces(ids) {
     if (!c.buildings.count) continue;
     const text = fs.readFileSync(path.join(campus, c.buildings.file), 'utf8');
     if (!ids.some((id) => text.includes(id))) continue;
-    for (const b of JSON.parse(text).buildings) {
+    for (const b of parseChunkBuildings(text).buildings) {
       if (!ids.includes(b.id)) continue;
       found.add(b.id);
       for (const s of b.surfaces) out.push({ kind: s.kind, rings: s.rings.map((r) => Array.from({ length: r.length / 3 }, (_, i) => [r[i * 3] + c.worldPosition[0], r[i * 3 + 1], r[i * 3 + 2] + c.worldPosition[2]])) });

@@ -48,6 +48,7 @@ from common import (  # noqa: E402
     utm_to_lonlat,
     write_json,
 )
+from buildings_codec import dumps_buildings_json, encode_buildings_payload  # noqa: E402
 from steep_ground import apply_correction  # noqa: E402
 from overlaps import (  # noqa: E402
     EXCLUDED_BUILDINGS,
@@ -269,8 +270,9 @@ def build_chunks(
             "chunk": cid,
             "buildings": chunk_buildings(inside, west, north),
         }
+        encoded_payload = encode_buildings_payload(payload)
         (folder / "buildings.json").write_text(
-            json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n",
+            dumps_buildings_json(encoded_payload),
             encoding="utf-8",
             newline="\n",
         )
