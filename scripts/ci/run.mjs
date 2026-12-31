@@ -174,11 +174,11 @@ function regen(){
   nodeTests('building-kit',files);
  }else missing('building-kit tests','tool not present on branch');
  // Known JS-based model rebuilds, if the branch carries them.
- for(const id of ['v04-iz','v04-mensa','v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve','v04-rennteam']){
+ for(const id of ['v04-iz','v04-mensa','v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve','v04-rennteam','v04-east-b001']){
   const script=`experiments/${id}/scripts/build.mjs`;
   if(fs.existsSync(script))node(id+'-rebuild',[script,'--check']);
  }
- for(const id of ['v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve','v04-rennteam']){const f='experiments/'+id+'/scripts/model.test.mjs';if(fs.existsSync(f))nodeTests(id+'-model',[f]);}
+ for(const id of ['v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve','v04-rennteam','v04-east-b001']){const f='experiments/'+id+'/scripts/model.test.mjs';if(fs.existsSync(f))nodeTests(id+'-model',[f]);}
  if(fs.existsSync('experiments/v04-mensa/test'))nodeTests('mensa-model',fs.readdirSync('experiments/v04-mensa/test').filter(f=>f.endsWith('.test.mjs')).map(f=>'experiments/v04-mensa/test/'+f));
  if(fs.existsSync('scripts/scene-checks.mjs'))sceneChecks();
  if(fs.existsSync('scripts/model-checks.mjs'))modelChecks();
