@@ -1790,7 +1790,7 @@
         ],
         "topY": [
           21.98,
-          22.0
+          22
         ],
         "planBounds": {
           "x": [
@@ -1814,7 +1814,7 @@
         ],
         "topY": [
           21.98,
-          22.0
+          22
         ],
         "planBounds": {
           "x": [
@@ -1919,6 +1919,151 @@
           "x": -1019,
           "z": 495.97,
           "heading": 2.288616382062515
+        }
+      }
+    }
+  },
+  "ilek": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 5000,
+        "maxTriangles": 30000,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          5.98,
+          6.06
+        ],
+        "topY": [
+          23.55,
+          23.75
+        ],
+        "planBounds": {
+          "x": [
+            -16.2,
+            24.32
+          ],
+          "z": [
+            -16.37,
+            14.55
+          ],
+          "toleranceM": 0.7
+        }
+      },
+      "far": {
+        "minValidTriangles": 900,
+        "maxTriangles": 1500,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          5.98,
+          6.06
+        ],
+        "topY": [
+          23.55,
+          23.75
+        ],
+        "planBounds": {
+          "x": [
+            -16.2,
+            24.32
+          ],
+          "z": [
+            -16.37,
+            14.55
+          ],
+          "toleranceM": 0.7
+        }
+      },
+      "colliderBounds": {
+        "x": [
+          -16.2,
+          24.32
+        ],
+        "z": [
+          -16.37,
+          14.55
+        ],
+        "toleranceM": 0.7
+      },
+      "wallProbes": [
+        {
+          "from": [
+            -20,
+            7.6,
+            3
+          ],
+          "to": [
+            -8,
+            7.6,
+            3
+          ],
+          "expectedBoundary": [
+            -11.2,
+            3
+          ],
+          "maxErrorM": 0.7
+        },
+        {
+          "from": [
+            3,
+            7.6,
+            18
+          ],
+          "to": [
+            3,
+            7.6,
+            7
+          ],
+          "expectedBoundary": [
+            3,
+            10.2
+          ],
+          "maxErrorM": 0.7
+        }
+      ],
+      "routes": [
+        {
+          "name": "west exterior strip beyond the photo-backed guys (model clearance only)",
+          "start": [
+            -19,
+            -5
+          ],
+          "end": [
+            -19,
+            8
+          ],
+          "halfWidthM": 1,
+          "groundY": [
+            6.7,
+            7.3
+          ],
+          "minClearanceM": 3
+        }
+      ],
+      "basis": "LGL DEBW_5221000R0R4 ground ring and campus DGM: source x -14.79..24.32, z -16.37..13.15. Tent perimeter outward support estimates extend west/south about 1.4m; glazed base is inset about 9%, so west/south probe points are independently rounded from source ring. Published historical mast about 17m above grade; link roof lower, exact facade/roof dimensions not verified."
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": 327.6,
+          "z": -580.8,
+          "heading": -0.5297091016495769
+        },
+        "far": {
+          "x": 334.4780,
+          "z": -685,
+          "heading": -0.25197098040451466
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": 327.6,
+          "z": -580.8,
+          "heading": -0.5297091016495769
+        },
+        "far": {
+          "x": 331.8,
+          "z": -647,
+          "heading": -0.30369168128820845
         }
       }
     }
