@@ -1923,6 +1923,323 @@
       }
     }
   },
+  "ilek": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 5000,
+        "maxTriangles": 30000,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          5.98,
+          6.06
+        ],
+        "topY": [
+          23.55,
+          23.75
+        ],
+        "planBounds": {
+          "x": [
+            -16.2,
+            24.32
+          ],
+          "z": [
+            -16.37,
+            14.55
+          ],
+          "toleranceM": 0.7
+        }
+      },
+      "far": {
+        "minValidTriangles": 900,
+        "maxTriangles": 1500,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          5.98,
+          6.06
+        ],
+        "topY": [
+          23.55,
+          23.75
+        ],
+        "planBounds": {
+          "x": [
+            -16.2,
+            24.32
+          ],
+          "z": [
+            -16.37,
+            14.55
+          ],
+          "toleranceM": 0.7
+        }
+      },
+      "colliderBounds": {
+        "x": [
+          -16.2,
+          24.32
+        ],
+        "z": [
+          -16.37,
+          14.55
+        ],
+        "toleranceM": 0.7
+      },
+      "wallProbes": [
+        {
+          "from": [
+            -20,
+            7.6,
+            3
+          ],
+          "to": [
+            -8,
+            7.6,
+            3
+          ],
+          "expectedBoundary": [
+            -11.2,
+            3
+          ],
+          "maxErrorM": 0.7
+        },
+        {
+          "from": [
+            3,
+            7.6,
+            18
+          ],
+          "to": [
+            3,
+            7.6,
+            7
+          ],
+          "expectedBoundary": [
+            3,
+            10.2
+          ],
+          "maxErrorM": 0.7
+        }
+      ],
+      "routes": [
+        {
+          "name": "west exterior strip beyond the photo-backed guys (model clearance only)",
+          "start": [
+            -19,
+            -5
+          ],
+          "end": [
+            -19,
+            8
+          ],
+          "halfWidthM": 1,
+          "groundY": [
+            6.7,
+            7.3
+          ],
+          "minClearanceM": 3
+        }
+      ],
+      "basis": "LGL DEBW_5221000R0R4 ground ring and campus DGM: source x -14.79..24.32, z -16.37..13.15. Tent perimeter outward support estimates extend west/south about 1.4m; glazed base is inset about 9%, so west/south probe points are independently rounded from source ring. Published historical mast about 17m above grade; link roof lower, exact facade/roof dimensions not verified."
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": 327.6,
+          "z": -580.8,
+          "heading": -0.5297091016495769
+        },
+        "far": {
+          "x": 334.4780,
+          "z": -685,
+          "heading": -0.25197098040451466
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": 327.6,
+          "z": -580.8,
+          "heading": -0.5297091016495769
+        },
+        "far": {
+          "x": 331.8,
+          "z": -647,
+          "heading": -0.30369168128820845
+        }
+      }
+    }
+  },
+  "east-b001": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 10000,
+        "maxTriangles": 30000,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          -14.13,
+          -14.11
+        ],
+        "topY": [
+          -2.73,
+          -2.65
+        ],
+        "planBounds": {
+          "x": [
+            -0.0037,
+            91.1106
+          ],
+          "z": [
+            0,
+            71.2191
+          ],
+          "toleranceM": 0.45
+        }
+      },
+      "far": {
+        "minValidTriangles": 1300,
+        "maxTriangles": 1500,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          -14.13,
+          -14.11
+        ],
+        "topY": [
+          -2.73,
+          -2.65
+        ],
+        "planBounds": {
+          "x": [
+            -0.0037,
+            91.1106
+          ],
+          "z": [
+            0,
+            71.2191
+          ],
+          "toleranceM": 0.45
+        }
+      },
+      "colliderBounds": {
+        "x": [
+          -0.0037,
+          91.1106
+        ],
+        "z": [
+          0,
+          71.2191
+        ],
+        "toleranceM": 0.1
+      },
+      "wallProbes": [
+        {
+          "from": [
+            45,
+            -12.4,
+            -3
+          ],
+          "to": [
+            45,
+            -12.4,
+            2
+          ],
+          "expectedBoundary": [
+            45,
+            0
+          ],
+          "maxErrorM": 0.4
+        },
+        {
+          "from": [
+            -3,
+            -11.2,
+            15
+          ],
+          "to": [
+            2,
+            -11.2,
+            15
+          ],
+          "expectedBoundary": [
+            0,
+            15
+          ],
+          "maxErrorM": 0.4
+        }
+      ],
+      "routes": [
+        {
+          "name": "source SW access lead A",
+          "start": [
+            -5,
+            6.53
+          ],
+          "end": [
+            3.6,
+            6.16
+          ],
+          "halfWidthM": 1.02,
+          "groundY": [
+            -12.6,
+            -10.65
+          ],
+          "minClearanceM": 1.7,
+          "roof": {
+            "fromM": 5.5,
+            "toM": 8.5,
+            "maxClearanceM": 5.5
+          }
+        },
+        {
+          "name": "source SW access lead B",
+          "start": [
+            -5,
+            24
+          ],
+          "end": [
+            3.6,
+            24.65
+          ],
+          "halfWidthM": 1.02,
+          "groundY": [
+            -12.2,
+            -10.4
+          ],
+          "minClearanceM": 1.7,
+          "roof": {
+            "fromM": 5.5,
+            "toM": 8.5,
+            "maxClearanceM": 5.5
+          }
+        }
+      ],
+      "basis": "Pinned LoD2 DEBW_5221000QlGh ground outline measured in local 44.772° frame: x -0.0037..91.1106 and z 0..71.2191; roof crest -2.68m, tolerance 0.05m. Independent source DGM1 and OSM access lead A/B crossings at local z≈6.49/24.16 with 2.04m vehicle width and 1.70m height; wall probes target source NW and SW solid sides, not portal openings. Foundation -14.12m is buried; model shell may project up to 0.45m for roof outriggers. Collider source outline within 0.10m."
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": 330,
+          "z": 700,
+          "heading": 1.5707963267948966
+        },
+        "far": {
+          "x": 200,
+          "z": 690,
+          "heading": 1.5707963267948966
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": 330,
+          "z": 700,
+          "heading": 1.5707963267948966
+        },
+        "far": {
+          "x": 200,
+          "z": 690,
+          "heading": 1.5707963267948966
+        }
+      }
+    }
+  },
   "rennteam": {
     "geometry": {
       "near": {
