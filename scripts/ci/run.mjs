@@ -10,7 +10,7 @@ const folder=path.resolve('output/ci/logs',job);
 fs.mkdirSync(folder,{recursive:true});
 const venvBase=path.resolve('output/ci-venv');
 const venvLockFile=venvBase+'.lock';
-let heldVenvLock=false,privateVenv=null;
+let heldVenvLock=false,privateVenv=null,compileCacheDir=null;
 // Use the shared worktree venv only when its lock is uncontended. Never
 // remove or reclaim another process's lock: any contention (including a stale
 // lock from a crashed run) gets a private temporary venv removed on exit.
@@ -28,9 +28,14 @@ function reservePythonVenv(jobName){
  const venv=fs.mkdtempSync(path.join(base,`ci-venv-${jobName}-`));
  return {venv,shared:false};
 }
+function releaseCompileCache(){
+ if(!compileCacheDir)return;const dir=compileCacheDir;compileCacheDir=null;
+ try{fs.rmSync(dir,{recursive:true,force:true});}catch{}
+}
 process.on('exit',()=>{
  releaseVenvLock();
  if(privateVenv){try{fs.rmSync(privateVenv,{recursive:true,force:true});}catch{}}
+ releaseCompileCache();
 });
 const results=[],commands=[];
 const add=(name,status,detail='')=>results.push({name,status,detail});
@@ -78,8 +83,30 @@ function provisionPinnedOsm(){
  add('osm-source-provision','fail','no Python 3 or uv available to provision pinned OSM XML');
  return false;
 }
+// NODE_COMPILE_CACHE (Node.js v22.1+) is a per-process on-disk compiler cache inherited
+// by child Node processes. Keep it unique/ephemeral for the unit invocation, respect
+// explicit/disabled settings, and skip it when V8 coverage is requested because Node 24
+// warns cached functions can lose coverage precision.
+function supportsNodeCompileCache(){
+ const [major,minor]=process.versions.node.split('.').map(Number);
+ return major>22||(major===22&&minor>=1);
+}
+function unitCompileCacheEnv(){
+ if(process.env.NODE_COMPILE_CACHE!==undefined||process.env.NODE_DISABLE_COMPILE_CACHE!==undefined||process.env.NODE_V8_COVERAGE!==undefined)return null;
+ if(process.execArgv.some(a=>a==='--experimental-test-coverage'||a==='--test-coverage')||/(?:^|\s)--(?:experimental-)?test-coverage(?:\s|$)/.test(process.env.NODE_OPTIONS??''))return null;
+ if(!supportsNodeCompileCache())return null;
+ try{
+  const base=path.resolve('output');fs.mkdirSync(base,{recursive:true});
+  compileCacheDir=fs.mkdtempSync(path.join(base,'ci-node-compile-cache-'));
+  return {NODE_COMPILE_CACHE:compileCacheDir};
+ }catch{compileCacheDir=null;return null;}
+}
 function unit(worldPython){
- const file=path.join(folder,'vitest.json'),r=use('vitest',process.execPath,['node_modules/vitest/vitest.mjs','run','--reporter=json','--outputFile='+file],worldPython?{WORLD_PYTHON:worldPython}:{});
+ const env={...(worldPython?{WORLD_PYTHON:worldPython}:{}),...(unitCompileCacheEnv()??{})};
+ const file=path.join(folder,'vitest.json');
+ let r;
+ try{r=use('vitest',process.execPath,['node_modules/vitest/vitest.mjs','run','--reporter=json','--outputFile='+file],env);}
+ finally{releaseCompileCache();}
  try{
   const j=readJson(file);let n=0,f=0;
   for(const s of j.testResults)for(const t of s.assertionResults){n++;const status=t.status==='passed'?'pass':t.status==='failed'?'fail':'not_checked';if(status==='fail')f++;add(t.fullName,status,status==='fail'?(t.failureMessages??[]).join('\n'):t.status);}
