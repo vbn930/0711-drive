@@ -5,9 +5,10 @@ import {foldedVolume,solidPaint} from '../../../tools/building-kit/parts/folded-
 import {packToGlb} from '../../../tools/building-kit/parts/glb-writer.js';
 import {turn} from '../../../tools/building-kit/lib/views.js';
 import {terrainAt} from '../../../tools/building-kit/lib/lod2.mjs';
+import {parseChunkBuildings} from '../../../src/world3d/chunkBuildingsCodec.ts';
 
 export const lod2Id='DEBW_522JR00002C',origin=[-11,0,-536],rotationDeg=-3.868;
-const source=JSON.parse(fs.readFileSync(new URL('../../../assets/world/campus/chunks/c_2031_21598/buildings.json',import.meta.url),'utf8')).buildings.find(b=>b.id===lod2Id);
+const source=parseChunkBuildings(fs.readFileSync(new URL('../../../assets/world/campus/chunks/c_2031_21598/buildings.json',import.meta.url),'utf8')).buildings.find(b=>b.id===lod2Id);
 if(!source||source.baseY!==7.89||source.surfaces.filter(s=>s.kind==='roof').length!==1)throw Error('ARENA LoD2 source changed');
 const chunkOrigin=[-250,0,-750],round=x=>Math.round(x*1e6)/1e6;
 const local=(x,y,z)=>turn([x+chunkOrigin[0]-origin[0],y,z+chunkOrigin[2]-origin[2]],-rotationDeg).map(round);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {generate,lod2Id,origin,bottom,foundation,groundAt,main,wing,rows,wingRows,entrance,tower,middle,middleRoof,gapPoint,colorAt,accents,louverSpan} from './model.mjs';
+import {generate,lod2Id,origin,bottom,foundation,groundAt,main,wing,rows,wingRows,entrance,tower,middle,middleFascia,gapPoint,colorAt,accents,louverSpan,louverProfile,towerReturnRadius} from './model.mjs';
 import {loadConfig} from '../../../tools/building-kit/lib/config.mjs';
 import {parseGlb} from '../../../tools/building-kit/lib/glb.mjs';
 import {meshChecks,worldChecks} from '../../../tools/building-kit/lib/verify.mjs';
@@ -154,23 +154,71 @@ test('broad entrance ribbon reaches ground and joins the horizontal parapet',()=
  }
 });
 test('dark louver screen is physically recessed into the open gap',()=>{
- const [a,b]=louverSpan,L=Math.hypot(b[0]-a[0],b[2]-a[2]),nx=-(b[2]-a[2])/L,nz=(b[0]-a[0])/L,x=a[0]+(b[0]-a[0])*.85,z=a[2]+(b[2]-a[2])*.85;
+ const [a,b]=louverSpan,L=Math.hypot(b[0]-a[0],b[2]-a[2]),nx=-(b[2]-a[2])/L,nz=(b[0]-a[0])/L,x=a[0]+(b[0]-a[0])*.36,z=a[2]+(b[2]-a[2])*.36;
  for(const l of ['near','far']){
-  const hit=rays(tris[l],[x+nx*1.6,12.4,z+nz*1.6],[-nx,0,-nz],3)[0];
+  const hit=rays(tris[l],[x+nx*1.6,13.0,z+nz*1.6],[-nx,0,-nz],3)[0];
   assert.ok(hit&&[l==='near'?'glass':'far_windows','metal_panel'].includes(hit.t.material),l+' dark screen missing');
   assert.ok(hit.d>2.12&&hit.d<2.58,l+' louver screen should be recessed, not stuck to wall');
  }
 });
 
-test('louver is widest at the top and the middle front corner slopes',()=>{
- const [a,b]=louverSpan;
+test('louver aperture is wide at the top with a tower-side apex and rising middle front fascia',()=>{
+ const [a,b]=louverSpan,L=Math.hypot(b[0]-a[0],b[2]-a[2]),nx=-(b[2]-a[2])/L,nz=(b[0]-a[0])/L;
+ const hit=(l,u,y)=>rays(tris[l],[a[0]+(b[0]-a[0])*u+nx*1.6,y,a[2]+(b[2]-a[2])*u+nz*1.6],[-nx,0,-nz],3)[0];
+ const louverMat=l=>l==='near'?'glass':'far_windows';
+ const span=(l,y)=>{const out=[];for(let i=0;i<=50;i++){const u=i/50,h=hit(l,u,y);if(h&&[louverMat(l),'metal_panel'].includes(h.t.material))out.push(u);}return out;};
  for(const l of ['near','far']){
-  const L=Math.hypot(b[0]-a[0],b[2]-a[2]),nx=-(b[2]-a[2])/L,nz=(b[0]-a[0])/L,x=a[0]+(b[0]-a[0])*.35,z=a[2]+(b[2]-a[2])*.35;
-  const hit=y=>rays(tris[l],[x+nx*1.6,y,z+nz*1.6],[-nx,0,-nz],3)[0];
-  const top=hit(16.3),low=hit(10.10);
-  assert.ok(top&&[l==='near'?'glass':'far_windows','metal_panel'].includes(top.t.material),l+' wide upper louver');
-  assert.ok(!low||![l==='near'?'glass':'far_windows','metal_panel'].includes(low.t.material),l+' narrow lower louver');
+  const top=span(l,15.8),mid=span(l,13.0),low=span(l,10.6);
+  assert.ok(top.length>=15&&mid.length>=8&&low.length>=2,l+' louver spans missing');
+  const width=s=>s.at(-1)-s[0],center=s=>(s[0]+s.at(-1))/2;
+  assert.ok(width(top)>2.5*width(low),l+' louver must widen toward the top');
+  assert.ok(center(low)<center(top)-.15,l+' louver apex must sit toward the tower end');
+  assert.ok(top[0]>.25&&top[0]<.5,l+' upper louver left edge inset from tower');
+  assert.ok(top.at(-1)>.8&&mid.at(-1)>low.at(-1)&&mid.at(-1)<top.at(-1)-.15,l+' slanted right edge');
+  // The slanted white middle-block front fascia is a solid in front of the
+  // recessed screen, rising from the louver apex toward the middle-block crest.
+  const fascia=hit(l,.85,11.2),above=hit(l,.97,16.6);
+  assert.ok(fascia&&fascia.t.material==='window_frame'&&fascia.d>2.27&&fascia.d<2.42,l+' rising front fascia missing');
+  assert.ok(above&&above.t.material==='window_frame',l+' fascia crest missing');
  }
- assert.ok(Math.hypot(middleRoof[0][0]-middle[0][0],middleRoof[0][2]-middle[0][2])>1.5);
- assert.deepEqual(middleRoof.slice(1),middle.slice(1));
+ assert.equal(louverProfile.apex<louverProfile.topStart&&louverProfile.topStart<louverProfile.topEnd,true);
+ assert.ok(louverProfile.topEnd-louverProfile.apex>.8,'wide top fraction');
+ const yTop=Math.max(...middleFascia.map(p=>p[1])),yLow=Math.min(...middleFascia.map(p=>p[1]));
+ assert.ok(yTop-yLow>6,'middle-block front edge must rise sharply');
+ assert.ok(Math.max(...middleFascia.map(p=>p[0]))>L,'fascia joins the middle block');
+});
+
+test('louver screen and rising fascia close the under-louver sky sightline',()=>{
+ const [a,b]=louverSpan,L=Math.hypot(b[0]-a[0],b[2]-a[2]),nx=-(b[2]-a[2])/L,nz=(b[0]-a[0])/L;
+ const cameras=[[-16,8,40],[10,8,42],[20,6,44],[-18,9,46],[30,12,36],[0,4,45]];
+ const unit=v=>{const l=Math.hypot(...v);return v.map(x=>x/l);};
+ for(const l of ['near','far'])for(const eye of cameras)for(let i=0;i<=24;i++)for(let j=0;j<=6;j++){
+  const u=i/24*1.08,y=9.12+j/6*.48;
+  const p=[a[0]+(b[0]-a[0])*u+nx*.05,y,a[2]+(b[2]-a[2])*u+nz*.05];
+  const h=rays(tris[l],eye,unit(sub(p,eye)))[0];
+  assert.ok(h,`${l} sky slit at eye ${eye.join(',')} u ${u.toFixed(2)} y ${y.toFixed(2)}`);
+ }
+ assert.ok(louverProfile.low<=9.1,'louver/fascia bottom must reach the low-wing roof plateau');
+});
+
+test('east tower return rounds the south-east corner into the convex east arc',()=>{
+ assert.ok(towerReturnRadius>=2.5&&towerReturnRadius<=4,'estimated return radius documented');
+ const ring=tower.slice(16).map(p=>[p[0],p[2]]);
+ assert.ok(ring.length>=12,'rounded return sampled on the actual mesh');
+ // Circumradius of the first three corner samples on the inset mesh: the old
+ // cubic had an effective ~1.4 m corner; the rounded return is ~3 m.
+ const [p0,p1,p2]=ring;
+ const d01=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),d12=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]),d20=Math.hypot(p0[0]-p2[0],p0[1]-p2[1]);
+ const area=Math.abs((p1[0]-p0[0])*(p2[1]-p0[1])-(p1[1]-p0[1])*(p2[0]-p0[0]))/2;
+ const radius=d01*d12*d20/(4*area);
+ assert.ok(radius>2.2&&radius<4.2,'rounded return radius, got '+radius.toFixed(2));
+ const turn=(p,q,r)=>{const u=[q[0]-p[0],q[1]-p[1]],v=[r[0]-q[0],r[1]-q[1]];const lu=Math.hypot(...u),lv=Math.hypot(...v);return Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/(lu*lv))))*180/Math.PI;};
+ let maxTurn=0,total=0;
+ for(let i=1;i<ring.length-1;i++){
+  const p=ring[i-1],q=ring[i],r=ring[i+1],ang=turn(p,q,r);
+  maxTurn=Math.max(maxTurn,ang);total+=ang;
+ }
+ const endAng=turn(ring.at(-2),ring.at(-1),[main[0][0],main[0][2]]);
+ assert.ok(maxTurn<50&&endAng<55,'return should not have a sharp box corner, max turn '+Math.max(maxTurn,endAng).toFixed(1));
+ assert.ok(total>70,'return must sweep around the east corner');
 });

@@ -5,6 +5,7 @@ import { slabEdge } from '../../../tools/building-kit/parts/slab-edge.js';
 import { createIwzFacade, ribbonBand } from '../../../tools/building-kit/parts/iwz-facade.js';
 import { packToGlb } from '../../../tools/building-kit/parts/glb-writer.js';
 import { terrainAt } from '../../../tools/building-kit/lib/lod2.mjs';
+import { parseChunkBuildings } from '../../../src/world3d/chunkBuildingsCodec.ts';
 import { turn } from '../../../tools/building-kit/lib/views.js';
 
 export const lod2Id = 'DEBW_5221000Qxmf';
@@ -12,7 +13,7 @@ export const excludedId = 'DEBW_5221000QyG2';
 export const origin = [-322, 0, -310], rotationDeg = -3.868;
 export const sourceBottom = -1.67, bottom = -2.0, top = 18.87;
 const chunkOrigin = [-500, 0, -500];
-const data = JSON.parse(fs.readFileSync(new URL('../../../assets/world/campus/chunks/c_2030_21597/buildings.json', import.meta.url), 'utf8'));
+const data = parseChunkBuildings(fs.readFileSync(new URL('../../../assets/world/campus/chunks/c_2030_21597/buildings.json', import.meta.url), 'utf8'));
 const target = data.buildings.find(b => b.id === lod2Id);
 if (!target || target.baseY !== sourceBottom || target.surfaces.filter(s => s.kind === 'ground').length !== 1) throw Error('ETI source footprint changed');
 const rounded = n => Math.round(n * 1e6) / 1e6;

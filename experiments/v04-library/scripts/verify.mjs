@@ -3,6 +3,7 @@
 // Usage: node experiments/v04-library/scripts/verify.mjs
 import fs from 'node:fs';
 import { chromium } from '@playwright/test';
+import { parseChunkBuildings } from '../../../src/world3d/chunkBuildingsCodec.ts';
 
 const here = new URL('../', import.meta.url), problems = [];
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-gl=angle', '--enable-webgl', '--ignore-gpu-blocklist'] });
@@ -12,7 +13,7 @@ page.on('pageerror', e => problems.push(e.message));
 await page.goto('http://127.0.0.1:4192/experiments/v04-library/viewer/index.html?test&bare');
 await page.waitForFunction(() => window.__v04lib?.ready, null, { timeout: 40000 });
 
-const lod2 = JSON.parse(fs.readFileSync(new URL('../../assets/world/campus/chunks/c_2030_21596/buildings.json', here)))
+const lod2 = parseChunkBuildings(fs.readFileSync(new URL('../../assets/world/campus/chunks/c_2030_21596/buildings.json', here)))
   .buildings.find(b => b.id === 'DEBW_5221000Qyf4');
 
 const report = await page.evaluate(lod2 => {

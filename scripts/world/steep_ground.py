@@ -97,7 +97,7 @@ def apply_correction(campus,terrain=None):
     encoded=update_metadata(raw,manifest)
     if NOTICE not in manifest['modifications']:manifest['modifications'] += NOTICE
     pack_path.write_bytes(encoded)
-    manifest_path.write_text(json.dumps(manifest,ensure_ascii=False,indent=1)+'\n',encoding='utf-8')
+    manifest_path.write_text(json.dumps(manifest,ensure_ascii=False,indent=1)+'\n',encoding='utf-8',newline='\n')
 
 def check_correction(campus):
     manifest=json.loads((campus/'manifest.json').read_text(encoding='utf-8'));raw=decode_pack_raw((campus/'heights.bin').read_bytes(),manifest);meta=read_meta()

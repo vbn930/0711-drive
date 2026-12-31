@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildChunkBuildingGeometries } from '../../../src/world3d/buildings.ts';
+import { parseChunkBuildings } from '../../../src/world3d/chunkBuildingsCodec.ts';
 import { createChunkOrthoTexture, createFacadeMaterialLibrary, createWorldRuntimeWithExtras } from '../../../src/world3d/index.ts';
 import { createRoadLayer, createVegetation, loadCampusRoads } from '../../../src/layers/index.ts';
 import { QUALITY } from '../../../src/contracts/app.ts';
@@ -73,7 +74,7 @@ const tileOrigin = id => { const [, ix, iy] = id.split('_').map(Number); return 
 const fetchImpl = async (url, init) => {
   const response = await fetch(url, init);
   const chunk = String(url).match(/chunks\/([^/]+)\/buildings\.json/)?.[1];
-  if (chunk && response.ok) return new Response(JSON.stringify(fixLod2(await response.json(), chunk, tileOrigin(chunk))), { headers: { 'content-type': 'application/json' } });
+  if (chunk && response.ok) return new Response(JSON.stringify(fixLod2(parseChunkBuildings(await response.text()), chunk, tileOrigin(chunk))), { headers: { 'content-type': 'application/json' } });
   if (!String(url).endsWith('campus/manifest.json')) return response;
   const manifest = await response.json();
   manifest.replacements = Object.entries(PLACE).map(([id, p]) => ({ id, hideLod2Ids: p.hide, worldPosition: p.position, rotationYRad: p.rotation, detailedGlb: '', distantGlb: '', switchDistanceM: 150 }));
@@ -111,7 +112,7 @@ function ground() { // the streamer may rebuild the tile, so look it up again
 const textures = await json('/world/textures/textures.json');
 const facades = await createFacadeMaterialLibrary('/world/textures/textures.json', textures, 'desktop', anisotropy);
 const HOUSES = [['DEBW_5221000Qw2X', 100, -16, 8], ['DEBW_5221000Qwvb', 126, -12, 20], ['DEBW_5221000Qwqd', 148, -14, -35], ['DEBW_5221000Qwv9', 176, -16, 12]];
-const list = (await json(`/world/campus/${tile.buildings.file}`)).buildings;
+const list = parseChunkBuildings(await (await fetch(`/world/campus/${tile.buildings.file}`)).text()).buildings;
 const roofMaterial = new THREE.MeshStandardMaterial({ map: roofPhoto, roughness: 0.9 });
 const houses = new THREE.Group();
 for (const [id, x, z, turn] of HOUSES) {

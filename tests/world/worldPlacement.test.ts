@@ -9,6 +9,7 @@ const hostname = (os as unknown as {hostname():string}).hostname;
 const spawnSync = nodeSpawnSync as unknown as (file:string,args:string[],options?:{cwd?:string;encoding:'utf8'})=>{pid:number;status:number|null;stdout:string;stderr:string};
 import {afterEach,beforeEach,describe,expect,it} from 'vitest';
 import {heights} from '../integration/realWorld.ts';
+import {parseChunkBuildings} from '../../src/world3d/chunkBuildingsCodec.ts';
 // @ts-expect-error CLI and Vite plugin are plain ESM, not browser code.
 import {loadState,effectiveAssetBytes,setOverride,resetOverride,unlockStale} from '../../scripts/world-placement/overrides.mjs';
 // @ts-expect-error plain Node ESM
@@ -49,7 +50,7 @@ function copyScripts(root:string){
     'scripts/build-street-furniture.mjs','scripts/build-roads.mjs','scripts/signs/solve.mjs','scripts/signs/obstacles.mjs','scripts/world/game-terrain.mjs','scripts/world/source-terrain.mjs','scripts/world/osm-cache.mjs',
     'scripts/street-furniture-known-contacts.mjs','scripts/street-furniture-overhead.mjs',
     'tools/building-kit/lib/glb.mjs','tools/building-kit/lib/geometry.mjs','tools/building-kit/lib/scene.mjs','tools/building-kit/lib/config.mjs','tools/building-kit/lib/lod2.mjs','tools/building-kit/lib/views.js',
-    'src/world3d/buildings.ts','src/world3d/types.ts','src/world3d/heightsCodec.ts','src/buildings3d/data.ts','src/contracts/drive.ts','src/contracts/world.ts','src/world/worldBounds.ts','data/world-bounds.json',
+    'src/world3d/buildings.ts','src/world3d/chunkBuildingsCodec.ts','src/world3d/types.ts','src/world3d/heightsCodec.ts','src/buildings3d/data.ts','src/contracts/drive.ts','src/contracts/world.ts','src/world/worldBounds.ts','data/world-bounds.json',
   ])copyProjectFile(root,rel);
 }
 function copyBuildingKit(root:string,ids:string[]=['arena2036','library','informatik']) {
@@ -508,8 +509,8 @@ describe('world placement overrides in isolated tree',()=>{
     write(temp,F,new TextDecoder().decode(read(project,F)));
     write(temp,'data/world-placement-known-contacts.json',knownRaw);
     const chunkPath='assets/world/campus/chunks/c_2026_21599/buildings.json';
-    const chunk=json(temp,chunkPath);
-    const qfhl=chunk.buildings.find((b:Record<string,any>)=>b.id==='DEBW_5221000QfHL');
+    const chunk=parseChunkBuildings(new TextDecoder().decode(read(temp,chunkPath)));
+    const qfhl=chunk.buildings.find((b:Record<string,any>)=>b.id==='DEBW_5221000QfHL') as Record<string,any>;
     for(const surface of qfhl.surfaces)if(surface.kind==='roof')surface.rings=[[0,0,0,0,0,0,0,0,0]];
     write(temp,chunkPath,JSON.stringify(chunk));
     const x=-1424.47,z=-888.65;
@@ -522,8 +523,8 @@ describe('world placement overrides in isolated tree',()=>{
   it('furniture overhead stays not_checked when a building has no roof surfaces left',()=>{
     const state=loadState(temp), world=loadStreetFurnitureWorld(temp);
     const chunkPath='assets/world/campus/chunks/c_2026_21599/buildings.json';
-    const chunk=json(temp,chunkPath);
-    const qfhl=chunk.buildings.find((b:Record<string,any>)=>b.id==='DEBW_5221000QfHL');
+    const chunk=parseChunkBuildings(new TextDecoder().decode(read(temp,chunkPath)));
+    const qfhl=chunk.buildings.find((b:Record<string,any>)=>b.id==='DEBW_5221000QfHL') as Record<string,any>;
     qfhl.surfaces=qfhl.surfaces.filter((s:Record<string,any>)=>s.kind!=='roof');
     write(temp,chunkPath,JSON.stringify(chunk));
     const x=-1424.47,z=-888.65;
@@ -677,7 +678,7 @@ describe('world placement overrides in isolated tree',()=>{
     expect(groundY).not.toBeNull();
     const ground=groundY as number,wallBottom=ground-2,wallTop=ground+12,fxId='FIXTURE_WALL';
     const chunkFile='assets/world/campus/'+chunk.buildings.file;
-    const data=JSON.parse(new TextDecoder().decode(read(temp,chunkFile)));
+    const data:any=parseChunkBuildings(new TextDecoder().decode(read(temp,chunkFile)));
     data.buildings.push({id:fxId,addresses:[],function:null,measuredHeight:14,baseY:wallBottom,surfaces:[
       {kind:'ground',rings:[[lx-20,wallBottom,lz-20,lx+20,wallBottom,lz-20,lx+20,wallBottom,lz,lx-20,wallBottom,lz]]},
       {kind:'wall',rings:[[lx-10,wallTop,lz,lx+10,wallTop,lz,lx+10,wallBottom,lz,lx-10,wallBottom,lz]]},

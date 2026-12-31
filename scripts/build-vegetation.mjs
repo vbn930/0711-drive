@@ -21,6 +21,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { osmCachePath } from './world/osm-cache.mjs';
 import { WORLD_ORIGIN_UTM } from '../src/world/worldBounds.ts';
+import { parseChunkBuildings } from '../src/world3d/chunkBuildingsCodec.ts';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_JSON_PATH = path.join(ROOT_DIR, 'data', 'osm', 'SOURCE.json');
@@ -531,7 +532,7 @@ export function buildVegetation({
   // 1. Collect LoD2 building ground footprints (+ 2.0 m buffer) across all chunks
   const buildingPolys = [];
   for (const ch of manifest.chunks) {
-    const bData = JSON.parse(fs.readFileSync(path.join(campusDir, ch.buildings.file), 'utf8'));
+    const bData = parseChunkBuildings(fs.readFileSync(path.join(campusDir, ch.buildings.file), 'utf8'));
     const ox = ch.worldPosition[0];
     const oz = ch.worldPosition[2];
     for (const b of bData.buildings) {
