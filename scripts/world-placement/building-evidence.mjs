@@ -5,6 +5,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { parseGlb } from '../../tools/building-kit/lib/glb.mjs';
 import { triangles } from '../../tools/building-kit/lib/geometry.mjs';
+import { parseChunkBuildings } from '../../src/world3d/chunkBuildingsCodec.ts';
 
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 const vec = (v, n) => Array.isArray(v) && v.length === n && v.every(finite);
@@ -77,7 +78,7 @@ export function loadLod2Footprints(root, ids) {
     try { text = fs.readFileSync(dataAbs, 'utf8'); } catch (error) { throw new Error(`campus chunk ${chunk.id} unavailable: ${String(error.message ?? error)}`); }
     if (!ids.some((id) => text.includes(id))) continue;
     let data;
-    try { data = JSON.parse(text); } catch (error) { throw new Error(`campus chunk ${chunk.id} is invalid JSON`); }
+    try { data = parseChunkBuildings(text); } catch (error) { throw new Error(`campus chunk ${chunk.id} is invalid buildings data: ${String(error.message ?? error)}`); }
     if (!Array.isArray(data.buildings)) throw new Error(`campus chunk ${chunk.id} buildings missing`);
     const [ox, , oz] = chunk.worldPosition;
     for (const building of data.buildings) {

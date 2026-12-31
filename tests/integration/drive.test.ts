@@ -8,6 +8,7 @@ import { isPoseClear } from '../../src/physics/index.ts';
 import { course, cleanTick, pursue } from './driving.ts';
 import { campusRoads, createGame, parsed, spawn, THROTTLE, worldMap } from './realWorld.ts';
 import routeJson from '../../assets/world/campus/route.json';
+import { parseChunkBuildings } from '../../src/world3d/chunkBuildingsCodec.ts';
 
 const PWR45 = 'DEBW_5221000Qycz';
 
@@ -303,7 +304,7 @@ describe('I6: v0.3 expanded drives — Allmandring, Nobelstraße, Pfaffenwald fo
 
   it('G2: stops the car at the visible LoD2 east wall of DEBW_5221uH00010 at z=440 and z=430', () => {
     const chunkPath = path.resolve('assets/world/campus/chunks/c_2029_21594/buildings.json');
-    const chunkData = JSON.parse(fs.readFileSync(chunkPath, 'utf8')) as {
+    const chunkData = parseChunkBuildings(fs.readFileSync(chunkPath, 'utf8')) as {
       buildings: Array<{ id: string; surfaces: Array<{ kind: string; rings: number[][] }> }>;
     };
     const bldg = chunkData.buildings.find((b) => b.id === 'DEBW_5221uH00010')!;

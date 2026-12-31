@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import raw from '../../assets/world/buildings/buildings.json';
 import { parseBuildingsData, toModelXZ, toWorldXZ } from '../../src/buildings3d/data.ts';
 import { createSharedMaterials } from '../../src/buildings3d/materials.ts';
+import { parseChunkBuildings } from '../../src/world3d/chunkBuildingsCodec.ts';
 import { isPoseClear } from '../../src/physics/index.ts';
 import { buildings, createGame, heights } from './realWorld.ts';
 
@@ -14,7 +15,7 @@ const data = parseBuildingsData(raw);
 const eti = data.buildings.find((b) => b.id === 'eti')!;
 const manifest = JSON.parse(fs.readFileSync(path.resolve('assets/world/campus/manifest.json'), 'utf8'));
 const chunk = manifest.chunks.find((c: { id: string }) => c.id === eti.chunk);
-const lod2 = JSON.parse(fs.readFileSync(path.resolve('assets/world/campus', chunk.buildings.file), 'utf8'));
+const lod2: any = parseChunkBuildings(fs.readFileSync(path.resolve('assets/world/campus', chunk.buildings.file), 'utf8'));
 const down = (file: string) => new Response(new Blob([new Uint8Array(fs.readFileSync(path.resolve('assets/world/buildings', file)))])
   .stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 const glbJson = (buf: ArrayBuffer) => {
@@ -115,7 +116,7 @@ describe('ETI I/II registration and material', () => {
     expect(eti.chunk).toBe('c_2030_21597');
     expect(eti.hideLod2Ids).toEqual(['DEBW_5221000Qxmf']);
     expect(data.buildings.flatMap((b) => b.hideLod2Ids)).not.toContain('DEBW_5221000QyG2');
-    const halls = JSON.parse(fs.readFileSync(path.resolve('assets/world/campus/chunks/c_2030_21596/buildings.json'), 'utf8'));
+    const halls = parseChunkBuildings(fs.readFileSync(path.resolve('assets/world/campus/chunks/c_2030_21596/buildings.json'), 'utf8'));
     expect(halls.buildings.some((b: { id: string }) => b.id === 'DEBW_5221000QyG2')).toBe(true);
     expect(eti.worldPosition).toEqual([-322, 0, -310]);
     expect(eti.attribution).toContain('Daten verändert');

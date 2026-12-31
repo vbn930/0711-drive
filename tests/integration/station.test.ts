@@ -8,7 +8,7 @@ import { discOffsets } from '../../src/physics/body.ts';
 import { createRoadLayer } from '../../src/layers/index.ts';
 import { roadJoints } from '../../src/layers/roadJoints.ts';
 import { correctLod2Roofs, stationColliders } from '../../src/station3d/data.ts';
-import type { BuildingData } from '../../src/world3d/index.ts';
+import { parseChunkBuildings, type BuildingData } from '../../src/world3d/index.ts';
 import * as THREE from 'three';
 import { campusManifest, campusRoads, createGame, groundPlan, heights, NEUTRAL, spawn, station, THROTTLE, vegetation } from './realWorld.ts';
 
@@ -43,7 +43,7 @@ describe('station in the campus world', () => {
     expect(station.lod2Fixes).toHaveLength(2);
     for (const fix of station.lod2Fixes) {
       const chunk = campusManifest.chunks.find((c) => c.id === fix.chunk)!;
-      const { buildings } = JSON.parse(fs.readFileSync(path.resolve('assets/world/campus', chunk.buildings.file), 'utf8')) as { buildings: BuildingData[] };
+      const { buildings } = parseChunkBuildings(fs.readFileSync(path.resolve('assets/world/campus', chunk.buildings.file), 'utf8')) as { buildings: BuildingData[] };
       const after = correctLod2Roofs(station.lod2Fixes, chunk, buildings);
       expect(after.map((b) => b.id)).toEqual(buildings.map((b) => b.id));
       expect(after.filter((b, i) => b !== buildings[i]).map((b) => b.id)).toEqual([fix.id]);

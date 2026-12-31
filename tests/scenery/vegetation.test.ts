@@ -12,6 +12,7 @@ import { FAST_TRAVEL_POINTS } from '../../src/explore/fastTravel.ts';
 import type { ChunkContext } from '../../src/contracts/app.ts';
 import { toWorldMap } from '../../src/geo/coords.ts';
 import { WORLD_CHUNK_COUNT } from '../../src/world/worldBounds.ts';
+import { parseChunkBuildings } from '../../src/world3d/chunkBuildingsCodec.ts';
 import type { CampusMapData } from '../../src/types/map.ts';
 // @ts-expect-error Node-only input discovery helper is plain ESM
 import { rawOsmAvailable, rawOsmPath } from '../helpers/rawOsm.mjs';
@@ -155,7 +156,7 @@ describe('Track A — Compact v0.3 Vegetation Builder (S2)', () => {
     const campusDir = path.dirname(MANIFEST_PATH);
     const groundRings: Array<{ ring: [number, number][]; minX: number; maxX: number; minZ: number; maxZ: number }> = [];
     for (const ch of manifest.chunks) {
-      const bData = JSON.parse(fs.readFileSync(path.join(campusDir, ch.buildings.file), 'utf8')) as {
+      const bData = parseChunkBuildings(fs.readFileSync(path.join(campusDir, ch.buildings.file), 'utf8')) as {
         buildings: Array<{ surfaces: Array<{ kind: string; rings: number[][] }> }>;
       };
       const [ox, , oz] = ch.worldPosition;
