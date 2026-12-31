@@ -2067,5 +2067,177 @@
         }
       }
     }
+  },
+  "east-b001": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 10000,
+        "maxTriangles": 30000,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          -14.13,
+          -14.11
+        ],
+        "topY": [
+          -2.73,
+          -2.65
+        ],
+        "planBounds": {
+          "x": [
+            -0.0037,
+            91.1106
+          ],
+          "z": [
+            0,
+            71.2191
+          ],
+          "toleranceM": 0.45
+        }
+      },
+      "far": {
+        "minValidTriangles": 1300,
+        "maxTriangles": 1500,
+        "maxDegenerateFraction": 0.005,
+        "bottomY": [
+          -14.13,
+          -14.11
+        ],
+        "topY": [
+          -2.73,
+          -2.65
+        ],
+        "planBounds": {
+          "x": [
+            -0.0037,
+            91.1106
+          ],
+          "z": [
+            0,
+            71.2191
+          ],
+          "toleranceM": 0.45
+        }
+      },
+      "colliderBounds": {
+        "x": [
+          -0.0037,
+          91.1106
+        ],
+        "z": [
+          0,
+          71.2191
+        ],
+        "toleranceM": 0.1
+      },
+      "wallProbes": [
+        {
+          "from": [
+            45,
+            -12.4,
+            -3
+          ],
+          "to": [
+            45,
+            -12.4,
+            2
+          ],
+          "expectedBoundary": [
+            45,
+            0
+          ],
+          "maxErrorM": 0.4
+        },
+        {
+          "from": [
+            -3,
+            -11.2,
+            15
+          ],
+          "to": [
+            2,
+            -11.2,
+            15
+          ],
+          "expectedBoundary": [
+            0,
+            15
+          ],
+          "maxErrorM": 0.4
+        }
+      ],
+      "routes": [
+        {
+          "name": "source SW access lead A",
+          "start": [
+            -5,
+            6.53
+          ],
+          "end": [
+            3.6,
+            6.16
+          ],
+          "halfWidthM": 1.02,
+          "groundY": [
+            -12.6,
+            -10.65
+          ],
+          "minClearanceM": 1.7,
+          "roof": {
+            "fromM": 5.5,
+            "toM": 8.5,
+            "maxClearanceM": 5.5
+          }
+        },
+        {
+          "name": "source SW access lead B",
+          "start": [
+            -5,
+            24
+          ],
+          "end": [
+            3.6,
+            24.65
+          ],
+          "halfWidthM": 1.02,
+          "groundY": [
+            -12.2,
+            -10.4
+          ],
+          "minClearanceM": 1.7,
+          "roof": {
+            "fromM": 5.5,
+            "toM": 8.5,
+            "maxClearanceM": 5.5
+          }
+        }
+      ],
+      "basis": "Pinned LoD2 DEBW_5221000QlGh ground outline measured in local 44.772° frame: x -0.0037..91.1106 and z 0..71.2191; roof crest -2.68m, tolerance 0.05m. Independent source DGM1 and OSM access lead A/B crossings at local z≈6.49/24.16 with 2.04m vehicle width and 1.70m height; wall probes target source NW and SW solid sides, not portal openings. Foundation -14.12m is buried; model shell may project up to 0.45m for roof outriggers. Collider source outline within 0.10m."
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": 330,
+          "z": 700,
+          "heading": 1.5707963267948966
+        },
+        "far": {
+          "x": 200,
+          "z": 690,
+          "heading": 1.5707963267948966
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": 330,
+          "z": 700,
+          "heading": 1.5707963267948966
+        },
+        "far": {
+          "x": 200,
+          "z": 690,
+          "heading": 1.5707963267948966
+        }
+      }
+    }
   }
 }
