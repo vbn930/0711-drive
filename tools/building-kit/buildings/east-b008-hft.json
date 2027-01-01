@@ -1,0 +1,388 @@
+{
+  "id": "east-b008-hft",
+  "name": "HFT Zentrum für Bauphysik, Pfaffenwaldring 10A",
+  "kind": "parts",
+  "lod2": [
+    "DEBW_5221000R0RY"
+  ],
+  "near": "experiments/v04-east-b008-hft/glb/east-b008-hft.glb",
+  "far": "experiments/v04-east-b008-hft/glb/east-b008-hft-far.glb",
+  "position": [
+    253.69,
+    12.32,
+    -720.5
+  ],
+  "rotationDeg": -3.8206285408117386,
+  "axesDeg": -3.8206285408117386,
+  "build": [
+    "node",
+    "experiments/v04-east-b008-hft/scripts/build.mjs"
+  ],
+  "tests": [
+    [
+      "node",
+      "--test",
+      "experiments/v04-east-b008-hft/scripts/model.test.mjs"
+    ]
+  ],
+  "flatNormals": true,
+  "closed": [
+    "near",
+    "far"
+  ],
+  "accepted": {},
+  "ground": {
+    "bottom": -0.75,
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        23.261698132337628,
+        0
+      ],
+      [
+        23.261698132337628,
+        42.64533972194382
+      ],
+      [
+        0,
+        42.64533972194382
+      ]
+    ]
+  },
+  "views": {
+    "north-east-30": {
+      "eye": [
+        45.26169813233763,
+        14.120000000000001,
+        -22
+      ],
+      "look": [
+        16.28318869263634,
+        16.785,
+        10.661334930485955
+      ],
+      "fov": 64,
+      "neighbours": false
+    },
+    "north-east-10": {
+      "eye": [
+        30.332698132337626,
+        14.120000000000001,
+        -7.071
+      ],
+      "look": [
+        16.28318869263634,
+        16.785,
+        8.529067944388764
+      ],
+      "fov": 76,
+      "neighbours": false
+    }
+  },
+  "photos": {
+    "tib-north": {
+      "file": "tib.pdf.751.jpeg",
+      "width": 638,
+      "height": 425,
+      "start": {
+        "eye": [
+          11.630849066168814,
+          14.120000000000001,
+          -25
+        ],
+        "look": [
+          11.630849066168814,
+          16.32,
+          0
+        ],
+        "fov": 45
+      },
+      "neighbours": false,
+      "points": [
+        [
+          "north-east outside roof corner",
+          [
+            23.286698132337627,
+            21.25,
+            -0.105
+          ],
+          [
+            63,
+            150
+          ]
+        ],
+        [
+          "north-west outside roof corner",
+          [
+            -0.025,
+            21.25,
+            -0.105
+          ],
+          [
+            576,
+            150
+          ]
+        ],
+        [
+          "north-east exterior grade edge",
+          [
+            23.286698132337627,
+            12.32,
+            -0.105
+          ],
+          [
+            63,
+            358
+          ]
+        ],
+        [
+          "north-west exterior grade edge",
+          [
+            -0.025,
+            12.32,
+            -0.105
+          ],
+          [
+            576,
+            359
+          ]
+        ]
+      ]
+    },
+    "tib-east": {
+      "file": "tib.pdf.752.jpeg",
+      "width": 638,
+      "height": 425,
+      "start": {
+        "eye": [
+          68.26169813233763,
+          14.120000000000001,
+          21.32266986097191
+        ],
+        "look": [
+          23.261698132337628,
+          16.32,
+          21.32266986097191
+        ],
+        "fov": 40
+      },
+      "neighbours": false,
+      "points": [
+        [
+          "south-east outside roof corner low",
+          [
+            23.261698132337628,
+            20.4,
+            42.64533972194382
+          ],
+          [
+            38,
+            222
+          ]
+        ],
+        [
+          "south-east wall at grade",
+          [
+            23.261698132337628,
+            12.32,
+            42.64533972194382
+          ],
+          [
+            39,
+            333
+          ]
+        ],
+        [
+          "north-east outside roof corner high",
+          [
+            23.286698132337627,
+            21.25,
+            -0.105
+          ],
+          [
+            600,
+            208
+          ]
+        ],
+        [
+          "north-east wall at grade",
+          [
+            23.286698132337627,
+            12.32,
+            -0.105
+          ],
+          [
+            600,
+            330
+          ]
+        ]
+      ]
+    },
+    "idw-ne": {
+      "file": "idw.jpg",
+      "width": 800,
+      "height": 600,
+      "start": {
+        "eye": [
+          43.26169813233763,
+          14.120000000000001,
+          -20
+        ],
+        "look": [
+          16.28318869263634,
+          16.32,
+          10.661334930485955
+        ],
+        "fov": 45
+      },
+      "neighbours": false,
+      "points": [
+        [
+          "north-east roof corner",
+          [
+            23.286698132337627,
+            21.25,
+            -0.105
+          ],
+          [
+            325,
+            122
+          ]
+        ],
+        [
+          "north-west roof corner",
+          [
+            -0.025,
+            21.25,
+            -0.105
+          ],
+          [
+            771,
+            227
+          ]
+        ],
+        [
+          "south-east roof corner (distant)",
+          [
+            23.261698132337628,
+            20.4,
+            42.64533972194382
+          ],
+          [
+            24,
+            292
+          ]
+        ],
+        [
+          "south-east wall grade (partly obstructed)",
+          [
+            23.261698132337628,
+            12.32,
+            42.64533972194382
+          ],
+          [
+            24,
+            419
+          ]
+        ],
+        [
+          "north-east wall grade (fence)",
+          [
+            23.286698132337627,
+            12.32,
+            -0.105
+          ],
+          [
+            321,
+            448
+          ]
+        ],
+        [
+          "north-west wall grade (fence)",
+          [
+            -0.025,
+            12.32,
+            -0.105
+          ],
+          [
+            779,
+            449
+          ]
+        ]
+      ]
+    },
+    "dega-north": {
+      "file": "dega.pdf.18.jpeg",
+      "width": 473,
+      "height": 315,
+      "start": {
+        "eye": [
+          11.630849066168814,
+          14.120000000000001,
+          -25
+        ],
+        "look": [
+          11.630849066168814,
+          16.32,
+          0
+        ],
+        "fov": 45
+      },
+      "neighbours": false,
+      "points": [
+        [
+          "north-east roof corner",
+          [
+            23.286698132337627,
+            21.25,
+            -0.105
+          ],
+          [
+            41,
+            142
+          ]
+        ],
+        [
+          "north-west roof corner",
+          [
+            -0.025,
+            21.25,
+            -0.105
+          ],
+          [
+            433,
+            139
+          ]
+        ],
+        [
+          "north-east grade edge (grass)",
+          [
+            23.286698132337627,
+            12.32,
+            -0.105
+          ],
+          [
+            41,
+            290
+          ]
+        ],
+        [
+          "north-west grade edge",
+          [
+            -0.025,
+            12.32,
+            -0.105
+          ],
+          [
+            432,
+            297
+          ]
+        ]
+      ]
+    }
+  },
+  "note": "LGL LoD2 body; east cladding and north curtain wall photo-informed; unseen west/south kept simple. No copied images, logos or actual lights."
+}

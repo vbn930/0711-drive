@@ -1,0 +1,476 @@
+{
+  "schema": "0711-b008-photo-marks/1",
+  "observationHash": "5cd336ee73a18920f4d1cea6017b755441c8f7d982aae0c6f1b566e89c932ca2",
+  "observedBeforeModelNumbers": true,
+  "notes": "Manually marked photo pixels at source resolution before LoD2/model numbers were consulted. TIB and DEGA north elevation orientation corrected after assigning model coordinates: image-left is east, image-right west. No image coordinates changed. Checkpoints never used in camera fit. Model Y coordinates here are absolute game heights, as required by building-kit camera API.",
+  "photos": {
+    "tib-north": {
+      "source": "https://edocs.tib.eu/files/e01fb12/727481797.pdf#page=92 figure 10",
+      "dimensions": [
+        638,
+        425
+      ],
+      "licence": "view-only (no reproduction permission established)",
+      "fit": [
+        [
+          "north-east outside roof corner",
+          [
+            23.286698132337627,
+            21.25,
+            -0.105
+          ],
+          [
+            63,
+            150
+          ]
+        ],
+        [
+          "north-west outside roof corner",
+          [
+            -0.025,
+            21.25,
+            -0.105
+          ],
+          [
+            576,
+            150
+          ]
+        ],
+        [
+          "north-east exterior grade edge",
+          [
+            23.286698132337627,
+            12.32,
+            -0.105
+          ],
+          [
+            63,
+            358
+          ]
+        ],
+        [
+          "north-west exterior grade edge",
+          [
+            -0.025,
+            12.32,
+            -0.105
+          ],
+          [
+            576,
+            359
+          ]
+        ]
+      ],
+      "checks": [
+        {
+          "label": "north mullion 1 / horizontal row 1",
+          "model": [
+            20.935528319103867,
+            20.357,
+            -0.105
+          ],
+          "pixel": [
+            116,
+            174
+          ]
+        },
+        {
+          "label": "north mullion 3 / horizontal row 3",
+          "model": [
+            16.28318869263634,
+            18.570999999999998,
+            -0.105
+          ],
+          "pixel": [
+            216,
+            215
+          ]
+        },
+        {
+          "label": "north mullion 6 / horizontal row 5",
+          "model": [
+            9.30467925293505,
+            16.785,
+            -0.105
+          ],
+          "pixel": [
+            369,
+            256
+          ]
+        },
+        {
+          "label": "north mullion 8 / horizontal row 7 (door head)",
+          "model": [
+            4.6523396264675245,
+            14.999,
+            -0.105
+          ],
+          "pixel": [
+            471,
+            299
+          ]
+        },
+        {
+          "label": "north mullion 9 / horizontal row 9",
+          "model": [
+            2.3261698132337623,
+            13.213000000000001,
+            -0.105
+          ],
+          "pixel": [
+            522,
+            338
+          ]
+        }
+      ]
+    },
+    "tib-east": {
+      "source": "https://edocs.tib.eu/files/e01fb12/727481797.pdf#page=92 figure 11",
+      "dimensions": [
+        638,
+        425
+      ],
+      "licence": "view-only (no reproduction permission established)",
+      "fit": [
+        [
+          "south-east outside roof corner low",
+          [
+            23.261698132337628,
+            20.4,
+            42.64533972194382
+          ],
+          [
+            38,
+            222
+          ]
+        ],
+        [
+          "south-east wall at grade",
+          [
+            23.261698132337628,
+            12.32,
+            42.64533972194382
+          ],
+          [
+            39,
+            333
+          ]
+        ],
+        [
+          "north-east outside roof corner high",
+          [
+            23.286698132337627,
+            21.25,
+            -0.105
+          ],
+          [
+            600,
+            208
+          ]
+        ],
+        [
+          "north-east wall at grade",
+          [
+            23.286698132337627,
+            12.32,
+            -0.105
+          ],
+          [
+            600,
+            330
+          ]
+        ]
+      ],
+      "checks": [
+        {
+          "label": "east roof bay 1 high corner",
+          "model": [
+            23.261698132337628,
+            21.25,
+            31.984004791457863
+          ],
+          "pixel": [
+            179,
+            208
+          ]
+        },
+        {
+          "label": "east roof bay 2 high corner",
+          "model": [
+            23.261698132337628,
+            21.25,
+            21.32266986097191
+          ],
+          "pixel": [
+            319,
+            208
+          ]
+        },
+        {
+          "label": "east roof bay 3 high corner",
+          "model": [
+            23.261698132337628,
+            21.25,
+            10.661334930485955
+          ],
+          "pixel": [
+            457,
+            208
+          ]
+        },
+        {
+          "label": "east south wall plinth transition",
+          "model": [
+            23.286698132337627,
+            13.17,
+            42.62533972194382
+          ],
+          "pixel": [
+            39,
+            319
+          ]
+        }
+      ]
+    },
+    "idw-ne": {
+      "source": "https://idw-online.de/en/newsimage5507?size=screen",
+      "dimensions": [
+        800,
+        600
+      ],
+      "licence": "view-only (no reproduction permission established)",
+      "fit": [
+        [
+          "north-east roof corner",
+          [
+            23.286698132337627,
+            21.25,
+            -0.105
+          ],
+          [
+            325,
+            122
+          ]
+        ],
+        [
+          "north-west roof corner",
+          [
+            -0.025,
+            21.25,
+            -0.105
+          ],
+          [
+            771,
+            227
+          ]
+        ],
+        [
+          "south-east roof corner (distant)",
+          [
+            23.261698132337628,
+            20.4,
+            42.64533972194382
+          ],
+          [
+            24,
+            292
+          ]
+        ],
+        [
+          "south-east wall grade (partly obstructed)",
+          [
+            23.261698132337628,
+            12.32,
+            42.64533972194382
+          ],
+          [
+            24,
+            419
+          ]
+        ],
+        [
+          "north-east wall grade (fence)",
+          [
+            23.286698132337627,
+            12.32,
+            -0.105
+          ],
+          [
+            321,
+            448
+          ]
+        ],
+        [
+          "north-west wall grade (fence)",
+          [
+            -0.025,
+            12.32,
+            -0.105
+          ],
+          [
+            779,
+            449
+          ]
+        ]
+      ],
+      "checks": [
+        {
+          "label": "north mullion 1 at roofline",
+          "model": [
+            20.935528319103867,
+            21.25,
+            -0.105
+          ],
+          "pixel": [
+            396,
+            140
+          ]
+        },
+        {
+          "label": "north mullion 2 at roofline",
+          "model": [
+            18.6093585058701,
+            21.25,
+            -0.105
+          ],
+          "pixel": [
+            459,
+            155
+          ]
+        },
+        {
+          "label": "north mullion 3 at roofline",
+          "model": [
+            16.28318869263634,
+            21.25,
+            -0.105
+          ],
+          "pixel": [
+            516,
+            168
+          ]
+        },
+        {
+          "label": "north mullion 6 at roofline",
+          "model": [
+            9.30467925293505,
+            21.25,
+            -0.105
+          ],
+          "pixel": [
+            650,
+            199
+          ]
+        }
+      ]
+    },
+    "dega-north": {
+      "source": "https://pub.dega-akustik.de/DAGA_1999-2008/data/articles/000933.pdf#page=1",
+      "dimensions": [
+        473,
+        315
+      ],
+      "licence": "view-only (no reproduction permission established)",
+      "fit": [
+        [
+          "north-east roof corner",
+          [
+            23.286698132337627,
+            21.25,
+            -0.105
+          ],
+          [
+            41,
+            142
+          ]
+        ],
+        [
+          "north-west roof corner",
+          [
+            -0.025,
+            21.25,
+            -0.105
+          ],
+          [
+            433,
+            139
+          ]
+        ],
+        [
+          "north-east grade edge (grass)",
+          [
+            23.286698132337627,
+            12.32,
+            -0.105
+          ],
+          [
+            41,
+            290
+          ]
+        ],
+        [
+          "north-west grade edge",
+          [
+            -0.025,
+            12.32,
+            -0.105
+          ],
+          [
+            432,
+            297
+          ]
+        ]
+      ],
+      "checks": [
+        {
+          "label": "north mullion 1 row 1",
+          "model": [
+            20.935528319103867,
+            20.357,
+            -0.105
+          ],
+          "pixel": [
+            80,
+            159
+          ]
+        },
+        {
+          "label": "north mullion 3 row 3",
+          "model": [
+            16.28318869263634,
+            18.570999999999998,
+            -0.105
+          ],
+          "pixel": [
+            157,
+            189
+          ]
+        },
+        {
+          "label": "north mullion 6 row 5",
+          "model": [
+            9.30467925293505,
+            16.785,
+            -0.105
+          ],
+          "pixel": [
+            275,
+            221
+          ]
+        },
+        {
+          "label": "north mullion 8 row 7 door head",
+          "model": [
+            4.6523396264675245,
+            14.999,
+            -0.105
+          ],
+          "pixel": [
+            353,
+            253
+          ]
+        }
+      ]
+    }
+  }
+}
