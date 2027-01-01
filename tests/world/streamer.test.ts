@@ -223,12 +223,14 @@ describe('W4: ChunkStreamer hysteresis, ensureLoaded, layers, mobile profile, an
       originZ: -250,
       size: 250,
       stride: 1,
+      keptLod2Ids: new Set(loadLocalPayload(chunk.id).buildings.buildings.map(b=>b.id)),
     });
 
     // Move to 300 m away (> highDetailRadiusM=250, <= loadRadiusM=350) -> stride 4
     streamer.update(50, -125);
     expect(strideUpdates).toHaveLength(1);
     expect(strideUpdates[0].stride).toBe(4);
+    expect(strideUpdates[0].keptLod2Ids).toEqual(mounted[0].keptLod2Ids);
 
     // Move beyond unloadRadiusM=450 -> unmount
     streamer.update(500, -125);
@@ -1640,7 +1642,10 @@ describe('campus-tile/0.2 and replacements in the streamer', () => {
     const ids = loadLocalPayload('c_2030_21596').buildings.buildings.map((b) => b.id);
     const vertices = async (chunk: PilotManifest['chunks'][number]) => {
       const h = makeHarness({ chunks: [chunk] });
+      let kept:ReadonlySet<string>|undefined;
+      h.streamer.addLayer({id:'lod2-host-test',mount(ctx){kept=ctx.keptLod2Ids;return null;},setStride(){},unmount(){},dispose(){}});
       await h.streamer.ensureLoaded(NWZ.x, NWZ.z);
+      expect(kept).toEqual(new Set(chunk.replacements?.length?[]:ids));
       const count = h.streamer
         .occluders()
         .reduce((n, m) => n + (m as THREE.Mesh).geometry.getAttribute('position').count, 0);

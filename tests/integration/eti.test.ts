@@ -131,7 +131,12 @@ describe('ETI I/II registration and material', () => {
     expect(roof.opacity).toBeLessThan(1);
     const files = (raw as unknown as { files: { file: string }[] }).files;
     expect(files.filter((f) => f.file === roof.file)).toHaveLength(1);
-    expect(files.filter((f) => f.file.startsWith('materials/'))).toHaveLength(Object.keys(data.materials).length - 1);
+    // The activated workshop adds a second shared alias: polished metal
+    // uses the existing frame texture. Require the exact distinct files, not
+    // a hardcoded count that assumes glass_roof is the only alias.
+    expect(data.materials.metal_polished.file).toBe(data.materials.window_frame.file);
+    expect(files.filter((f) => f.file.startsWith('materials/')).map(f=>f.file).sort())
+      .toEqual([...new Set(Object.values(data.materials).map(m=>m.file))].sort());
     const materials = createSharedMaterials({ data, dataUrl: 'http://test/buildings.json', profile: 'desktop', maxAnisotropy: 1 });
     const material = materials.get('glass_roof');
     expect(material.map).toBe(materials.get('glass').map);

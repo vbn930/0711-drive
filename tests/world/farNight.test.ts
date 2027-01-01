@@ -16,7 +16,7 @@ describe('far replacement night projection',()=>{
    const glb=await unpack(new Response(new Uint8Array(fs.readFileSync(`assets/world/buildings/${entry.distantGlb}`))));
    const json=JSON.parse(new TextDecoder().decode(new Uint8Array(glb,20,new DataView(glb).getUint32(12,true))));
    expect(parseFarNight(json.extras.farNight),entry.id).not.toBeNull();
-   const mode=entry.id==='iwz1'||entry.id==='iwz2'?2:['eti','nwz1','arena2036'].includes(entry.id)?1:0;
+   const mode=entry.id==='iwz1'||entry.id==='iwz2'?2:['eti','nwz1','arena2036','rennteam'].includes(entry.id)?1:0;
    expect(json.extras.farNight.receiver,entry.id+' physical receiver').toBe(mode);
    expect(json.images,entry.id+' no downloaded embedded texture').toBeUndefined();
    expect(json.textures,entry.id+' no added texture').toBeUndefined();

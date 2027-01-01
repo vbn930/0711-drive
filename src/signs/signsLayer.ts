@@ -177,7 +177,7 @@ export function createSignsLayerFromParts(
     mount(chunk: ChunkContext): THREE.Object3D | null {
       const owns = (sign:{x:number,z:number})=>sign.x >= chunk.originX && sign.x < chunk.originX + chunk.size && sign.z >= chunk.originZ && sign.z < chunk.originZ + chunk.size;
       const here=entries.filter(({sign})=>owns(sign));
-      const hereParody=parodies.filter(owns);
+      const hereParody=parodies.filter(s=>owns(s)&&(!s.parody.lod2HostId||chunk.keptLod2Ids?.has(s.parody.lod2HostId)));
       if (!here.length&&!hereParody.length) return null;
       unmount(chunk.id);
       const group = hereParody.length?new THREE.Group():null;

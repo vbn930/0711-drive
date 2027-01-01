@@ -113,3 +113,21 @@ for(const profile of ['desktop','mobile'] as const)test.describe('SIGNS2 '+profi
   console.log('SIGNS2_BOOT',profile,start.transferBytes);
  });
 });
+
+for(const profile of ['desktop','mobile'] as const)test.describe('FKFZ '+profile,()=>{
+ if(profile==='mobile')test.use({viewport:{width:844,height:390},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+ test('approved parody signs: FKFZ actual kept LoD2 wall at east map',async({page})=>{
+  await open(page);await hook(page,g=>g.setQualityMode('high'));
+  const start=await hook(page,g=>g.getRenderStats());expect(start.transferBytes).toBeLessThanOrEqual((profile==='mobile'?5:6)*1024*1024);
+  await teleport(page,479,-735,-.5606763342974944);await settle(page);
+  for(const time of ['day','night']){
+   await hook(page,(g,t)=>g.setTimeOfDay(t),time);await settle(page);
+   const obs=await sample(page,'parody-fkfs'),stats=await hook(page,g=>g.getRenderStats());console.log('FKFZ_NEAR',profile,time,JSON.stringify({obs,stats}));
+   expect(obs.draws.near).toBeGreaterThan(0);expect(obs.visible.near).toBeGreaterThan(0);expect(obs.draws.far).toBe(0);expect(obs.flat).toBe(true);
+   if(profile==='mobile'){expect(stats.drawCalls).toBeLessThanOrEqual(120);expect(stats.triangles).toBeLessThanOrEqual(250000);expect(stats.worldTextureBytes).toBeLessThanOrEqual(96*1024*1024);}
+   await shot(page,profile+'-fkfz-'+time);
+  }
+  await teleport(page,330,-696,Math.PI/2);await settle(page);
+  const obs=await sample(page,'parody-fkfs');expect(obs.draws).toEqual({near:0,far:0});
+ });
+});

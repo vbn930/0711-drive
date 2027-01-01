@@ -22,9 +22,9 @@ const detailedBuildingIds=new Set(buildings.filter(b=>typeof b.detailedGlb==='st
 const signs=parseSignsAsset(raw).signs;
 const runPlacement=(o,e)=>checkPlacement({root:process.cwd(),type:'sign',original:o,effective:e,buildings,signs}) as {check:string;status:string;detail:string}[];
 const wallCheck=(o,e)=>runPlacement(o,e).find(c=>c.check==='wall');
-const posts=records.filter(s=>s.mount==='posts'), walls=records.filter(s=>s.mount==='facade');
-it('all six exact approved SVGs produce deterministic budgeted geometry, only five photo-backed active',()=>{
- expect(records.map(r=>r.id)).toEqual(['parody-hdm-lawn','parody-hlrs','parody-arena','parody-hdm-strip','parody-zve']);
+const posts=records.filter(s=>s.mount==='posts'), walls=records.filter(s=>s.mount==='facade'&&s.parody.hostBuildingId);
+it('all six exact approved SVGs produce deterministic budgeted geometry, all six active with certified mounts',()=>{
+ expect(records.map(r=>r.id)).toEqual(['parody-hdm-lawn','parody-hlrs','parody-fkfs','parody-arena','parody-hdm-strip','parody-zve']);
  expect(buildParodies(process.cwd())).toEqual(records);
  for(const p of config.entries){
   const source=fs.readFileSync('data/signs/parody/'+p.id+'.svg');
@@ -59,7 +59,7 @@ it('actual layer untextured, nonemissive, one active LOD, distant loose sign hid
  const parodyMaterial=layer.warmupMaterials[1].material as THREE.MeshStandardMaterial;
  expect(parodyMaterial.map).toBeNull();expect(parodyMaterial.emissive.getHex()).toBe(0);
  for(const s of records){
-  const root=layer.mount({id:s.id,originX:Math.floor(s.x/250)*250,originZ:Math.floor(s.z/250)*250,size:250,stride:1})!;
+  const root=layer.mount({id:s.id,originX:Math.floor(s.x/250)*250,originZ:Math.floor(s.z/250)*250,size:250,stride:1,keptLod2Ids:new Set(s.parody.lod2HostId?[s.parody.lod2HostId]:[])})!;
   const near=root.getObjectByName(s.id+':near')!,far=root.getObjectByName(s.id+':far');
   layer.update(s.x,s.z,1);expect(near.visible).toBe(true);if(far)expect(far.visible).toBe(false);
   if(s.parody.hostBuildingId){expect(far).toBeUndefined();host='far';layer.update(s.x,s.z,1);expect(near.visible).toBe(false);host=null;layer.update(s.x,s.z,1);expect(near.visible).toBe(false);host='near';layer.update(s.x,s.z,1);expect(near.visible).toBe(true);}
@@ -210,6 +210,9 @@ it('offline placement provenance and host selection follow data, not approved SV
   fs.cpSync('data/signs/parody',path.join(root,'data/signs/parody'),{recursive:true});
   fs.mkdirSync(path.join(root,'assets/world/buildings'),{recursive:true});
   fs.copyFileSync('assets/world/buildings/buildings.json',path.join(root,'assets/world/buildings/buildings.json'));
+  fs.mkdirSync(path.join(root,'assets/world/campus/chunks/c_2033_21598'),{recursive:true});
+  for(const name of ['manifest.json','chunks/c_2033_21598/buildings.json'])fs.copyFileSync(path.join('assets/world/campus',name),path.join(root,'assets/world/campus',name));
+
   const c=structuredClone(config),p=c.entries.find(p=>p.id==='arena');
   p.hostBuildingId='library';
   p.placementMethod='approved schematic and campus geometry estimate';
@@ -229,4 +232,26 @@ it('certified per-sign wall gap allowance cannot be raised by a placement propos
  expect(wallCheck(s,{...s,parody:{...s.parody,maxWallGapM:.16}})?.status).toBe('fail');
  const {hostBuildingId,maxWallGapM,...legacy}=s.parody;
  expect(wallCheck(s,{...s,parody:legacy})?.status).toBe('fail');
+});
+
+it('FKFZ exact LoD2 host, continuous backing, gap and winding; never appears without actual kept host',()=>{
+ const s=records.find(s=>s.id==='parody-fkfs')!;
+ expect(s.parody.lod2HostId).toBe('DEBW_5221000c6K7');
+ expect(s.parody.hostBuildingId).toBeUndefined();expect(s.parody.far.position).toEqual([]);
+ expect(parodySolid(s)).toEqual({colliders:[],footprints:[]});
+ const base=wallCheck(s,s);expect(base?.status).toBe('pass');expect(base?.detail).toContain('0.040..0.040');
+ const n=[Math.sin(s.yaw),Math.cos(s.yaw)],t=[Math.cos(s.yaw),-Math.sin(s.yaw)];
+ for(const delta of [-.08,.02])expect(wallCheck(s,{...s,x:s.x+delta*n[0],z:s.z+delta*n[1]})?.status).toBe('fail');
+ expect(wallCheck(s,{...s,x:s.x+10*t[0],z:s.z+10*t[1]})?.status).toBe('fail');
+ expect(wallCheck(s,{...s,parody:{...s.parody,baseY:28.5}})?.status).toBe('fail');
+ expect(wallCheck(s,{...s,parody:{...s.parody,lod2HostId:'DEBW_5221000Qzwd'}})?.status).toBe('fail');
+ expect(wallCheck(s,{...s,parody:{...s.parody,maxWallGapM:.15}})?.status).toBe('fail');
+ expect(wallCheck(s,{...s,parody:{...s.parody,near:{...s.parody.near,position:s.parody.near.position.map((v,i)=>i%3===0?-v:v)}}})?.status).toBe('fail');
+ const clearance=runPlacement(s,s).find(c=>c.check==='vertical_clearance');expect(clearance?.status).toBe('pass');expect(clearance?.detail).toContain('27.');
+ const layer=createSignsLayerFromParts([],new THREE.MeshStandardMaterial(),0,110,[s],'mobile');
+ const chunk={id:'c_2033_21598',originX:250,originZ:-750,size:250,stride:1 as const};
+ expect(layer.mount({...chunk,keptLod2Ids:new Set(['DEBW_5221000Qzwd'])})).toBeNull();
+ const mounted=layer.mount({...chunk,keptLod2Ids:new Set([s.parody.lod2HostId!])})!;
+ layer.update(s.x,s.z,1);expect(mounted.getObjectByName(s.id+':near')?.visible).toBe(true);
+ layer.unmount(chunk.id);expect(layer.mount(chunk)).toBeNull();layer.dispose();
 });

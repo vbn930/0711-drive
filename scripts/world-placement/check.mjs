@@ -9,7 +9,7 @@ import {loadGameTerrain} from '../world/game-terrain.mjs';
 import {parseChunkBuildings} from '../../src/world3d/chunkBuildingsCodec.ts';
 const EPS=1e-8, CONTACT=.01, WORSEN=.05, MAX_MOVE=2, MAX_GROUND_CHANGE=.30;
 import {switchCap} from './adapters.mjs';
-import {checkDetailedWall} from './detailed-wall.mjs';
+import {checkDetailedWall,checkSignWinding} from './detailed-wall.mjs';
 import {KIND_TRIANGLES, furnitureFootprintShapes, furnitureHeight, furnitureOutlineShapes, furniturePieceId, furniturePlacementRefusal, isSameMastPair, loadStreetFurnitureWorld, round2} from '../build-street-furniture.mjs';
 import {knownContact, readKnownContacts} from '../street-furniture-known-contacts.mjs';
 import {lowestOverhead} from '../street-furniture-overhead.mjs';
@@ -234,7 +234,9 @@ function wallFacesNear(root,read,x,z){
   return faces;
 }
 function checkFacadeWall(root,read,s,buildings,original){
-  if(s.type==='parody_mesh'&&(s.parody?.hostBuildingId!==undefined||s.parody?.maxWallGapM!==undefined||original.parody?.hostBuildingId!==undefined||original.parody?.maxWallGapM!==undefined)){
+  const pinnedLod2=s.type==='parody_mesh'&&(s.parody?.lod2HostId!==undefined||original.parody?.lod2HostId!==undefined);
+  if(pinnedLod2&&(!s.parody?.lod2HostId||s.parody.lod2HostId!==original.parody?.lod2HostId||s.parody.hostBuildingId!==undefined||s.parody.maxWallGapM!==original.parody?.maxWallGapM||!finite(s.parody.maxWallGapM)||s.parody.maxWallGapM<=0||s.parody.maxWallGapM>WALL_GAP_MAX||buildings?.some(b=>b.hideLod2Ids?.includes(s.parody.lod2HostId))))return {status:'fail',detail:'LoD2 facade sign has no unchanged, non-replaced certified host and gap limit.'};
+  if(!pinnedLod2&&s.type==='parody_mesh'&&(s.parody?.hostBuildingId!==undefined||s.parody?.maxWallGapM!==undefined||original.parody?.hostBuildingId!==undefined||original.parody?.maxWallGapM!==undefined)){
     // The limit is certified with the original placement, not adjustable by a
     // placement proposal. Never fall back to a LoD2 wall for a detailed sign.
     if(!s.parody?.hostBuildingId||s.parody.maxWallGapM!==original.parody?.maxWallGapM)return {status:'fail',detail:'Detailed facade sign has no host or changed its certified wall gap limit.'};
@@ -252,7 +254,8 @@ function checkFacadeWall(root,read,s,buildings,original){
     }
     return {...detail,detail:detail.detail+' Lower edge '+detail.yMin.toFixed(3)+' m above local grade '+groundY.toFixed(3)+' m; passage screen clear.'};
   }
-  const faces=wallFacesNear(root,read,s.x,s.z);
+  const faces=wallFacesNear(root,read,s.x,s.z).filter(f=>!pinnedLod2||f.buildingId===s.parody.lod2HostId);
+  const maxGap=pinnedLod2?s.parody.maxWallGapM:WALL_GAP_MAX;
   let backZ,yMin=null,yMax=null;
   if(s.type==='parody_mesh'){
     const pos=s.parody?.near?.position;
@@ -261,6 +264,10 @@ function checkFacadeWall(root,read,s,buildings,original){
     for(let i=0;i<pos.length;i+=3){minZ=Math.min(minZ,pos[i+2]);minY=Math.min(minY,pos[i+1]);maxY=Math.max(maxY,pos[i+1]);}
     if(![minZ,minY,maxY,s.parody.baseY].every(finite))throw Error('parody wall geometry invalid');
     backZ=minZ;yMin=s.parody.baseY+minY;yMax=s.parody.baseY+maxY;
+    if(pinnedLod2){
+      try{checkSignWinding(s.parody.near,backZ);}catch(e){return {status:'fail',detail:String(e.message??e)};}
+      if(pos.some((v,i)=>i%3===0&&Math.abs(v)>s.width/2+1e-6))return {status:'fail',detail:'LoD2 sign geometry exceeds its certified width.'};
+    }
   }else{
     backZ=-.015;
     yMin=null;yMax=null;
@@ -274,6 +281,20 @@ function checkFacadeWall(root,read,s,buildings,original){
   const ys=[yMin+1e-4,(yMin+yMax)/2,yMax-1e-4].filter((y,i,a)=>a.indexOf(y)===i);
   const matched=new Set();let gmin=Infinity,gmax=-Infinity,failure=null;
   const planX=lx=>s.x+c*lx+sn*backZ,planZ=lx=>s.z-sn*lx+c*backZ;
+  if(pinnedLod2){
+    const support=faces.find(f=>{
+      // Convex wall polygon and linear projection imply that corner coverage
+      // certifies every point of the backing rectangle.
+      const turns=f.poly.map((p,i)=>{const a=f.poly[(i+1)%f.poly.length],b=f.poly[(i+2)%f.poly.length];return (a[0]-p[0])*(b[1]-a[1])-(a[1]-p[1])*(b[0]-a[0]);});
+      if(!turns.some(t=>Math.abs(t)>1e-8)||!(turns.every(t=>t>=-1e-8)||turns.every(t=>t<=1e-8))||sn*f.nx+c*f.nz<=.5)return false;
+      return [-s.width/2,s.width/2].every(lx=>[yMin,yMax].every(y=>{
+        const px=planX(lx),pz=planZ(lx),u=(px-f.ox)*f.tx+(pz-f.oz)*f.tz,gap=(px-f.ox)*f.nx+(pz-f.oz)*f.nz;
+        return inWallFace(f.poly,u,y)&&gap>=-1e-6&&gap<=maxGap+1e-6;
+      }));
+    });
+    if(!support)return {status:'fail',detail:'Certified LoD2 host does not support the entire sign rectangle within '+maxGap+' m.'};
+    faces.splice(0,faces.length,support);
+  }
   for(let i=0;i<nW&&!failure;i++){
     const lx=-s.width/2+s.width*i/(nW-1),px=planX(lx),pz=planZ(lx);
     for(const y of ys){
@@ -285,9 +306,9 @@ function checkFacadeWall(root,read,s,buildings,original){
         if(facing<=.5){if(Math.abs(gap)<=1&&(!wrong||Math.abs(gap)<Math.abs(wrong.gap)))wrong={gap};continue;}
         if(!best||Math.abs(gap)<Math.abs(best.gap))best={f,gap};
       }
-      if(best&&best.gap>=-1e-6&&best.gap<=WALL_GAP_MAX+1e-6)hit=best;
+      if(best&&best.gap>=-1e-6&&best.gap<=maxGap+1e-6)hit=best;
       if(!hit){
-        failure=best?(best.gap<-1e-6?'Sign back is inside the wall (gap '+best.gap.toFixed(3)+' m)':'Sign back gap '+best.gap.toFixed(3)+' m exceeds '+WALL_GAP_MAX+' m'):wrong?'Sign back faces the wall from the wrong side':'Wall does not cover the whole sign width and height';
+        failure=best?(best.gap<-1e-6?'Sign back is inside the wall (gap '+best.gap.toFixed(3)+' m)':'Sign back gap '+best.gap.toFixed(3)+' m exceeds '+maxGap+' m'):wrong?'Sign back faces the wall from the wrong side':'Wall does not cover the whole sign width and height';
         break;
       }
       matched.add(hit.f.buildingId);gmin=Math.min(gmin,hit.gap);gmax=Math.max(gmax,hit.gap);
@@ -598,9 +619,9 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
         const lo=Math.min(...newY),hi=Math.max(...newY),delta=effective.parody.baseY-lo;
         result('terrain',Math.abs(delta)<=.08&&hi-lo<.15?'pass':'fail','Parody solid base above minimum DGM '+delta.toFixed(3)+'m, footprint terrain range '+(hi-lo).toFixed(3)+'m.');return;
       }
-      if(effective.type==='parody_mesh'&&effective.mount==='facade'&&effective.parody?.hostBuildingId){
+      if(effective.type==='parody_mesh'&&effective.mount==='facade'&&(effective.parody?.hostBuildingId||effective.parody?.lod2HostId)){
         const backY=effective.parody.baseY+Math.min(...effective.parody.near.position.filter((_,i)=>i%3===1));
-        result('terrain',backY>newY[0]+1e-4?'pass':'fail','Detailed facade sign lower edge '+backY.toFixed(3)+'m, DGM anchor '+newY[0].toFixed(3)+'m; attachment separately certified by wall check.');return;
+        result('terrain',backY>newY[0]+1e-4?'pass':'fail','Certified facade sign lower edge '+backY.toFixed(3)+'m, DGM anchor '+newY[0].toFixed(3)+'m; attachment separately certified by wall check.');return;
       }
       result('terrain',effective.mount==='posts'?'pass':'not_checked',effective.mount==='posts'?'DGM anchor '+newY[0].toFixed(2)+'m and footprint sampled; signsLayer.ts seats post bases automatically.':'DGM anchor sampled, but facade/overpass actual mounting surface and clearance not established.');return;
     }
@@ -777,7 +798,10 @@ export function checkPlacement({root,type,original,effective,buildings,signs,fur
       if(ground===null||!finite(ground))throw Error('terrain height unavailable for sign clearance');
       baseY=ground;
     }
-    const topY=baseY+height;
+    // Parody vertices use absolute authored baseY, unlike atlas signs which
+    // are terrain-relative. Use actual delivered top for the clearance.
+    const topY=type==='sign'&&effective.type==='parody_mesh'?
+      effective.parody.baseY+Math.max(...effective.parody.near.position.filter((_,i)=>i%3===1)):baseY+height;
     const overhead=lowestOverhead(root,points,baseY);
     if(!overhead){
       result('vertical_clearance','pass','No overhead geometry above the piece outline (city roofs, own near models, station canopies).');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPUS_WORLD_BOUNDS as B } from '../../src/world/worldBounds.ts';
-import { campusManifest, campusRoads, createGame } from './realWorld.ts';
+import { buildings, campusManifest, campusRoads, createGame } from './realWorld.ts';
 import { EXPECTED_EAST_EDGE, EXPECTED_MAP_EAST_TILE_IDS } from '../helpers/expectedMapEast.ts';
 
 function probeEast(
@@ -42,6 +42,21 @@ describe('eastern map column: FKFS, Greenteam hall and the B14 border', () => {
       expect(roads.surfaceAt(x, z), `${x},${z}`).toBe(kind);
       expect(sample!.grade, `${x},${z}`).toBeLessThan(0.15);
       expect(world.isClear(x, z, 1.0, 0.2), `${x},${z}`).toBe(true);
+    }
+  });
+
+  it('activates the workshop exact replacement and keeps its access lane clear with both collider groups', () => {
+    const b=buildings.buildings.find(b=>b.id==='rennteam')!;
+    expect(b.hideLod2Ids).toEqual(['DEBW_522JR00002E']);
+    expect(b.fetchAfterStart).toBe(true);
+    for(const enabled of [false,true]) {
+      const {world}=createGame(undefined,enabled);
+      for(let x=250;x<=270;x+=.5) expect(world.isClear(x,-653,1,.2),String(x)).toBe(true);
+      expect(world.isClear(290,-639,1,.2)).toBe(false);
+      if(enabled) {
+        expect(world.isClear(303.5,-647.7,.3,.2)).toBe(false); // pale container
+        expect(world.isClear(300.7,-651.5,.3,.2)).toBe(false); // parked van
+      }
     }
   });
 

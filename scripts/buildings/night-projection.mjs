@@ -16,7 +16,7 @@ export const MAX_TRANSPORT = 0.10; // normalized 1-D transport of both spatial m
 const NEGLIGIBLE_FLUX = 2, MAX_ABS_FLUX = 1; // 1m² fully lit window equivalent; only near-zero facades
 const GLOWING = ['window_frame', 'metal_panel', 'glass_roof'];
 const LEGACY_TEXTURE_WALLS = new Set(['informatik','nwz2','mensa','library']);
-const EXPLICIT_WINDOWS = new Set(['eti','nwz1','arena2036']);
+const EXPLICIT_WINDOWS = new Set(['eti','nwz1','arena2036','rennteam']);
 export const receiverMode=id=>id==='iwz1'||id==='iwz2'?2:EXPLICIT_WINDOWS.has(id)?1:0;
 const WARM = [1, srgb(194/255), srgb(124/255)];
 const LUMA = [0.2126,0.7152,0.0722];

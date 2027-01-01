@@ -62,6 +62,8 @@ export interface ParodySignRecord extends Omit<SignRecord, 'type'> {
     replaceSignId?: string;
     /** A facade mark is visible only with the certified detailed near host. */
     hostBuildingId?: string;
+    /** A facade mark attached to a verified kept LoD2 body in its owning chunk. */
+    lod2HostId?: string;
     /** Maximum gap to the delivered wall, in metres; never above the global 0.15m cap. */
     maxWallGapM?: number;
   };

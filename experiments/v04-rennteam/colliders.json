@@ -256,7 +256,7 @@
     },
     {
       "id": "balcony-low-slab",
-      "kind": "elevated low slab; height-aware integration pending"
+      "kind": "elevated low slab"
     },
     {
       "id": "balcony-post-0.56",
@@ -295,5 +295,5 @@
       "kind": "fence"
     }
   ],
-  "source": "Supplied outline, visible standalone prop projections and DGM1 source fixture; not registered with runtime."
+  "source": "Supplied outline and visible prop projections; low-band source terrain audit only. Runtime uses separate height-aware collider file."
 }

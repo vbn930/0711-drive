@@ -53,6 +53,7 @@ interface LoadedChunkRecord {
   roofTexture: THREE.Texture | null;
   roofTextureShared: boolean;
   buildingMeshes: THREE.Object3D[];
+  keptLod2Ids: ReadonlySet<string>;
   /** LoD2 bodies shown until their replacement model is ready, by replacement id. */
   fallbacks: Map<string, THREE.Group>;
   ownedMaterials: THREE.Material[];
@@ -924,6 +925,7 @@ export class ChunkStreamer {
       size: this.manifest.chunkSize,
       stride: rec.terrainStride,
       terrainDetail:rec.meta.terrain.detail,
+      keptLod2Ids:rec.keptLod2Ids,
     };
   }
 
@@ -1267,6 +1269,7 @@ export class ChunkStreamer {
           this.managedReplacements,
           [wx, wz],
         );
+        const hiddenBuildingIds=collectHiddenBuildingIds(this.manifest.replacements,meta.replacements,payload.buildings.replacements);
         const buildGeometries = (buildings: BuildingData[]) => buildChunkBuildingGeometries({
           buildings,
           roofBoundsLocal: meta.roofTexture.boundsLocal,
@@ -1274,11 +1277,7 @@ export class ChunkStreamer {
           passThroughSpecs,
           loopLocal,
           originXZ: [wx, wz],
-          hiddenBuildingIds: collectHiddenBuildingIds(
-            this.manifest.replacements,
-            meta.replacements,
-            payload.buildings.replacements,
-          ),
+          hiddenBuildingIds,
           sampleTerrainLocalY: (lx, lz) =>
             this.localTerrainY(meta, payload.terrainHeights, lx, lz),
         });
@@ -1348,6 +1347,7 @@ export class ChunkStreamer {
           roofTexture: roofSameAsTerrain ? null : roofTex?.texture ?? null,
           roofTextureShared: roofSameAsTerrain || !roofTex,
           buildingMeshes,
+          keptLod2Ids:new Set(kept.filter(b=>!hiddenBuildingIds.has(b.id)).map(b=>b.id)),
           fallbacks,
           ownedMaterials,
           ownedGeometries,

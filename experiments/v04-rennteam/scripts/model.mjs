@@ -2,10 +2,12 @@ import {MeshCollector,triangulatePolygonXZ} from '../../../tools/building-kit/pa
 import {box,beam,face,makeFrame,paint,prismAlongD,prismAlongU,toXZ} from '../../../tools/building-kit/parts/frame.js';
 import {packToGlb} from '../../../tools/building-kit/parts/glb-writer.js';
 import {origin,footprint as P,footprintWorld,tiers,roof,bottom,qWest,qEast,northCut,edge,frameOf,terrainAt,ground,rect} from './site.mjs';
+import {terrainAt as gameY} from '../../../tools/building-kit/lib/lod2.mjs';
+import {hexToLinearRgb} from '../../../tools/building-kit/parts/shared-palette.js';
 import {chosen,wordStrokes,wordPolygons,solidIcons} from './marks.mjs';
 
 const silver=paint('metal_corrugated_sharp','#c1c5c8'), dark=paint('window_frame','#33383d'), steel=paint('window_frame','#a5abaf'), light=paint('window_frame','#d8d8d1'), black=paint('window_frame','#292a2b'), pale=paint('window_frame','#d3cfc4'), blue=paint('window_frame','#244271'), purple=paint('window_frame',chosen.racing.color), green=paint('window_frame',chosen.electric.color), white=paint('window_frame','#e3e7e5'), orange=paint('window_frame','#b37432');
-const glass=(glow=.52)=>paint('glass','#9caaa8',glow);
+const glass=(glow=.52)=>paint('glass','#b1bec3',glow);
 const polished=paint('metal_polished','#e1e4e6'), panel=paint('window_frame','#b9c9cc');
 const greenRoof=paint('window_frame','#676c48'), gravel=paint('window_frame','#716c62'), rootF=makeFrame(0,0);
 const p=(f,u,d,y)=>{const [x,z]=toXZ(f,u,d);return [x,y,z];};
@@ -40,7 +42,7 @@ function shell(mesh,far){
  W(mesh,northCut,qEast,roof.low,roof.high,silver);
  // roof-edge coping strips, no high rail above verified crest.
  if(!far)for(const t of tiers)for(let i=0;i<t.ring.length;i++){
-   const {f,L}=frameOf(t.ring[i],t.ring[(i+1)%t.ring.length]);if(L>.35)box(mesh,f,steel,[.025,L-.025],[-.12,.025],[t.height-.10,t.height+.025]);
+   const {f,L}=frameOf(t.ring[i],t.ring[(i+1)%t.ring.length]);if(L>.35)box(mesh,f,steel,[.15,L-.15],[-.12,.025],[t.height-.10,t.height+.025]);
  }
 }
 function window(mesh,f,u0,u1,y0,y1,near,glow=.52,divider=false){
@@ -93,14 +95,22 @@ function lower(mesh,near){
  }
 }
 
+// The activated east terrain is rendered on a different quantized grid than
+// the pinned 1m source crop. Seat separate props on the actual game grid.
+const runtimeY=(x,z)=>gameY(origin[0]+x,origin[2]+z)-origin[1];
+const runtimeGround=(f,u,d)=>runtimeY(...toXZ(f,u,d));
 const colliders=[];
+const surfaces=[];
+const volumes=[];
 const addCollider=(id,ring,kind='solid')=>{if(!colliders.some(c=>c.id===id))colliders.push({id,kind,ring});};
 const reg=(id,f,u0,u1,d0,d1,kind)=>addCollider(id,rect(f,u0,u1,d0,d1),kind);
 function ramp(mesh,near){
  const f=eNorth.f,u0=entrySpan[0]-.06,u1=entrySpan[1]+.06,d0=.05,d1=2.65;
- const top=entryY+.065,outer=Math.max(ground(f,u0,d1),ground(f,u1,d1))+.02;
+ const top=entryY+.065,outer=Math.max(runtimeGround(f,u0,d1),runtimeGround(f,u1,d1))+.02;
  prismAlongU(mesh,f,steel,[[d0,entryY-.10],[d1,outer-.055],[d1,outer],[d0,top]],u0,u1);
  reg('grating-entry-ramp',f,u0,u1,d0,d1,'walkable-slope-proposal');
+ const a=p(f,u0,d0,top),b=p(f,u1,d0,top),c=p(f,u1,d1,outer),e=p(f,u0,d1,outer);
+ surfaces.push([a,c,b],[a,e,c]);
  if(near) for(let d=.17;d<d1-.04;d+=.135){const y=top+(outer-top)*(d-d0)/(d1-d0);beam(mesh,f,dark,[u0+.04,d,y+.003],[u1-.04,d,y+.003],.014,.012);}
 }
 function rail(mesh,far){
@@ -111,11 +121,12 @@ function rail(mesh,far){
   const d=-.12,span=[.14,L-.14];
   if(span[1]<=span[0])continue;
   if(far){V(mesh,f,steel,span[0],span[1],d,hh+.90,hh+.95);
-   for(const u of [span[0],span[1]-.045])V(mesh,f,steel,u,u+.045,d,hh,hh+.92);
+   V(mesh,makeFrame(f.ox,f.oz,Math.atan2(-f.tz,-f.tx)),steel,-span[1],-span[0],-d+.01,hh+.90,hh+.95);
+   for(const u of [span[0],span[1]-.045])V(mesh,f,steel,u,u+.045,d,hh,hh+.90);
   }else{
    beam(mesh,f,steel,[span[0],d,hh+.94],[span[1],d,hh+.94],.046);
    beam(mesh,f,steel,[span[0],d,hh+.49],[span[1],d,hh+.49],.030);
-   const count=Math.ceil(L/1.65);for(let j=0;j<=count;j++){const u=span[0]+(span[1]-span[0])*j/count;beam(mesh,f,steel,[u,d,hh-.04],[u,d,hh+.94],.043);}
+   const count=Math.ceil(L/1.65);for(let j=0;j<=count;j++){const u=span[0]+(span[1]-span[0])*j/count;beam(mesh,f,steel,[u,d,hh-.04],[u,d,hh+.916],.043);}
   }
  }
 }
@@ -134,16 +145,17 @@ function chimney(mesh,far){cylinder(mesh,polished,...chimneyXZ,roof.high-.05,roo
 function balcony(mesh,far){
  const {f,L}=edge(1),u0=.48,u1=L-.45,d0=.02,d1=1.0,top=3.44;
  box(mesh,f,dark,[u0,u1],[d0,d1],[top-.14,top]);
- reg("balcony-low-slab",f,u0,u1,d0,d1,"elevated low slab; height-aware integration pending");
+ reg("balcony-low-slab",f,u0,u1,d0,d1,"elevated low slab");
+ volumes.push({outline:rect(f,u0,u1,d0,d1),minY:top-.14,maxY:top});
  for(const u of [u0+.08,u1-.08]){
-  const y=ground(f,u,d1-.10);
-  if(!far)beam(mesh,f,dark,[u,d1-.10,y-.03],[u,d1-.10,top],.10);
-  else V(mesh,f,dark,u-.06,u+.06,d1-.10,y,top);
+  const y=runtimeGround(f,u,d1-.10);
+  if(!far)beam(mesh,f,dark,[u,d1-.10,y-.03],[u,d1-.10,top-.14],.10);
+  else V(mesh,f,dark,u-.06,u+.06,d1-.10,y,top-.14);
   reg('balcony-post-'+u.toFixed(2),f,u-.08,u+.08,d1-.18,d1-.02,'post');
  }
  if(far){V(mesh,f,steel,u0,u1,d1,top+.9,top+.95);}
  else{
-  for(const u of [u0,u1]){beam(mesh,f,steel,[u,d1,top],[u,d1,top+.99],.045);beam(mesh,f,steel,[u,d0,top+.98],[u,d1,top+.98],.045);}
+  for(const u of [u0,u1]){beam(mesh,f,steel,[u,d1,top],[u,d1,top+.9575],.045);beam(mesh,f,steel,[u,d0,top+.98],[u,d1-.023,top+.98],.045);}
   beam(mesh,f,steel,[u0,d1,top+.98],[u1,d1,top+.98],.045);
   for(let i=1;i<8;i++){const u=u0+(u1-u0)*i/8;beam(mesh,f,steel,[u,d1-.03,top+.08],[u,d1-.03,top+.94],.028);}
   for(const u of [u0+.07,u1-.07])beam(mesh,f,dark,[u,d1-.07,top-.12],[u,d0+.08,top-1.10],.09);
@@ -162,8 +174,8 @@ function fill(mesh,f,mat,poly,point){
  const t=triangulatePolygonXZ(poly.map(([u,y])=>[u,-y]));
  for(let i=0;i<t.indices.length;i+=3){const q=t.indices.slice(i,i+3).map(k=>[t.vertices[k][0],-t.vertices[k][1]]);face(mesh,f,mat,q.map(([u,y])=>point(u,y)));}
 }
-function solidWord(mesh,f,mat,name,w,h,point){for(const poly of wordPolygons(name,w,h))fill(mesh,f,mat,poly,point);}
-function solidIcon(mesh,f,mat,type,w,h,point){for(const poly of solidIcons[type])fill(mesh,f,mat,poly.map(([u,y])=>[u*w,y*h]),point);}
+function solidWord(mesh,f,mat,name,w,h,point){for(const [i,poly] of wordPolygons(name,w,h).entries())fill(mesh,f,mat,poly,(x,y)=>{const p=point(x,y);p[1]+=.002*(i%5);return p;});}
+function solidIcon(mesh,f,mat,type,w,h,point){for(const [i,poly] of solidIcons[type].entries())fill(mesh,f,mat,poly.map(([u,y])=>[u*w,y*h]),(x,y)=>{const p=point(x,y);p[1]+=.002*i;return p;});}
 export const bannerFraction=.40;
 export const bannerDoorSpan=(()=>{const L=edge(6).L,right=L-.52-L*bannerFraction-.30;return [right-.85,right];})();
 function banner(mesh,far){
@@ -187,7 +199,7 @@ function banner(mesh,far){
 
 function fixedBox(mesh,id,f,w,l,h,mat,far){
  const u0=-w/2,u1=w/2,d0=-l/2,d1=l/2;
- const y=Math.min(...rect(f,u0,u1,d0,d1).map(([x,z])=>terrainAt(x,z)))-.03;
+ const y=Math.min(...rect(f,u0,u1,d0,d1).map(([x,z])=>runtimeY(x,z)))-.03;
  box(mesh,f,mat,[u0,u1],[d0,d1],[y,y+h]);reg(id,f,u0,u1,d0,d1);
  return {y,u0,u1,d0,d1};
 }
@@ -204,7 +216,7 @@ function container(mesh,far){
 function van(mesh,far){
  // Generic parked van silhouette: no vehicle brand, plate or proprietary mark.
  const f=makeFrame(10.7,-12.5,.038),u0=-2.56,u1=2.56,d0=-1.05,d1=1.05;
- const y=Math.max(...rect(f,u0,u1,d0,d1).map(([x,z])=>terrainAt(x,z)))+.23;
+ const y=Math.max(...rect(f,u0,u1,d0,d1).map(([x,z])=>runtimeY(x,z)))+.23;
  reg('parked-van',f,u0-.02,u1+.02,d0-.12,d1+.12,'vehicle');
  const profile=[[u0,y+.02],[u1,y+.02],[u1,y+.82],[1.68,y+1.20],[1.25,y+1.63],[-2.35,y+1.63],[u0,y+1.48]];
  prismAlongD(mesh,f,blue,profile,d0,d1);
@@ -226,19 +238,20 @@ function van(mesh,far){
  }
 }
 function flag(mesh,far,id,f,mat,selected){
- const y=ground(f,0,0)-.02,d=0;
+ const y=runtimeGround(f,0,0)-.02,d=0;
  // Broad feather (up to 1.39m), curved leading edge and pointed top.
  // Exact previous collision envelopes stay: cloth slight overhang <0.40m.
  const shape=[[.04,.94],[.04,3.25],[.10,3.62],[.25,3.96],[.51,4.19],[.88,4.31],[1.39,4.42],[1.22,3.98],[1.24,2.81],[1.39,1.40],[1.07,1.29],[.65,1.16],[.27,1.03]];
  const poly=(far?shape.filter((_,i)=>![2,4,7,10].includes(i)):shape).map(([u,h])=>[u,y+h]);
- const pr=(x,h)=>[x,d,h],tr=triangulatePolygonXZ(poly.map(([x,h])=>[x,-h]));
- for(let i=0;i<tr.indices.length;i+=3){const cs=tr.indices.slice(i,i+3).map(k=>[tr.vertices[k][0],-tr.vertices[k][1]]);face(mesh,f,mat,cs.map(([u,h])=>pr(u,h)));face(mesh,f,mat,cs.slice().reverse().map(([u,h])=>[u,d-.010,h]));}
+ const fold=(u,h)=>far?0:.008*Math.sin(u*4.5)*Math.sin((h-y)*2.1);
+ const pr=(x,h)=>[x,d+fold(x,h),h],tr=triangulatePolygonXZ(poly.map(([x,h])=>[x,-h]));
+ for(let i=0;i<tr.indices.length;i+=3){const cs=tr.indices.slice(i,i+3).map(k=>[tr.vertices[k][0],-tr.vertices[k][1]]);face(mesh,f,mat,cs.map(([u,h])=>pr(u,h)));face(mesh,f,mat,cs.slice().reverse().map(([u,h])=>[u,d-.010+fold(u,h),h]));}
  if(far)V(mesh,f,steel,-.023,.023,d,y,y+3.45);else{
   for(let i=0;i<6;i++){const a=i===0?[0,0]:shape[i-1],b=shape[i];beam(mesh,f,steel,[a[0],d,y+a[1]],[b[0],d,y+b[1]],.035);}
  }
- const pose=(x,h)=>[1.13-h,d+.005,y+1.75+x];
+ const pose=(x,h)=>[1.13-h,d+(far?.005:.018),y+1.75+x];
  solidWord(mesh,f,white,selected.name,2.18,.80,pose);
- solidIcon(mesh,f,white,selected.symbol,.32,.49,(x,h)=>[1.02-h,d+.006,y+1.35+x]);
+ solidIcon(mesh,f,white,selected.symbol,.32,.49,(x,h)=>[1.02-h,d+(far?.006:.019),y+1.35+x]);
  reg(id,f,-.04,1.07,-.04,.04,'thin-flag');
 }
 
@@ -247,7 +260,7 @@ function signage(mesh,far){
  const f=flagsFrame;
  flag(mesh,far,'beach-flag-a',makeFrame(f.ox+1.22,f.oz+.16,Math.PI),green,chosen.electric);
  flag(mesh,far,'beach-flag-b',makeFrame(f.ox,f.oz,Math.PI),purple,chosen.racing);
- const s=makeFrame(-11.45,-9.15,Math.PI),y=ground(s,0,0);
+ const s=makeFrame(-11.45,-9.15,Math.PI),y=runtimeGround(s,0,0);
  if(far){V(mesh,s,blue,-.64,.64,.04,y+.37,y+1.42);for(const u of [-.67,.67])V(mesh,s,steel,u-.035,u+.035,.035,y-.02,y+1.46);}
  else{
   box(mesh,s,blue,[-.64,.64],[-.025,.045],[y+.37,y+1.42]);
@@ -259,20 +272,20 @@ function signage(mesh,far){
  reg('two-post-wayfinding',s,-.71,.71,-.06,.06,'thin-sign');
 }
 function stand(mesh,far){
- const f=makeFrame(-13.20,-7.9,Math.PI),w=3.2,d0=-.70,d1=.68,y=ground(f,0,0);
+ const f=makeFrame(-13.20,-7.9,Math.PI),w=3.2,d0=-.70,d1=.68,y=runtimeGround(f,0,0);
  // Near: six U-form stand bays. Far: readable bars and sparse wheels.
  if(far){
   for(const u of [-1.25,0,1.25]){V(mesh,f,steel,u-.025,u+.025,d0,y,y+.77);V(mesh,f,steel,u-.025,u+.025,d1,y,y+.77);V(mesh,f,steel,u-.025,u+.025,0,y+.05,y+.75);}
  }else for(let i=0;i<6;i++){
   const u=-w/2+.24+i*.54;
-  const a=ground(f,u,d0),b=ground(f,u,d1);
+  const a=runtimeGround(f,u,d0),b=runtimeGround(f,u,d1);
   beam(mesh,f,steel,[u,d0,a-.03],[u,d0,y+.70],.044);
   beam(mesh,f,steel,[u,d1,b-.03],[u,d1,y+.70],.044);
   beam(mesh,f,steel,[u,d0,y+.70],[u,d1,y+.70],.044);
  }
  // A few generic bicycles make the occupied stand readable without copying a particular make.
  for(let i=0;i<(far?1:4);i++){
-  const u=-1.05+i*(far?1.54:.70),pos=toXZ(f,u,0),b=makeFrame(pos[0],pos[1],Math.PI/2),base=terrainAt(...pos),r=.305;
+  const u=-1.05+i*(far?1.54:.70),pos=toXZ(f,u,0),b=makeFrame(pos[0],pos[1],Math.PI/2),base=runtimeY(...pos),r=.305;
   const frameMat=[dark,orange,black,blue][i],n=far?6:14,centers=[-.50,.50];
   for(const u of centers){
    for(let j=0;j<n;j++){
@@ -280,32 +293,60 @@ function stand(mesh,far){
     for(const d of [0,.013]){
      const vv=[[u+r*Math.cos(a),d,base+r+r*Math.sin(a)],[u+(r-.035)*Math.cos(a),d,base+r+(r-.035)*Math.sin(a)],[u+(r-.035)*Math.cos(c),d,base+r+(r-.035)*Math.sin(c)],[u+r*Math.cos(c),d,base+r+r*Math.sin(c)]];
      face(mesh,b,black,d===0?vv:vv.slice().reverse());
+     if(!far&&d===0){
+       const rear=vv.map(v=>[v[0],.013,v[2]]);
+       face(mesh,b,black,[vv[0],rear[0],rear[3],vv[3]]);
+       face(mesh,b,black,[vv[2],rear[2],rear[1],vv[1]]);
+     }
     }
    }
   }
   const lines=[[[-.50,base+r],[-.12,base+.69]],[[-.12,base+.69],[.19,base+.36]],[[.19,base+.36],[-.50,base+r]],[[-.12,base+.69],[.42,base+.71]],[[.42,base+.71],[.19,base+.36]],[[.42,base+.71],[.50,base+r]]];
-  for(const [a,c] of lines)if(far)stroke(mesh,b,frameMat,[...a,...c],.045,(x,y)=>[x,.017,y]);else beam(mesh,b,frameMat,[a[0],.017,a[1]],[c[0],.017,c[1]],.042);
+  for(const [i,[a,c]] of lines.entries()){const d=far?.058+i*.004:-.05-i*.004;if(far)stroke(mesh,b,frameMat,[...a,...c],.045,(x,y)=>[x,d,y]);else beam(mesh,b,frameMat,[a[0],d,a[1]],[c[0],d,c[1]],.042);}
   if(!far){beam(mesh,b,black,[-.22,0,base+.76],[-.04,0,base+.76],.07);beam(mesh,b,steel,[.43,-.17,base+.83],[.43,.17,base+.83],.04);}
+ }
+ if(far){
+   // A narrow wheel silhouette at the last actual near rack bay, not an
+   // invented additional parking position. Two-sided diamond rings.
+   const pos=toXZ(f,-1.05+3*.70,0),b=makeFrame(pos[0],pos[1],Math.PI/2),base=runtimeY(...pos),r=.305;
+   for(const u of [-.50,.50])for(const d of [0,.013])for(let i=0;i<4;i++){
+     const a=i*Math.PI/2,c=(i+1)*Math.PI/2;
+     const vv=[[u+r*Math.cos(a),d,base+r+r*Math.sin(a)],[u+(r-.035)*Math.cos(a),d,base+r+(r-.035)*Math.sin(a)],[u+(r-.035)*Math.cos(c),d,base+r+(r-.035)*Math.sin(c)],[u+r*Math.cos(c),d,base+r+r*Math.sin(c)]];
+     // Single-sided each opposite surface, 32 triangles would exceed the
+     // strict far cap. Use four coarse stroke triangles per side instead.
+     const q=[vv[0],vv[2],vv[3]];face(mesh,b,black,d===0?q:q.slice().reverse());
+   }
  }
  reg('bicycle-stand',f,-w/2,w/2,d0-.04,d1+.04,'rack');
 }
 function fence(mesh,far){
  // Near east lawn fence; modeled separately and with only narrow collider.
  const f=makeFrame(21.4,4.0,Math.PI/2),L=5.8,d=0;
- const y=ground(f,0,0);
- if(far){V(mesh,f,steel,-L/2,L/2,d,y+.93,y+.97);for(const u of [-L/2,0,L/2])V(mesh,f,steel,u-.035,u+.035,d,y-.10,y+.98);}
+ const y=runtimeGround(f,0,0);
+ if(far){V(mesh,f,steel,-L/2,L/2,d,y+.93,y+.97);V(mesh,makeFrame(f.ox,f.oz,Math.atan2(-f.tz,-f.tx)),steel,-L/2,L/2,-d+.01,y+.93,y+.97);for(const u of [-L/2,0,L/2])V(mesh,f,steel,u-.035,u+.035,d,y-.10,y+.93);}
  else{
-  for(const u of [-L/2,0,L/2]){const g=ground(f,u,d);beam(mesh,f,steel,[u,d,g-.03],[u,d,g+1.04],.045);}
-  for(let u=-L/2+.13;u<L/2-.05;u+=.23)beam(mesh,f,steel,[u,d,ground(f,u,d)+.04],[u,d,y+1],.012);
+  for(const u of [-L/2,0,L/2]){const g=runtimeGround(f,u,d);beam(mesh,f,steel,[u,d,g-.03],[u,d,g+1.04],.045);}
+  for(let u=-L/2+.13;u<L/2-.05;u+=.23)beam(mesh,f,steel,[u,d,runtimeGround(f,u,d)+.04],[u,d,y+1],.012);
   for(let h=.22;h<=1.01;h+=.20)beam(mesh,f,steel,[-L/2,d,y+h],[L/2,d,y+h],.014);
  }
  reg('mesh-fence',f,-L/2-.04,L/2+.04,-.04,.04,'fence');
 }
 export function generate(lod,{clay=false}={}){
  if(!['near','far'].includes(lod))throw Error('unknown LOD');
- colliders.length=0;addCollider('building',P);
+ colliders.length=0;surfaces.length=0;volumes.length=0;addCollider('building',P);
  const far=lod==='far',m=new MeshCollector();
  shell(m,far);
  if(!clay){upper(m,!far);lower(m,!far);ramp(m,!far);rail(m,far);chimney(m,far);balcony(m,far);banner(m,far);container(m,far);van(m,far);signage(m,far);stand(m,far);fence(m,far);}
- return {glb:packToGlb('rennteam standalone '+lod,m.finalize()),colliders:structuredClone(colliders)};
+ if(far){
+   // Pair the existing glass batch with one opaque shared material. Colour-compensate
+   // the frame/roof/prop tints for the darker distant sheet texture.
+   const target=m._bucket('metal_corrugated_sharp'),factor=hexToLinearRgb('#e0e2e2').map((v,i)=>v/hexToLinearRgb('#a6a8aa')[i]);
+   for(const name of ['window_frame','metal_polished']){
+     const b=m.buckets.get(name);if(!b)continue;const base=target.pos.length/3;
+     target.pos.push(...b.pos);target.nor.push(...b.nor);
+     for(let i=0;i<b.pos.length/3;i++){target.uv.push(b.pos[i*3+1]/2,b.uv[i*2+1]);target.col.push(...b.col.slice(i*4,i*4+3).map((v,k)=>Math.min(1,v*factor[k])),b.col[i*4+3]);}
+     target.idx.push(...b.idx.map(i=>i+base));m.buckets.delete(name);
+   }
+ }
+ return {glb:packToGlb('rennteam standalone '+lod,m.finalize()),colliders:structuredClone(colliders),surfaces:structuredClone(surfaces),volumes:structuredClone(volumes)};
 }
