@@ -41,6 +41,20 @@ Results are `pass`, `fail`, `accepted` (with the reason) or `not checked`. A che
 
 A building on another branch: `copy <id> <branch or commit>` unpacks that commit into `.copies/` and notes it in `roots.local.json` (both ignored by Git). The copy is fixed: run `copy` again after new commits. Remove the entry once the branch is merged. The same file can name `"sculta": "<path of sculta.exe>"`. The kit waits while `0711-quiet.lock` in the temp folder protects a measurement.
 
+## Refine a building
+
+`node tools/building-kit/kit.mjs refine <id> [--photos <folder>] [--out <folder outside Git>] [--before <model dir or git ref>]` runs the connected refinement flow and writes `refine.json` and a short `report.md` outside Git. `refine queue` prints the order, state, failed round count and next building. ETI and ZVE are listed as photo comparison missing until photos are configured. Two failed fix rounds stop a building as `STOPPED_NEEDS_OWNER`; the queue does not silently continue with it.
+
+Steps and who does what:
+
+1. **Evidence** (`tools/building-kit/evidence/<id>.json`): per public source id, kind, public link, author, licence or view-only, date or `unknown`, facing, faces, drawing scale state, private file SHA-256 and audit evidence class; per photo separate `fit` and `check` points (never the same point); per building faces `confirmed`/`estimated`/`not_found` with what was searched. A building without a drawing states `drawingSearch: { status: "not_found", searched: "..." }` and the report keeps it visible.
+2. **Photo comparison**: fit cameras from `fit` points only, compare the photo/model/blend with the existing limits (`FIT` RMS 12 px, max 20 px, eye 0.8-3 m), then measure the separate `check` points on the model. A missing photo folder, unconfigured photo, hash mismatch, failed fit or unrun check is never a pass.
+3. **Drawing comparison**: `lib/drawings.mjs` checks a scaled drawing record (`id, kind, view, mirror, scale, anchors, features`) against the model. Its record format is documented at the top of that file. Unscaled drawings are `reference_only` and give no metre difference; coarse drawings are `not_checked`. A configured drawing that fails or is not checked stays in the verdict; an absent drawing module is reported as `not_checked`.
+4. **Difference list**: generated from check-point and drawing residuals plus agent entries (`feature, face, sourceIds, sizePx, sizeM` or why metres are unavailable, class `fix|estimated|no_source`, state `open|fixed|accepted` with reason). A `fix` without a source or `accepted` without a reason is an error. **An agent** edits the model for `fix` entries and records decisions for ambiguous evidence.
+5. **Model checks and re-comparison**: the existing verify checks run unchanged; with `--before` the same cameras report each check point as improved, stayed or worsened. A worsened or newly failing point fails the run.
+6. **Independent review**: `COMPLETE` requires `evidence/<id>.review.json` with a reviewer different from the evidence author and the current SHA-256 of both model files and the evidence file. Any later change makes the review stale. **A reviewer other than the author** checks sources, fits, residuals and limits.
+7. **Verdicts**: `COMPLETE` (exit 0), `NEEDS_FIX` (exit 1), `INCOMPLETE` (exit 2, listing the exact missing stage). `queue` chooses the next building. **An agent** does model edits and first-pass photo/drawing checks; **humans or a separate reviewer** decide ambiguous evidence and approve the review.
+
 ## Parts
 
 `parts/` holds the building parts of the Mensa and the Internationales Zentrum: band walls, bent bands, glass grids, columns, slab edges, sawtooth roof, rooflights, screens, stair, truss, chimney, road bridge, folded volume. Import them from `parts/index.js`; the drawing frame is in `frame.js`, the GLB writer in `glb-writer.js`. A part used by a second building belongs here, with a test. Changing a part must leave the bytes of every finished building the same: run `verify all`.
