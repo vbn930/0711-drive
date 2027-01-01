@@ -70,7 +70,7 @@ jobs:
 
   browser_weather:
     name: ${{ matrix.name }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -78,10 +78,13 @@ jobs:
         include:
           - job: browser-weather
             name: Browser weather (software WebGL)
+            runner: ubuntu-24.04
           - job: browser-eti
             name: Browser ETI shelter (software WebGL)
+            runner: ubuntu-24.04
           - job: browser-signs
             name: Browser signs (software WebGL)
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
