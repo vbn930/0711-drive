@@ -5,7 +5,7 @@
 - **주행 가능 도로**: OpenStreetMap 실측 노드 그래프 기반 **약 2,502 m 캠퍼스 순환 루프**(Pfaffenwaldring + Universitätsstraße, 양방향 주행 가능) 및 **약 188 m Allmandring 진입로**(회차 공간 및 `motor_vehicle=no` 차단기 포함)
 - **주요 랜드마크**: Internationales Zentrum (Pfaffenwaldring 60), Universität S-Bahn 출입구 및 버스 정류장, Informatik (Universitätsstraße 38), Naturwissenschaftliches Zentrum II (Pfaffenwaldring 57), Hörsaalzentrum / Audimax, Pfaffenwald 숲, Haus der Studierenden (Pfaffenwaldring 5c)
 - **자유 주행**: 도로 밖 잔디와 경사면도 달릴 수 있습니다. 250 m 크기의 64개 타일에서 지형, LoD2 건물 1,653동, 나무 5,500그루가 차량 주변에 로드됩니다. 충돌과 높이 판정은 시작할 때 캠퍼스 전체를 준비합니다.
-- **탐험**: 10개 구역에 진입하면 이름이 표시됩니다. 빠른 이동 메뉴에서 14개 목적지 중 하나를 선택하세요. 8번을 선택한 후 직진하면 Pfaffenwaldring 45 통로를 지납니다.
+- **탐험**: 14개 구역과 7개 장소, 총 21개 배너 구역에 진입하면 이름이 표시됩니다. 빠른 이동 메뉴에서 14개 목적지 중 하나를 선택하세요. 8번을 선택한 후 직진하면 Pfaffenwaldring 45 통로를 지납니다.
 - **로컬 실행**: 실행 중 지도, 이미지, 모델을 모두 같은 서버에서 읽습니다. 정적 호스팅 시 `dist/` 전체를 하위 경로에 그대로 복사할 수 있습니다.
 
 ---
@@ -118,7 +118,7 @@ Mensa 모델은 `node experiments/v04-mensa/scripts/build.mjs`로 만듭니다(`
 
 ## 현재 제한 사항 (Current Limitations)
 
-- 첫 번째 솔로 릴리스는 **무음(Silent)** 이며 멀티플레이어·네트워크·계정·백엔드는 포함되지 않습니다.
+- v0.4 솔로 릴리스는 **무음(Silent)** 이며 멀티플레이어·계정·백엔드와 일반 네트워크 기능은 포함되지 않습니다. 수동 날씨가 기본이며, 사용자가 선택적으로 켜는 **Live forecast**만 고정 캠퍼스 좌표(48.75° N, 9.10° E)로 Open-Meteo에 현재 날씨를 요청합니다(IP가 Open-Meteo로 전송되며 개인 위치 정보는 사용하지 않음).
 - AI 교통 차량 및 보행자는 포함되지 않은 자유 주행(Free Drive) 모드입니다.
 - 타일 가장자리와 급경사는 막혀 있습니다. 지형에는 계단과 교량이 단순화되어 있고 정사영상에 차량이나 그림자가 남아 있습니다. Pfaffenwaldring 45의 통과 높이는 4.5 m로 가정했습니다. 다른 건물의 아케이드와 일부 안뜰은 막혀 있습니다.
 - 모바일 검증은 데스크톱 Chrome 터치 에뮬레이션으로 진행했습니다. 실제 휴대폰과 iOS Safari의 성능 및 화면 배치는 별도 확인이 필요합니다.
