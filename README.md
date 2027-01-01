@@ -1,11 +1,11 @@
-# 0711 Drive 0.2
+# 0711 Drive 0.4
 
 **0711 Drive**는 독일 슈투트가르트 대학교 바이힝엔 캠퍼스(**Universität Stuttgart — Campus Vaihingen**)를 배경으로 한 3D 싱글플레이 자유 주행 브라우저 게임입니다. WebGL2를 지원하는 브라우저가 필요합니다.
 
 - **주행 가능 도로**: OpenStreetMap 실측 노드 그래프 기반 **약 2,502 m 캠퍼스 순환 루프**(Pfaffenwaldring + Universitätsstraße, 양방향 주행 가능) 및 **약 188 m Allmandring 진입로**(회차 공간 및 `motor_vehicle=no` 차단기 포함)
 - **주요 랜드마크**: Internationales Zentrum (Pfaffenwaldring 60), Universität S-Bahn 출입구 및 버스 정류장, Informatik (Universitätsstraße 38), Naturwissenschaftliches Zentrum II (Pfaffenwaldring 57), Hörsaalzentrum / Audimax, Pfaffenwald 숲, Haus der Studierenden (Pfaffenwaldring 5c)
-- **자유 주행**: 도로 밖 잔디와 경사면도 달릴 수 있습니다. 250 m 크기의 19개 타일에서 지형, 건물 681동, 나무 1,068그루가 차량 주변에 로드됩니다. 충돌과 높이 판정은 시작할 때 캠퍼스 전체를 준비합니다.
-- **탐험**: 10개 구역에 진입하면 이름이 표시됩니다. 빠른 이동 메뉴에서 8개 목적지 중 하나를 선택하세요. 8번을 선택한 후 직진하면 Pfaffenwaldring 45 통로를 지납니다.
+- **자유 주행**: 도로 밖 잔디와 경사면도 달릴 수 있습니다. 250 m 크기의 64개 타일에서 지형, LoD2 건물 1,653동, 나무 5,500그루가 차량 주변에 로드됩니다. 충돌과 높이 판정은 시작할 때 캠퍼스 전체를 준비합니다.
+- **탐험**: 10개 구역에 진입하면 이름이 표시됩니다. 빠른 이동 메뉴에서 14개 목적지 중 하나를 선택하세요. 8번을 선택한 후 직진하면 Pfaffenwaldring 45 통로를 지납니다.
 - **로컬 실행**: 실행 중 지도, 이미지, 모델을 모두 같은 서버에서 읽습니다. 정적 호스팅 시 `dist/` 전체를 하위 경로에 그대로 복사할 수 있습니다.
 
 ---
@@ -21,7 +21,7 @@
 | 근처 주차 차량 탑승/교체 (정차 시) | `E` |
 | 안전 위치(또는 시작점) 복구 | `R` |
 | 추적 / 보닛 시점 전환, 자유 시점 | `C`, 마우스 드래그 |
-| 빠른 이동 | `T` 후 `1`–`8` 또는 목적지 클릭 |
+| 빠른 이동 | `T` 후 `1`–`9` 또는 목적지 클릭 |
 | 일시정지 / 재개 | `Esc` |
 
 - 전진 최고 속도: **55 km/h**, 후진 최고 속도: **15 km/h**
