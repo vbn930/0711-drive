@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+# Source tiles live outside the repository (see README.md). Never commit them.
+cache/
+*.zip
+*.gml
+*.xyz
+*.tif
+*.tfw
+viewer/node_modules/
+viewer/dist/
+viewer/test-results/
+viewer/playwright-report/

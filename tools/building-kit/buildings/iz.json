@@ -1,0 +1,120 @@
+{
+  "id": "iz",
+  "name": "Internationales Zentrum",
+  "kind": "parts",
+  "lod2": [
+    "DEBW_5221000Qh4s"
+  ],
+  "near": "experiments/v04-iz/glb/iz.glb",
+  "far": "experiments/v04-iz/glb/iz-far.glb",
+  "position": [-484.74, 0, -45.61],
+  "axesDeg": -76.996,
+  "build": [
+    "node",
+    "experiments/v04-iz/scripts/build.mjs"
+  ],
+  "tests": [
+    [
+      "node",
+      "node_modules/vitest/vitest.mjs",
+      "run",
+      "--config",
+      "experiments/v04-iz/vitest.config.mjs"
+    ]
+  ],
+  "limits": {
+    "near": {
+      "triangles": 20000
+    },
+    "far": {
+      "triangles": 1000
+    }
+  },
+  "flatNormals": true,
+  "ground": {
+    "points": [
+      [10.1, 2.2],
+      [56.9, 2.2],
+      [54.29, 14.8],
+      [10.1, 14.8]
+    ],
+    "bottom": 3.15
+  },
+  "lamps": [
+    {
+      "at": [-0.8, 6.4, 9.5],
+      "color": "#ffcc98",
+      "intensity": 42,
+      "distance": 15
+    },
+    {
+      "at": [-13, 5.3, -2.2],
+      "color": "#ffd9a8",
+      "intensity": 24,
+      "distance": 11
+    }
+  ],
+  "views": {
+    "north-10": { "eye": [-14.71, 1.8, 10], "look": [2, 8.5, 10], "fov": 86, "ground": true, "neighbours": true },
+    "south-10": { "eye": [68.22, 1.8, 10], "look": [56, 8, 10], "fov": 86, "ground": true, "neighbours": true },
+    "east-10": { "eye": [26, 1.8, -10], "look": [26, 7.7, 11], "fov": 86, "ground": true, "neighbours": true },
+    "west-10": { "eye": [26, 1.8, 37.59], "look": [26, 7.7, 11], "fov": 86, "ground": true, "neighbours": true },
+    "north-30": { "eye": [-34.71, 3, 10], "look": [26, 7.7, 11], "fov": 68, "ground": true, "neighbours": true },
+    "south-30": { "eye": [88.22, 3, 10], "look": [26, 7.7, 11], "fov": 68, "ground": true, "neighbours": false },
+    "east-30": { "eye": [26, 3, -30], "look": [26, 7.7, 11], "fov": 68, "ground": true, "neighbours": true },
+    "west-30": { "eye": [26, 3, 57.59], "look": [26, 7.7, 11], "fov": 68, "ground": true, "neighbours": true },
+    "north-100": { "eye": [-104.71, 7, 10], "look": [26, 7.7, 11], "fov": 40, "ground": true, "neighbours": false },
+    "south-100": { "eye": [158.22, 7, 10], "look": [26, 7.7, 11], "fov": 40, "ground": true, "neighbours": false },
+    "east-100": { "eye": [26, 7, -100], "look": [26, 7.7, 11], "fov": 40, "ground": true, "neighbours": false },
+    "west-100": { "eye": [26, 7, 127.59], "look": [26, 7.7, 11], "fov": 40, "ground": true, "neighbours": false },
+    "above": { "eye": [1, 150, 10], "look": [1, 5, 10], "fov": 53, "neighbours": true },
+    "above-ne": { "eye": [-34, 48, -42], "look": [24, 6, 10], "fov": 54, "neighbours": true },
+    "bridge": { "eye": [-40, 2.2, 35], "look": [-15, 7, 17], "fov": 54, "ground": true, "neighbours": true },
+    "approach": { "eye": [-22, 1.8, -18], "look": [7, 7.5, 7], "fov": 63, "ground": true, "neighbours": true, "times": [ "day", "night" ] }
+  },
+  "photos": {
+    "northeast": {
+      "file": "2.jpg",
+      "width": 1500,
+      "height": 1000,
+      "from": "north-east, architect",
+      "link": "https://www.dzpa.de/wp-content/uploads/rp-neubau-iz-vaihingen-strassenansicht-2.jpg",
+      "start": { "eye": [-21, 4.2, -40], "look": [24, 8, 6] },
+      "points": [
+        ["cap, north-east top", [0, 14.29, 0], [1001, 278]],
+        ["cap, north-west top", [-4.71, 14.29, 20.35], [1424, 375]],
+        ["cap, north-west underside", [-4.71, 10.58, 20.35], [1428, 471]],
+        ["band, south top", [58.22, 11.21, 0], [95, 532]],
+        ["south wall, foot", [58.22, 7.06, 0], [92, 614.5]],
+        ["slab, north-east top", [3.76, 7.7, 0.025], [902, 515]],
+        ["slab, north-east underside", [3.76, 7.05, 0.025], [902, 539]],
+        ["slab, west end top", [3.76, 7.7, 15.35], [1173, 547]],
+        ["slab, west end underside", [3.76, 7.05, 15.35], [1173, 564]],
+        ["roof, south-east top", [48.7, 14.29, 9.5], [357, 477]]
+      ]
+    },
+    "southeast": {
+      "file": "3.jpg",
+      "width": 1200,
+      "height": 400,
+      "from": "south-east, AKBW",
+      "link": "https://www.akbw.de/fileadmin/objdb/images/1018_p.jpg",
+      "start": { "eye": [76, 6.1, -28], "look": [27, 8, 7] },
+      "points": [
+        ["band, south-east top", [58.22, 11.21, 0], [329, 82]],
+        ["south wall, foot", [58.22, 7.06, 0], [329, 257]],
+        ["band, south-west top", [53.57, 11.21, 22.47], [76, 148]],
+        ["cap, north-east top", [0, 14.29, 0], [1071, 142]],
+        ["cap, north-east underside", [0, 10.58, 0], [1071, 202]],
+        ["slab, north-east top", [3.76, 7.7, 0.025], [1050, 250]],
+        ["slab, north-east underside", [3.76, 7.05, 0.025], [1050, 261]],
+        ["roof, south-east top", [48.7, 14.29, 9.5], [375.5, 52]],
+        ["roof, south-east underside", [48.7, 13.69, 9.5], [375, 70]],
+        ["roof, south-west top", [48.7, 14.29, 15.45], [265, 69]]
+      ]
+    }
+  },
+  "accepted": {
+    "LoD2 outline": "the outside stair in the east and the footbridge in the north; LoD2 has only the building body"
+  }
+}

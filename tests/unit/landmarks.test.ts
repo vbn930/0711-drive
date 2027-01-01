@@ -4,8 +4,8 @@ import extractJsonRaw from '../../data/osm/campus-extract.json';
 import sourceMetaRaw from '../../data/osm/SOURCE.json';
 import type { BuildingData, CampusMapData, Vec2 } from '../../src/types/map.ts';
 import { RoadNetwork } from '../../src/world/roadNetwork.ts';
-import { GameSimulation } from '../../src/sim/simulation.ts';
-import { Fleet, fitsRoad } from '../../src/fleet/fleet.ts';
+import { isPoseClear } from '../../src/physics/index.ts';
+import { setupFleet } from '../physics/setup.ts';
 // @ts-expect-error scripts/build-map-data.mjs is a plain Node ESM build script without .d.ts
 import * as mapBuilderRaw from '../../scripts/build-map-data.mjs';
 
@@ -200,10 +200,11 @@ describe('Campus landmarks and OSM building multipolygons (issue 8)', () => {
     const rebuilt = mapBuilder.buildMapDataFromExtract({ nodes, ways, relations });
     expect(JSON.stringify(rebuilt)).toBe(JSON.stringify(campusMapRaw));
 
-    // Attribution & source metadata remain intact
+    // Attribution & source metadata remain intact (SOURCE.json now pins the expanded v0.3 OSM extract;
+    // campus-extract.json above still reproduces campus-map.json byte-for-byte).
     expect(sourceMeta.license).toBe('ODbL 1.0');
     expect(sourceMeta.rawXmlSha256).toBe(
-      '8EE210D2D0BCF59937358E0987063CC145D9842B7767554D19081C2ABF0C3FAF'
+      'CCB8486FA82897B803CEB9664492EA95291C1B34BB4DFF21F9FED0176173C9BC'
     );
   });
 
@@ -213,14 +214,11 @@ describe('Campus landmarks and OSM building multipolygons (issue 8)', () => {
     expect(roads.getSpurLength()).toBeCloseTo(187.9, 0);
     expect(mapData.spur.gate.nodeId).toBe('13426687399');
 
-    const sim = new GameSimulation(
-      { x: mapData.spawn.position[0], z: mapData.spawn.position[1], heading: mapData.spawn.heading },
-      roads
-    );
-    const fleet = new Fleet(sim);
+    const { fleet, world, roads: live } = setupFleet();
     expect(fleet.parked).toHaveLength(4);
     for (const parked of fleet.parked) {
-      expect(fitsRoad(roads, parked, parked.car)).toBe(true);
+      expect(live.isOnRoad(parked.x, parked.z)).toBe(true);
+      expect(isPoseClear(world, parked, parked.car.halfLength)).toBe(true);
     }
 
     // Zero trees inside any building polygon (including large multipolygons like ETI and Informatik)
@@ -229,7 +227,7 @@ describe('Campus landmarks and OSM building multipolygons (issue 8)', () => {
         expect(pointInPolygon([tree[0], tree[1]], b.polygon)).toBe(false);
       }
     }
-  });
+  }, 30_000); // Checks every tree against every building; takes about 1.5 s alone and can exceed 5 s on a busy PC.
 });
 
 describe('Multipolygon parser, ring stitching, and deduplication unit behavior', () => {

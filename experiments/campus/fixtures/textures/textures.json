@@ -1,0 +1,144 @@
+{
+ "schema": "campus-textures/0.1",
+ "licenseEvidence": [
+  "https://docs.ambientcg.com/license/",
+  "https://polyhaven.com/license"
+ ],
+ "note": "Colour maps only, resized to 512 px. ambientCG repeat sizes are estimates and tunable.",
+ "textures": {
+  "glass_ribbon": {
+   "file": "glass_ribbon.jpg",
+   "provider": "ambientCG",
+   "asset": "Facade006",
+   "assetPage": "https://ambientcg.com/a/Facade006",
+   "downloadUrl": "https://ambientcg.com/get?file=Facade006_1K-JPG.zip",
+   "sourceSha256": "1a5c82f4f2c261b550a3c77f02a625a7b39841c8da20836a3bb52cd8c5186b81",
+   "retrievedAtUtc": "2026-12-28T16:14:03Z",
+   "license": "CC0 1.0",
+   "creationMethod": "PBRProcedural",
+   "metresPerRepeat": [
+    20.0,
+    28.0
+   ],
+   "bytes": 42857,
+   "sha256": "88df4d0ac5b80040dc4f749bbc10f8e58e3c19f053948a347eff3b36ceccbab9"
+  },
+  "glass_curtain": {
+   "file": "glass_curtain.jpg",
+   "provider": "ambientCG",
+   "asset": "Facade001",
+   "assetPage": "https://ambientcg.com/a/Facade001",
+   "downloadUrl": "https://ambientcg.com/get?file=Facade001_1K-JPG.zip",
+   "sourceSha256": "e804ad49d692ca60b260394db2ec05d8a274ad319759f536a042471b58d38ea9",
+   "retrievedAtUtc": "2026-12-28T16:14:04Z",
+   "license": "CC0 1.0",
+   "creationMethod": "PBRProcedural",
+   "metresPerRepeat": [
+    20.0,
+    35.0
+   ],
+   "bytes": 41017,
+   "sha256": "79efd38381ffe359aea72c9a8171d32cd58ad75282624fdb99f9a994db7484bb"
+  },
+  "punched_brick": {
+   "file": "punched_brick.jpg",
+   "provider": "ambientCG",
+   "asset": "Facade018A",
+   "assetPage": "https://ambientcg.com/a/Facade018A",
+   "downloadUrl": "https://ambientcg.com/get?file=Facade018A_1K-JPG.zip",
+   "sourceSha256": "b0d5bdc619b181985b8bb64e55624a780b19faeefd43073bd9dafbee11ebc2ac",
+   "retrievedAtUtc": "2026-12-28T16:14:05Z",
+   "license": "CC0 1.0",
+   "creationMethod": "PBRProcedural",
+   "metresPerRepeat": [
+    19.0,
+    19.0
+   ],
+   "bytes": 50081,
+   "sha256": "bc44d2d1d02a8ff215c4b9fdc4be915d1d15a54d5870de32f596a2b849d37c9f"
+  },
+  "facade_tiles": {
+   "file": "facade_tiles.jpg",
+   "provider": "Poly Haven",
+   "asset": "plastered_wall_02",
+   "assetPage": "https://polyhaven.com/a/plastered_wall_02",
+   "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall_02/plastered_wall_02_diff_1k.jpg",
+   "sourceSha256": "0a316ffd3f953a902325c06afb5a5863bbf71d13a353f9d85378562adca79603",
+   "retrievedAtUtc": "2026-12-28T22:07:00Z",
+   "license": "CC0 1.0",
+   "creationMethod": "photo scan",
+   "metresPerRepeat": [
+    3.0,
+    3.0
+   ],
+   "bytes": 10834,
+   "sha256": "7d965facb95e132d6246305f01bb183f18fe9249caa74a052aa60a20b144d25a"
+  },
+  "red_brick": {
+   "file": "red_brick.jpg",
+   "provider": "Poly Haven",
+   "asset": "red_brick_plaster_patch_02",
+   "assetPage": "https://polyhaven.com/a/red_brick_plaster_patch_02",
+   "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_brick_plaster_patch_02/red_brick_plaster_patch_02_diff_1k.jpg",
+   "sourceSha256": "de588cf0592d2560fb9d0efaac7cab1de3caa7df61660b58e912f50354beca91",
+   "retrievedAtUtc": "2026-12-28T16:14:05Z",
+   "license": "CC0 1.0",
+   "creationMethod": "photo scan",
+   "metresPerRepeat": [
+    1.5,
+    1.5
+   ],
+   "bytes": 89057,
+   "sha256": "1fe2f3f64ad4a247db97a61973dac00abb68174b91a26bf5a0af0a851aaa6c7e"
+  },
+  "metal_cladding": {
+   "file": "metal_cladding.jpg",
+   "provider": "Poly Haven",
+   "asset": "corrugated_iron",
+   "assetPage": "https://polyhaven.com/a/corrugated_iron",
+   "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/corrugated_iron/corrugated_iron_diff_1k.jpg",
+   "sourceSha256": "7f3649dd0d056a55a910146f09b1d5298370696a90f511a255fb4c5715bb4b58",
+   "retrievedAtUtc": "2026-12-28T16:14:05Z",
+   "license": "CC0 1.0",
+   "creationMethod": "photo scan",
+   "metresPerRepeat": [
+    1.12,
+    1.12
+   ],
+   "bytes": 49715,
+   "sha256": "fd30fa30e367062c51513caaff7cf75684f2b844fa502abdbd4cad3318dffae6"
+  }
+ },
+ "rules": {
+  "order": "first match wins: landmarkOverrides by LoD2 id, then byFunction",
+  "landmarkOverrides": {
+   "DEBW_5221000QfQm": "glass_ribbon",
+   "DEBW_5221000Qfvo": "glass_ribbon",
+   "DEBW_5221000Qh4s": "glass_curtain",
+   "DEBW_5221000Qycz": "glass_curtain"
+  },
+  "byFunction": [
+   {
+    "prefix": "31001_1",
+    "texture": "punched_brick"
+   },
+   {
+    "prefix": "31001_302",
+    "minHeight": 25,
+    "texture": "glass_ribbon"
+   },
+   {
+    "prefix": "31001_302",
+    "texture": "glass_curtain"
+   },
+   {
+    "prefix": "31001_2",
+    "texture": "metal_cladding"
+   },
+   {
+    "prefix": "",
+    "texture": "facade_tiles"
+   }
+  ]
+ }
+}

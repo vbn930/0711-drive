@@ -1,0 +1,182 @@
+{
+ "schema": "campus-tile/0.2",
+ "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert); OSM cross-check © OpenStreetMap contributors",
+ "landmarks": [
+  {
+   "key": "nwz_i",
+   "label": "NWZ I (Pfaffenwaldring 55)",
+   "lod2Id": "DEBW_5221000QfQm",
+   "addresses": [
+    "Pfaffenwaldring 55"
+   ],
+   "utm": [
+    507701.3,
+    5399098.2
+   ],
+   "lonLat": [
+    9.104757,
+    48.744853
+   ],
+   "world": [
+    -298.72,
+    -0.53,
+    -98.2
+   ],
+   "chunk": "c_2030_21596",
+   "footprintAreaM2": 5725,
+   "baseNHN": 449.47,
+   "measuredHeightM": 56.453,
+   "roofTopAboveBaseM": 56.45,
+   "osmWay": "23691950",
+   "osmMinusLod2CentroidM": [
+    -14.7,
+    23.9
+   ]
+  },
+  {
+   "key": "nwz_ii",
+   "label": "NWZ II (Pfaffenwaldring 57)",
+   "lod2Id": "DEBW_5221000Qfvo",
+   "addresses": [
+    "Pfaffenwaldring 57, 57A"
+   ],
+   "utm": [
+    507620.0,
+    5399097.7
+   ],
+   "lonLat": [
+    9.103652,
+    48.744849
+   ],
+   "world": [
+    -379.95,
+    -0.51,
+    -97.68
+   ],
+   "chunk": "c_2030_21596",
+   "footprintAreaM2": 6115,
+   "baseNHN": 449.49,
+   "measuredHeightM": 56.869,
+   "roofTopAboveBaseM": 56.87,
+   "osmWay": "23691949",
+   "osmMinusLod2CentroidM": [
+    -9.7,
+    30.5
+   ]
+  },
+  {
+   "key": "informatik",
+   "label": "Informatik (Universitätsstraße 38)",
+   "lod2Id": "DEBW_5221000QfxH",
+   "addresses": [
+    "Universitätsstraße 38"
+   ],
+   "utm": [
+    507840.5,
+    5399132.9
+   ],
+   "lonLat": [
+    9.106651,
+    48.745164
+   ],
+   "world": [
+    -159.55,
+    3.33,
+    -132.95
+   ],
+   "chunk": "c_2031_21596",
+   "footprintAreaM2": 5428,
+   "baseNHN": 453.33,
+   "measuredHeightM": 12.48,
+   "roofTopAboveBaseM": 12.48
+  },
+  {
+   "key": "pwr47",
+   "label": "Pfaffenwaldring 47",
+   "lod2Id": "DEBW_5221000Qxmf",
+   "addresses": [
+    "Pfaffenwaldring 47"
+   ],
+   "utm": [
+    507674.9,
+    5399322.1
+   ],
+   "lonLat": [
+    9.104403,
+    48.746868
+   ],
+   "world": [
+    -325.07,
+    -1.67,
+    -322.14
+   ],
+   "chunk": "c_2030_21597",
+   "footprintAreaM2": 8238,
+   "baseNHN": 448.33,
+   "measuredHeightM": 20.542,
+   "roofTopAboveBaseM": 20.54
+  },
+  {
+   "key": "iz",
+   "label": "Internationales Zentrum (Pfaffenwaldring 60)",
+   "lod2Id": "DEBW_5221000Qh4s",
+   "addresses": [
+    "Pfaffenwaldring 60"
+   ],
+   "utm": [
+    507510.1,
+    5399018.2
+   ],
+   "lonLat": [
+    9.102156,
+    48.744136
+   ],
+   "world": [
+    -489.87,
+    3.63,
+    -18.23
+   ],
+   "chunk": "c_2030_21596",
+   "footprintAreaM2": 1268,
+   "baseNHN": 453.63,
+   "measuredHeightM": 10.66,
+   "roofTopAboveBaseM": 10.66,
+   "osmWay": "23691955",
+   "osmMinusLod2CentroidM": [
+    -0.0,
+    0.1
+   ]
+  },
+  {
+   "key": "hds",
+   "label": "Haus der Studierenden (Pfaffenwaldring 5C)",
+   "lod2Id": "DEBW_52211z0001w",
+   "addresses": [
+    "Pfaffenwaldring 5C"
+   ],
+   "utm": [
+    507920.5,
+    5399286.6
+   ],
+   "lonLat": [
+    9.107743,
+    48.746545
+   ],
+   "world": [
+    -79.52,
+    6.34,
+    -286.63
+   ],
+   "chunk": "c_2031_21597",
+   "footprintAreaM2": 683,
+   "baseNHN": 456.34,
+   "measuredHeightM": 22.671,
+   "roofTopAboveBaseM": 22.67,
+   "osmWay": "455293193",
+   "osmMinusLod2CentroidM": [
+    0.6,
+    0.0
+   ]
+  }
+ ]
+}

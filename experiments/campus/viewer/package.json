@@ -1,0 +1,24 @@
+{
+  "name": "vaihingen-campus-viewer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone Three.js 3D real-geodata viewer for Universität Stuttgart Campus Vaihingen (campus-tile/0.1)",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 4180 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4180 --strictPort",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "three": "0.174.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.57.0",
+    "@types/three": "0.174.0",
+    "typescript": "5.8.2",
+    "vite": "6.2.2",
+    "vitest": "3.0.9"
+  }
+}

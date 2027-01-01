@@ -1,13 +1,13 @@
 {
-  "acquisitionUrl": "https://api.openstreetmap.org/api/0.6/map?bbox=9.091,48.742,9.112,48.754",
-  "fetchedAtUtc": "2026-12-28T15:26:10Z",
-  "rawXmlBytes": 4627195,
-  "rawXmlSha256": "8EE210D2D0BCF59937358E0987063CC145D9842B7767554D19081C2ABF0C3FAF",
+  "acquisitionUrl": "https://api.openstreetmap.org/api/0.6/map?bbox=9.087,48.7363,9.117,48.7561",
+  "fetchedAtUtc": "2026-12-30T11:49:32Z",
+  "rawXmlBytes": 9735544,
+  "rawXmlSha256": "CCB8486FA82897B803CEB9664492EA95291C1B34BB4DFF21F9FED0176173C9BC",
   "bounds": {
-    "west": 9.091,
-    "south": 48.742,
-    "east": 9.112,
-    "north": 48.754
+    "west": 9.087,
+    "south": 48.7363,
+    "east": 9.117,
+    "north": 48.7561
   },
   "origin": {
     "lat": 48.7478,
@@ -21,5 +21,6 @@
   "attribution": "© OpenStreetMap contributors",
   "attributionUrl": "https://www.openstreetmap.org/copyright",
   "extractFile": "data/osm/campus-extract.json",
-  "buildScript": "scripts/build-map-data.mjs"
+  "buildScript": "scripts/build-map-data.mjs",
+  "rawXmlPath": "data/osm/campus-raw.osm.xml"
 }

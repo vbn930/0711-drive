@@ -1,0 +1,80 @@
+{
+  "schema": "world-placement-known-contacts/1",
+  "pieces": {
+    "osm-12246404141-roadLamp": {
+      "roads|parking:42": {
+        "depthM": 1.19911
+      }
+    },
+    "osm-12842822813-cycleRack-x-111787-z40976": {
+      "roads|parking:46": {
+        "depthM": 1.37871
+      }
+    },
+    "osm-12842822813-cycleRack-x-111863-z41042": {
+      "roads|parking:46": {
+        "depthM": 1.797168
+      }
+    },
+    "osm-14040298257-postBollard": {
+      "roads|parking:3": {
+        "depthM": 4.062491
+      }
+    },
+    "osm-248538484-postBollard": {
+      "roads|parking:3": {
+        "depthM": 0.692713
+      }
+    },
+    "osm-4516880440-pedestrianLamp": {
+      "roads|parking:38": {
+        "depthM": 8.79336
+      }
+    },
+    "osm-4516880441-pedestrianLamp": {
+      "roads|parking:38": {
+        "depthM": 13.506894
+      }
+    },
+    "osm-4516880442-pedestrianLamp": {
+      "roads|parking:38": {
+        "depthM": 7.945561
+      }
+    },
+    "osm-4516880443-roadLamp": {
+      "roads|parking:38": {
+        "depthM": 9.955755
+      }
+    },
+    "osm-4516880444-pedestrianLamp": {
+      "roads|parking:38": {
+        "depthM": 8.473823
+      }
+    },
+    "osm-4813825664-239": {
+      "roads|parking:14": {
+        "depthM": 0.608089
+      }
+    },
+    "osm-5514344667-roadLamp": {
+      "roads|parking:106": {
+        "depthM": 0.307492
+      }
+    },
+    "osm-5870485825-pedestrianLamp": {
+      "roads|parking:37": {
+        "depthM": 0.092449
+      }
+    },
+    "osm-5870485826-pedestrianLamp": {
+      "roads|parking:37": {
+        "depthM": 0.095617
+      }
+    },
+    "osm-686426336-postBollard": {
+      "roads|parking:14": {
+        "depthM": 1.63921
+      }
+    }
+  }
+}

@@ -1,16 +1,28 @@
 {
-  "name": "vaihingen-drive",
-  "version": "0.1.0",
+  "name": "0711-drive",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
-  "description": "Original low-poly 3D solo free-drive browser game set at Universität Stuttgart Campus Vaihingen",
+  "description": "0711 Drive: original 3D free-drive browser game set on the real terrain of Universität Stuttgart Campus Vaihingen",
   "scripts": {
     "map:build": "node scripts/build-map-data.mjs",
+    "expand:preview": "node scripts/map-expansion/cli.mjs preview",
+    "expand:inputs": "node scripts/map-expansion/cli.mjs inputs",
+    "expand:photos": "node scripts/map-expansion/cli.mjs photos",
+    "expand:classify": "node scripts/map-expansion/cli.mjs classify",
+    "expand:build": "node scripts/map-expansion/cli.mjs build",
+    "expand:check": "node scripts/map-expansion/cli.mjs check",
+    "expand:compare": "node scripts/map-expansion/cli.mjs compare",
+    "expand:all": "node scripts/map-expansion/cli.mjs pipeline",
+    "expand:selftest": "node scripts/map-expansion/cli.mjs selftest",
+    "world:build": "node scripts/world/build-all.mjs",
+    "world": "node scripts/world-placement/cli.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "tool": "node scripts/tool.mjs"
   },
   "dependencies": {
     "three": "0.174.0"

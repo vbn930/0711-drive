@@ -1,0 +1,245 @@
+{
+  "desktopChrome1920x1080": {
+    "viewport": "1920x1080",
+    "spawnStats": {
+      "chunksLoaded": 11,
+      "chunksTotal": 19,
+      "chunksFailed": 0,
+      "drawCalls": 47,
+      "triangles": 148115,
+      "textures": 23,
+      "geometries": 47,
+      "transferBytes": 3800662,
+      "gpuTextureEstimateBytes": 48796415,
+      "firstFrameMs": 535,
+      "fpsP50": 120.48192771084403,
+      "fpsP5": 35.08771929824562,
+      "frameMsP50": 8.299999999999955,
+      "frameMsP95": 28.5,
+      "contextLost": 0,
+      "cameraMode": "orbit",
+      "profile": "desktop",
+      "comparisonEnabled": false,
+      "tourPlaying": false,
+      "activeBookmark": "spawn",
+      "cameraWorld": [
+        -83.08000000000001,
+        40.90999999999998,
+        -8
+      ],
+      "cameraUtm": [
+        507916.92,
+        5399008,
+        490.90999999999997
+      ]
+    },
+    "nwzStats": {
+      "chunksLoaded": 11,
+      "chunksTotal": 19,
+      "chunksFailed": 0,
+      "drawCalls": 43,
+      "triangles": 204335,
+      "textures": 23,
+      "geometries": 47,
+      "transferBytes": 3800662,
+      "gpuTextureEstimateBytes": 48796415,
+      "firstFrameMs": 535,
+      "fpsP50": 120.48192771084403,
+      "fpsP5": 52.910052910052656,
+      "frameMsP50": 8.299999999999955,
+      "frameMsP95": 18.90000000000009,
+      "contextLost": 0,
+      "cameraMode": "orbit",
+      "profile": "desktop",
+      "comparisonEnabled": false,
+      "tourPlaying": false,
+      "activeBookmark": "nwz",
+      "cameraWorld": [
+        -252.00000000000006,
+        92.00000000000001,
+        33.999999999999986
+      ],
+      "cameraUtm": [
+        507748,
+        5398966,
+        542
+      ]
+    },
+    "topStats": {
+      "chunksLoaded": 19,
+      "chunksTotal": 19,
+      "chunksFailed": 0,
+      "drawCalls": 94,
+      "triangles": 56551,
+      "textures": 41,
+      "geometries": 94,
+      "transferBytes": 5688266,
+      "gpuTextureEstimateBytes": 69410727,
+      "firstFrameMs": 535,
+      "fpsP50": 120.48192771084733,
+      "fpsP5": 71.42857142857143,
+      "frameMsP50": 8.299999999999727,
+      "frameMsP95": 14,
+      "contextLost": 0,
+      "cameraMode": "orbit",
+      "profile": "desktop",
+      "comparisonEnabled": false,
+      "tourPlaying": false,
+      "activeBookmark": "top",
+      "cameraWorld": [
+        -275,
+        920,
+        -370
+      ],
+      "cameraUtm": [
+        507725,
+        5399370,
+        1370
+      ]
+    },
+    "compareCheck": {
+      "viewportW": 1920,
+      "viewportH": 1080,
+      "gameInformatik": {
+        "visible": true,
+        "left": 447,
+        "top": 528,
+        "right": 738,
+        "bottom": 550
+      },
+      "realInformatik": {
+        "visible": true,
+        "left": 1219,
+        "top": 495,
+        "right": 1338,
+        "bottom": 517
+      },
+      "northBuildingBaseYBeforeTop": 2.91,
+      "northBuildingBaseYAfterTop": 16.179557727061805
+    },
+    "tourStopDriftM": 0.001,
+    "loopStreaming": [
+      {
+        "progress": 0,
+        "chunksLoaded": 10,
+        "geometries": 59,
+        "textures": 25,
+        "drawCalls": 31,
+        "triangles": 98730
+      },
+      {
+        "progress": 0.2,
+        "chunksLoaded": 12,
+        "geometries": 69,
+        "textures": 29,
+        "drawCalls": 24,
+        "triangles": 108199
+      },
+      {
+        "progress": 0.4,
+        "chunksLoaded": 11,
+        "geometries": 45,
+        "textures": 22,
+        "drawCalls": 18,
+        "triangles": 90555
+      },
+      {
+        "progress": 0.6,
+        "chunksLoaded": 9,
+        "geometries": 38,
+        "textures": 20,
+        "drawCalls": 21,
+        "triangles": 87387
+      },
+      {
+        "progress": 0.8,
+        "chunksLoaded": 11,
+        "geometries": 61,
+        "textures": 27,
+        "drawCalls": 28,
+        "triangles": 79681
+      },
+      {
+        "progress": 1,
+        "chunksLoaded": 9,
+        "geometries": 55,
+        "textures": 23,
+        "drawCalls": 26,
+        "triangles": 95511
+      }
+    ],
+    "contextRecovery": {
+      "supported": true,
+      "lostCount": 1,
+      "bannerVisibleDuringLoss": true,
+      "bannerHiddenAfterRestore": true
+    },
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "externalRequests": 0
+  },
+  "measuredAtUtc": "2026-12-28T16:44:26.675Z",
+  "mobileEmulated390x844": {
+    "emulatedOnly": true,
+    "viewport": "390x844",
+    "nwzStats": {
+      "chunksLoaded": 11,
+      "chunksTotal": 19,
+      "chunksFailed": 0,
+      "drawCalls": 27,
+      "triangles": 139771,
+      "textures": 18,
+      "geometries": 32,
+      "transferBytes": 3611079,
+      "gpuTextureEstimateBytes": 41861183,
+      "firstFrameMs": 364.90000000037253,
+      "fpsP50": 93.45794392523325,
+      "fpsP5": 67.56756756756674,
+      "frameMsP50": 10.700000000000045,
+      "frameMsP95": 14.800000000000182,
+      "contextLost": 0,
+      "cameraMode": "orbit",
+      "profile": "mobile",
+      "comparisonEnabled": false,
+      "tourPlaying": false,
+      "activeBookmark": "nwz",
+      "cameraWorld": [
+        -252.00000000000006,
+        92.00000000000001,
+        33.999999999999986
+      ],
+      "cameraUtm": [
+        507748,
+        5398966,
+        542
+      ]
+    },
+    "touchDragCameraDeltaM": 141.84,
+    "ortho1250Requests": 0,
+    "landscape844x390": {
+      "innerW": 844,
+      "innerH": 390,
+      "canvasW": 844,
+      "canvasH": 390,
+      "barLeft": 10,
+      "barRight": 834,
+      "barTop": 328,
+      "barBottom": 382,
+      "barText": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert) · © OpenStreetMap contributors\n          \n          Credits"
+    },
+    "portrait360x640": {
+      "innerW": 360,
+      "innerH": 640,
+      "canvasW": 360,
+      "canvasH": 640,
+      "barLeft": 10,
+      "barRight": 350,
+      "barTop": 578,
+      "barBottom": 632,
+      "barText": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert) · © OpenStreetMap contributors\n          \n          Credits"
+    },
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "externalRequests": 0
+  }
+}

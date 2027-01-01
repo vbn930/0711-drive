@@ -1,0 +1,287 @@
+{
+ "models": {
+  "plaza-far": {
+   "triangles": 1491,
+   "drawCalls": 2,
+   "geometryBytes": 82530,
+   "sharedTextures": 2,
+   "sharedTextureBytes": 699051,
+   "ownTextureBytes": 0,
+   "fileBytes": 85168,
+   "copies": 1,
+   "withinBudget": true
+  },
+  "plaza": {
+   "triangles": 15580,
+   "drawCalls": 8,
+   "geometryBytes": 849368,
+   "sharedTextures": 7,
+   "sharedTextureBytes": 7689557,
+   "ownTextureBytes": 0,
+   "fileBytes": 858952,
+   "copies": 1,
+   "withinBudget": true
+  },
+  "exit-a": {
+   "triangles": 818,
+   "drawCalls": 7,
+   "geometryBytes": 34868,
+   "sharedTextures": 7,
+   "sharedTextureBytes": 7689557,
+   "ownTextureBytes": 0,
+   "fileBytes": 43152,
+   "copies": 1,
+   "withinBudget": true
+  },
+  "exit-b": {
+   "triangles": 1122,
+   "drawCalls": 7,
+   "geometryBytes": 52204,
+   "sharedTextures": 7,
+   "sharedTextureBytes": 7689557,
+   "ownTextureBytes": 0,
+   "fileBytes": 60512,
+   "copies": 1,
+   "withinBudget": true
+  },
+  "shelter": {
+   "triangles": 836,
+   "drawCalls": 3,
+   "geometryBytes": 33800,
+   "sharedTextures": 2,
+   "sharedTextureBytes": 699051,
+   "ownTextureBytes": 0,
+   "fileBytes": 37464,
+   "copies": 2,
+   "withinBudget": true
+  },
+  "shelter-west": {
+   "triangles": 200,
+   "drawCalls": 2,
+   "geometryBytes": 12400,
+   "sharedTextures": 2,
+   "sharedTextureBytes": 699051,
+   "ownTextureBytes": 0,
+   "fileBytes": 15004,
+   "copies": 1,
+   "withinBudget": true
+  },
+  "stop-post": {
+   "triangles": 144,
+   "drawCalls": 2,
+   "geometryBytes": 6464,
+   "sharedTextures": 2,
+   "sharedTextureBytes": 1747627,
+   "ownTextureBytes": 0,
+   "fileBytes": 9100,
+   "copies": 5,
+   "withinBudget": true
+  },
+  "vitrine": {
+   "triangles": 40,
+   "drawCalls": 2,
+   "geometryBytes": 2480,
+   "sharedTextures": 2,
+   "sharedTextureBytes": 1747627,
+   "ownTextureBytes": 0,
+   "fileBytes": 5064,
+   "copies": 1,
+   "withinBudget": true
+  },
+  "display": {
+   "triangles": 56,
+   "drawCalls": 3,
+   "geometryBytes": 3024,
+   "sharedTextures": 3,
+   "sharedTextureBytes": 2097152,
+   "ownTextureBytes": 0,
+   "fileBytes": 6756,
+   "copies": 2,
+   "withinBudget": true
+  },
+  "bus-marking": {
+   "triangles": 153,
+   "drawCalls": 1,
+   "geometryBytes": 5258,
+   "sharedTextures": 1,
+   "sharedTextureBytes": 349525,
+   "ownTextureBytes": 0,
+   "fileBytes": 6764,
+   "copies": 8,
+   "withinBudget": true
+  },
+  "barrier": {
+   "triangles": 1068,
+   "drawCalls": 3,
+   "geometryBytes": 61456,
+   "sharedTextures": 3,
+   "sharedTextureBytes": 2097152,
+   "ownTextureBytes": 0,
+   "fileBytes": 65292,
+   "copies": 1,
+   "withinBudget": true
+  },
+  "pavement": {
+   "triangles": 1144,
+   "drawCalls": 1,
+   "geometryBytes": 74932,
+   "sharedTextures": 1,
+   "sharedTextureBytes": 1398101,
+   "ownTextureBytes": 0,
+   "fileBytes": 76420,
+   "copies": 1,
+   "withinBudget": true
+  },
+  "loop-wall": {
+   "triangles": 288,
+   "drawCalls": 2,
+   "geometryBytes": 15616,
+   "sharedTextures": 2,
+   "sharedTextureBytes": 1747627,
+   "ownTextureBytes": 0,
+   "fileBytes": 18232,
+   "copies": 1,
+   "withinBudget": true
+  }
+ },
+ "zFightingPercent": {
+  "30 m": 0.019,
+  "60 m": 0.064,
+  "100 m": 0.129,
+  "150 m": 0.194
+ },
+ "scene": {
+  "without station, with shadow pass": {
+   "drawCalls": 63,
+   "triangles": 206711
+  },
+  "near, with shadow pass": {
+   "drawCalls": 114,
+   "triangles": 248347
+  },
+  "far, with shadow pass": {
+   "drawCalls": 94,
+   "triangles": 163509
+  }
+ },
+ "opening": {
+  "off": {
+   "plaza": "144 of 144 rays meet ground",
+   "plaza-trench": "12 of 12 rays meet ground",
+   "service-stair": "12 of 12 rays meet ground",
+   "exit-a": "12 of 12 rays meet ground",
+   "exit-b": "12 of 12 rays meet ground"
+  },
+  "on": {
+   "plaza": "0 of 144 rays meet ground",
+   "plaza-trench": "0 of 12 rays meet ground",
+   "service-stair": "0 of 12 rays meet ground",
+   "exit-a": "0 of 12 rays meet ground",
+   "exit-b": "0 of 12 rays meet ground"
+  }
+ },
+ "cut": {
+  "milliseconds": 46.6999999997206,
+  "meshes": {
+   "c_2031_21596_terrain": {
+    "milliseconds": 18.5,
+    "trianglesCut": 207,
+    "triangles": 20951,
+    "before": 20800
+   },
+   "c_2030_21596_terrain": {
+    "milliseconds": 13.7,
+    "trianglesCut": 175,
+    "triangles": 20960,
+    "before": 20800
+   },
+   "road-shoulders:c_2031_21596": {
+    "milliseconds": 3.2,
+    "trianglesCut": 0,
+    "triangles": 3816,
+    "before": 3816
+   },
+   "road-asphalt:c_2031_21596": {
+    "milliseconds": 7.9,
+    "trianglesCut": 0,
+    "triangles": 9368,
+    "before": 9368
+   },
+   "road-markings:c_2031_21596": {
+    "milliseconds": 0.6,
+    "trianglesCut": 0,
+    "triangles": 598,
+    "before": 598
+   },
+   "road-shoulders:c_2030_21596": {
+    "milliseconds": 1,
+    "trianglesCut": 0,
+    "triangles": 1280,
+    "before": 1280
+   },
+   "road-asphalt:c_2030_21596": {
+    "milliseconds": 1.7,
+    "trianglesCut": 0,
+    "triangles": 3276,
+    "before": 3276
+   },
+   "road-markings:c_2030_21596": {
+    "milliseconds": 0.1,
+    "trianglesCut": 0,
+    "triangles": 302,
+    "before": 302
+   }
+  }
+ },
+ "conflicts": {
+  "treesInsideOpenings": [],
+  "wallsInsideOpenings": [],
+  "treesOnStationParts": [],
+  "stationPartsOnAsphalt": [
+   "noise-barrier-1"
+  ],
+  "stationPartsInsideGameHouses": []
+ },
+ "shared": {
+  "textures": 17,
+  "textureBytes": 19573413,
+  "downloadBytes": 1012072
+ },
+ "profiles": {
+  "desktop": {
+   "near": {
+    "stationDrawCalls": 79,
+    "stationTriangles": 47501,
+    "sceneDrawCalls": 171,
+    "sceneTriangles": 390735
+   },
+   "far": {
+    "stationDrawCalls": 67,
+    "stationTriangles": 19651,
+    "sceneDrawCalls": 144,
+    "sceneTriangles": 273083
+   }
+  },
+  "mobile": {
+   "near": {
+    "stationDrawCalls": 41,
+    "stationTriangles": 23993,
+    "sceneDrawCalls": 95,
+    "sceneTriangles": 214604
+   },
+   "far": {
+    "stationDrawCalls": 36,
+    "stationTriangles": 10080,
+    "sceneDrawCalls": 82,
+    "sceneTriangles": 174751
+   }
+  }
+ },
+ "colliders": {
+  "segments": 90,
+  "circles": 18,
+  "groundShapes": 5,
+  "barrierLines": 2
+ },
+ "consoleProblems": []
+}

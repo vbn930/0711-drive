@@ -1,0 +1,166 @@
+{
+ "gpu": "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "models": {
+  "informatik": {
+   "triangles": 28742,
+   "drawCalls": 6,
+   "geometryBytes": 1678180,
+   "sharedTextures": 6,
+   "sharedTextureBytes": 6291456,
+   "ownTextureBytes": 0,
+   "east": [
+    -0.022,
+    67.952
+   ],
+   "north": [
+    -2.95,
+    82.84
+   ],
+   "height": [
+    2.8,
+    17.67
+   ],
+   "zFighting": {
+    "30 m": 0.02,
+    "100 m": 0.083,
+    "150 m": 0.203,
+    "200 m": 1.171,
+    "300 m": 2.822,
+    "400 m": 4.435
+   },
+   "fileBytes": 1685552,
+   "withinBudget": true
+  },
+  "informatik-far": {
+   "triangles": 308,
+   "drawCalls": 2,
+   "geometryBytes": 18648,
+   "sharedTextures": 3,
+   "sharedTextureBytes": 4194304,
+   "ownTextureBytes": 0,
+   "east": [
+    0,
+    67.93
+   ],
+   "north": [
+    0,
+    79.89
+   ],
+   "height": [
+    2.8,
+    17.5
+   ],
+   "zFighting": {
+    "30 m": 0,
+    "100 m": 0,
+    "150 m": 0,
+    "200 m": 0,
+    "300 m": 0,
+    "400 m": 0
+   },
+   "fileBytes": 21244,
+   "withinBudget": true
+  },
+  "nwz2": {
+   "triangles": 29982,
+   "drawCalls": 6,
+   "geometryBytes": 1648156,
+   "sharedTextures": 6,
+   "sharedTextureBytes": 6291456,
+   "ownTextureBytes": 0,
+   "east": [
+    -14.5,
+    74.3
+   ],
+   "north": [
+    -69.7,
+    88.19
+   ],
+   "height": [
+    -0.51,
+    61.184
+   ],
+   "zFighting": {
+    "30 m": 0,
+    "100 m": 0.001,
+    "150 m": 0.003,
+    "200 m": 0.004,
+    "300 m": 0.251,
+    "400 m": 0.865
+   },
+   "fileBytes": 1655476,
+   "withinBudget": true
+  },
+  "nwz2-far": {
+   "triangles": 1428,
+   "drawCalls": 2,
+   "geometryBytes": 77028,
+   "sharedTextures": 3,
+   "sharedTextureBytes": 4194304,
+   "ownTextureBytes": 0,
+   "east": [
+    -14.5,
+    74.3
+   ],
+   "north": [
+    -69.7,
+    88
+   ],
+   "height": [
+    -0.51,
+    60.05
+   ],
+   "zFighting": {
+    "30 m": 0,
+    "100 m": 0,
+    "150 m": 0,
+    "200 m": 0,
+    "300 m": 0,
+    "400 m": 0
+   },
+   "fileBytes": 79636,
+   "withinBudget": true
+  }
+ },
+ "informatikLod2": {
+  "east": [
+   0,
+   67.954
+  ],
+  "north": [
+   -0.009,
+   79.887
+  ],
+  "height": [
+   3.33,
+   15.81
+  ]
+ },
+ "lod2BodiesUnderModels": {
+  "informatik": [
+   4.5,
+   4.5
+  ],
+  "nwz2": [
+   4.6,
+   4.6
+  ]
+ },
+ "shared": {
+  "textures": 17,
+  "textureBytes": 19573413,
+  "reflectionSkyBytes": 688128,
+  "downloadBytes": 1012072
+ },
+ "scene": {
+  "north-30 near, with shadow pass": {
+   "drawCalls": 156,
+   "triangles": 354499
+  },
+  "north-30 far, with shadow pass": {
+   "drawCalls": 131,
+   "triangles": 213529
+  }
+ },
+ "consoleProblems": []
+}

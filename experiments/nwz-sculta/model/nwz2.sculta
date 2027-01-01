@@ -1,0 +1,117 @@
+# NWZ II, Pfaffenwaldring 57, University of Stuttgart. Detailed model for Sculta 0.6.0.
+# Frame: metres, Z up. x = east of the tower's west facade, y = north along the tower axis, z = NHN - 450.
+# The tower axis points 3.868 degrees east of north; the origin sits at world x -403.33, z -102.67.
+# [D] LoD2 / orthophoto   [P] measured in the photos   [A] assumed. See README.md for the full list.
+
+# ---------- dimensions ----------
+S0 = -32.2          # tower south end [D orthophoto; P]
+N0 = 86.7           # tower north end [D]
+W = 23.4            # tower width [D]
+BASE = -1.25        # LoD2 base [D] lowered like NWZ I; footing reserve >= 0.60 m below today's terrain
+POD = 14.25         # podium roof [D 14.24, P 14.3]
+SLAB = 17.45        # underside of the first tower storey [P]
+R0 = 19.25          # first balcony rail; storeys repeat every 4.0 m, seven of them [P]
+ROOF = 46.6         # tower terrace [A], parapet 47.0 [D 47.1, P 47.0]
+PAR = 47.0
+PENT = 51.21        # penthouse [D 51.21, P 51.2]
+UP = 53.85          # upper penthouse [P]
+cols = [-31.45, -24.3, -17.14, -14.76, -7.6, -0.45, 11.48, 18.63, 25.79, 28.17, 35.33, 42.48, 54.41, 61.56, 68.72, 71.1, 78.26, 85.4]   # column axes on a 2.385 m module [P]
+ends = [0.55, 7.9, 15.2, 22.45]                       # column axes on the end walls [P]
+storeys = range(7)
+
+# All surfaces use the shared materials of experiments/v04-buildings by name; colours here are only tints.
+# The build script adds texture coordinates in metres.
+def tint(m, r, g, b) = m | vcolor(color=(r, g, b))
+
+# box from two corners
+def bx(x0, x1, y0, y1, z0, z1) = box(x1 - x0, y1 - y0, z1 - z0, at=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+
+# tower outline with the two stair recesses [P north; A south]
+_sec = [(0, S0), (8.9, S0), (8.9, S0 + 2.1), (14.8, S0 + 2.1), (14.8, S0), (W, S0), (W, N0), (14.5, N0), (14.5, N0 - 2.1), (8.6, N0 - 2.1), (8.6, N0), (0, N0)]
+
+# roof plan of the two penthouse levels [D orthophoto]
+_penthouse = [(0.02, -8.2), (7.3, -8.2), (7.3, -17.7), (W - 0.02, -17.7), (W - 0.02, 72), (7.4, 72), (7.4, 62.6), (0.02, 62.6)]
+_upperplan = [(6.1, -4.5), (9.9, -4.5), (9.9, 1.2), (15, 1.2), (15, 2.6), (23.3, 2.6), (23.3, 51.7), (9.9, 51.7), (9.9, 58.9), (6.1, 58.9)]
+
+# ---------- windows: shared glass, one pane per four facade modules, posts on the 2.385 m module ----------
+# The build script turns the shade into the "lit at night" value.
+MOD = 2.385
+def shade(k) = (0.62 + 0.38 * ((k * 0.6180339) % 1), 0.72 + 0.28 * ((k * 0.6180339) % 1), 0.80 + 0.20 * ((k * 0.6180339) % 1))
+def pane(x0, x1, y0, y1, z0, z1, k) = bx(x0, x1, y0, y1, z0, z1) | vcolor(color=shade(k))
+P3 = 9.54
+def yk(k) = min(S0 + 0.12 + P3 * k, N0 - 0.12)
+_win = [pane(x, x + 0.3, yk(k), yk(k + 1), R0 + 0.1 + 4*i, R0 + 1.95 + 4*i, k + 17*i + x) for i in storeys for x in [0.12, W - 0.42] for k in range(13)]
+_wine = [pane(a, b, y, y + 0.3, R0 + 0.1 + 4*i, R0 + 1.95 + 4*i, 5*i + a) for i in storeys for y in [S0 + 0.12, N0 - 0.42] for (a, b) in [(0.45, 8.4), (15.0, W - 0.45)]]
+_pod = [pane(x, x + 0.45, -17.2 + 10.38 * k, -6.83 + 10.38 * k, z0, z1, 3*k + z0) for x in [-0.06, W - 0.39] for k in range(10) for (z0, z1) in [(5.45, 7.67), (8.0, 8.6), (10.72, 12.12)]] + [pane(0.4, W - 0.4, N0 - 0.4, N0 + 0.06, z0, z1, z0) for (z0, z1) in [(5.45, 7.67), (8.0, 8.6), (10.72, 12.12)]]
+_wing = [pane(-8.62, -8.4, -31.4, -17.6, z, z + 1.5, z) for z in [10.55, 6.15, 2.15]]
+_pentw = [pane(-0.06, 0.2, a, b, 47.35, 47.95, a) for (a, b) in [(-8.1, 1.3), (53.0, 62.5)]]
+_posts = [bx(x, x + 0.16, S0 + 0.3 + MOD * k, S0 + 0.42 + MOD * k, R0 + 0.05, R0 + 25.97) for x in [0.03, W - 0.19] for k in range(50)]
+_podposts = [bx(x, x + 0.05, -17.3 + MOD * k - 0.06, -17.3 + MOD * k + 0.06, 5.44, 12.13) for x in [-0.09, W + 0.04] for k in range(2, 43)]
+_rail2 = [bx(x, x + 0.12, S0 + 0.2, N0 - 0.2, R0 + 1.28 + 4*i, R0 + 1.36 + 4*i) for i in storeys for x in [0.05, W - 0.17]]
+_wingposts = [bx(-8.65, -8.6, (-31.41 if k == 0 else -31.4 + 1.725 * k), -31.28 + 1.725 * k, z - 0.01, z + 1.51) for k in range(8) for z in [10.55, 6.15, 2.15]]
+_louvre = [bx(-0.05, 0.3, -17.2, N0 - 0.05, 12.25, 13.1), bx(W - 0.3, W + 0.05, -17.2, N0 - 0.05, 12.25, 13.1), bx(-8.6, -8.4, -31.4, -17.6, 12.2, 12.75)]
+_blank = [bx(-0.01, 0.5, 26.1, 29.8, R0 + 0.11 + 4*i, R0 + 1.94 + 4*i) for i in storeys]
+frame = union([tint(union(_posts), 0.98, 0.96, 0.92), tint(union(_podposts), 0.96, 0.94, 0.90), tint(union(_wingposts), 0.96, 0.94, 0.90)]) | mat("window_frame", color=(1, 1, 1))
+
+# ---------- roofs ----------
+_roof = [extrude2d(_sec | offset2d(-0.35), ROOF, ROOF + 0.05), extrude2d(_penthouse | offset2d(-0.3), PENT, PENT + 0.05), extrude2d(_upperplan | offset2d(-0.3), UP, UP + 0.05)]
+_low = [bx(-8.2, 67.4, -40.9, S0 - 0.3, POD, POD + 0.05), bx(-8.2, -0.3, S0 - 0.25, -17.6, POD, POD + 0.05), bx(30.1, 67.4, -31.9, -22.2, 18.35, 18.4), bx(30.1, 67.4, -21.8, -18.2, 17.35, 17.4), bx(-14.2, 22.4, -69.4, -54.0, 9.75, 9.8), bx(23.0, 31.2, -67.8, -41.5, 9.75, 9.8), bx(30.1, 67.4, -8.3, 14.1, 9.75, 9.8)]
+roof = union(_roof + _low) | mat("roof_gravel", color=(1, 1, 1)) | vcolor(color=(1, 1, 1))
+
+# ---------- light facade panels ----------
+def ring(o, i, z0, z1) = extrude2d(rect2d(W + 2*o, N0 - S0 + 2*o, at=(W/2, (N0 + S0)/2)), z0, z1, holes=[rect2d(W + 2*i, N0 - S0 + 2*i, at=(W/2, (N0 + S0)/2))])
+_bands = [extrude2d(_sec, SLAB, R0 + 0.1)] + [extrude2d(_sec, R0 + 1.95 + 4*i, R0 + 4.1 + 4*i) for i in range(6)] + [extrude2d(_sec, R0 + 25.95, ROOF)]
+_core = [bx(8.45, 14.95, S0 + 2.15, N0 - 2.15, R0 + 0.11 + 4*i, R0 + 1.94 + 4*i) for i in storeys]
+_endn = [bx(a, b, N0 + 0.01, N0 + 0.05, SLAB + 0.05, PAR) for (a, b) in [(1.25, 5.1), (7.4, 8.58), (14.52, 22.15)]]
+_ends = [bx(a, b, S0 - 0.05, S0 - 0.01, SLAB + 0.05, PAR) for (a, b) in [(1.25, 8.88), (14.82, 16.0), (18.3, 22.15)]]
+_pentb = [extrude2d(_penthouse, ROOF + 0.06, PENT)]
+_upper = [extrude2d(_upperplan, PENT + 0.06, UP), bx(10.75, 22.2, 8.75, 46.45, UP + 0.06, 55.3)]
+_parapet = [bx(0.03, 0.33, S0 + 0.03, -8.25, ROOF + 0.01, PAR), bx(0.03, 0.33, 62.65, N0 - 0.03, ROOF + 0.01, PAR), bx(W - 0.33, W - 0.03, S0 + 0.03, -17.75, ROOF + 0.01, PAR), bx(W - 0.33, W - 0.03, 72.05, N0 - 0.03, ROOF + 0.01, PAR), bx(0.34, 8.87, S0 + 0.03, S0 + 0.33, ROOF + 0.06, PAR), bx(14.83, W - 0.34, S0 + 0.03, S0 + 0.33, ROOF + 0.06, PAR), bx(0.34, 8.57, N0 - 0.33, N0 - 0.03, ROOF + 0.06, PAR), bx(14.53, W - 0.34, N0 - 0.33, N0 - 0.03, ROOF + 0.06, PAR)]
+# The glass face is at the collider (x=8). Set its concrete backing 2 cm deeper to avoid overlapping faces.
+_podium = bx(0, W, -17.3, N0, BASE, POD) | cut(bx(-1, 8.02, -13.2, -8.3, BASE - 0.1, 3.4))
+_podiums = bx(0, W, S0, -17.32, BASE, POD - 0.02)
+_panels = union(_bands + _core + _endn + _ends + _pentb + _upper + _parapet + [_podium, _podiums] + _blank)
+
+# ---------- precast balconies, brackets and columns ----------
+_rings = [ring(1.3, 1.2, R0 - 0.38 + 4*i, R0 + 4*i) for i in storeys] + [ring(1.3, 1.1, R0 - 1.1 + 4*i, R0 - 0.63 + 4*i) for i in storeys] + [ring(1.08, 0.02, R0 - 1.08 + 4*i, R0 - 0.95 + 4*i) for i in storeys]
+_fork = [(-0.5, -1.3), (0.5, -1.3), (0.39, -0.06), (0.17, -0.06), (0.17, -1.06), (-0.17, -1.06), (-0.17, -0.06), (-0.39, -0.06)]
+_forkx = extrude2d(_fork, 0, 0.12, plane="yz")
+_forky = extrude2d(_fork, 0, 0.12, plane="xz")
+_forkw = union([_forkx | move(-1.43, c, R0 + 4*i) for c in cols for i in storeys])
+_forke = union([_forkx | move(W + 1.31, c, R0 + 4*i) for c in cols for i in storeys])
+_forkn = union([_forky | move(c, N0 + 1.37, R0 + 4*i) for c in ends for i in storeys])
+_forks = union([_forky | move(c, S0 - 1.37, R0 + 4*i) for c in ends for i in storeys])
+_stubw = union([bx(-1.25, -0.02, c + d - 0.11, c + d + 0.11, R0 - 1.56 + 4*i, R0 - 1.32 + 4*i) for c in cols for d in [-0.28, 0.28] for i in storeys])
+_stube = union([bx(W + 0.02, W + 1.25, c + d - 0.11, c + d + 0.11, R0 - 1.56 + 4*i, R0 - 1.32 + 4*i) for c in cols for d in [-0.28, 0.28] for i in storeys])
+_stubn = union([bx(c + d - 0.11, c + d + 0.11, N0 + 0.06, N0 + 1.25, R0 - 1.56 + 4*i, R0 - 1.32 + 4*i) for c in ends for d in [-0.28, 0.28] for i in storeys])
+_stubs = union([bx(c + d - 0.11, c + d + 0.11, S0 - 1.25, S0 - 0.06, R0 - 1.56 + 4*i, R0 - 1.32 + 4*i) for c in ends for d in [-0.28, 0.28] for i in storeys])
+_colw = [bx(0.05, 0.85, c - 0.4, c + 0.4, POD + 0.01, SLAB - 0.01) for c in cols] + [bx(W - 0.85, W - 0.05, c - 0.4, c + 0.4, POD + 0.01, SLAB - 0.01) for c in cols]
+_cole = [bx(c - 0.4, c + 0.4, y, y + 0.8, POD + 0.01, SLAB - 0.01) for c in [7.9, 15.2] for y in [S0 + 0.05, N0 - 0.85]]
+_drum = [bx(-11.8, -8.65, -35.15, -32.35, BASE, 14.6), cyl(1.4, 14.6 - BASE, segs=20, at=(-11.8, -33.75, (14.6 + BASE)/2))]
+_balc = union([_forkw, _forke, _forkn, _forks, _stubw, _stube, _stubn, _stubs, union(_rings + _colw + _cole), union(_drum)])
+precast = union([tint(_panels, 1, 0.985, 0.965), tint(_balc, 0.95, 0.93, 0.90)]) | mat("concrete_precast", color=(1, 1, 1)) | smooth(35)
+
+# ---------- raw concrete: west wing, link building, halls ----------
+concrete = union([bx(-8.5, -0.02, -41.1, -17.3, BASE, POD), bx(0, 67.6, -41.1, S0 - 0.08, BASE, POD - 0.01), bx(W + 0.1, 29.8, S0 - 0.06, -17.9, BASE, POD - 0.02), bx(29.85, 67.6, S0 - 0.06, -22.0, BASE, 18.35), bx(29.85, 67.6, -21.98, -17.9, BASE, 17.35), bx(67.65, 74.3, -41.2, -25.0, BASE, 14.2), bx(-14.5, 22.7, -69.7, -53.7, BASE, 9.75), bx(22.75, 31.5, -68.0, -41.15, BASE, 9.75), bx(29.9, 67.65, -8.6, 14.4, BASE, 9.75), bx(30.2, 67.3, -1.0, 7.4, 9.9, 11.6), bx(67.7, 74.3, -8.6, 0.05, BASE, 9.73), bx(23.45, 29.85, -8.6, 0.15, BASE, 11.76)]) | mat("concrete", color=(1, 1, 1)) | vcolor(color=(1, 0.97, 0.93))
+
+# ---------- dark glass and openings ----------
+_house = [(10.7, UP + 0.1), (10.7, 55.5), (12.5, 59.0), (22.3, 55.65), (22.3, UP + 0.1)]
+_slits = [bx(8.65, 9.5, N0 - 2.12, N0 - 2.0, R0 - 0.9 + 4*i, R0 + 1.95 + 4*i) for i in storeys] + [bx(13.9, 14.75, S0 + 2.0, S0 + 2.12, R0 - 0.9 + 4*i, R0 + 1.95 + 4*i) for i in storeys]
+glass = union([union(_win), union(_wine), union(_pod), union(_wing), union(_pentw), tint(union([extrude2d(_house, 8.7, 46.5, plane="xz")] + _slits + [bx(2.25, 21.15, -30.7, 84.55, 14.4, 17.4), bx(8, 11.5, -13.6, -8.0, 0.05, 3.45), bx(12.6, 16.0, 80.62, 80.68, 49.2, 50.3)]), 0.78, 0.84, 0.86)]) | mat("glass", color=(1, 1, 1))
+
+# ---------- bright metal: chimneys, ducts, glasshouse frame, gantry, railings ----------
+def bar(a, b, r) = tube([a, b], r=r, segs=6)
+_chim = [cyl(0.96, 6.1, segs=20, at=(8.8, y, UP + 0.06 + 3.05)) for y in [18.2, 39.05]] + [cone(0.9, 0.45, 1.3, segs=12, at=(x, y, PENT + 0.75)) for (x, y) in [(4.3, -4.8), (17.8, -11)]]
+_ribs = [extrude2d(_house | offset2d(0.09), y - 0.07, y + 0.07, plane="xz") for y in [8.72, 12.9, 17.1, 21.3, 25.5, 29.7, 33.9, 38.1, 42.3, 46.48]]
+_pur = [bx(x - 0.06, x + 0.06, 8.85, 46.35, z - 0.04, z + 0.1) for (x, z) in [(12.5, 59.1), (11.9, 57.85), (11.3, 56.68), (14.95, 58.18), (17.4, 57.34), (19.85, 56.5)]]
+_gable = [bx(x - 0.05, x + 0.05, y - 0.05, y + 0.05, UP + 0.12, 58.95 - 0.342 * (x - 12.5)) for x in [12.55, 14.5, 16.45, 18.4, 20.35] for y in [8.58, 46.62]] + [bx(10.8, 22.2, y - 0.05, y + 0.05, 55.5, 55.6) for y in [8.47, 46.73]]
+_gantry = [bar((23.0, 44.6, 57.0), (12.3, 44.6, 61.1), 0.09), bar((23.0, 44.6, 56.0), (12.3, 44.6, 60.0), 0.09), bar((23.05, 44.6, UP + 0.1), (23.05, 44.6, 57.1), 0.09)] + [bar((23.0 - 1.53*k, 44.6, 56.1 + 0.572*k), (22.2 - 1.53*k, 44.6, 57.2 + 0.586*k), 0.06) for k in range(7)]
+_ducts = [tube([(27.4, 5.6, 9.92), (27.4, 5.6, 13.0), (28.4, 5.6, 13.3), (31, 5.8, 13.3), (67.5, 5.8, 13.3)], r=0.85, segs=12), tube([(29.6, 3.2, 9.92), (29.6, 3.2, 13.0), (30.4, 3.0, 13.3), (33, 1.6, 13.3), (67.5, 1.6, 13.3)], r=0.85, segs=12), tube([(27.9, -0.6, 11.8), (27.9, -0.6, 15.2), (27.9, -1.6, 15.85), (27.9, -16.6, 15.85), (27.2, -18.4, 15.85), (25.6, -19.2, 15.85), (23.45, -19.2, 15.85)], r=0.95, segs=12)]
+_rail = [bx(0.4, 23, y - 0.03, y + 0.03, PAR + a, PAR + a + 0.06) for y in [N0 - 0.5, S0 + 0.5] for a in [0.45, 0.95]] + [bx(x - 0.03, x + 0.03, y - 0.03, y + 0.03, ROOF + 0.06, PAR + 0.94) for y in [N0 - 0.42, S0 + 0.42] for x in [0.5, 4.2, 8, 11.7, 15.4, 19.2, 22.9]]
+_bright = union([union(_chim), union(_ribs), union(_pur), union(_gable), union(_gantry), union(_ducts), union(_rail)])
+
+# ---------- grey cladding: roof plant box, escape stairs, passage ----------
+def flight(x0, x1, z) = [(x0, z), (x0 + (0.55 if x0 > x1 else -0.55), z), (x1 + (0.55 if x0 > x1 else -0.55), z + 4), (x1, z + 4)]
+_stairn = [extrude2d(flight(13.4, 9.6, 14.3 + 4*i), N0 - 1.9, N0 - 1.0, plane="xz") for i in range(8)]
+_stairs = [extrude2d(flight(10.0, 13.8, 14.3 + 4*i), S0 + 1.0, S0 + 1.9, plane="xz") for i in range(8)]
+metal = union([tint(_bright, 0.95, 0.96, 0.96), tint(union([bx(6.7, 20.3, 73.6, 80.6, ROOF + 0.06, 51.3)] + _stairn + _stairs), 0.66, 0.69, 0.72), tint(union(_rail2), 1, 1, 1), tint(union(_louvre), 0.72, 0.70, 0.68)]) | mat("metal_panel", color=(1, 1, 1)) | smooth(35)

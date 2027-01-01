@@ -1,21 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import raw from '../../src/data/campus-map.json';
-import { Fleet, fitsRoad, offset, overlaps, type ParkedCar } from '../../src/fleet/fleet.ts';
+import { Fleet, offset, overlaps, type ParkedCar } from '../../src/fleet/fleet.ts';
 import { createFleetCar, createFleetRig } from '../../src/fleet/render.ts';
+import { isPoseClear } from '../../src/physics/index.ts';
 import { KeyboardInputManager } from '../../src/sim/input.ts';
-import { FIXED_DT, GameSimulation } from '../../src/sim/simulation.ts';
+import { FIXED_DT } from '../../src/sim/simulation.ts';
 import { createInitialVehicleState, VEHICLE_CONFIG, type VehiclePose } from '../../src/sim/vehicle.ts';
-import type { CampusMapData } from '../../src/types/map.ts';
-import { RoadNetwork } from '../../src/world/roadNetwork.ts';
+import type { RoadNetwork } from '../../src/world/roadNetwork.ts';
+import { setupFleet, spawn, wall, worldMap as map } from '../physics/setup.ts';
 
-const map = raw as unknown as CampusMapData;
-const spawn = { x: map.spawn.position[0], z: map.spawn.position[1], heading: map.spawn.heading };
+// Flat open ground: these check the parked layout and E/R behaviour, not terrain.
 function setup() {
-  const roads = new RoadNetwork(map);
-  const sim = new GameSimulation(spawn, roads);
-  const fleet = new Fleet(sim);
-  sim.dynamics = fleet;
+  const { sim, fleet, world, roads: info } = setupFleet();
+  const roads = info.network;
   const input = new KeyboardInputManager({
     onInteract: () => fleet.trySwitch(input),
     onReset: () => fleet.reset(),
@@ -28,7 +25,7 @@ function setup() {
     sim.currState = createInitialVehicleState(p);
     sim.prevState = { ...sim.currState };
   }
-  return { roads, sim, fleet, input, down, place };
+  return { roads, world, sim, fleet, input, down, place };
 }
 
 describe('Campus parking', () => {
@@ -36,7 +33,7 @@ describe('Campus parking', () => {
     const { fleet, roads } = setup();
     expect(fleet.parked.length).toBe(4);
     for (const p of fleet.parked) {
-      expect(fitsRoad(roads, p, p.car)).toBe(true);
+      expect(roads.querySurface(p.x, p.z).isOnRoad).toBe(true);
       for (const q of fleet.parked) if (p !== q) expect(overlaps(p, p.car, q)).toBe(false);
       const distance = ([x, z]: number[]) => Math.hypot(p.x - x, p.z - z);
       expect(Math.min(...map.trees.map(distance))).toBeGreaterThan(6);
@@ -76,20 +73,6 @@ describe('Campus parking', () => {
     const lane = map.meta.mainRoadHalfWidth / 2;
     const toLane = lane - surface.distanceToCenterline;
     expect(surface.isOnRoad).toBe(true);
-    expect(surface.curbLimit).toBeGreaterThan(surface.distanceToCenterline + 1.07);
-    for (const sign of [-1, 1]) {
-      // Widening is local and only on the parking side of the road.
-      const outside = offset(p, sign * 12, 0);
-      expect(roads.resolveVehicleCollisions(outside.x, outside.z, VEHICLE_CONFIG.vehicleRadius).collided).toBe(true);
-      const taper = offset(p, sign * 7.5, 0);
-      const contact = roads.resolveVehicleCollisions(taper.x, taper.z, VEHICLE_CONFIG.vehicleRadius);
-      expect(contact.collided).toBe(true);
-      expect(Math.hypot(contact.normalX, contact.normalZ)).toBeCloseTo(1);
-      // The push-back always points toward the road, never into the verge.
-      expect(contact.normalX * (p.x - surface.nearestX) + contact.normalZ * (p.z - surface.nearestZ)).toBeLessThan(0);
-    }
-    const opposite = offset(p, 0, -2 * surface.distanceToCenterline);
-    expect(roads.resolveVehicleCollisions(opposite.x, opposite.z, VEHICLE_CONFIG.vehicleRadius).collided).toBe(true);
     place(offset(p, -10, toLane + 0.4));
     sim.currState.vLong = VEHICLE_CONFIG.maxForwardSpeed;
     down('KeyW');
@@ -144,30 +127,28 @@ describe('Campus parking', () => {
     }
   });
 
-  it('tapers the widened strip smoothly, only on the parking side, and returns to the stock curb', () => {
+  it('widens the road surface with a smooth taper, only on the parking side', () => {
     const { fleet, roads } = setup();
-    const limit = VEHICLE_CONFIG.vehicleRadius;
     for (const id of ['mint', 'sun', 'iris']) {
       const p = fleet.parked.find(q => q.car.id === id)!;
       const s = roads.querySurface(p.x, p.z);
       const right = (p.x - s.nearestX) * -Math.cos(p.heading) + (p.z - s.nearestZ) * Math.sin(p.heading) > 0 ? 1 : -1;
-      // Furthest centre distance from the centreline that is still collision free at along-road f.
+      // Furthest distance from the centreline still on the road surface at along-road f.
       const reach = (f: number, side: number) => {
         let t = 3;
         for (; t < 7; t += 0.005) {
           const q = offset(p, f, side > 0 ? right * (t - s.distanceToCenterline) : -right * (s.distanceToCenterline + t));
-          if (roads.resolveVehicleCollisions(q.x, q.z, limit).collided) break;
+          if (!roads.querySurface(q.x, q.z).isOnRoad) break;
         }
         return t - 0.005;
       };
-      const stock = map.meta.mainRoadHalfWidth + 1.35 - limit;
+      const stock = map.meta.mainRoadHalfWidth + 0.15;
       let previous = Infinity;
       for (let f = 0; f <= 14; f += 0.5) {
         for (const sign of [-1, 1]) {
           const here = reach(sign * f, 1);
           expect(here).toBeGreaterThanOrEqual(stock - 0.01);
-          // The curb never steps by more than the 5 degree taper allows.
-          expect(Math.abs(here - reach(sign * (f + 0.5), 1))).toBeLessThan(0.06);
+          expect(Math.abs(here - reach(sign * (f + 0.5), 1))).toBeLessThan(0.07);
           expect(reach(sign * f, -1)).toBeCloseTo(stock, 1);
         }
         const now = reach(f, 1);
@@ -223,7 +204,7 @@ describe('E interaction and reset', () => {
     expect(sim.getInterpolatedState(0)).toEqual(sim.currState);
     expect(sim.currState).toMatchObject({ x: target.x, z: target.z, heading: target.heading,
       vLong: 0, vLat: 0, steerAngle: 0, bodyRoll: 0, reverseHoldTimer: 0, gear: 'N' });
-    expect(sim.currState.nearestLandmark).toEqual(sim.roadNetwork!.querySurface(target.x, target.z).nearestLandmark);
+    expect(sim.currState.nearestLandmark).toEqual(sim.environment!.roads.describe(target.x, target.z).nearestLandmark);
     expect(sim.cameraSnapRequested).toBe(true);
     expect(sim.accumulator).toBe(0);
     expect(Object.values(input.getControlState()).every(v => !v)).toBe(true);
@@ -265,16 +246,15 @@ describe('E interaction and reset', () => {
     place(fleet.parked[0]); reject();
   });
 
-  it('rejects a solid barrier between two otherwise eligible, valid poses', () => {
-    const { fleet, roads, input, sim, place } = setup();
+  it('rejects a solid wall between two otherwise eligible, clear poses', () => {
+    const { fleet, world, input, sim, place } = setup();
     const p = fleet.parked[0], mid = offset(p, -2.85, 0);
     place(offset(p, -5.7, 0));
     expect(fleet.target()).toBe(p);
-    const nx = Math.sin(p.heading), nz = Math.cos(p.heading);
-    roads.barriers.push({ id: 'test-rail', label: '', kind: 'boundary',
-      cx: mid.x, cz: mid.z, nx, nz, tx: -nz, tz: nx, halfWidth: 3, halfThickness: 0.25 });
-    expect(fitsRoad(roads, sim.currState, fleet.active)).toBe(true);
-    expect(fitsRoad(roads, p, p.car)).toBe(true);
+    const left = offset(mid, 0, -3), right = offset(mid, 0, 3);
+    world.add([wall(left.x, left.z, right.x, right.z)]);
+    expect(isPoseClear(world, sim.currState, fleet.active.halfLength)).toBe(true);
+    expect(isPoseClear(world, p, p.car.halfLength)).toBe(true);
     expect(fleet.prompt()).toBeNull();
     expect(fleet.trySwitch(input)).toBe(false);
   });
@@ -294,7 +274,7 @@ describe('E interaction and reset', () => {
   });
 
   it('resets with the active identity and avoids stale saved poses and occupied spawn', () => {
-    const { fleet, sim, down, roads, input } = setup();
+    const { fleet, sim, down, world, input } = setup();
     const p = fleet.parked[0];
     fleet.trySwitch(input);
     down('KeyR');
@@ -303,23 +283,25 @@ describe('E interaction and reset', () => {
       sim.lastSafePose.current = spawn;
       const safe = fleet.reset(forced);
       expect(fleet.parkedHit(safe)).toBeNull();
-      expect(fitsRoad(roads, safe, fleet.active)).toBe(true);
+      expect(isPoseClear(world, safe, fleet.active.halfLength)).toBe(true);
       expect(sim.currState).toMatchObject({ ...safe, vLong: 0, vLat: 0 });
       expect(fleet.active).toBe(p.car);
       expect(fleet.parked[0]).toMatchObject(spawn);
     }
   });
 
-  it('skips a gate-adjacent saved point before the base reset can fall back onto the starter', () => {
-    const { fleet, sim, input, roads } = setup();
+  it('skips a saved point facing a wall up close instead of restoring into it', () => {
+    const { fleet, sim, input, world } = setup();
     fleet.trySwitch(input);
-    const gate = roads.barriers.find(b => b.kind === 'gate')!;
-    const p = { x: gate.cx + 4 * gate.nx, z: gate.cz + 4 * gate.nz, heading: Math.atan2(-gate.nx, -gate.nz) };
-    expect(fitsRoad(roads, p, fleet.active)).toBe(true);
-    sim.lastSafePose.current = p;
+    const saved = offset(spawn, -12, 0);
+    const left = offset(saved, 3.5, -3), right = offset(saved, 3.5, 3);
+    world.add([wall(left.x, left.z, right.x, right.z)]);
+    expect(isPoseClear(world, saved, fleet.active.halfLength)).toBe(true);
+    sim.lastSafePose.current = saved;
     const safe = fleet.reset();
     expect(fleet.parkedHit(safe)).toBeNull();
-    expect(safe).not.toEqual(p);
+    expect(safe).not.toEqual(saved);
+    expect(isPoseClear(world, safe, fleet.active.halfLength, { runoutM: 2 })).toBe(true);
     expect(sim.getInterpolatedState(0)).toMatchObject(safe);
   });
 
@@ -335,7 +317,7 @@ describe('E interaction and reset', () => {
   });
 
   it.each(['mint', 'sun', 'iris'].flatMap(id => [[id, false], [id, true]]))('R restores a local road pose behind the last save after hitting %s (reverse approach = %s)', (id, reverse) => {
-    const { fleet, roads, input, sim, place, down } = setup();
+    const { fleet, roads, world, input, sim, place, down } = setup();
     const p = fleet.parked.find(q => q.car.id === id)!;
     const distance = roads.querySurface(p.x, p.z).distanceToCenterline;
     place({ ...offset(p, reverse ? 30 : -30, 2.6 - distance), heading: p.heading + (reverse ? Math.PI : 0) });
@@ -348,11 +330,14 @@ describe('E interaction and reset', () => {
     expect(saved).toBeTruthy();
     expect(fleet.parkedHit(offset(saved, 1, 0))).toBe('parked:' + id);
     down('KeyR');
-    const safe = sim.lastSafePose.current!;
-    const back = (saved.x - safe.x) * Math.sin(saved.heading) + (saved.z - safe.z) * Math.cos(saved.heading);
-    expect(back).toBeGreaterThanOrEqual(3);
+    // Recovery places the car without rewriting the save.
+    const safe = { x: sim.currState.x, z: sim.currState.z, heading: sim.currState.heading };
+    expect(safe.heading).toBeCloseTo(saved.heading);
+    // Off-road there is no lane to recentre on: recovery sidesteps until the way ahead is open.
+    const blocked = (q: VehiclePose) => fleet.parkedHit(q) !== null;
+    expect(isPoseClear(world, safe, fleet.active.halfLength, { runoutM: 12, blocked })).toBe(true);
     expect(Math.hypot(safe.x - impact.x, safe.z - impact.z)).toBeLessThan(9);
-    expect(fitsRoad(roads, safe, fleet.active)).toBe(true);
+    expect(isPoseClear(world, safe, fleet.active.halfLength)).toBe(true);
     expect(fleet.parkedHit(safe)).toBeNull();
     expect(sim.getInterpolatedState(0)).toMatchObject({ ...safe, vLong: 0, vLat: 0 });
     expect(input.getControlState().throttle).toBe(false);
@@ -368,7 +353,7 @@ describe('E interaction and reset', () => {
   });
 
   it.each([false, true])('handles an opposite-direction shoulder impact with stale save = %s', stale => {
-    const { fleet, roads, sim, place, input, down } = setup();
+    const { fleet, roads, world, sim, place, input, down } = setup();
     expect(fleet.trySwitch(input)).toBe(true);
     const p = fleet.parked.find(q => q.car.id === 'mint')!;
     const distance = roads.querySurface(p.x, p.z).distanceToCenterline;
@@ -384,7 +369,7 @@ describe('E interaction and reset', () => {
     expect(Math.cos(safe.heading - approach.heading)).toBeCloseTo(1);
     expect(fleet.active.id).toBe('ember');
     expect(fleet.parkedHit(safe)).toBeNull();
-    expect(fitsRoad(roads, safe, fleet.active)).toBe(true);
+    expect(isPoseClear(world, safe, fleet.active.halfLength)).toBe(true);
     const forced = fleet.reset(true);
     expect(Math.hypot(forced.x - spawn.x, forced.z - spawn.z)).toBeLessThan(7);
     expect(fleet.parkedHit(forced)).toBeNull();

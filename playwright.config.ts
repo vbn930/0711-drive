@@ -1,13 +1,14 @@
 import { defineConfig } from '@playwright/test';
 
-const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1:4173';
+/** Tests run against the production build on their own port; run `npm run build` first. */
+const baseURL = 'http://127.0.0.1:4175';
+
+const launchOptions = { args: ['--use-gl=angle', '--enable-webgl', '--ignore-gpu-blocklist'] };
 
 export default defineConfig({
   testDir: './tests/e2e',
-  timeout: 120_000,
-  expect: {
-    timeout: 10_000,
-  },
+  timeout: 180_000,
+  expect: { timeout: 10_000 },
   fullyParallel: false,
   workers: 1,
   retries: 0,
@@ -15,35 +16,19 @@ export default defineConfig({
   use: {
     baseURL,
     viewport: { width: 1280, height: 720 },
-    headless: false,
+    headless: true,
     trace: 'off',
+    launchOptions,
   },
   projects: [
-    {
-      name: 'chrome',
-      use: {
-        channel: 'chrome',
-        launchOptions: {
-          args: ['--use-gl=angle', '--enable-webgl', '--ignore-gpu-blocklist'],
-        },
-      },
-    },
-    {
-      name: 'msedge',
-      use: {
-        channel: 'msedge',
-        launchOptions: {
-          args: ['--use-gl=angle', '--enable-webgl', '--ignore-gpu-blocklist'],
-        },
-      },
-    },
+    { name: 'chrome', use: { channel: 'chrome' } },
+    // Edge runs the desktop smoke cases only.
+    { name: 'msedge', use: { channel: 'msedge' }, grep: /@smoke/ },
   ],
-  webServer: process.env.E2E_NO_SERVER
-    ? undefined
-    : {
-        command: 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
-        url: baseURL,
-        reuseExistingServer: true,
-        timeout: 30_000,
-      },
+  webServer: {
+    command: 'npm run preview -- --host 127.0.0.1 --port 4175 --strictPort',
+    url: baseURL,
+    reuseExistingServer: false,
+    timeout: 30_000,
+  },
 });

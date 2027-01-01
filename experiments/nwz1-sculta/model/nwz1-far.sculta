@@ -1,0 +1,51 @@
+# NWZ I / DEBW_5221000QfQm, metres, Z-up. The library is a separate model.
+W=23.4
+L=127.9
+B=-0.66
+R=49.3
+POD=14.65
+SLAB=19.50
+Z=20.35
+D=4.08
+levels=range(7)
+segments=[(0.0,41.4),(44.0,84.6),(87.2,L)]
+ends=[1.0,7.8,15.6,22.4]
+def bx(x0,x1,y0,y1,z0,z1)=box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+def tint(m,r,g,b)=m | vcolor(color=(r,g,b))
+_podium=[bx(0.28,W-0.18,0.12,95.03,B,POD),bx(14.4,67.6,-6.8,10.1,B,9.4),bx(14.6,67.6,10.1,23.5,B,14.1),bx(67.7,82,7.6,23.7,B,17.05),bx(23.4,30.1,32.6,41.4,B,9.8),bx(73.1,82,23.7,41.5,B,9.8),bx(67.6,73.1,32.8,41.5,B,9.8),bx(30.1,67.65,32.65,55.75,B,9.8)]
+# The deck carries the end columns. The eastern edge follows the library's west return.
+_joinDeck=extrude2d([(0.28,95.0),(23.414,95.0),(23.434,127.84),(0.28,127.84)],B,POD)
+# Roof shoulder slopes of south hall are encoded in YZ plane (no invented mechanical features).
+_slope=extrude2d([(-6.8,9.4),(-6.8,9.38),(10.1,9.38),(10.1,17.0),(7.7,15.8),(0,12.5)],14.5,67.5,plane="yz")
+_slope2=extrude2d([(10.15,14.1),(10.15,16.98),(23.45,14.1)],14.65,67.5,plane="yz")
+
+# Ship the 49.3 m LoD2 roof and photo-estimated gallery heights in both LODs.
+# The shallow end slab spans the recess; upper walls behind it frame the flights.
+_sec=[(0,0),(8.5,0),(8.5,2.1),(14.9,2.1),(14.9,0),(W,0),(W,L),(14.9,L),(14.9,L-2.1),(8.5,L-2.1),(8.5,L),(0,L)]
+_openCore=[bx(2.4,W-2.6,3.8,L-10.0,POD+0.012,SLAB-0.012)]
+_piloti=[bx(x-0.44,x+0.44,y,y+0.82,POD+0.012,SLAB-0.012) for x in ends for y in [0.2,L-1.02]]
+_shaftpos=[(41.42,43.98),(84.62,87.18)]
+_roofblocks=[bx(0.12,23.28,a,b,R+0.015,53.31) for (a,b) in [(23.3,42.6),(42.64,63.0),(63.04,84.6),(84.64,105.5),(105.54,116.5)]]
+_tallplant=[bx(1.05,22.35,42.85,50.9,53.325,55.92)]
+_endplant=[bx(4.5,19.2,121.8,125.9,R+0.015,53.1),bx(4.5,19.2,1.8,5.9,R+0.015,52.85)]
+_slots=[bx(a,a+13.5,y,y+0.07,51.25,51.49) for a in [5] for y in [125.902,1.728]]
+# x increases towards the left in the north view and towards the right in the south view.
+def flight(i,y)=extrude2d([(9.0,deck(i)),(9.0,deck(i)-0.25),(14.35,deck(i+1)-0.25),(14.35,deck(i+1))],y,y+0.97,plane="xz")
+def northFlight(i,y)=extrude2d([(14.35,deck(i)),(14.35,deck(i)-0.25),(9.0,deck(i+1)-0.25),(9.0,deck(i+1))],y,y+0.97,plane="xz")
+def deck(i)=Z+D*i if i>=0 else POD+0.14
+
+# Slab edge, the smaller upper rail, and brackets are separate solids.
+def endBelts(low,high,depth)=[bx(-1.23,W+1.23,y0,y1,Z+D*i+low,Z+D*i+high) for (y0,y1) in [(-1.25,-1.25+depth),(L+1.25-depth,L+1.25)] for i in levels]
+
+_farBelts=[bx(x0,x1,0.04,L-0.04,Z+D*i-0.4,Z+D*i+0.42) for (x0,x1) in [(-1.25,-0.015),(W+0.015,W+1.25)] for i in levels]+endBelts(-0.4,0.42,1.235)
+_farShaft=[bx(x0,x1,a,b,SLAB-0.5,53.31) for (x0,x1) in [(-1.48,-1.265),(W+1.265,W+1.48)] for (a,b) in _shaftpos]
+_roofPiers=[bx(x,x+0.4,y-0.34,y+0.34,R+0.01,53.42) for x in [-0.30,W-0.09] for y in [86.2,116.8]]
+_sidePiloti=[bx(x,x+0.82,y-0.42,y+0.42,POD+0.012,SLAB-0.012) for x in [0.2,W-1.02] for y in [10.8,61.2,118.8]]
+_farFlights=[flight(i,0.6) for i in range(-1,6)]+[northFlight(i,L-1.57) for i in range(-1,6)]
+def elbow(x)=extrude2d([(0,0),(0.96,0),(0.96,2.25),(2.65,2.48),(2.65,3.5),(0,3.15)],0,1.15,plane="xz") | move(x,123.8,R+0.02)
+_ducts=[elbow(1.95),elbow(19.45)]
+body=union([tint(union([union([extrude2d(_sec,SLAB,R)]+_farBelts),union(_piloti+_sidePiloti),union(_podium+[_joinDeck,_slope,_slope2]),union(_farShaft),union(_roofPiers)]),0.94,0.93,0.90),tint(union(_roofblocks+_tallplant+_endplant+_farFlights+_openCore),0.66,0.65,0.61),tint(union(_slots),0.30,0.31,0.30),tint(union(_ducts),0.83,0.87,0.89)]) | mat("concrete_precast",color=(1,1,1))
+_farwin=[bx(x,x+0.12,a+0.3,b-0.3,Z+D*i+0.435,Z+D*i+2.37) for x in [-0.133,W+0.013] for (a,b) in [(0,L)] for i in levels]
+_baseWin=[bx(1.0,22.75,127.851,127.944,10.48,13.59),bx(0.124,0.265,2.6,116.6,9.25,11.56)]
+_endSlits=[bx(a,a+0.65,y,y+0.1,Z+0.44,Z+6*D+2.1) for (a,y) in [(7.6,-0.105),(15.1,L+0.005)]]
+glass=union([union(_farwin) | vcolor(color=(0.49,0.60,0.63)),union(_endSlits+_baseWin) | vcolor(color=(0.46,0.57,0.61))]) | mat("glass",color=(1,1,1))

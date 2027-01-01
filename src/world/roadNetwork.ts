@@ -1,3 +1,6 @@
+import type { CampusRoadsAsset } from '../contracts/app.ts';
+import type { RoadInfo } from '../contracts/drive.ts';
+import type { SurfaceKind } from '../contracts/world.ts';
 import type { CampusMapData, Vec2 } from '../types/map.ts';
 
 interface TaperedParkingBay {
@@ -10,10 +13,22 @@ interface TaperedParkingBay {
   halfWidth: number;
 }
 
-const BAY_EXTRA_WIDTH = 0.52;
+interface ParkingPolygon {
+  ring: readonly number[];
+  minX: number;
+  minZ: number;
+  maxX: number;
+  maxZ: number;
+}
+
 const BAY_SURFACE_EXTRA = 0.75;
 const BAY_FLAT_HALF = 3.0;
 const BAY_TAPER = 6.0;
+const SURFACE_MARGIN_M = 0.15;
+const PULL_OFF_MARGIN_M = 0.25; // matches v0.2: pullOffDist - 0.1 <= 0.15
+const GRID_CELL_M = 20;
+const GRID_OFFSET = 32768;
+const GRID_STRIDE = 65536;
 
 export interface RoadEdge {
   ax: number;
@@ -25,116 +40,60 @@ export interface RoadEdge {
   length: number;
   halfWidth: number;
   roadName: string;
-  kind: 'loop' | 'spur';
-}
-
-export interface BarrierCollider {
-  id: string;
-  label: string;
-  cx: number;
-  cz: number;
-  nx: number;
-  nz: number;
-  tx: number;
-  tz: number;
-  halfWidth: number;
-  halfThickness: number;
-  kind: 'gate' | 'boundary';
+  kind: 'loop' | 'spur' | 'campus';
+  surface: 'road' | 'gravel';
 }
 
 export interface SurfaceQuery {
   distanceToCenterline: number;
   allowedHalfWidth: number;
-  curbLimit: number;
   roadName: string;
   nearestX: number;
   nearestZ: number;
   tangentX: number;
   tangentZ: number;
   isOnRoad: boolean;
+  surface: SurfaceKind;
   inPullOff: boolean;
   inTurningApron: boolean;
   nearestLandmark: { name: string; address: string; distance: number } | null;
 }
 
-export interface CollisionResolution {
-  x: number;
-  z: number;
-  collided: boolean;
-  normalX: number;
-  normalZ: number;
-  barrierId: string | null;
+function cellCoord(v: number): number {
+  return Math.floor(v / GRID_CELL_M);
 }
 
-function orientedBoxSignedDist(
-  x: number,
-  z: number,
-  cx: number,
-  cz: number,
-  sinH: number,
-  cosH: number,
-  halfLen: number,
-  halfWid: number
-): { dist: number; nx: number; nz: number } {
-  const sx = x - cx;
-  const sz = z - cz;
-  const lf = sx * sinH + sz * cosH;
-  const lr = -sx * cosH + sz * sinH;
-  const clampedF = Math.max(-halfLen, Math.min(halfLen, lf));
-  const clampedR = Math.max(-halfWid, Math.min(halfWid, lr));
-  const df = lf - clampedF;
-  const dr = lr - clampedR;
-  const outDist = Math.hypot(df, dr);
+function cellKey(ix: number, iz: number): number {
+  return (ix + GRID_OFFSET) * GRID_STRIDE + (iz + GRID_OFFSET);
+}
 
-  let inF = 0;
-  let inR = 0;
-  let signed: number;
-
-  if (outDist > 0) {
-    signed = outDist;
-    inF = -df / outDist;
-    inR = -dr / outDist;
-  } else {
-    // Inside box: compute exact distance and inward normal of the nearest face
-    const dFront = halfLen - lf;
-    const dBack = halfLen + lf;
-    const dRight = halfWid - lr;
-    const dLeft = halfWid + lr;
-    const minFace = Math.min(dFront, dBack, dRight, dLeft);
-    signed = -minFace;
-    if (minFace === dFront) {
-      inF = -1;
-      inR = 0;
-    } else if (minFace === dBack) {
-      inF = 1;
-      inR = 0;
-    } else if (minFace === dRight) {
-      inF = 0;
-      inR = -1;
-    } else {
-      inF = 0;
-      inR = 1;
+function pointInFlatRing(x: number, z: number, ring: readonly number[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+    const xi = ring[i];
+    const zi = ring[i + 1];
+    const xj = ring[j];
+    const zj = ring[j + 1];
+    if (zi > z !== zj > z && x < xi + ((xj - xi) * (z - zi)) / (zj - zi)) {
+      inside = !inside;
     }
   }
-
-  return {
-    dist: signed,
-    nx: inF * sinH - inR * cosH,
-    nz: inF * cosH + inR * sinH,
-  };
+  return inside;
 }
 
 export class RoadNetwork {
   readonly map: CampusMapData;
   readonly edges: RoadEdge[] = [];
-  readonly barriers: BarrierCollider[] = [];
   readonly landmarks: { name: string; address: string; x: number; z: number }[] = [];
 
   private readonly pullOffSin: number;
   private readonly pullOffCos: number;
+  private readonly edgeGrid = new Map<number, RoadEdge[]>();
+  private readonly parkingGrid = new Map<number, ParkingPolygon[]>();
+  private maxEdgeHalfWidth = 0;
   private parkingBays: TaperedParkingBay[] = [];
 
-  constructor(map: CampusMapData) {
+  constructor(map: CampusMapData, campusRoads?: CampusRoadsAsset) {
     this.map = map;
     this.pullOffSin = Math.sin(map.spawn.heading);
     this.pullOffCos = Math.cos(map.spawn.heading);
@@ -145,22 +104,7 @@ export class RoadNetwork {
       for (let i = seg.startIdx; i < seg.endIdx; i++) {
         const a = pts[i];
         const b = pts[i + 1];
-        const dx = b[0] - a[0];
-        const dz = b[1] - a[1];
-        const len = Math.hypot(dx, dz);
-        if (len < 1e-4) continue;
-        this.edges.push({
-          ax: a[0],
-          az: a[1],
-          bx: b[0],
-          bz: b[1],
-          tx: dx / len,
-          tz: dz / len,
-          length: len,
-          halfWidth: map.meta.mainRoadHalfWidth,
-          roadName: seg.name,
-          kind: 'loop',
-        });
+        this.addEdge(a[0], a[1], b[0], b[1], map.meta.mainRoadHalfWidth, seg.name, 'loop', 'road');
       }
     }
 
@@ -169,42 +113,53 @@ export class RoadNetwork {
     for (let i = 1; i < spurPts.length; i++) {
       const a = spurPts[i - 1];
       const b = spurPts[i];
-      const dx = b[0] - a[0];
-      const dz = b[1] - a[1];
-      const len = Math.hypot(dx, dz);
-      if (len < 1e-4) continue;
-      this.edges.push({
-        ax: a[0],
-        az: a[1],
-        bx: b[0],
-        bz: b[1],
-        tx: dx / len,
-        tz: dz / len,
-        length: len,
-        halfWidth: map.meta.spurRoadHalfWidth,
-        roadName: map.spur.name,
-        kind: 'spur',
-      });
+      this.addEdge(a[0], a[1], b[0], b[1], map.meta.spurRoadHalfWidth, map.spur.name, 'spur', 'road');
     }
 
-    // Build explicit barrier colliders (Allmandring gate + closed off-route branches)
-    for (const bc of map.branchClosures) {
-      const nLen = Math.hypot(bc.normal[0], bc.normal[1]) || 1;
-      const nx = bc.normal[0] / nLen;
-      const nz = bc.normal[1] / nLen;
-      this.barriers.push({
-        id: bc.id,
-        label: bc.label,
-        cx: bc.position[0],
-        cz: bc.position[1],
-        nx,
-        nz,
-        tx: -nz,
-        tz: nx,
-        halfWidth: bc.width * 0.5,
-        halfThickness: bc.kind === 'gate' ? 1.15 : 0.85,
-        kind: bc.kind,
-      });
+    // Index full v0.3 campus roads & parking polygons when provided
+    if (campusRoads) {
+      for (const road of campusRoads.roads) {
+        const rPts = road.points;
+        if (rPts.length < 2) continue;
+        const surface: 'road' | 'gravel' = road.surface === 'gravel' ? 'gravel' : 'road';
+        const name = road.name?.trim() || (surface === 'gravel' ? 'Pfaffenwald Trail' : 'Campus Road');
+        const segCount = road.closed ? rPts.length : rPts.length - 1;
+        for (let i = 0; i < segCount; i++) {
+          const a = rPts[i];
+          const b = rPts[(i + 1) % rPts.length];
+          this.addEdge(a[0], a[1], b[0], b[1], road.halfWidth, name, 'campus', surface);
+        }
+      }
+
+      for (const ring of campusRoads.parkingAreas) {
+        if (!ring || ring.length < 6) continue;
+        let minX = Infinity;
+        let minZ = Infinity;
+        let maxX = -Infinity;
+        let maxZ = -Infinity;
+        for (let i = 0; i < ring.length; i += 2) {
+          const rx = ring[i];
+          const rz = ring[i + 1];
+          if (rx < minX) minX = rx;
+          if (rx > maxX) maxX = rx;
+          if (rz < minZ) minZ = rz;
+          if (rz > maxZ) maxZ = rz;
+        }
+        if (!Number.isFinite(minX)) continue;
+        const poly: ParkingPolygon = { ring, minX, minZ, maxX, maxZ };
+        const ix0 = cellCoord(minX);
+        const ix1 = cellCoord(maxX);
+        const iz0 = cellCoord(minZ);
+        const iz1 = cellCoord(maxZ);
+        for (let ix = ix0; ix <= ix1; ix++) {
+          for (let iz = iz0; iz <= iz1; iz++) {
+            const key = cellKey(ix, iz);
+            const bucket = this.parkingGrid.get(key);
+            if (bucket) bucket.push(poly);
+            else this.parkingGrid.set(key, [poly]);
+          }
+        }
+      }
     }
 
     // Collect named landmarks for HUD proximity indicator
@@ -236,10 +191,55 @@ export class RoadNetwork {
     }
   }
 
+  private addEdge(
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+    halfWidth: number,
+    roadName: string,
+    kind: RoadEdge['kind'],
+    surface: 'road' | 'gravel',
+  ): void {
+    const dx = bx - ax;
+    const dz = bz - az;
+    const len = Math.hypot(dx, dz);
+    if (len < 1e-4) return;
+    const edge: RoadEdge = {
+      ax,
+      az,
+      bx,
+      bz,
+      tx: dx / len,
+      tz: dz / len,
+      length: len,
+      halfWidth,
+      roadName,
+      kind,
+      surface,
+    };
+    this.edges.push(edge);
+    if (halfWidth > this.maxEdgeHalfWidth) this.maxEdgeHalfWidth = halfWidth;
+
+    const pad = halfWidth + SURFACE_MARGIN_M;
+    const ix0 = cellCoord(Math.min(ax, bx) - pad);
+    const ix1 = cellCoord(Math.max(ax, bx) + pad);
+    const iz0 = cellCoord(Math.min(az, bz) - pad);
+    const iz1 = cellCoord(Math.max(az, bz) + pad);
+    for (let ix = ix0; ix <= ix1; ix++) {
+      for (let iz = iz0; iz <= iz1; iz++) {
+        const key = cellKey(ix, iz);
+        const bucket = this.edgeGrid.get(key);
+        if (bucket) bucket.push(edge);
+        else this.edgeGrid.set(key, [edge]);
+      }
+    }
+  }
+
   /**
-   * Registers local verge parking bays on the parking side of the nearest road edge.
-   * Each bay widens the playable curb by 0.52 m over a 6 m flat section with 6 m tapers
-   * on both ends (18 m total), leaving the opposite side of the road untouched.
+   * Registers verge parking bays on the parking side of the nearest road edge.
+   * Each bay widens the road surface by 0.75 m over a 6 m flat section with 6 m
+   * tapers on both ends (18 m total), leaving the opposite side untouched.
    */
   setParkingBays(poses: readonly { x: number; z: number }[]): void {
     this.parkingBays = [];
@@ -249,6 +249,7 @@ export class RoadNetwork {
       let bestPx = 0;
       let bestPz = 0;
       for (const e of this.edges) {
+        if (e.surface !== 'road') continue;
         const vx = p.x - e.ax;
         const vz = p.z - e.az;
         const proj = Math.max(0, Math.min(e.length, vx * e.tx + vz * e.tz));
@@ -275,9 +276,171 @@ export class RoadNetwork {
     }
   }
 
+  private pullOffDistance(x: number, z: number): number {
+    const sx = x - this.map.spawn.position[0];
+    const sz = z - this.map.spawn.position[1];
+    const localForward = sx * this.pullOffSin + sz * this.pullOffCos;
+    const localRight = -sx * this.pullOffCos + sz * this.pullOffSin;
+    const halfLen = this.map.spawn.pullOffLength * 0.5;
+    const halfWid = this.map.spawn.pullOffWidth * 0.5;
+    const dxBox = Math.max(0, Math.abs(localForward) - halfLen);
+    const dzBox = Math.max(0, Math.abs(localRight) - halfWid);
+    return Math.hypot(dxBox, dzBox);
+  }
+
+  private isInParkingPolygon(x: number, z: number): boolean {
+    if (this.parkingGrid.size === 0) return false;
+    const bucket = this.parkingGrid.get(cellKey(cellCoord(x), cellCoord(z)));
+    if (!bucket) return false;
+    for (let i = 0; i < bucket.length; i++) {
+      const poly = bucket[i];
+      if (x < poly.minX || x > poly.maxX || z < poly.minZ || z > poly.maxZ) continue;
+      if (pointInFlatRing(x, z, poly.ring)) return true;
+    }
+    return false;
+  }
+
+  private isInVergeBay(x: number, z: number): boolean {
+    for (let i = 0; i < this.parkingBays.length; i++) {
+      const bay = this.parkingBays[i];
+      const dx = x - bay.cx;
+      const dz = z - bay.cz;
+      const along = Math.abs(dx * bay.tx + dz * bay.tz);
+      const out = dx * bay.ox + dz * bay.oz;
+      if (out > 0 && along < BAY_FLAT_HALF + BAY_TAPER) {
+        const t = 1 - Math.max(0, along - BAY_FLAT_HALF) / BAY_TAPER;
+        if (out - (bay.halfWidth + BAY_SURFACE_EXTRA * t) <= SURFACE_MARGIN_M) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   /**
-   * Computes signed distance to the nearest navigable surface (negative = inside asphalt,
-   * positive = outside asphalt) and road metadata.
+   * Allocation-free O(1) spatial-grid surface classifier.
+   * Priority: 'road' > 'parking' > 'gravel' > 'terrain'.
+   */
+  surfaceAt(x: number, z: number): SurfaceKind {
+    const bucket = this.edgeGrid.get(cellKey(cellCoord(x), cellCoord(z)));
+    let onGravel = false;
+    if (bucket) {
+      for (let i = 0; i < bucket.length; i++) {
+        const e = bucket[i];
+        const vx = x - e.ax;
+        const vz = z - e.az;
+        let proj = vx * e.tx + vz * e.tz;
+        if (proj < 0) proj = 0;
+        else if (proj > e.length) proj = e.length;
+        const dx = x - (e.ax + e.tx * proj);
+        const dz = z - (e.az + e.tz * proj);
+        const reach = e.halfWidth + SURFACE_MARGIN_M;
+        if (dx * dx + dz * dz <= reach * reach) {
+          if (e.surface === 'road') return 'road';
+          onGravel = true;
+        }
+      }
+    }
+
+    if (this.pullOffDistance(x, z) <= PULL_OFF_MARGIN_M) return 'road';
+
+    const apron = this.map.spur.turningApron;
+    const adx = x - apron.center[0];
+    const adz = z - apron.center[1];
+    const apronReach = apron.radius + SURFACE_MARGIN_M;
+    if (adx * adx + adz * adz <= apronReach * apronReach) return 'road';
+
+    if (this.isInVergeBay(x, z)) return 'road';
+
+    if (this.isInParkingPolygon(x, z)) return 'parking';
+
+    return onGravel ? 'gravel' : 'terrain';
+  }
+
+  private nearestLandmark(x: number, z: number): SurfaceQuery['nearestLandmark'] {
+    let best: SurfaceQuery['nearestLandmark'] = null;
+    let bestLmDist = 120;
+    for (let i = 0; i < this.landmarks.length; i++) {
+      const lm = this.landmarks[i];
+      const d = Math.hypot(x - lm.x, z - lm.z);
+      if (d < bestLmDist) {
+        bestLmDist = d;
+        best = { name: lm.name, address: lm.address, distance: Math.round(d) };
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Fast HUD metadata lookup bounded by ROAD_NAME_RANGE_M via the spatial grid.
+   */
+  describeNear(x: number, z: number, rangeM = ROAD_NAME_RANGE_M): {
+    roadName: string;
+    nearestLandmark: { name: string; address: string; distance: number } | null;
+  } {
+    const landmark = this.nearestLandmark(x, z);
+    const ix0 = cellCoord(x);
+    const iz0 = cellCoord(z);
+    const cellRadius = Math.ceil((rangeM + this.maxEdgeHalfWidth + SURFACE_MARGIN_M) / GRID_CELL_M);
+
+    let bestSigned = Infinity;
+    let bestRoadName: string | null = null;
+    let bestIsPavedHit = false;
+
+    for (let dx = -cellRadius; dx <= cellRadius; dx++) {
+      for (let dz = -cellRadius; dz <= cellRadius; dz++) {
+        const bucket = this.edgeGrid.get(cellKey(ix0 + dx, iz0 + dz));
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i++) {
+          const e = bucket[i];
+          const vx = x - e.ax;
+          const vz = z - e.az;
+          let proj = vx * e.tx + vz * e.tz;
+          if (proj < 0) proj = 0;
+          else if (proj > e.length) proj = e.length;
+          const dist = Math.hypot(x - (e.ax + e.tx * proj), z - (e.az + e.tz * proj));
+          const signed = dist - e.halfWidth;
+          const isPavedHit = e.surface === 'road' && signed <= SURFACE_MARGIN_M;
+          if (isPavedHit && !bestIsPavedHit) {
+            bestIsPavedHit = true;
+            bestSigned = signed;
+            bestRoadName = e.roadName;
+          } else if (isPavedHit === bestIsPavedHit && signed < bestSigned) {
+            bestSigned = signed;
+            bestRoadName = e.roadName;
+          }
+        }
+      }
+    }
+
+    const pullOffDist = this.pullOffDistance(x, z);
+    if (pullOffDist <= PULL_OFF_MARGIN_M || pullOffDist < bestSigned) {
+      bestSigned = Math.min(bestSigned, pullOffDist - 0.1);
+      bestRoadName = 'Universitätsstraße';
+    }
+
+    const apron = this.map.spur.turningApron;
+    const apronSigned = Math.hypot(x - apron.center[0], z - apron.center[1]) - apron.radius;
+    if (apronSigned <= 0 || apronSigned < bestSigned) {
+      bestSigned = Math.min(bestSigned, apronSigned);
+      bestRoadName = 'Allmandring';
+    }
+
+    if (bestRoadName !== null && bestSigned <= rangeM) {
+      return { roadName: bestRoadName, nearestLandmark: landmark };
+    }
+
+    if (this.isInParkingPolygon(x, z)) {
+      return { roadName: 'Campus Parking', nearestLandmark: landmark };
+    }
+
+    return { roadName: 'Campus Vaihingen', nearestLandmark: landmark };
+  }
+
+  /**
+   * Computes signed distance to the nearest navigable surface (negative = inside road,
+   * positive = outside) and road metadata. Uses the spatial grid first and falls back
+   * to a full scan only when queried far from every indexed road.
    */
   querySurface(x: number, z: number): SurfaceQuery {
     let bestSignedDist = Infinity;
@@ -286,11 +449,12 @@ export class RoadNetwork {
     let bestNearestZ = 0;
     let bestDistToCenter = Infinity;
 
-    for (let i = 0; i < this.edges.length; i++) {
-      const e = this.edges[i];
+    const consider = (e: RoadEdge) => {
       const vx = x - e.ax;
       const vz = z - e.az;
-      const proj = Math.max(0, Math.min(e.length, vx * e.tx + vz * e.tz));
+      let proj = vx * e.tx + vz * e.tz;
+      if (proj < 0) proj = 0;
+      else if (proj > e.length) proj = e.length;
       const px = e.ax + e.tx * proj;
       const pz = e.az + e.tz * proj;
       const dist = Math.hypot(x - px, z - pz);
@@ -302,34 +466,39 @@ export class RoadNetwork {
         bestNearestZ = pz;
         bestDistToCenter = dist;
       }
+    };
+
+    const ix0 = cellCoord(x);
+    const iz0 = cellCoord(z);
+    const searchRadiusM = ROAD_NAME_RANGE_M;
+    const cellRadius = Math.ceil((searchRadiusM + this.maxEdgeHalfWidth + SURFACE_MARGIN_M) / GRID_CELL_M);
+    for (let dx = -cellRadius; dx <= cellRadius; dx++) {
+      for (let dz = -cellRadius; dz <= cellRadius; dz++) {
+        const bucket = this.edgeGrid.get(cellKey(ix0 + dx, iz0 + dz));
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i++) consider(bucket[i]);
+      }
     }
 
-    // Check authored spawn pull-off bay (aligned box merged into Universitätsstraße)
-    const sx = x - this.map.spawn.position[0];
-    const sz = z - this.map.spawn.position[1];
-    const localForward = sx * this.pullOffSin + sz * this.pullOffCos;
-    const localRight = -sx * this.pullOffCos + sz * this.pullOffSin;
-    const halfLen = this.map.spawn.pullOffLength * 0.5;
-    const halfWid = this.map.spawn.pullOffWidth * 0.5;
-    const dxBox = Math.max(0, Math.abs(localForward) - halfLen);
-    const dzBox = Math.max(0, Math.abs(localRight) - halfWid);
-    const pullOffDist = Math.hypot(dxBox, dzBox);
+    // If nothing within guaranteed local radius, fall back to full edge scan for exact global nearest.
+    if (bestSignedDist > searchRadiusM) {
+      for (let i = 0; i < this.edges.length; i++) consider(this.edges[i]);
+    }
+
+    const pullOffDist = this.pullOffDistance(x, z);
     const inPullOff = pullOffDist <= 0.001;
 
-    // Check Allmandring turning apron circle before the gate
     const apron = this.map.spur.turningApron;
     const distToApronCenter = Math.hypot(x - apron.center[0], z - apron.center[1]);
     const apronSigned = distToApronCenter - apron.radius;
     const inTurningApron = apronSigned <= 0;
 
-    // Effective allowed half-width / curb limit
     let allowedHalfWidth = bestEdge.halfWidth;
     let roadName = bestEdge.roadName;
     let nearestX = bestNearestX;
     let nearestZ = bestNearestZ;
     let distToCenter = bestDistToCenter;
 
-    // If pull-off or turning apron gives more navigable room than the road centerline alone, use its boundary
     if (inPullOff || pullOffDist < bestSignedDist) {
       roadName = 'Universitätsstraße';
     }
@@ -343,281 +512,23 @@ export class RoadNetwork {
       }
     }
 
-    const curbMargin = 1.35;
-    let bayCurbExtra = 0;
-    let baySurfaceSigned = Infinity;
-    for (const bay of this.parkingBays) {
-      const dx = x - bay.cx;
-      const dz = z - bay.cz;
-      const along = Math.abs(dx * bay.tx + dz * bay.tz);
-      const out = dx * bay.ox + dz * bay.oz;
-      if (out > 0 && along < BAY_FLAT_HALF + BAY_TAPER) {
-        const t = 1 - Math.max(0, along - BAY_FLAT_HALF) / BAY_TAPER;
-        bayCurbExtra = Math.max(bayCurbExtra, BAY_EXTRA_WIDTH * t);
-        baySurfaceSigned = Math.min(baySurfaceSigned, out - (bay.halfWidth + BAY_SURFACE_EXTRA * t));
-      }
-    }
-
-    const effectiveSigned = Math.min(bestSignedDist, pullOffDist - 0.1, apronSigned, baySurfaceSigned);
-    const isOnRoad = effectiveSigned <= 0.15;
-
-    // Nearest landmark within 120 m
-    let nearestLandmark: SurfaceQuery['nearestLandmark'] = null;
-    let bestLmDist = 120;
-    for (const lm of this.landmarks) {
-      const d = Math.hypot(x - lm.x, z - lm.z);
-      if (d < bestLmDist) {
-        bestLmDist = d;
-        nearestLandmark = { name: lm.name, address: lm.address, distance: Math.round(d) };
-      }
-    }
+    const surface = this.surfaceAt(x, z);
+    const isOnRoad = surface === 'road' || surface === 'parking';
 
     return {
       distanceToCenterline: distToCenter,
       allowedHalfWidth,
-      curbLimit: allowedHalfWidth + curbMargin + bayCurbExtra,
       roadName,
       nearestX,
       nearestZ,
       tangentX: bestEdge.tx,
       tangentZ: bestEdge.tz,
       isOnRoad,
+      surface,
       inPullOff,
       inTurningApron,
-      nearestLandmark,
+      nearestLandmark: this.nearestLandmark(x, z),
     };
-  }
-
-  /**
-   * Computes exact signed distance outside the playable footprint (asphalt + 1.35 m curb/verge).
-   * Negative or zero means inside playable footprint; positive means penetrating the outer roadside curb/barrier.
-   */
-  private playableFootprintSignedDist(x: number, z: number): { dist: number; nx: number; nz: number } {
-    const curbMargin = 1.35;
-    let bestDist = Infinity;
-    let bestNx = 0;
-    let bestNz = 0;
-
-    // 1. All road edges
-    for (let i = 0; i < this.edges.length; i++) {
-      const e = this.edges[i];
-      const vx = x - e.ax;
-      const vz = z - e.az;
-      const proj = Math.max(0, Math.min(e.length, vx * e.tx + vz * e.tz));
-      const px = e.ax + e.tx * proj;
-      const pz = e.az + e.tz * proj;
-      const dx = x - px;
-      const dz = z - pz;
-      const d = Math.hypot(dx, dz);
-      const signed = d - (e.halfWidth + curbMargin);
-      if (signed < bestDist) {
-        bestDist = signed;
-        if (d > 1e-6) {
-          // Normal points INWARD toward the road centerline
-          bestNx = -dx / d;
-          bestNz = -dz / d;
-        } else {
-          bestNx = 0;
-          bestNz = 0;
-        }
-      }
-    }
-
-    // 2. Spawn pull-off bay (with exact inward normal both outside AND inside box)
-    const pullBox = orientedBoxSignedDist(
-      x,
-      z,
-      this.map.spawn.position[0],
-      this.map.spawn.position[1],
-      this.pullOffSin,
-      this.pullOffCos,
-      this.map.spawn.pullOffLength * 0.5 + 1.2,
-      this.map.spawn.pullOffWidth * 0.5 + curbMargin
-    );
-    if (pullBox.dist < bestDist) {
-      bestDist = pullBox.dist;
-      bestNx = pullBox.nx;
-      bestNz = pullBox.nz;
-    }
-
-    // 3. Allmandring turning apron circle
-    const apron = this.map.spur.turningApron;
-    const adx = x - apron.center[0];
-    const adz = z - apron.center[1];
-    const ad = Math.hypot(adx, adz);
-    const apronSigned = ad - (apron.radius + curbMargin);
-    if (apronSigned < bestDist) {
-      bestDist = apronSigned;
-      if (ad > 1e-6) {
-        bestNx = -adx / ad;
-        bestNz = -adz / ad;
-      }
-    }
-
-    // 4. Local verge parking bays (flat + linear taper, parking side only)
-    const slope = BAY_EXTRA_WIDTH / BAY_TAPER;
-    const invSlopeLen = 1 / Math.hypot(1, slope);
-    for (const bay of this.parkingBays) {
-      const dx = x - bay.cx;
-      const dz = z - bay.cz;
-      const s = dx * bay.tx + dz * bay.tz;
-      const r = dx * bay.ox + dz * bay.oz;
-      if (r <= 0 || Math.abs(s) > BAY_FLAT_HALF + BAY_TAPER + 1.0) continue;
-      const outer = bay.halfWidth + curbMargin + BAY_EXTRA_WIDTH;
-      const dFlat = r - outer;
-      const dPos = (r - outer + slope * (s - BAY_FLAT_HALF)) * invSlopeLen;
-      const dNeg = (r - outer + slope * (-s - BAY_FLAT_HALF)) * invSlopeLen;
-      let baySigned = dFlat;
-      let bNx = -bay.ox;
-      let bNz = -bay.oz;
-      if (dPos >= baySigned && dPos >= dNeg) {
-        baySigned = dPos;
-        bNx = (-slope * bay.tx - bay.ox) * invSlopeLen;
-        bNz = (-slope * bay.tz - bay.oz) * invSlopeLen;
-      } else if (dNeg > baySigned) {
-        baySigned = dNeg;
-        bNx = (slope * bay.tx - bay.ox) * invSlopeLen;
-        bNz = (slope * bay.tz - bay.oz) * invSlopeLen;
-      }
-      if (baySigned < bestDist) {
-        bestDist = baySigned;
-        bestNx = bNx;
-        bestNz = bNz;
-      }
-    }
-
-    return { dist: bestDist, nx: bestNx, nz: bestNz };
-  }
-
-  /**
-   * Resolves vehicle bounding radius against explicit gate/branch barriers AND the continuous roadside curb boundary.
-   * Guarantees the vehicle cannot tunnel past the Allmandring gate or escape the playable footprint.
-   */
-  resolveVehicleCollisions(x: number, z: number, vehicleRadius: number): CollisionResolution {
-    let rx = x;
-    let rz = z;
-    let collided = false;
-    let outNx = 0;
-    let outNz = 0;
-    let barrierId: string | null = null;
-
-    // 1. Explicit gate & branch barriers (e.g., Allmandring motor_vehicle=no gate)
-    for (const b of this.barriers) {
-      const dx = rx - b.cx;
-      const dz = rz - b.cz;
-      const alongT = dx * b.tx + dz * b.tz;
-      const alongN = dx * b.nx + dz * b.nz;
-
-      if (Math.abs(alongT) <= b.halfWidth + vehicleRadius) {
-        // For the Allmandring gate, enforce a strict one-sided half-space wall so the car can never cross behind the gate
-        if (b.kind === 'gate') {
-          const minAllowedN = b.halfThickness + vehicleRadius;
-          if (alongN < minAllowedN) {
-            const push = minAllowedN - alongN;
-            rx += b.nx * push;
-            rz += b.nz * push;
-            collided = true;
-            outNx = b.nx;
-            outNz = b.nz;
-            barrierId = b.id;
-          }
-        } else {
-          // OBB resolution for closed branch boundaries
-          const clampedT = Math.max(-b.halfWidth, Math.min(b.halfWidth, alongT));
-          const clampedN = Math.max(-b.halfThickness, Math.min(b.halfThickness, alongN));
-          const diffT = alongT - clampedT;
-          const diffN = alongN - clampedN;
-          const dist = Math.hypot(diffT, diffN);
-          if (dist < vehicleRadius) {
-            const push = vehicleRadius - dist;
-            let pNx = b.nx;
-            let pNz = b.nz;
-            if (dist > 1e-5) {
-              pNx = (diffT * b.tx + diffN * b.nx) / dist;
-              pNz = (diffT * b.tz + diffN * b.nz) / dist;
-            }
-            rx += pNx * push;
-            rz += pNz * push;
-            collided = true;
-            outNx = pNx;
-            outNz = pNz;
-            barrierId = b.id;
-          }
-        }
-      }
-    }
-
-    // 2. Continuous roadside curb / hedge / boundary containment
-    const bound = this.playableFootprintSignedDist(rx, rz);
-    const penetration = bound.dist + vehicleRadius;
-    if (penetration > 0) {
-      rx += bound.nx * penetration;
-      rz += bound.nz * penetration;
-      collided = true;
-      outNx = bound.nx;
-      outNz = bound.nz;
-      if (!barrierId) barrierId = 'roadside_curb';
-    }
-
-    return {
-      x: rx,
-      z: rz,
-      collided,
-      normalX: outNx,
-      normalZ: outNz,
-      barrierId,
-    };
-  }
-
-  /**
-   * Returns true if the given pose has safe usable clearance from all static barriers
-   * (especially the Allmandring gate), so resetting here won't immediately re-collide on throttle.
-   */
-  hasBarrierClearance(
-    x: number,
-    z: number,
-    heading: number,
-    vehicleRadius: number,
-    minForwardClearance = 6.5,
-    minRadialClearance = 4.0
-  ): boolean {
-    const fx = Math.sin(heading);
-    const fz = Math.cos(heading);
-
-    for (const b of this.barriers) {
-      const dx = x - b.cx;
-      const dz = z - b.cz;
-      const alongT = dx * b.tx + dz * b.tz;
-      const alongN = dx * b.nx + dz * b.nz;
-      const faceGap = alongN - b.halfThickness - vehicleRadius;
-
-      if (Math.abs(alongT) <= b.halfWidth + vehicleRadius + 3.0) {
-        if (b.kind === 'gate') {
-          if (faceGap < minRadialClearance) return false;
-          // If facing toward the gate, require extra usable forward re-acceleration room
-          const facingTowardGate = -(fx * b.nx + fz * b.nz);
-          if (facingTowardGate > 0.1 && faceGap < minForwardClearance) return false;
-        } else {
-          const absFaceGap = Math.abs(alongN) - b.halfThickness - vehicleRadius;
-          if (absFaceGap < minRadialClearance) return false;
-        }
-      }
-
-      // Also sample forward lookahead points along heading to ensure forward path is clear of barriers
-      for (const d of [2.0, 4.0, minForwardClearance]) {
-        const sx = x + fx * d;
-        const sz = z + fz * d;
-        const sdx = sx - b.cx;
-        const sdz = sz - b.cz;
-        const sT = sdx * b.tx + sdz * b.tz;
-        const sN = sdx * b.nx + sdz * b.nz;
-        if (Math.abs(sT) <= b.halfWidth + vehicleRadius) {
-          if (b.kind === 'gate' && sN < b.halfThickness + vehicleRadius) return false;
-          if (b.kind !== 'gate' && Math.abs(sN) < b.halfThickness + vehicleRadius) return false;
-        }
-      }
-    }
-    return true;
   }
 
   /**
@@ -642,4 +553,30 @@ export class RoadNetwork {
   getSpurPolyline(): Vec2[] {
     return this.map.spur.points;
   }
+}
+
+/** Beyond this distance from the tarmac the HUD names the campus, not the nearest road. */
+const ROAD_NAME_RANGE_M = 25;
+
+export interface NetworkRoadInfo extends RoadInfo {
+  readonly network: RoadNetwork;
+  surfaceAt(x: number, z: number): SurfaceKind;
+}
+
+/**
+ * Road names, HUD landmarks and the road/parking/gravel/terrain surface classifier.
+ * No collision: curbs, branch closures and the gate half-space are never consulted.
+ * Pass the world-frame map (toWorldMap) and optional v0.3 CampusRoadsAsset.
+ */
+export function createRoadInfo(map: CampusMapData, campusRoads?: CampusRoadsAsset): NetworkRoadInfo {
+  const network = new RoadNetwork(map, campusRoads);
+  return {
+    network,
+    surfaceAt: (x, z) => network.surfaceAt(x, z),
+    isOnRoad: (x, z) => {
+      const s = network.surfaceAt(x, z);
+      return s === 'road' || s === 'parking';
+    },
+    describe: (x, z) => network.describeNear(x, z, ROAD_NAME_RANGE_M),
+  };
 }

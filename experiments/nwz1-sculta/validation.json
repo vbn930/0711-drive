@@ -1,0 +1,128 @@
+{
+  "method": "Exact packed-position weld per primitive, oriented edge incidence, opposing vertex normals, degeneracy and signed volume. Sculta checks source components separately.",
+  "limits": "Primitive-local closure and winding do not measure physical clearances or prove separation between materials.",
+  "results": {
+    "nwz1.glb": {
+      "sha256": "6591011029be105f464b9674045ea04a4c6744c5b67ab85701991c9e600ab2b1",
+      "bytes": 1720812,
+      "triangles": 29690,
+      "draw_calls": 6,
+      "embedded_images": 0,
+      "glb_bounds_m": [
+        [
+          -1.4800000190734863,
+          -0.6600000262260437,
+          -129.14999389648438
+        ],
+        [
+          82,
+          57.84000015258789,
+          6.800000190734863
+        ]
+      ],
+      "primitives": [
+        {
+          "material": "concrete",
+          "triangles": 242,
+          "degenerate_triangles": 0,
+          "opposite_average_normal": 0,
+          "open_edges": 0,
+          "nonmanifold_edges": 0,
+          "unbalanced_oriented_edges": 0,
+          "signed_volume_m3": 91767.047
+        },
+        {
+          "material": "window_frame",
+          "triangles": 13496,
+          "degenerate_triangles": 0,
+          "opposite_average_normal": 0,
+          "open_edges": 0,
+          "nonmanifold_edges": 0,
+          "unbalanced_oriented_edges": 0,
+          "signed_volume_m3": 33.74
+        },
+        {
+          "material": "glass",
+          "triangles": 1836,
+          "degenerate_triangles": 0,
+          "opposite_average_normal": 0,
+          "open_edges": 0,
+          "nonmanifold_edges": 0,
+          "unbalanced_oriented_edges": 0,
+          "signed_volume_m3": 594.406
+        },
+        {
+          "material": "metal_panel",
+          "triangles": 2690,
+          "degenerate_triangles": 0,
+          "opposite_average_normal": 0,
+          "open_edges": 0,
+          "nonmanifold_edges": 0,
+          "unbalanced_oriented_edges": 0,
+          "signed_volume_m3": 9559.183
+        },
+        {
+          "material": "concrete_precast",
+          "triangles": 11402,
+          "degenerate_triangles": 0,
+          "opposite_average_normal": 0,
+          "open_edges": 0,
+          "nonmanifold_edges": 0,
+          "unbalanced_oriented_edges": 0,
+          "signed_volume_m3": 90160.322
+        },
+        {
+          "material": "roof_gravel",
+          "triangles": 24,
+          "degenerate_triangles": 0,
+          "opposite_average_normal": 0,
+          "open_edges": 0,
+          "nonmanifold_edges": 0,
+          "unbalanced_oriented_edges": 0,
+          "signed_volume_m3": 29.089
+        }
+      ]
+    },
+    "nwz1-far.glb": {
+      "sha256": "0b3c41b3e6242a9e82ef045379b0ce34b134c4e27868086c392756c0028d15f2",
+      "bytes": 87556,
+      "triangles": 1478,
+      "draw_calls": 2,
+      "embedded_images": 0,
+      "glb_bounds_m": [
+        [
+          -1.4800000190734863,
+          -0.6600000262260437,
+          -129.14999389648438
+        ],
+        [
+          82,
+          55.91999816894531,
+          6.800000190734863
+        ]
+      ],
+      "primitives": [
+        {
+          "material": "concrete_precast",
+          "triangles": 1262,
+          "degenerate_triangles": 0,
+          "opposite_average_normal": 0,
+          "open_edges": 0,
+          "nonmanifold_edges": 0,
+          "unbalanced_oriented_edges": 0,
+          "signed_volume_m3": 191982.55
+        },
+        {
+          "material": "glass",
+          "triangles": 216,
+          "degenerate_triangles": 0,
+          "opposite_average_normal": 0,
+          "open_edges": 0,
+          "nonmanifold_edges": 0,
+          "unbalanced_oriented_edges": 0,
+          "signed_volume_m3": 460.648
+        }
+      ]
+    }
+  }
+}

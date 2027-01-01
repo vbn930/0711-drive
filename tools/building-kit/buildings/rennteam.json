@@ -1,0 +1,110 @@
+{
+  "id": "rennteam",
+  "name": "RENNDREAM & GREENDREAM workshop (Pfaffenwaldring 10/2)",
+  "kind": "parts",
+  "lod2": [
+    "DEBW_522JR00002E"
+  ],
+  "near": "experiments/v04-rennteam/glb/rennteam.glb",
+  "far": "experiments/v04-rennteam/glb/rennteam-far.glb",
+  "position": [
+    290,
+    10.515,
+    -639
+  ],
+  "rotationDeg": 0,
+  "axesDeg": 0,
+  "build": [
+    "node",
+    "experiments/v04-rennteam/scripts/build.mjs"
+  ],
+  "tests": [
+    [
+      "node",
+      "--test",
+      "experiments/v04-rennteam/scripts/model.test.mjs"
+    ]
+  ],
+  "flatNormals": true,
+  "accepted": {
+    "LoD2 outline": "Combined model includes physically separate northern container, van, flags, rack and eastern fence, as shown by accepted standalone source evidence. Building shell retains the supplied outline; independent footprint coverage and ground checks remain active."
+  },
+  "ground": {
+    "bottom": -1.05,
+    "points": [
+      [
+        -16.66,
+        5.04
+      ],
+      [
+        -16.23,
+        -3.01
+      ],
+      [
+        -12.87,
+        -2.98
+      ],
+      [
+        -12.68,
+        -6.57
+      ],
+      [
+        4.67,
+        -5.95
+      ],
+      [
+        4.58,
+        -3.98
+      ],
+      [
+        18.57,
+        -3.66
+      ],
+      [
+        18.34,
+        6.32
+      ]
+    ]
+  },
+  "views": {
+    "north": {
+      "eye": [
+        0,
+        8,
+        -30
+      ],
+      "look": [
+        0,
+        2,
+        0
+      ],
+      "fov": 66,
+      "neighbours": false
+    },
+    "east": {
+      "eye": [
+        37,
+        8,
+        -14
+      ],
+      "look": [
+        0,
+        2,
+        0
+      ],
+      "fov": 66,
+      "neighbours": false
+    }
+  },
+  "note": "LGL dl-de/by-2-0 modified. Exact supplied plan; photo-informed level roof replaces sloping LoD2 proxy.",
+  "limits": {
+    "near": {
+      "triangles": 15000,
+      "drawCalls": 5
+    },
+    "far": {
+      "triangles": 700,
+      "drawCalls": 2
+    }
+  }
+}

@@ -1,0 +1,4233 @@
+{
+  "schema": "campus-road-grade-sources/1",
+  "roadSha256": "efcc9c4ba53b88c7e641829e0c79d8fea51388ba1b0c9b800fd12435b486651f",
+  "osmSha256": "ccb8486fa82897b803ceb9664492ea95291c1b34bb4dff21f9fed0176173c9bc",
+  "roads": [
+    {
+      "wayId": "1846729",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Nobelstraße"
+    },
+    {
+      "wayId": "1846731",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "4015918",
+      "highway": "track",
+      "incline": "15",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "name": "Neubruchtorweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "4067230",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Allmandstraße"
+    },
+    {
+      "wayId": "4067312",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Meluner Straße"
+    },
+    {
+      "wayId": "4355881",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "4443104",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "4443108",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "4443113",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "4443115",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Allmandring"
+    },
+    {
+      "wayId": "4443117",
+      "highway": "living_street",
+      "surface": "asphalt",
+      "name": "Gräfin-von-Linden-Weg"
+    },
+    {
+      "wayId": "4443118",
+      "highway": "living_street",
+      "surface": "asphalt",
+      "name": "Anneliese-Niethammer-Weg"
+    },
+    {
+      "wayId": "4443119",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Zusestraße"
+    },
+    {
+      "wayId": "4443120",
+      "highway": "tertiary",
+      "width": "5.6",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Robert-Leicht-Straße"
+    },
+    {
+      "wayId": "4980716",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Büsnauer Straße"
+    },
+    {
+      "wayId": "4980717",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "4980718",
+      "highway": "living_street",
+      "surface": "asphalt",
+      "name": "Käte-Hamburger-Weg"
+    },
+    {
+      "wayId": "4980721",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "4980723",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "4980724",
+      "highway": "service",
+      "surface": "asphalt",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "4980725",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "5020476",
+      "highway": "secondary",
+      "width": "7.7",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Magstadter Straße"
+    },
+    {
+      "wayId": "5719297",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Allmandstraße"
+    },
+    {
+      "wayId": "9240899",
+      "highway": "tertiary",
+      "width": "5.6",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Zusestraße"
+    },
+    {
+      "wayId": "9240899",
+      "highway": "tertiary",
+      "width": "5.6",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Zusestraße"
+    },
+    {
+      "wayId": "9240901",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Zusestraße"
+    },
+    {
+      "wayId": "9240905",
+      "highway": "path",
+      "width": "3.5",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "9246159",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "9246160",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "9246161",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "9246162",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "14009835",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Dachswaldweg"
+    },
+    {
+      "wayId": "15723428",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "Kaindlstraße"
+    },
+    {
+      "wayId": "15728489",
+      "highway": "living_street",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Hanne-Schorp-Pflumm-Weg"
+    },
+    {
+      "wayId": "15728556",
+      "highway": "living_street",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Otto-Dix-Weg"
+    },
+    {
+      "wayId": "15728557",
+      "highway": "living_street",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Ernst-Barlach-Weg"
+    },
+    {
+      "wayId": "21398662",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "21398665",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Knappenweg"
+    },
+    {
+      "wayId": "22552030",
+      "highway": "service",
+      "service": "emergency_access",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "motor_vehicle": "no"
+    },
+    {
+      "wayId": "22552040",
+      "highway": "path",
+      "width": "2.5",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "22552054",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "Holderbuschweg"
+    },
+    {
+      "wayId": "22552058",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "Am Feldrand"
+    },
+    {
+      "wayId": "22604128",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Wankelstraße"
+    },
+    {
+      "wayId": "22604129",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "Curiestraße"
+    },
+    {
+      "wayId": "22734670",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "name": "Dachswaldweg"
+    },
+    {
+      "wayId": "22734682",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Knappenweg"
+    },
+    {
+      "wayId": "22734714",
+      "highway": "residential",
+      "width": "6.1",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Robert-Leicht-Straße"
+    },
+    {
+      "wayId": "22740291",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "22823696",
+      "highway": "residential",
+      "width": "6",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "name": "Hessenlauweg"
+    },
+    {
+      "wayId": "22823729",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "22823743",
+      "highway": "track",
+      "width": "2",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Kurze Allee",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "22823898",
+      "highway": "track",
+      "width": "4",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "bridge": "yes",
+      "layer": "1",
+      "name": "Friedrich-Wertz-Weg"
+    },
+    {
+      "wayId": "22823899",
+      "highway": "track",
+      "width": "3",
+      "surface": "compacted",
+      "smoothness": "intermediate",
+      "name": "Pflanzschulsträßchen",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "22823916",
+      "highway": "track",
+      "incline": "8%",
+      "width": "2.5",
+      "surface": "fine_gravel",
+      "smoothness": "bad",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "22823935",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "motor_vehicle": "private"
+    },
+    {
+      "wayId": "22823936",
+      "highway": "track",
+      "surface": "compacted",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "22823954",
+      "highway": "track",
+      "width": "3",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "name": "Bandtälesweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "22823958",
+      "highway": "track",
+      "width": "2.5",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "motor_vehicle": "agricultural"
+    },
+    {
+      "wayId": "22823968",
+      "highway": "track",
+      "width": "2.5",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate"
+    },
+    {
+      "wayId": "22908764",
+      "highway": "track",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "In der Lüsse"
+    },
+    {
+      "wayId": "22908774",
+      "highway": "path",
+      "incline": "4.0%",
+      "width": "2.9",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "22908776",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Weiße Brücke"
+    },
+    {
+      "wayId": "22908831",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "Im Johannesgraben"
+    },
+    {
+      "wayId": "22908838",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Baumwiesenweg"
+    },
+    {
+      "wayId": "22908943",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "In der Schranne"
+    },
+    {
+      "wayId": "22908950",
+      "highway": "residential",
+      "width": "7.5",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Viereichenweg"
+    },
+    {
+      "wayId": "22922880",
+      "highway": "path",
+      "incline": "0",
+      "width": "1",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "22922880",
+      "highway": "path",
+      "incline": "0",
+      "width": "1",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "22922932",
+      "highway": "path",
+      "incline": "0",
+      "width": "1.7",
+      "surface": "compacted",
+      "smoothness": "intermediate"
+    },
+    {
+      "wayId": "22923291",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "22923299",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "motor_vehicle": "private"
+    },
+    {
+      "wayId": "22923779",
+      "highway": "living_street",
+      "surface": "asphalt",
+      "name": "Am Feldrand"
+    },
+    {
+      "wayId": "22935357",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "name": "Margueritenweg"
+    },
+    {
+      "wayId": "22935358",
+      "highway": "path",
+      "width": "2.3",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Margueritenweg"
+    },
+    {
+      "wayId": "22935360",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "Veilchenweg"
+    },
+    {
+      "wayId": "22948519",
+      "highway": "path",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "bridge": "yes",
+      "layer": "1"
+    },
+    {
+      "wayId": "22962788",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "intermediate"
+    },
+    {
+      "wayId": "22962789",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "22975238",
+      "highway": "residential",
+      "width": "4.5",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Libellenweg",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "22975291",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "22975293",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "22975294",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "23009040",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Im Himmel"
+    },
+    {
+      "wayId": "23037851",
+      "highway": "track",
+      "width": "3",
+      "surface": "fine_gravel",
+      "smoothness": "bad",
+      "name": "Roter Weg"
+    },
+    {
+      "wayId": "23039846",
+      "highway": "path",
+      "width": "1.5",
+      "surface": "dirt",
+      "smoothness": "bad",
+      "vehicle": "no"
+    },
+    {
+      "wayId": "23185641",
+      "highway": "path",
+      "width": "2.5",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "23185650",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Sandrockweg",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "23398411",
+      "highway": "service",
+      "surface": "asphalt",
+      "name": "Im Birkhof"
+    },
+    {
+      "wayId": "23478846",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "Döffinger Weg"
+    },
+    {
+      "wayId": "23478848",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "Pfirsichblütenweg"
+    },
+    {
+      "wayId": "23478850",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "name": "Pfirsichblütenweg"
+    },
+    {
+      "wayId": "23478851",
+      "highway": "residential",
+      "width": "5",
+      "surface": "asphalt",
+      "name": "Birnblütenweg"
+    },
+    {
+      "wayId": "23478852",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "Apfelblütenweg"
+    },
+    {
+      "wayId": "23478853",
+      "highway": "residential",
+      "width": "4",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Kirschblütenweg"
+    },
+    {
+      "wayId": "23478854",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "Ritterspornweg",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "23478855",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "Eidechsenweg",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "23478856",
+      "highway": "residential",
+      "width": "5",
+      "surface": "asphalt",
+      "name": "Ammonitenweg",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "23483910",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "23483912",
+      "highway": "track",
+      "incline": "-15%",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "motor_vehicle": "no"
+    },
+    {
+      "wayId": "23483913",
+      "highway": "residential",
+      "width": "5.2",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Postschulenweg"
+    },
+    {
+      "wayId": "23483915",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Viereichenweg",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "23483916",
+      "highway": "service",
+      "surface": "asphalt",
+      "name": "Viereichenweg"
+    },
+    {
+      "wayId": "23483917",
+      "highway": "residential",
+      "width": "5",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "name": "Bienenweg",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "23483918",
+      "highway": "residential",
+      "width": "9.5",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Endelbangstraße"
+    },
+    {
+      "wayId": "23484169",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "23484170",
+      "highway": "path",
+      "width": "2.5",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Endelbang"
+    },
+    {
+      "wayId": "23484171",
+      "highway": "living_street",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Beim Eulenhof"
+    },
+    {
+      "wayId": "23484172",
+      "highway": "living_street",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Eugen-Sänger-Weg"
+    },
+    {
+      "wayId": "23484174",
+      "highway": "residential",
+      "width": "4.8",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "An der Betteleiche"
+    },
+    {
+      "wayId": "23484175",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "23484176",
+      "highway": "path",
+      "width": "3",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "23484177",
+      "highway": "service",
+      "service": "driveway",
+      "surface": "asphalt",
+      "name": "Beim Römerhaus",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "23490072",
+      "highway": "track",
+      "surface": "gravel",
+      "smoothness": "very_bad",
+      "name": "Reisenenwald"
+    },
+    {
+      "wayId": "23490082",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "name": "Hinterer Haarwald"
+    },
+    {
+      "wayId": "23490083",
+      "highway": "path",
+      "incline": "18%",
+      "surface": "asphalt",
+      "smoothness": "bad"
+    },
+    {
+      "wayId": "23490086",
+      "highway": "path",
+      "surface": "dirt"
+    },
+    {
+      "wayId": "23490088",
+      "highway": "track",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "motor_vehicle": "agricultural"
+    },
+    {
+      "wayId": "23490092",
+      "highway": "path",
+      "surface": "asphalt",
+      "smoothness": "bad"
+    },
+    {
+      "wayId": "23498299",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "name": "Pfeilstraße",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "23512747",
+      "highway": "path",
+      "width": "3.5",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "23512751",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Meitnerstraße"
+    },
+    {
+      "wayId": "23512752",
+      "highway": "path",
+      "width": "2.7",
+      "surface": "paving_stones",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "23512753",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Weiße Brücke"
+    },
+    {
+      "wayId": "23512754",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "bridge": "yes",
+      "layer": "1",
+      "name": "Weiße Brücke"
+    },
+    {
+      "wayId": "23512755",
+      "highway": "path",
+      "incline": "-10%",
+      "width": "1",
+      "surface": "asphalt",
+      "smoothness": "bad"
+    },
+    {
+      "wayId": "23512977",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "bridge": "yes",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "23517896",
+      "highway": "residential",
+      "width": "7.6",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Hessenlauweg"
+    },
+    {
+      "wayId": "23546250",
+      "highway": "track",
+      "surface": "compacted",
+      "smoothness": "intermediate",
+      "name": "Bandtälesweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "23691213",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "bridge": "yes",
+      "layer": "1",
+      "motor_vehicle": "private"
+    },
+    {
+      "wayId": "23691214",
+      "highway": "service",
+      "width": "3.3",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "motor_vehicle": "private"
+    },
+    {
+      "wayId": "23691588",
+      "highway": "service",
+      "service": "emergency_access",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Glattmannsbrühl"
+    },
+    {
+      "wayId": "23691589",
+      "highway": "track",
+      "surface": "asphalt",
+      "motor_vehicle": "agricultural"
+    },
+    {
+      "wayId": "23691590",
+      "highway": "track",
+      "width": "2.8",
+      "surface": "fine_gravel",
+      "smoothness": "bad",
+      "motor_vehicle": "agricultural"
+    },
+    {
+      "wayId": "23691599",
+      "highway": "service"
+    },
+    {
+      "wayId": "23691602",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Stiftswaldstraße"
+    },
+    {
+      "wayId": "23798395",
+      "highway": "track",
+      "surface": "pebblestone",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "23838872",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "motor_vehicle": "private"
+    },
+    {
+      "wayId": "23838875",
+      "highway": "service",
+      "surface": "asphalt",
+      "motor_vehicle": "delivery"
+    },
+    {
+      "wayId": "23884568",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "23983259",
+      "highway": "track",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "name": "Wüste-Wiesen-Allee",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "23983260",
+      "highway": "track",
+      "width": "2",
+      "surface": "gravel",
+      "smoothness": "bad",
+      "name": "Viereichenallee"
+    },
+    {
+      "wayId": "23983261",
+      "highway": "track",
+      "surface": "compacted",
+      "smoothness": "good",
+      "name": "Steinsträßle"
+    },
+    {
+      "wayId": "23983262",
+      "highway": "track",
+      "width": "2.5",
+      "surface": "gravel",
+      "smoothness": "very_bad"
+    },
+    {
+      "wayId": "23983265",
+      "highway": "track",
+      "incline": "down",
+      "surface": "mud",
+      "smoothness": "bad",
+      "name": "Kurze Allee"
+    },
+    {
+      "wayId": "23983266",
+      "highway": "track",
+      "surface": "gravel",
+      "smoothness": "very_bad"
+    },
+    {
+      "wayId": "23983267",
+      "highway": "track",
+      "surface": "pebblestone",
+      "name": "Pfaffenstichweg"
+    },
+    {
+      "wayId": "23983270",
+      "highway": "track",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "name": "Bildstockweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "23983273",
+      "highway": "track",
+      "surface": "gravel",
+      "smoothness": "very_bad",
+      "name": "Mauswegle"
+    },
+    {
+      "wayId": "24007773",
+      "highway": "residential",
+      "width": "4.2",
+      "surface": "asphalt",
+      "name": "Raimundstraße",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "24007775",
+      "highway": "track",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate"
+    },
+    {
+      "wayId": "24009184",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Robert-Leicht-Straße"
+    },
+    {
+      "wayId": "24009189",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Robert-Leicht-Straße"
+    },
+    {
+      "wayId": "24282755",
+      "highway": "path",
+      "width": "1.5",
+      "surface": "earth",
+      "vehicle": "no"
+    },
+    {
+      "wayId": "24282756",
+      "highway": "path",
+      "width": "1",
+      "surface": "asphalt",
+      "smoothness": "intermediate"
+    },
+    {
+      "wayId": "24282757",
+      "highway": "path",
+      "width": "1",
+      "surface": "fine_gravel"
+    },
+    {
+      "wayId": "24282759",
+      "highway": "service",
+      "surface": "asphalt",
+      "name": "Bandtäle"
+    },
+    {
+      "wayId": "24310581",
+      "highway": "living_street",
+      "surface": "asphalt",
+      "name": "Im Birkhof"
+    },
+    {
+      "wayId": "24310583",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "24311156",
+      "highway": "service",
+      "service": "emergency_access",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "motor_vehicle": "no"
+    },
+    {
+      "wayId": "24311158",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "24311161",
+      "highway": "track",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "motor_vehicle": "agricultural;destination"
+    },
+    {
+      "wayId": "24311162",
+      "highway": "track",
+      "width": "4",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "motor_vehicle": "agricultural"
+    },
+    {
+      "wayId": "24311164",
+      "highway": "living_street",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Oskar-Kokoschka-Weg"
+    },
+    {
+      "wayId": "24311171",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "24522339",
+      "highway": "path",
+      "surface": "paving_stones"
+    },
+    {
+      "wayId": "24815975",
+      "highway": "path",
+      "width": "2",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "24815981",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Robert-Leicht-Straße"
+    },
+    {
+      "wayId": "24815982",
+      "highway": "residential",
+      "width": "4",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "24815984",
+      "highway": "path",
+      "width": "2.5",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "name": "Heßäckerstraße",
+      "vehicle": "agricultural"
+    },
+    {
+      "wayId": "24821967",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "25350986",
+      "highway": "living_street",
+      "surface": "asphalt",
+      "name": "Am Feldrand"
+    },
+    {
+      "wayId": "25350989",
+      "highway": "living_street",
+      "surface": "asphalt",
+      "name": "Am Feldrand"
+    },
+    {
+      "wayId": "25462142",
+      "highway": "track",
+      "surface": "gravel",
+      "smoothness": "very_bad",
+      "name": "Pfaffenrainweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "25462143",
+      "highway": "track",
+      "width": "2.5",
+      "surface": "dirt"
+    },
+    {
+      "wayId": "25462144",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Hessenlaustaffel"
+    },
+    {
+      "wayId": "25462145",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "intermediate"
+    },
+    {
+      "wayId": "25595504",
+      "highway": "track",
+      "width": "2.7",
+      "surface": "gravel",
+      "smoothness": "intermediate",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "25763249",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "bridge": "yes",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "25873155",
+      "highway": "service",
+      "surface": "grass_paver",
+      "motor_vehicle": "private"
+    },
+    {
+      "wayId": "25873471",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "25874269",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "name": "Pfaffenwaldring",
+      "vehicle": "destination"
+    },
+    {
+      "wayId": "26652483",
+      "highway": "path",
+      "incline": "up",
+      "width": "1.5",
+      "surface": "dirt"
+    },
+    {
+      "wayId": "26714519",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "26714523",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "27601532",
+      "highway": "residential",
+      "width": "7",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "30170388",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "30170391",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "30170398",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "30170401",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "30170423",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "30170439",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "30170442",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "30170448",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "30170452",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "30170654",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "30171270",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "33425573",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "intermediate"
+    },
+    {
+      "wayId": "33823900",
+      "highway": "track",
+      "surface": "unpaved",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "35193634",
+      "highway": "service",
+      "surface": "concrete"
+    },
+    {
+      "wayId": "35193638",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "35193639",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "paving_stones",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "35193696",
+      "highway": "service",
+      "surface": "paving_stones",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "35200950",
+      "highway": "service"
+    },
+    {
+      "wayId": "35219702",
+      "highway": "path",
+      "incline": "20",
+      "surface": "asphalt",
+      "smoothness": "bad"
+    },
+    {
+      "wayId": "38332296",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "38539823",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "38539825",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "40360641",
+      "highway": "service"
+    },
+    {
+      "wayId": "42063045",
+      "highway": "service",
+      "service": "driveway",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Robert-Leicht-Straße",
+      "vehicle": "destination"
+    },
+    {
+      "wayId": "42215660",
+      "highway": "tertiary",
+      "width": "7",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Büsnauer Straße"
+    },
+    {
+      "wayId": "43121892",
+      "highway": "service",
+      "surface": "asphalt",
+      "motor_vehicle": "private"
+    },
+    {
+      "wayId": "43121897",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "motor_vehicle": "private"
+    },
+    {
+      "wayId": "44028374",
+      "highway": "path",
+      "incline": "0",
+      "width": "1.7",
+      "surface": "gravel",
+      "smoothness": "bad",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "44863895",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "motor_vehicle": "delivery"
+    },
+    {
+      "wayId": "45728746",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "bad",
+      "name": "Schwarzwaldstraße"
+    },
+    {
+      "wayId": "45728747",
+      "highway": "path",
+      "incline": "18%",
+      "surface": "dirt"
+    },
+    {
+      "wayId": "45728748",
+      "highway": "path",
+      "incline": "-32%",
+      "width": "0.5",
+      "surface": "asphalt",
+      "smoothness": "bad"
+    },
+    {
+      "wayId": "46151186",
+      "highway": "secondary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Nord-Süd-Straße"
+    },
+    {
+      "wayId": "46151187",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Zusestraße"
+    },
+    {
+      "wayId": "46511205",
+      "highway": "secondary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Nord-Süd-Straße"
+    },
+    {
+      "wayId": "46511209",
+      "highway": "secondary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Nord-Süd-Straße"
+    },
+    {
+      "wayId": "46511213",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Zusestraße"
+    },
+    {
+      "wayId": "46511214",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Zusestraße"
+    },
+    {
+      "wayId": "48678236",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Zusestraße"
+    },
+    {
+      "wayId": "48678237",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Zusestraße"
+    },
+    {
+      "wayId": "48678240",
+      "highway": "service",
+      "width": "3.2",
+      "surface": "asphalt",
+      "name": "Haarwiesen",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "48678243",
+      "highway": "secondary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Nord-Süd-Straße"
+    },
+    {
+      "wayId": "49688915",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "paving_stones",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "49852800",
+      "highway": "service",
+      "surface": "paving_stones",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "49883999",
+      "highway": "service",
+      "service": "driveway"
+    },
+    {
+      "wayId": "51718756",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "51720090",
+      "highway": "service",
+      "surface": "asphalt",
+      "vehicle": "destination"
+    },
+    {
+      "wayId": "54490388",
+      "highway": "path",
+      "width": "2",
+      "surface": "paving_stones"
+    },
+    {
+      "wayId": "54490389",
+      "highway": "service",
+      "service": "driveway"
+    },
+    {
+      "wayId": "54933191",
+      "highway": "service",
+      "surface": "asphalt",
+      "motor_vehicle": "private"
+    },
+    {
+      "wayId": "55966239",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "55966243",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "60344612",
+      "highway": "path",
+      "incline": "-5%",
+      "width": "0.5",
+      "surface": "dirt",
+      "vehicle": "no"
+    },
+    {
+      "wayId": "63072318",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Büsnauer Straße"
+    },
+    {
+      "wayId": "68590873",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "68774160",
+      "highway": "service",
+      "surface": "asphalt",
+      "tunnel": "building_passage",
+      "name": "Im Birkhof"
+    },
+    {
+      "wayId": "68774169",
+      "highway": "service",
+      "surface": "asphalt",
+      "name": "Im Birkhof"
+    },
+    {
+      "wayId": "76095756",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Robert-Leicht-Straße"
+    },
+    {
+      "wayId": "76095868",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Robert-Leicht-Straße"
+    },
+    {
+      "wayId": "76095869",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Robert-Leicht-Straße"
+    },
+    {
+      "wayId": "76739331",
+      "highway": "service",
+      "surface": "paving_stones"
+    },
+    {
+      "wayId": "77250245",
+      "highway": "service"
+    },
+    {
+      "wayId": "78116065",
+      "highway": "track",
+      "surface": "fine_gravel",
+      "smoothness": "bad",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "78457299",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Hessenlauweg"
+    },
+    {
+      "wayId": "80778646",
+      "highway": "track",
+      "width": "2.5",
+      "surface": "fine_gravel",
+      "smoothness": "bad"
+    },
+    {
+      "wayId": "80778647",
+      "highway": "track",
+      "width": "3.3",
+      "surface": "compacted",
+      "smoothness": "good",
+      "name": "Glattmannsbrühl"
+    },
+    {
+      "wayId": "97417692",
+      "highway": "path",
+      "surface": "dirt"
+    },
+    {
+      "wayId": "98622652",
+      "highway": "service",
+      "surface": "asphalt",
+      "tunnel": "building_passage",
+      "layer": "-1",
+      "name": "Im Birkhof"
+    },
+    {
+      "wayId": "98622655",
+      "highway": "service",
+      "surface": "paving_stones",
+      "name": "Im Birkhof"
+    },
+    {
+      "wayId": "98749722",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "Apfelblütenweg"
+    },
+    {
+      "wayId": "99061521",
+      "highway": "path",
+      "width": "1.5",
+      "surface": "ground"
+    },
+    {
+      "wayId": "106676161",
+      "highway": "service"
+    },
+    {
+      "wayId": "106676162",
+      "highway": "service"
+    },
+    {
+      "wayId": "106676167",
+      "highway": "service"
+    },
+    {
+      "wayId": "106676176",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "106952035",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "106952060",
+      "highway": "service",
+      "surface": "grass_paver"
+    },
+    {
+      "wayId": "106957026",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "106957029",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "paving_stones",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "106957053",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "107020761",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "107020766",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "107020768",
+      "highway": "service",
+      "service": "driveway",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "107020770",
+      "highway": "path",
+      "surface": "ground"
+    },
+    {
+      "wayId": "107921240",
+      "highway": "service",
+      "service": "driveway",
+      "surface": "unpaved"
+    },
+    {
+      "wayId": "113814655",
+      "highway": "path",
+      "surface": "pebblestone",
+      "smoothness": "intermediate"
+    },
+    {
+      "wayId": "116954950",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "117340611",
+      "highway": "path",
+      "surface": "ground"
+    },
+    {
+      "wayId": "122527210",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "paving_stones"
+    },
+    {
+      "wayId": "122527214",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "paving_stones",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "122527665",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "122527666",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "135177087",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "143024318",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "145030242",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "150524974",
+      "highway": "track",
+      "width": "3",
+      "surface": "fine_gravel",
+      "smoothness": "bad",
+      "name": "Bildstockweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "151356365",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "151356366",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "153525532",
+      "highway": "path",
+      "width": "1.5",
+      "surface": "dirt",
+      "vehicle": "no"
+    },
+    {
+      "wayId": "153528497",
+      "highway": "path",
+      "width": "1.5",
+      "surface": "dirt",
+      "vehicle": "no"
+    },
+    {
+      "wayId": "153749905",
+      "highway": "path",
+      "width": "1.5",
+      "surface": "dirt",
+      "smoothness": "bad",
+      "vehicle": "no"
+    },
+    {
+      "wayId": "156077269",
+      "highway": "residential",
+      "width": "4.8",
+      "surface": "paving_stones",
+      "smoothness": "good",
+      "name": "Raimundstraße",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "156534086",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "156534087",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "156650106",
+      "highway": "track",
+      "surface": "gravel",
+      "smoothness": "very_bad",
+      "name": "Pfaffenrainweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "156752882",
+      "highway": "path",
+      "width": "3",
+      "surface": "paving_stones",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "159742790",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Büsnauer Straße"
+    },
+    {
+      "wayId": "159838083",
+      "highway": "service",
+      "service": "emergency",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "159947102",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Im Birkhof"
+    },
+    {
+      "wayId": "159968912",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "159968913",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "160016437",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "paving_stones"
+    },
+    {
+      "wayId": "160016439",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Wankelstraße"
+    },
+    {
+      "wayId": "160035328",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Dachswaldweg"
+    },
+    {
+      "wayId": "160035329",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Dachswaldweg"
+    },
+    {
+      "wayId": "160037232",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Dachswaldweg"
+    },
+    {
+      "wayId": "177494064",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "179867691",
+      "highway": "track",
+      "width": "2.5",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "name": "Roter Weg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "195190000",
+      "highway": "tertiary",
+      "width": "5.6",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Robert-Leicht-Straße"
+    },
+    {
+      "wayId": "195190009",
+      "highway": "tertiary",
+      "width": "5.6",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Robert-Leicht-Straße"
+    },
+    {
+      "wayId": "203786486",
+      "highway": "track",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Rettungsweg S-Bahn Tunnel"
+    },
+    {
+      "wayId": "205848545",
+      "highway": "path",
+      "incline": "0",
+      "width": "1",
+      "surface": "dirt"
+    },
+    {
+      "wayId": "217936197",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "In der Schranne"
+    },
+    {
+      "wayId": "217936198",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Viereichenweg"
+    },
+    {
+      "wayId": "217936199",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Viereichenweg"
+    },
+    {
+      "wayId": "217936200",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "In der Schranne"
+    },
+    {
+      "wayId": "220886910",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "221018866",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "221018868",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "221018872",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "221018874",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "232679931",
+      "highway": "track",
+      "incline": "down",
+      "surface": "mud",
+      "smoothness": "intermediate",
+      "name": "Kurze Allee",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "240836934",
+      "highway": "service",
+      "service": "driveway"
+    },
+    {
+      "wayId": "249466301",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "270191764",
+      "highway": "path",
+      "incline": "-10%",
+      "width": "1",
+      "surface": "dirt",
+      "vehicle": "no"
+    },
+    {
+      "wayId": "280982380",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Zusestraße"
+    },
+    {
+      "wayId": "287716231",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "287716232",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "290801414",
+      "highway": "track",
+      "width": "2",
+      "surface": "dirt",
+      "name": "Viereichenallee"
+    },
+    {
+      "wayId": "290801416",
+      "highway": "track",
+      "surface": "gravel",
+      "smoothness": "bad",
+      "name": "Viereichenallee"
+    },
+    {
+      "wayId": "290803582",
+      "highway": "track",
+      "width": "2",
+      "surface": "dirt",
+      "name": "Viereichenallee"
+    },
+    {
+      "wayId": "290803584",
+      "highway": "track",
+      "surface": "compacted",
+      "smoothness": "intermediate",
+      "name": "Steinsträßle"
+    },
+    {
+      "wayId": "290803585",
+      "highway": "track",
+      "surface": "gravel",
+      "smoothness": "intermediate",
+      "name": "Viereichenallee"
+    },
+    {
+      "wayId": "290803586",
+      "highway": "track",
+      "width": "3",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "name": "Burgstallweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "290848954",
+      "highway": "track",
+      "surface": "fine_gravel",
+      "name": "Viereichenallee"
+    },
+    {
+      "wayId": "290848956",
+      "highway": "track",
+      "width": "3",
+      "surface": "compacted",
+      "name": "Pflanzschulsträßchen"
+    },
+    {
+      "wayId": "290860121",
+      "highway": "track",
+      "width": "3",
+      "surface": "compacted",
+      "smoothness": "intermediate",
+      "name": "Friedrich-Wertz-Weg"
+    },
+    {
+      "wayId": "290906353",
+      "highway": "track",
+      "incline": "15",
+      "width": "3",
+      "surface": "compacted",
+      "smoothness": "intermediate",
+      "name": "Neubruchtorweg"
+    },
+    {
+      "wayId": "290906356",
+      "highway": "track",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "name": "Pfaffenstichweg"
+    },
+    {
+      "wayId": "305626817",
+      "highway": "path",
+      "width": "2.5",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "305627329",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Haarwiesen",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "305627330",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Hinterer Haarwald"
+    },
+    {
+      "wayId": "305627331",
+      "highway": "service",
+      "surface": "gravel",
+      "smoothness": "bad",
+      "name": "Hinterer Haarwald"
+    },
+    {
+      "wayId": "309135524",
+      "highway": "track",
+      "width": "3",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "name": "Bandtälesweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "309136187",
+      "highway": "service",
+      "surface": "gravel",
+      "smoothness": "intermediate"
+    },
+    {
+      "wayId": "309760486",
+      "highway": "track",
+      "surface": "compacted",
+      "smoothness": "intermediate",
+      "name": "Burgstallweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "309760487",
+      "highway": "track",
+      "width": "3",
+      "surface": "gravel",
+      "smoothness": "bad",
+      "name": "Neubruchtorweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "309763327",
+      "highway": "track",
+      "width": "3",
+      "surface": "pebblestone",
+      "name": "Roter Weg"
+    },
+    {
+      "wayId": "309766390",
+      "highway": "path",
+      "incline": "-12%",
+      "width": "0.3",
+      "surface": "gravel"
+    },
+    {
+      "wayId": "309766391",
+      "highway": "track",
+      "surface": "fine_gravel",
+      "smoothness": "bad",
+      "name": "Roter Weg"
+    },
+    {
+      "wayId": "309766392",
+      "highway": "track",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "name": "Roter Weg"
+    },
+    {
+      "wayId": "309766393",
+      "highway": "service",
+      "surface": "gravel",
+      "smoothness": "intermediate"
+    },
+    {
+      "wayId": "309788563",
+      "highway": "track",
+      "width": "3",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "name": "Bandtälesweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "309789574",
+      "highway": "path",
+      "width": "0.5",
+      "surface": "dirt"
+    },
+    {
+      "wayId": "309789984",
+      "highway": "track",
+      "width": "2.5",
+      "surface": "gravel",
+      "smoothness": "bad",
+      "motor_vehicle": "agricultural"
+    },
+    {
+      "wayId": "309820601",
+      "highway": "track",
+      "surface": "compacted",
+      "smoothness": "intermediate",
+      "name": "Burgstallweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "309820602",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "312062253",
+      "highway": "track",
+      "width": "3",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "312062254",
+      "highway": "track",
+      "width": "3",
+      "surface": "compacted",
+      "smoothness": "intermediate",
+      "name": "Pflanzschulsträßchen"
+    },
+    {
+      "wayId": "312062255",
+      "highway": "track",
+      "surface": "fine_gravel",
+      "smoothness": "good",
+      "name": "Pfaffenstichweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "312062256",
+      "highway": "track",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "name": "Pfaffenstichweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "312062257",
+      "highway": "track",
+      "surface": "compacted",
+      "smoothness": "intermediate",
+      "name": "Pfaffenstichweg"
+    },
+    {
+      "wayId": "312062261",
+      "highway": "track",
+      "width": "3",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "name": "Kurze Allee",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "312069516",
+      "highway": "track",
+      "width": "3",
+      "surface": "compacted",
+      "smoothness": "intermediate",
+      "name": "Kurze Allee",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "314124985",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "In der Schranne"
+    },
+    {
+      "wayId": "314124986",
+      "highway": "path",
+      "width": "3.5",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "314124987",
+      "highway": "path",
+      "width": "3.5",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "314124988",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "314124989",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "318232914",
+      "highway": "path",
+      "surface": "concrete",
+      "smoothness": "good",
+      "bridge": "yes"
+    },
+    {
+      "wayId": "328158921",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Büsnauer Straße"
+    },
+    {
+      "wayId": "328158922",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Büsnauer Straße"
+    },
+    {
+      "wayId": "328158923",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Büsnauer Straße"
+    },
+    {
+      "wayId": "328158926",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Im Lauchhau"
+    },
+    {
+      "wayId": "328158936",
+      "highway": "path",
+      "width": "2.5",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "334598182",
+      "highway": "path",
+      "incline": "11.5%",
+      "width": "2.8",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "334598186",
+      "highway": "track",
+      "surface": "grass_paver",
+      "vehicle": "agricultural"
+    },
+    {
+      "wayId": "337334120",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "name": "Hessenlauweg"
+    },
+    {
+      "wayId": "337469791",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "337472854",
+      "highway": "unclassified",
+      "width": "6",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "337472861",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "339961877",
+      "highway": "path",
+      "width": "1.5",
+      "surface": "dirt"
+    },
+    {
+      "wayId": "339961880",
+      "highway": "track",
+      "incline": "8%",
+      "width": "2.5",
+      "surface": "gravel",
+      "smoothness": "very_bad",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "342616090",
+      "highway": "track",
+      "surface": "compacted",
+      "smoothness": "good",
+      "name": "Glattmannsbrühl"
+    },
+    {
+      "wayId": "346056989",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Meitnerstraße"
+    },
+    {
+      "wayId": "346056990",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Zusestraße"
+    },
+    {
+      "wayId": "346056991",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "name": "Zusestraße"
+    },
+    {
+      "wayId": "346063727",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Allmandstraße"
+    },
+    {
+      "wayId": "346070302",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "346070303",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "346075229",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Allmandstraße"
+    },
+    {
+      "wayId": "346075232",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "In der Schranne"
+    },
+    {
+      "wayId": "346081096",
+      "highway": "residential",
+      "width": "4.2",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Raimundstraße",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "356963670",
+      "highway": "unclassified",
+      "width": "6",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "356963671",
+      "highway": "unclassified",
+      "width": "6",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "356965049",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Allmandring"
+    },
+    {
+      "wayId": "356994222",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Allmandstraße"
+    },
+    {
+      "wayId": "357540182",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "In der Schranne"
+    },
+    {
+      "wayId": "358905524",
+      "highway": "path",
+      "incline": "0",
+      "width": "1.5",
+      "surface": "concrete",
+      "smoothness": "excellent",
+      "bridge": "yes",
+      "layer": "1",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "358905525",
+      "highway": "path",
+      "incline": "0",
+      "width": "1.7",
+      "surface": "gravel",
+      "smoothness": "intermediate"
+    },
+    {
+      "wayId": "360729764",
+      "highway": "track",
+      "width": "3",
+      "surface": "compacted",
+      "smoothness": "intermediate",
+      "name": "Burgstallweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "360729769",
+      "highway": "track",
+      "surface": "compacted",
+      "smoothness": "intermediate",
+      "name": "Burgstallweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "360733219",
+      "highway": "path",
+      "width": "3",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "360737839",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Im Lauchhau"
+    },
+    {
+      "wayId": "360737840",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Im Lauchhau"
+    },
+    {
+      "wayId": "360765251",
+      "highway": "service",
+      "service": "driveway",
+      "width": "3",
+      "surface": "asphalt",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "360765252",
+      "highway": "path",
+      "service": "driveway",
+      "width": "2.2",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "360765253",
+      "highway": "service",
+      "service": "driveway",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "360768782",
+      "highway": "path",
+      "surface": "paving_stones",
+      "smoothness": "intermediate"
+    },
+    {
+      "wayId": "360768785",
+      "highway": "path",
+      "surface": "asphalt",
+      "smoothness": "intermediate"
+    },
+    {
+      "wayId": "360768786",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "360768787",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "360768788",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "bridge": "yes",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "360768789",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "bridge": "yes",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "367063103",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Nobelstraße"
+    },
+    {
+      "wayId": "367063104",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Nobelstraße"
+    },
+    {
+      "wayId": "369101974",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "375308106",
+      "highway": "path",
+      "surface": "compacted",
+      "name": "Döffinger Weg",
+      "motor_vehicle": "no"
+    },
+    {
+      "wayId": "382351594",
+      "highway": "path",
+      "width": "3",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "382351596",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "399128149",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Knappenweg"
+    },
+    {
+      "wayId": "399128150",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Knappenweg"
+    },
+    {
+      "wayId": "399128153",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "paving_stones",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "399128154",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "paving_stones",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "399128155",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "paving_stones",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "399128156",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "paving_stones",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "399128157",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Hessenlauweg"
+    },
+    {
+      "wayId": "400666827",
+      "highway": "service"
+    },
+    {
+      "wayId": "400666830",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "400666831",
+      "highway": "path",
+      "width": "2.4",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "400666835",
+      "highway": "path",
+      "width": "2",
+      "surface": "paving_stones",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "400823443",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Büsnauer Straße"
+    },
+    {
+      "wayId": "408971250",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Büsnauer Straße"
+    },
+    {
+      "wayId": "408971260",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Nobelstraße"
+    },
+    {
+      "wayId": "415781970",
+      "highway": "path",
+      "width": "0.5",
+      "surface": "dirt",
+      "smoothness": "bad"
+    },
+    {
+      "wayId": "443434966",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Heerstraße"
+    },
+    {
+      "wayId": "443434967",
+      "highway": "residential",
+      "width": "9.5",
+      "surface": "asphalt",
+      "name": "Heerstraße"
+    },
+    {
+      "wayId": "449883874",
+      "highway": "residential",
+      "width": "5.8",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Hessenlauweg"
+    },
+    {
+      "wayId": "449899796",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Am Feldrand"
+    },
+    {
+      "wayId": "449899799",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Am Feldrand"
+    },
+    {
+      "wayId": "455274102",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "455274103",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "455274104",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "455293201",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "intermediate"
+    },
+    {
+      "wayId": "455293209",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "464454436",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "464817005",
+      "highway": "track",
+      "width": "4",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "motor_vehicle": "agricultural;destination"
+    },
+    {
+      "wayId": "464820338",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "464987476",
+      "highway": "service",
+      "surface": "asphalt",
+      "motor_vehicle": "delivery"
+    },
+    {
+      "wayId": "464987477",
+      "highway": "service",
+      "service": "driveway",
+      "surface": "sett"
+    },
+    {
+      "wayId": "464987478",
+      "highway": "service",
+      "service": "driveway",
+      "surface": "sett"
+    },
+    {
+      "wayId": "465100734",
+      "highway": "service",
+      "surface": "paving_stones",
+      "smoothness": "good",
+      "name": "Birkenwald"
+    },
+    {
+      "wayId": "469419851",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "469419852",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "469419889",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "469419891",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "478820614",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "480223685",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "motor_vehicle": "private"
+    },
+    {
+      "wayId": "481413641",
+      "highway": "service",
+      "service": "driveway"
+    },
+    {
+      "wayId": "481413643",
+      "highway": "service",
+      "service": "driveway"
+    },
+    {
+      "wayId": "482920020",
+      "highway": "unclassified",
+      "width": "6",
+      "surface": "asphalt",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "482920021",
+      "highway": "unclassified",
+      "width": "6.2",
+      "surface": "asphalt",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "489107725",
+      "highway": "path",
+      "width": "2",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "489107726",
+      "highway": "path",
+      "width": "2",
+      "surface": "paving_stones"
+    },
+    {
+      "wayId": "502454634",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "Döffinger Weg"
+    },
+    {
+      "wayId": "503193498",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "motor_vehicle": "delivery"
+    },
+    {
+      "wayId": "503243459",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "503244374",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "504000790",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "504383129",
+      "highway": "path",
+      "surface": "ground"
+    },
+    {
+      "wayId": "508004425",
+      "highway": "service",
+      "surface": "sett",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "509337888",
+      "highway": "service",
+      "surface": "paving_stones",
+      "motor_vehicle": "private"
+    },
+    {
+      "wayId": "509338945",
+      "highway": "service",
+      "surface": "asphalt",
+      "motor_vehicle": "private"
+    },
+    {
+      "wayId": "509906866",
+      "highway": "service",
+      "service": "emergency_access",
+      "surface": "paving_stones",
+      "smoothness": "excellent",
+      "motor_vehicle": "no"
+    },
+    {
+      "wayId": "510030382",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "510030384",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "517920608",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "517920616",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "motor_vehicle": "private"
+    },
+    {
+      "wayId": "517963664",
+      "highway": "path",
+      "width": "3.5",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "517963667",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "519523192",
+      "highway": "service",
+      "surface": "paving_stones"
+    },
+    {
+      "wayId": "522732451",
+      "highway": "path",
+      "surface": "ground"
+    },
+    {
+      "wayId": "542638784",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "542638785",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "542646769",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "542646770",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "542646772",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "555904082",
+      "highway": "residential",
+      "width": "9.5",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Heerstraße"
+    },
+    {
+      "wayId": "556444505",
+      "highway": "track",
+      "width": "2.5",
+      "surface": "fine_gravel",
+      "smoothness": "bad",
+      "motor_vehicle": "agricultural"
+    },
+    {
+      "wayId": "556444506",
+      "highway": "track",
+      "width": "2.5",
+      "surface": "fine_gravel",
+      "smoothness": "bad",
+      "motor_vehicle": "agricultural"
+    },
+    {
+      "wayId": "557708897",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "558269711",
+      "highway": "residential",
+      "width": "5",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Knappenweg"
+    },
+    {
+      "wayId": "558269712",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Knappenweg"
+    },
+    {
+      "wayId": "558269715",
+      "highway": "path",
+      "surface": "gravel"
+    },
+    {
+      "wayId": "558269717",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Dachswaldweg"
+    },
+    {
+      "wayId": "558269719",
+      "highway": "path",
+      "incline": "20",
+      "surface": "asphalt",
+      "smoothness": "bad"
+    },
+    {
+      "wayId": "562548784",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Allmandring"
+    },
+    {
+      "wayId": "562548788",
+      "highway": "path",
+      "width": "3",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "565564958",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "565564959",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "574510782",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "Wankelstraße"
+    },
+    {
+      "wayId": "574510783",
+      "highway": "path",
+      "width": "4",
+      "surface": "paving_stones",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "574766706",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Robert-Leicht-Straße"
+    },
+    {
+      "wayId": "574766725",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "574766731",
+      "highway": "service",
+      "surface": "grass_paver"
+    },
+    {
+      "wayId": "574766744",
+      "highway": "unclassified",
+      "width": "6.7",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Meitnerstraße"
+    },
+    {
+      "wayId": "574766753",
+      "highway": "unclassified",
+      "width": "6.5",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Meitnerstraße"
+    },
+    {
+      "wayId": "574766764",
+      "highway": "unclassified",
+      "width": "6.7",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Meitnerstraße"
+    },
+    {
+      "wayId": "574766779",
+      "highway": "service",
+      "service": "driveway"
+    },
+    {
+      "wayId": "574766782",
+      "highway": "service",
+      "service": "driveway"
+    },
+    {
+      "wayId": "574766785",
+      "highway": "service",
+      "service": "driveway"
+    },
+    {
+      "wayId": "574781880",
+      "highway": "residential",
+      "width": "6.5",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Wankelstraße"
+    },
+    {
+      "wayId": "574781881",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Wankelstraße"
+    },
+    {
+      "wayId": "574781882",
+      "highway": "residential",
+      "width": "6.5",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Wankelstraße"
+    },
+    {
+      "wayId": "595880918",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Zusestraße"
+    },
+    {
+      "wayId": "621421606",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Meluner Straße"
+    },
+    {
+      "wayId": "642163902",
+      "highway": "residential",
+      "width": "8",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Gartenstraße"
+    },
+    {
+      "wayId": "651653458",
+      "highway": "secondary",
+      "width": "7.7",
+      "surface": "asphalt",
+      "name": "Magstadter Straße"
+    },
+    {
+      "wayId": "651683310",
+      "highway": "secondary",
+      "width": "7.6",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Magstadter Straße"
+    },
+    {
+      "wayId": "651963047",
+      "highway": "path",
+      "surface": "dirt"
+    },
+    {
+      "wayId": "667840257",
+      "highway": "service",
+      "service": "driveway",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "675054219",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "677359142",
+      "highway": "residential",
+      "width": "4",
+      "surface": "asphalt",
+      "name": "Kirschblütenweg"
+    },
+    {
+      "wayId": "691459433",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Nobelstraße"
+    },
+    {
+      "wayId": "702119406",
+      "highway": "track",
+      "width": "3",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "name": "Burgstallweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "809544370",
+      "highway": "residential",
+      "width": "4.9",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "An der Betteleiche"
+    },
+    {
+      "wayId": "809592051",
+      "highway": "residential",
+      "width": "9.1",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Robert-Leicht-Straße"
+    },
+    {
+      "wayId": "812733476",
+      "highway": "track",
+      "width": "3",
+      "surface": "fine_gravel",
+      "smoothness": "bad",
+      "name": "Kurze Allee",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "826167227",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Robert-Leicht-Straße"
+    },
+    {
+      "wayId": "841187705",
+      "highway": "service",
+      "service": "emergency_access",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "motor_vehicle": "agricultural"
+    },
+    {
+      "wayId": "849568095",
+      "highway": "service"
+    },
+    {
+      "wayId": "884180237",
+      "highway": "track",
+      "surface": "compacted",
+      "smoothness": "good",
+      "name": "Glattmannsbrühl"
+    },
+    {
+      "wayId": "903939136",
+      "highway": "service",
+      "surface": "grass_paver"
+    },
+    {
+      "wayId": "903939137",
+      "highway": "service",
+      "surface": "grass_paver"
+    },
+    {
+      "wayId": "903939138",
+      "highway": "service",
+      "service": "emergency_access",
+      "surface": "grass_paver"
+    },
+    {
+      "wayId": "904575158",
+      "highway": "service",
+      "width": "3.3",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Glattmannsbrühl",
+      "motor_vehicle": "private"
+    },
+    {
+      "wayId": "914428618",
+      "highway": "service",
+      "service": "emergency_access",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "motor_vehicle": "agricultural"
+    },
+    {
+      "wayId": "914428619",
+      "highway": "track",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Glattmannsbrühl"
+    },
+    {
+      "wayId": "915128075",
+      "highway": "residential",
+      "surface": "asphalt",
+      "name": "Döffinger Weg"
+    },
+    {
+      "wayId": "947831634",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "953571334",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "953571335",
+      "highway": "service",
+      "surface": "paving_stones",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "953571340",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "paving_stones",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "953571360",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "953571361",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "968097588",
+      "highway": "track",
+      "width": "3",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "name": "Bandtälesweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "972648185",
+      "highway": "path",
+      "width": "1",
+      "surface": "dirt"
+    },
+    {
+      "wayId": "1000474036",
+      "highway": "residential",
+      "width": "4.7",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "An der Betteleiche"
+    },
+    {
+      "wayId": "1000474037",
+      "highway": "residential",
+      "width": "4.9",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "An der Betteleiche"
+    },
+    {
+      "wayId": "1045533742",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "1045533743",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "1046314311",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "1064922677",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "paving_stones",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "1064922678",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "1071040664",
+      "highway": "service",
+      "service": "driveway",
+      "surface": "paving_stones"
+    },
+    {
+      "wayId": "1071040665",
+      "highway": "service",
+      "service": "driveway",
+      "surface": "paving_stones"
+    },
+    {
+      "wayId": "1081101848",
+      "highway": "residential",
+      "width": "5.2",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Postschulenweg"
+    },
+    {
+      "wayId": "1101201479",
+      "highway": "service",
+      "service": "driveway",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "1101202776",
+      "highway": "living_street",
+      "width": "4.4",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "An der Betteleiche"
+    },
+    {
+      "wayId": "1101544185",
+      "highway": "service",
+      "service": "driveway",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "1104982188",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "1104982189",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "1126635451",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Viereichenweg"
+    },
+    {
+      "wayId": "1138766954",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "1175537734",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Syringenweg"
+    },
+    {
+      "wayId": "1176133551",
+      "highway": "living_street",
+      "width": "3",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "An der Betteleiche"
+    },
+    {
+      "wayId": "1177569297",
+      "highway": "track",
+      "surface": "gravel",
+      "name": "Viereichenallee"
+    },
+    {
+      "wayId": "1183446316",
+      "highway": "track",
+      "width": "2",
+      "surface": "gravel",
+      "smoothness": "bad",
+      "name": "Viereichenallee"
+    },
+    {
+      "wayId": "1190393887",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "1190393891",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Pfaffenwaldring"
+    },
+    {
+      "wayId": "1195738663",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Hessenlauweg"
+    },
+    {
+      "wayId": "1196813053",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "1197051696",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "1210522237",
+      "highway": "path",
+      "incline": "up",
+      "width": "1.5",
+      "surface": "gravel",
+      "smoothness": "bad"
+    },
+    {
+      "wayId": "1210735881",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "1222967659",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "1222967660",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "1222967940",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "1222968176",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "1222968177",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "1233787023",
+      "highway": "path",
+      "surface": "paving_stones",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "1238554061",
+      "highway": "track",
+      "incline": "15",
+      "width": "3",
+      "surface": "compacted",
+      "smoothness": "intermediate",
+      "name": "Neubruchtorweg"
+    },
+    {
+      "wayId": "1238554062",
+      "highway": "track",
+      "surface": "compacted",
+      "smoothness": "intermediate",
+      "name": "Steinsträßle"
+    },
+    {
+      "wayId": "1238554063",
+      "highway": "track",
+      "surface": "compacted",
+      "smoothness": "good",
+      "name": "Steinsträßle"
+    },
+    {
+      "wayId": "1241318091",
+      "highway": "track",
+      "width": "2",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Kurze Allee",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "1241319097",
+      "highway": "track",
+      "width": "3",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "1241437575",
+      "highway": "track",
+      "width": "2.5",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate"
+    },
+    {
+      "wayId": "1241437578",
+      "highway": "track",
+      "width": "2",
+      "surface": "gravel",
+      "smoothness": "bad",
+      "name": "Viereichenallee"
+    },
+    {
+      "wayId": "1241438494",
+      "highway": "track",
+      "width": "3",
+      "surface": "fine_gravel",
+      "smoothness": "intermediate",
+      "name": "Burgstallweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "1241438496",
+      "highway": "track",
+      "surface": "compacted",
+      "smoothness": "intermediate",
+      "name": "Bandtälesweg",
+      "motor_vehicle": "forestry"
+    },
+    {
+      "wayId": "1245802000",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Dachswaldweg"
+    },
+    {
+      "wayId": "1245802006",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "intermediate",
+      "name": "Dachswaldweg"
+    },
+    {
+      "wayId": "1257524375",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Im Lauchhau"
+    },
+    {
+      "wayId": "1257524376",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Im Lauchhau"
+    },
+    {
+      "wayId": "1299946845",
+      "highway": "service",
+      "surface": "concrete",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "1299946846",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "1299946847",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "1299946854",
+      "highway": "service",
+      "incline": "down"
+    },
+    {
+      "wayId": "1299946855",
+      "highway": "service"
+    },
+    {
+      "wayId": "1421425522",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "1421425523",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "1436491888",
+      "highway": "track",
+      "width": "2.5",
+      "surface": "paved"
+    },
+    {
+      "wayId": "1453889550",
+      "highway": "service",
+      "surface": "asphalt",
+      "smoothness": "excellent"
+    },
+    {
+      "wayId": "1454134605",
+      "highway": "service"
+    },
+    {
+      "wayId": "1461639332",
+      "highway": "secondary",
+      "width": "7.7",
+      "surface": "asphalt",
+      "layer": "1",
+      "name": "Magstadter Straße"
+    },
+    {
+      "wayId": "1463699864",
+      "highway": "path",
+      "width": "3",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Birkhof"
+    },
+    {
+      "wayId": "1463765153",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "1465667361",
+      "highway": "service",
+      "service": "driveway",
+      "surface": "paved",
+      "motor_vehicle": "destination"
+    },
+    {
+      "wayId": "1465799844",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "bridge": "yes",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "1465799845",
+      "highway": "tertiary",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "bridge": "yes",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "1465799851",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "paving_stones",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "1465799853",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "bridge": "yes",
+      "name": "Universitätsstraße"
+    },
+    {
+      "wayId": "1465799855",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Hessenlauweg"
+    },
+    {
+      "wayId": "1465799858",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "paving_stones",
+      "smoothness": "good"
+    },
+    {
+      "wayId": "1486882846",
+      "highway": "path",
+      "width": "3",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Birkhof"
+    },
+    {
+      "wayId": "1494176384",
+      "highway": "unclassified",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Allmandring",
+      "motor_vehicle": "no"
+    },
+    {
+      "wayId": "1495776032",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "1495776626",
+      "highway": "service",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "1499092460",
+      "highway": "service",
+      "service": "driveway",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "1516058546",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "1516058547",
+      "highway": "service",
+      "service": "parking_aisle",
+      "surface": "asphalt"
+    },
+    {
+      "wayId": "1531033793",
+      "highway": "secondary",
+      "width": "7.7",
+      "surface": "asphalt",
+      "smoothness": "excellent",
+      "name": "Magstadter Straße"
+    },
+    {
+      "wayId": "1556379217",
+      "highway": "residential",
+      "surface": "asphalt",
+      "smoothness": "good",
+      "name": "Im Lauchhau"
+    },
+    {
+      "wayId": "1580105823",
+      "highway": "path",
+      "surface": "fine_gravel",
+      "smoothness": "bad"
+    },
+    {
+      "wayId": "1588541318",
+      "highway": "service"
+    }
+  ],
+  "attribution": "© OpenStreetMap contributors; road source tags and identifiers (ODbL 1.0)",
+  "license": "ODbL 1.0"
+}

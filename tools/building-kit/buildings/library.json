@@ -1,0 +1,141 @@
+{
+  "id": "library",
+  "name": "Universitätsbibliothek",
+  "kind": "sculta",
+  "lod2": [
+    "DEBW_5221000Qyf4"
+  ],
+  "near": "experiments/v04-library/glb/library.glb",
+  "far": "experiments/v04-library/glb/library-far.glb",
+  "position": [-303.204, 0, -135.419],
+  "rotationDeg": -3.9027,
+  "build": [
+    "node",
+    "experiments/v04-library/scripts/build-models.mjs"
+  ],
+  "needsSculta": true,
+  "closed": [
+    "near",
+    "far"
+  ],
+  "with": [
+    "nwz1",
+    "nwz2",
+    "informatik"
+  ],
+  "glow": {
+    "material": "render",
+    "color": "#fff4e0",
+    "night": 0.22,
+    "sunset": 0.03
+  },
+  "ground": {
+    "rings": [
+      [
+        [
+          2.2,
+          -44.36
+        ],
+        [
+          7.22,
+          -44.36
+        ],
+        [
+          7.22,
+          -42.66
+        ],
+        [
+          17.44,
+          -42.66
+        ],
+        [
+          17.44,
+          -44.36
+        ],
+        [
+          28.87,
+          -44.36
+        ],
+        [
+          28.87,
+          -39.15
+        ],
+        [
+          44.03,
+          -39.15
+        ],
+        [
+          44.03,
+          -22.92
+        ],
+        [
+          44.21,
+          -22.92
+        ],
+        [
+          44.21,
+          -7.01
+        ],
+        [
+          37.06,
+          -7.01
+        ],
+        [
+          37.06,
+          0
+        ],
+        [
+          6.75,
+          0
+        ],
+        [
+          6.75,
+          -14.31
+        ],
+        [
+          2.2,
+          -14.31
+        ]
+      ],
+      [
+        [
+          7.22,
+          -38.17
+        ],
+        [
+          7.22,
+          -23.08
+        ],
+        [
+          22.49,
+          -23.08
+        ],
+        [
+          22.49,
+          -38.17
+        ]
+      ]
+    ],
+    "bottom": 3.65
+  },
+  "views": {
+    "north-10": { "eye": [14, 6.78, -57.5], "look": [14, 10.28, -46], "fov": 66 },
+    "north-30": { "eye": [16, 7.08, -77], "look": [16, 10.88, -46], "fov": 58, "times": [ "sunset" ] },
+    "north-100": { "eye": [86, 13.08, -118], "look": [16, 12.08, -46], "fov": 40, "times": [ "night" ] },
+    "above": { "eye": [18, 63.08, -92], "look": [20, 13.08, -28], "fov": 50 },
+    "photo-commons": { "eye": [18, 6.88, -63], "look": [6, 12.58, -46], "fov": 50, "times": [ "day", "sunset", "night" ] },
+    "photo-overview": { "eye": [1.8, 8.68, -57.5], "look": [13, 10.28, -45], "fov": 74 },
+    "photo-entrance": { "eye": [12.3, 6.73, -47.2], "look": [12.3, 6.88, -42.6], "fov": 66 },
+    "doors-3m": { "eye": [12.8, 6.68, -46.55], "look": [12.25, 6.83, -43.35], "fov": 64, "times": [ "day", "sunset" ] },
+    "doors-5m": { "eye": [13.2, 6.73, -47.9], "look": [12.25, 6.83, -43.35], "fov": 60, "times": [ "day", "sunset" ] },
+    "doors-10m": { "eye": [11.5, 6.88, -53.35], "look": [11, 8.68, -46], "fov": 56, "times": [ "day", "sunset" ] },
+    "photo-unibib2": { "eye": [42, 6.98, -62], "look": [24, 12.28, -47], "fov": 62, "times": [ "day", "night" ] },
+    "photo-p00": { "eye": [38, 7.28, -69], "look": [12, 10.58, -46], "fov": 68 },
+    "east-alley": { "eye": [48, 7.08, -58], "look": [42, 11.08, -30], "fov": 62 },
+    "south-v55": { "eye": [22, 7.08, 26], "look": [22, 13.08, -5], "fov": 62 },
+    "west-join": { "eye": [-10, 7.28, -62], "look": [0, 11.58, -42], "fov": 62 }
+  },
+  "accepted": {
+    "LoD2 outline": "the raised lawn, the paving and the open concrete deck with the footbridge are modelled; LoD2 has only the building body"
+  }
+}

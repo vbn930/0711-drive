@@ -1,9 +1,11 @@
 import type { ControlState } from './input.ts';
-import type { RoadNetwork } from '../world/roadNetwork.ts';
+import { SLOPE, type DriveEnvironment, type VehicleGroundState } from '../contracts/drive.ts';
+import type { SurfaceKind } from '../contracts/world.ts';
+import { DEFAULT_HALF_LENGTH, resolveBody } from '../physics/body.ts';
+import { followGround } from '../physics/ground.ts';
 
 export const VEHICLE_CONFIG = {
   wheelbase: 2.5,
-  vehicleRadius: 1.02,
   maxForwardSpeed: 55 / 3.6, // 15.2778 m/s (55 km/h)
   maxReverseSpeed: 15 / 3.6, // 4.1667 m/s (15 km/h)
   forwardAccel: 5.4,
@@ -25,6 +27,18 @@ export const VEHICLE_CONFIG = {
   substeps: 4,
 } as const;
 
+/** Mild arcade gravel/off-road multipliers (v0.3 D5): settles ~46-48 km/h, slightly looser, never stalls. */
+export const OFFROAD_SURFACE = {
+  coastDecelScale: 1.35,
+  aeroDragScale: 1.8,
+  /** Steady-state full-throttle cruise speed on gravel/off-road (~47.5 km/h vs 55 km/h on asphalt). */
+  targetForwardSpeed: 47.5 / 3.6,
+  /** Gentle drag rate when above targetForwardSpeed (e.g. entering gravel from asphalt at 55 km/h). */
+  overspeedDragRate: 0.75,
+  lateralDampingScale: 0.72,
+  cornerSlipExcitation: 0.34,
+} as const;
+
 export type GearState = 'D' | 'N' | 'R';
 
 export interface VehiclePose {
@@ -33,7 +47,7 @@ export interface VehiclePose {
   heading: number;
 }
 
-export interface VehicleState {
+export interface VehicleState extends VehicleGroundState {
   x: number;
   z: number;
   heading: number; // radians, 0 = +Z (south), PI/2 = +X (east); forward = (sin(h), cos(h))
@@ -65,6 +79,9 @@ export function createInitialVehicleState(spawn: VehiclePose, roadName = 'Univer
     x: spawn.x,
     z: spawn.z,
     heading: spawn.heading,
+    y: 0,
+    groundPitch: 0,
+    groundRoll: 0,
     vLong: 0,
     vLat: 0,
     steerAngle: 0,
@@ -105,6 +122,8 @@ export function normalizeAngle(a: number): number {
 
 export interface VehicleDynamics {
   readonly forwardAccel: number;
+  /** Body half length of the driven car, for the off-road collision discs. */
+  readonly halfLength?: number;
   parkedHit(pose: VehiclePose): string | null;
 }
 
@@ -112,12 +131,31 @@ export function stepVehicle(
   state: VehicleState,
   input: ControlState,
   dt: number,
-  roadNetwork: RoadNetwork | null,
+  /** Null is open flat ground with nothing to hit, for handling tests. */
+  env: DriveEnvironment | null,
   lastSafePoseRef?: { current: VehiclePose | null },
   dynamics?: VehicleDynamics
 ): void {
   const cfg = VEHICLE_CONFIG;
   const subDt = dt / cfg.substeps;
+  const start = { x: state.x, z: state.z, heading: state.heading };
+  const surfaceKind: SurfaceKind = env
+    ? env.roads.surfaceAt
+      ? env.roads.surfaceAt(state.x, state.z)
+      : env.roads.isOnRoad(state.x, state.z)
+        ? 'road'
+        : 'terrain'
+    : 'road';
+  const isOffRoad = surfaceKind === 'gravel' || surfaceKind === 'terrain';
+
+  // Gravity along the heading for this tick. A pedal must be able to overcome the
+  // drift it left last tick, otherwise the car can never pull away on a hill.
+  const slopeDv = env ? -SLOPE.gravity * SLOPE.gravityScale * Math.sin(state.groundPitch) * dt : 0;
+  const drift = Math.abs(slopeDv) * 1.5 + 1e-9;
+  if (slopeDv !== 0 && input.throttle !== input.brake) {
+    const against = input.throttle ? -state.vLong : state.vLong;
+    if (against > 0 && against <= drift) state.vLong = 0;
+  }
 
   // 1. Steering angle update (smooth response & self-centering)
   const steerDir = (input.steerLeft ? 1 : 0) - (input.steerRight ? 1 : 0);
@@ -164,11 +202,25 @@ export function stepVehicle(
       state.braking = true;
       targetPitch = 0.03;
     } else {
-      // Smooth power curve tapering cleanly at maxForwardSpeed
+      // Smooth power curve tapering cleanly at maxForwardSpeed (or off-road target speed)
       const speedRatio = Math.max(0, state.vLong / cfg.maxForwardSpeed);
       const accelFactor = Math.max(0.18, 1 - 0.62 * speedRatio * speedRatio);
-      state.vLong += (dynamics?.forwardAccel ?? cfg.forwardAccel) * accelFactor * dt;
-      if (state.vLong > cfg.maxForwardSpeed) state.vLong = cfg.maxForwardSpeed;
+      const driveAccel = (dynamics?.forwardAccel ?? cfg.forwardAccel) * accelFactor;
+      if (isOffRoad) {
+        if (state.vLong <= OFFROAD_SURFACE.targetForwardSpeed) {
+          const offRatio = state.vLong / OFFROAD_SURFACE.targetForwardSpeed;
+          const offTaper = Math.max(0, 1 - offRatio * offRatio * offRatio * offRatio);
+          state.vLong += driveAccel * offTaper * dt;
+          if (state.vLong > OFFROAD_SURFACE.targetForwardSpeed) {
+            state.vLong = OFFROAD_SURFACE.targetForwardSpeed;
+          }
+        } else {
+          state.vLong -= (state.vLong - OFFROAD_SURFACE.targetForwardSpeed) * OFFROAD_SURFACE.overspeedDragRate * dt;
+        }
+      } else {
+        state.vLong += driveAccel * dt;
+        if (state.vLong > cfg.maxForwardSpeed) state.vLong = cfg.maxForwardSpeed;
+      }
       targetPitch = -0.028 * accelFactor;
     }
   } else if (input.brake && !input.throttle) {
@@ -189,8 +241,8 @@ export function stepVehicle(
     } else {
       // Engage reverse smoothly up to 15 km/h
       state.brakeLockedAtZero = false;
-      state.vLong -= cfg.reverseAccel * dt;
-      if (state.vLong < -cfg.maxReverseSpeed) state.vLong = -cfg.maxReverseSpeed;
+      // A car already rolling back faster than reverse speed is not snapped to it.
+      state.vLong = Math.max(state.vLong - cfg.reverseAccel * dt, Math.min(state.vLong, -cfg.maxReverseSpeed));
       targetPitch = 0.018;
     }
   } else if (input.throttle && input.brake) {
@@ -201,12 +253,20 @@ export function stepVehicle(
     state.braking = true;
   } else {
     // Natural rolling resistance + aero drag
-    const decel = cfg.coastDecel + cfg.aeroDrag * state.vLong * state.vLong;
+    const coastDecel = isOffRoad ? cfg.coastDecel * OFFROAD_SURFACE.coastDecelScale : cfg.coastDecel;
+    const aeroDrag = isOffRoad ? cfg.aeroDrag * OFFROAD_SURFACE.aeroDragScale : cfg.aeroDrag;
+    const decel = coastDecel + aeroDrag * state.vLong * state.vLong;
     if (Math.abs(state.vLong) <= decel * dt) {
       state.vLong = 0;
     } else {
       state.vLong -= Math.sign(state.vLong) * decel * dt;
     }
+  }
+
+  if (env) {
+    state.vLong = Math.max(-cfg.maxForwardSpeed, Math.min(cfg.maxForwardSpeed, state.vLong + slopeDv));
+    // Parked cars do not creep, so E still works on a slope.
+    if (!input.throttle && !input.brake && Math.abs(state.vLong) < SLOPE.restHoldSpeed) state.vLong = 0;
   }
 
   // Handbrake longitudinal drag (Space alone slows the car)
@@ -225,6 +285,11 @@ export function stepVehicle(
   let lastBarrierId: string | null = null;
   let lastYawRate = 0;
 
+  const normalLatDamp = isOffRoad
+    ? cfg.normalLateralDamping * OFFROAD_SURFACE.lateralDampingScale
+    : cfg.normalLateralDamping;
+  const baseDriftExcitation = isOffRoad ? OFFROAD_SURFACE.cornerSlipExcitation : 0;
+
   for (let s = 0; s < cfg.substeps; s++) {
     const baseYawRate = (state.vLong / cfg.wheelbase) * Math.tan(state.steerAngle);
     const slipBoost = 1 + (1 - state.rearGrip) * 0.85;
@@ -233,13 +298,13 @@ export function stepVehicle(
 
     // Lateral velocity induced by turning when rear grip is reduced (controlled handbrake drift)
     // Right vector is (-cos h, sin h); turning left (yawRate > 0) swings rear right -> body slides right (+vLat)
-    const driftExcitation = (1 - state.rearGrip) * 0.92;
+    const driftExcitation = (1 - state.rearGrip) * 0.92 + baseDriftExcitation * state.rearGrip;
     state.vLat += yawRate * state.vLong * driftExcitation * subDt;
 
     // Lateral grip damping (strong during normal driving, lower during handbrake drift)
     const latDamp =
       cfg.handbrakeLateralDamping +
-      (cfg.normalLateralDamping - cfg.handbrakeLateralDamping) * state.rearGrip;
+      (normalLatDamp - cfg.handbrakeLateralDamping) * state.rearGrip;
     state.vLat *= Math.exp(-latDamp * subDt);
     if (Math.abs(state.vLat) < 1e-4) state.vLat = 0;
 
@@ -253,39 +318,26 @@ export function stepVehicle(
     // forward = (sin h, cos h), right = (-cos h, sin h)
     const sinH = Math.sin(state.heading);
     const cosH = Math.cos(state.heading);
-    let vx = sinH * state.vLong - cosH * state.vLat;
-    let vz = cosH * state.vLong + sinH * state.vLat;
+    const vx = sinH * state.vLong - cosH * state.vLat;
+    const vz = cosH * state.vLong + sinH * state.vLat;
 
     state.x += vx * subDt;
     state.z += vz * subDt;
 
-    // Resolve static barriers and continuous roadside curb bounds
-    if (roadNetwork) {
-      const res = roadNetwork.resolveVehicleCollisions(state.x, state.z, cfg.vehicleRadius);
-      if (res.collided) {
-        state.x = res.x;
-        state.z = res.z;
+    // Off-road: walls, props, cliffs and the tile edge. No road corridor.
+    if (env) {
+      const contact = resolveBody(
+        env.world, { x: oldX, z: oldZ, heading: oldHeading }, state,
+        dynamics?.halfLength ?? DEFAULT_HALF_LENGTH, subDt
+      );
+      if (contact) {
         collidedThisStep = true;
-        lastBarrierId = res.barrierId;
-
-        // Remove inward velocity component and apply time-based wall-slide damping (no launch/bounce!)
-        const vn = vx * res.normalX + vz * res.normalZ;
-        if (vn < 0) {
-          vx -= res.normalX * vn;
-          vz -= res.normalZ * vn;
-          // Time-based slide friction (k = 1.5 /s) so grazing a curb slides smoothly instead of stalling
-          const slideDamp = Math.exp(-1.5 * subDt);
-          vx *= slideDamp;
-          vz *= slideDamp;
-          // Project back to body frame
-          state.vLong = vx * sinH + vz * cosH;
-          state.vLat = -vx * cosH + vz * sinH;
-        }
+        lastBarrierId = contact.blocker;
       }
     }
 
     // A solid parked car rejects this substep, including rotation. Retain the
-    // last valid road pose so contact cannot push us through another collider.
+    // last valid pose so contact cannot push us through another collider.
     const parkedId = dynamics?.parkedHit(state);
     if (parkedId) {
       state.x = oldX;
@@ -301,9 +353,9 @@ export function stepVehicle(
 
   // Clamp non-finite safety guard
   if (!Number.isFinite(state.x) || !Number.isFinite(state.z) || !Number.isFinite(state.heading)) {
-    state.x = 0;
-    state.z = 0;
-    state.heading = 0;
+    state.x = env ? start.x : 0;
+    state.z = env ? start.z : 0;
+    state.heading = env ? start.heading : 0;
     state.vLong = 0;
     state.vLat = 0;
   }
@@ -338,36 +390,22 @@ export function stepVehicle(
   state.bodyPitch += (targetPitch - state.bodyPitch) * leanAlpha;
 
   // 6. Road query & last-safe pose recording
-  if (roadNetwork) {
-    const surface = roadNetwork.querySurface(state.x, state.z);
-    state.roadName = surface.roadName;
-    state.nearestLandmark = surface.nearestLandmark;
+  if (env) {
+    followGround(state, env.world.heights, dt);
+    const info = env.roads.describe(state.x, state.z);
+    state.roadName = info.roadName;
+    state.nearestLandmark = info.nearestLandmark;
 
+    // Any open, fairly level ground counts, on or off the road.
     if (lastSafePoseRef) {
-      const sinH = Math.sin(state.heading);
-      const cosH = Math.cos(state.heading);
-      const align = Math.abs(sinH * surface.tangentX + cosH * surface.tangentZ);
-      const clearRoad =
-        surface.isOnRoad &&
-        !surface.inPullOff &&
-        surface.distanceToCenterline < surface.allowedHalfWidth - 0.85 &&
+      const safe =
         state.vLong > 1.8 &&
-        align > 0.78 &&
         state.slipAngleDeg < 8 &&
         state.timeSinceCollision > 0.8 &&
-        roadNetwork.hasBarrierClearance(state.x, state.z, state.heading, cfg.vehicleRadius, 6.5, 4.0);
-
-      if (clearRoad) {
-        state.safeTravelTimer += dt;
-        if (state.safeTravelTimer >= 0.55) {
-          lastSafePoseRef.current = {
-            x: state.x,
-            z: state.z,
-            heading: state.heading,
-          };
-        }
-      } else {
-        state.safeTravelTimer = 0;
+        env.world.isClear(state.x, state.z, 2.5, 0.25);
+      state.safeTravelTimer = safe ? state.safeTravelTimer + dt : 0;
+      if (safe && state.safeTravelTimer >= 0.55) {
+        lastSafePoseRef.current = { x: state.x, z: state.z, heading: state.heading };
       }
     }
   }

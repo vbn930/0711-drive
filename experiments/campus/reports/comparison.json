@@ -1,0 +1,71 @@
+{
+ "landmarks": [
+  {
+   "gameKey": "nwz_ii",
+   "gameLabel": "Naturwissenschaftliches Zentrum II",
+   "gameAddress": "Pfaffenwaldring 57",
+   "gameHeightM": 32,
+   "lod2HeightM": 56.869,
+   "centroidOffsetM": 32.0,
+   "gameFootprintM2": 3007,
+   "lod2FootprintM2": 6115
+  },
+  {
+   "gameKey": "nwz_i",
+   "gameLabel": "NWZ I Chemie",
+   "gameAddress": "Pfaffenwaldring 55",
+   "gameHeightM": 27,
+   "lod2HeightM": 56.453,
+   "centroidOffsetM": 28.1,
+   "gameFootprintM2": 3345,
+   "lod2FootprintM2": 5725
+  },
+  {
+   "gameKey": "internationales_zentrum",
+   "gameLabel": "Internationales Zentrum",
+   "gameAddress": "Pfaffenwaldring 60",
+   "gameHeightM": 13.5,
+   "lod2HeightM": 10.66,
+   "centroidOffsetM": 0.2,
+   "gameFootprintM2": 1265,
+   "lod2FootprintM2": 1268
+  },
+  {
+   "gameKey": "informatik",
+   "gameLabel": "Informatik (Universitätsstraße 38)",
+   "gameAddress": "Universitätsstraße 38",
+   "gameHeightM": 16.5,
+   "lod2HeightM": 12.48,
+   "centroidOffsetM": 224.6,
+   "gameFootprintM2": 94,
+   "lod2FootprintM2": 5428
+  },
+  {
+   "gameKey": "haus_der_studierenden",
+   "gameLabel": "Haus der Studierenden",
+   "gameAddress": "Pfaffenwaldring 5c",
+   "gameHeightM": 21,
+   "lod2HeightM": 22.671,
+   "centroidOffsetM": 0.6,
+   "gameFootprintM2": 648,
+   "lod2FootprintM2": 683
+  }
+ ],
+ "gameBuildingLabelledInformatikIsReally": {
+  "lod2Id": "DEBW_5221000QjY2",
+  "addresses": [
+   "Ammonitenweg 11"
+  ],
+  "osmWay": "75024396"
+ },
+ "gameBuildings": {
+  "count": 389,
+  "nearestLod2CentroidWithin5m": 330,
+  "within10m": 352,
+  "medianM": 0.66
+ },
+ "terrain": {
+  "gameReliefM": 0.0,
+  "realLoopReliefM": 18.18
+ }
+}

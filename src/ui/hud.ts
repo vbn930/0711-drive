@@ -14,9 +14,15 @@ export interface HudCallbacks {
   onCreditsToggle: (open: boolean) => void;
 }
 
+export function formatInteractPrompt(text: string, isTouch: boolean): string {
+  return isTouch ? text.replace(/^\[E\]\s*/, '[CAR] ') : text;
+}
+
 export class HudController {
   private readonly roadEl = document.getElementById('hud-road-name')!;
   private readonly landmarkEl = document.getElementById('hud-landmark')!;
+  private readonly landmarkNameEl = document.getElementById('hud-landmark-name');
+  private readonly landmarkDistEl = document.getElementById('hud-landmark-dist');
   private readonly speedEl = document.getElementById('hud-speed')!;
   private readonly gearEl = document.getElementById('hud-gear')!;
   private readonly handbrakeEl = document.getElementById('hud-handbrake')!;
@@ -73,7 +79,8 @@ export class HudController {
   setInteractPrompt(text: string | null): void {
     if (!this.interactPromptEl) return;
     if (text) {
-      this.interactPromptEl.textContent = text;
+      const isTouch = document.documentElement.classList.contains('has-touch-controls');
+      this.interactPromptEl.textContent = formatInteractPrompt(text, isTouch);
       this.interactPromptEl.classList.remove('hidden');
     } else {
       this.interactPromptEl.textContent = '';
@@ -125,7 +132,15 @@ export class HudController {
     this.handbrakeEl.classList.toggle('hidden', !state.handbraking);
     this.roadEl.textContent = state.roadName;
     if (state.nearestLandmark) {
-      this.landmarkEl.textContent = `${state.nearestLandmark.name} · ${state.nearestLandmark.distance} m`;
+      if (this.landmarkNameEl && this.landmarkDistEl) {
+        this.landmarkNameEl.textContent = state.nearestLandmark.name;
+        this.landmarkDistEl.textContent = `· ${state.nearestLandmark.distance} m`;
+      } else {
+        this.landmarkEl.textContent = `${state.nearestLandmark.name} · ${state.nearestLandmark.distance} m`;
+      }
+    } else if (this.landmarkNameEl && this.landmarkDistEl) {
+      this.landmarkNameEl.textContent = 'Universität Stuttgart · Campus Vaihingen';
+      this.landmarkDistEl.textContent = '';
     } else {
       this.landmarkEl.textContent = 'Universität Stuttgart · Campus Vaihingen';
     }

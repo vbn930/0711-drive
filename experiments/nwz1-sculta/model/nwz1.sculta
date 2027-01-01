@@ -1,0 +1,97 @@
+# NWZ I / DEBW_5221000QfQm, metres, Z-up. The library is a separate model.
+W=23.4
+L=127.9
+B=-0.66
+R=49.3
+POD=14.65
+SLAB=19.50
+Z=20.35
+D=4.08
+levels=range(7)
+segments=[(0.0,41.4),(44.0,84.6),(87.2,L)]
+cols=[3.6+7.2*k for k in range(18)]
+ends=[1.0,7.8,15.6,22.4]
+def bx(x0,x1,y0,y1,z0,z1)=box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+def tint(m,r,g,b)=m | vcolor(color=(r,g,b))
+_podium=[bx(0.28,W-0.18,0.12,95.03,B,POD),bx(14.4,67.6,-6.8,10.1,B,9.4),bx(14.6,67.6,10.1,23.5,B,14.1),bx(67.7,82,7.6,23.7,B,17.05),bx(23.4,30.1,32.6,41.4,B,9.8),bx(73.1,82,23.7,41.5,B,9.8),bx(67.6,73.1,32.8,41.5,B,9.8),bx(30.1,67.65,32.65,55.75,B,9.8)]
+# The deck carries the end columns. The eastern edge follows the library's west return.
+_joinDeck=extrude2d([(0.28,95.0),(23.414,95.0),(23.434,127.84),(0.28,127.84)],B,POD)
+# Roof shoulder slopes of south hall are encoded in YZ plane (no invented mechanical features).
+_slope=extrude2d([(-6.8,9.4),(-6.8,9.38),(10.1,9.38),(10.1,17.0),(7.7,15.8),(0,12.5)],14.5,67.5,plane="yz")
+_slope2=extrude2d([(10.15,14.1),(10.15,16.98),(23.45,14.1)],14.65,67.5,plane="yz")
+
+# Ship the 49.3 m LoD2 roof and photo-estimated gallery heights in both LODs.
+# The shallow end slab spans the recess; upper walls behind it frame the flights.
+_sec=[(0,0),(8.5,0),(8.5,2.1),(14.9,2.1),(14.9,0),(W,0),(W,L),(14.9,L),(14.9,L-2.1),(8.5,L-2.1),(8.5,L),(0,L)]
+_core=[extrude2d(_sec,SLAB+0.12,R),bx(0,W,0,L,SLAB,SLAB+0.10)]
+_openCore=[bx(2.4,W-2.6,3.8,L-10.0,POD+0.012,SLAB-0.012)]
+_piloti=[bx(x-0.44,x+0.44,y,y+0.82,POD+0.012,SLAB-0.012) for x in ends for y in [0.2,L-1.02]]
+_shaftpos=[(41.42,43.98),(84.62,87.18)]
+_roofblocks=[bx(0.12,23.28,a,b,R+0.015,53.31) for (a,b) in [(23.3,42.6),(42.64,63.0),(63.04,84.6),(84.64,105.5),(105.54,116.5)]]
+_tallplant=[bx(1.05,22.35,42.85,50.9,53.325,55.92)]
+_endplant=[bx(4.5,19.2,121.8,125.9,R+0.015,53.1),bx(4.5,19.2,1.8,5.9,R+0.015,52.85)]
+_slots=[bx(a,a+2.42,y,y+0.07,51.25,51.49) for a in [5,7.77,10.54,13.31,16.08] for y in [125.902,1.728]]
+# x increases towards the left in the north view and towards the right in the south view.
+def flight(i,y)=extrude2d([(9.0,deck(i)),(9.0,deck(i)-0.25),(14.35,deck(i+1)-0.25),(14.35,deck(i+1))],y,y+0.97,plane="xz")
+def northFlight(i,y)=extrude2d([(14.35,deck(i)),(14.35,deck(i)-0.25),(9.0,deck(i+1)-0.25),(9.0,deck(i+1))],y,y+0.97,plane="xz")
+def deck(i)=Z+D*i if i>=0 else POD+0.14
+_flights=[flight(i,0.6) for i in range(-1,6)]+[northFlight(i,L-1.57) for i in range(-1,6)]
+_endwin=[bx(a,b,y,y+0.11,Z+D*i+0.18,Z+D*i+2.16) for (a,b) in [(0.23,0.81),(7.63,8.25),(15.13,15.75),(W-0.81,W-0.23)] for y in [-0.121,L+0.011] for i in levels]
+def ribbon(x,a,b,i)=bx(x,x+0.12,a,b,Z+D*i+0.19,Z+D*i+2.37)
+
+# Slab edge, the smaller upper rail, and brackets are separate solids.
+def sideBelts(low,high,depth)=[bx(x0,x1,a+0.04,b-0.04,Z+D*i+low,Z+D*i+high) for (a,b) in segments for (x0,x1) in [(-1.25,-1.25+depth),(W+1.25-depth,W+1.25)] for i in levels]
+def endBelts(low,high,depth)=[bx(-1.23,W+1.23,y0,y1,Z+D*i+low,Z+D*i+high) for (y0,y1) in [(-1.25,-1.25+depth),(L+1.25-depth,L+1.25)] for i in levels]
+
+_belts=sideBelts(-0.4,-0.01,1.23)+endBelts(-0.4,-0.01,1.24)
+_rails=sideBelts(0.30,0.53,0.17)+endBelts(0.30,0.53,0.17)
+_railposts=[bx(x,x+0.15,y-0.065,y+0.065,Z+D*i+0.004,Z+D*i+0.29) for x in [-1.23,W+1.08] for y in [3.6+14.4*k for k in range(9)] for i in levels]+[bx(x-0.07,x+0.07,y,y+0.16,Z+D*i+0.004,Z+D*i+0.29) for x in ends for y in [-1.23,L+1.07] for i in levels]
+_fork=[(-0.43,-0.67),(0.43,-0.67),(0.30,-0.02),(-0.30,-0.02)]
+_fx=extrude2d(_fork,0,0.16,plane="yz")
+_fy=extrude2d(_fork,0,0.16,plane="xz")
+_forks=[_fx | move(x,y,Z+D*i-0.417) for x in [-1.23,W+1.07] for y in cols for i in levels]
+_endforks=[_fy | move(x,y,Z+D*i-0.417) for x in ends for y in [-1.23,L+1.07] for i in levels]
+_shaftpos=[(41.42,43.98),(84.62,87.18)]
+# The shaft tops stand 2 cm above the roof blocks they overlap, so that both roofs never share a plane.
+_shafts=[bx(x0,x1,a,b,SLAB-0.5,53.33) for (x0,x1) in [(-1.48,0.16),(W-0.16,W+1.48)] for (a,b) in _shaftpos]
+_endseams=[bx(x-0.07,x+0.07,y,y+0.08,SLAB+0.08,R-0.12) for x in [1.2,3.8,6.2,16.3,18.8,21.4] for y in [-0.08,L] ]
+_piers=[bx(x,x+0.22,(a+b)/2-0.42,(a+b)/2+0.42,SLAB+0.1,R-0.1) for (a,b) in segments for x in [-0.24,W+0.02]]
+
+_sidePiloti=[bx(x,x+0.82,y-0.42,y+0.42,POD+0.012,SLAB-0.012) for x in [0.2,W-1.02] for y in cols]
+_roofpiers=[bx(x,x+0.42,y-0.34,y+0.34,R+0.012,53.41) for x in [-0.29,W-0.13] for y in [23.65,41.4,52.3,63.0,74.0,84.6,95.0,106.0,116.2]]
+_openGlazing=[bx(x,x+0.11,4.1,L-10.25,POD+0.55,SLAB-0.3) for x in [2.28,W-2.599]]
+_openEnd=[bx(2.6,W-2.8,y,y+0.12,POD+0.38,SLAB-0.42) for y in [3.667,L-9.998]]
+# West podium is visible in 2015. The other lower elevations have simpler evidence.
+_lowWin=[bx(0.124,0.265,a,b,9.25,11.56) for (a,b) in [(2.6,39.6),(44.5,84.5),(88.5,116.6)]]
+_lowPosts=[bx(0.074,0.12,y-0.055,y+0.055,9.18,11.63) for y in [3.6+2.4*k for k in range(47) if k<16 or (k>17 and k<34) or k>35]]
+_lowFrames=[bx(0.066,0.115,a-0.08,b+0.08,z,z+0.08) for (a,b) in [(2.6,39.6),(44.5,84.5),(88.5,116.6)] for z in [9.10,11.65]]
+# Mix lit office groups across each elevation. Tie the tint to the whole glass solid.
+def paneShade(i,a,x)=0.49+0.07*((i*0.618+a*0.437+x*0.117)%1)
+def office(x,a,b,i)=ribbon(x,a,b,i) | vcolor(color=(paneShade(i,a,x),paneShade(i,a,x)+0.10,paneShade(i,a,x)+0.14))
+_northWindow=[bx(a,b,127.851,127.944,z,z+1.24) for (a,b) in [(1.0,6.6),(7.2,14.4),(15,22.75)] for z in [10.48,12.35]]
+_northFrame=[bx(a-0.08,b+0.08,127.95,127.99,z,z+0.08) for (a,b) in [(1.0,6.6),(7.2,14.4),(15,22.75)] for z in [10.4,11.73,12.27,13.60]]
+_northPosts=[bx(a-0.04,a+0.04,127.95,127.99,z,z+1.24) for a in [2.4,4.4,6.13,8.5,10.6,12.7,16.3,18.3,20.3,22.3] for z in [10.48,12.35]]
+_windows=[office(x,c,d,i) for x in [-0.132,W+0.012] for (a,b) in segments for (c,d) in [(a+0.3,(a+b)/2-0.55),((a+b)/2+0.55,b-0.3)] for i in levels]
+modules=[1.2+2.4*k for k in range(53) if k!=8 and k!=17 and k!=18 and k!=26 and k!=35 and k!=36 and k!=44]
+_postsW=[bx(-0.17,-0.04,y-0.05,y+0.05,Z+D*i+0.200,Z+D*i+2.375) for y in modules for i in levels]
+_postsE=[bx(W+0.04,W+0.17,y-0.05,y+0.05,Z+D*i+0.200,Z+D*i+2.375) for y in modules for i in levels]
+
+_transom=[bx(x,x+0.025,c,d,Z+D*i+1.72,Z+D*i+1.78) for x in [-0.198,W+0.173] for (a,b) in segments for (c,d) in [(a+0.3,(a+b)/2-0.55),((a+b)/2+0.55,b-0.3)] for i in levels]
+_trim=[bx(x,x+0.045,c-0.04,d+0.04,Z+D*i+h,Z+D*i+h+0.075) for x in [-0.184,W+0.139] for (a,b) in segments for (c,d) in [(a+0.3,(a+b)/2-0.55),((a+b)/2+0.55,b-0.3)] for i in levels for h in [0.12,2.38]]
+_endFrames=[bx(a-0.06,b+0.06,y,y+0.04,Z+D*i+h,Z+D*i+h+0.06) for (a,b) in [(0.23,0.81),(7.63,8.25),(15.13,15.75),(W-0.81,W-0.23)] for y in [-0.165,L+0.125] for i in levels for h in [0.13,2.17]]
+# Thin steel handrails follow the stair rises and are held by three posts per run.
+def rail(i,y,flip)=extrude2d([(9.0,railZ(i,flip)+0.95),(9.0,railZ(i,flip)+1.01),(14.35,railZ(i,not flip)+1.01),(14.35,railZ(i,not flip)+0.95)],y,y+0.07,plane="xz")
+def railZ(i,high)=deck(i+1) if high else deck(i)
+_stairRails=[rail(i,0.57,false) for i in range(-1,6)]+[rail(i,L-0.57,true) for i in range(-1,6)]
+_stairPosts=[bx(x-0.03,x+0.03,y,y+0.054,z+0.02,z+0.94) for i in range(-1,6) for x in [9.18,11.65,14.17] for (y,z) in [(0.577,deck(i)+(deck(i+1)-deck(i))*(x-9.0)/5.35),(L-0.563,deck(i+1)-(deck(i+1)-deck(i))*(x-9.0)/5.35)]]
+_recess=[bx(8.58,14.82,y,y+0.09,SLAB+0.20,Z+6*D-0.16) for y in [1.999,L-2.089]]
+_lands=[bx(a,b,y,y+1.64,Z+D*i-0.22,Z+D*i-0.06) for y in [0.17,L-1.81] for (a,b) in [(8.6,9.65),(13.8,14.8)] for i in levels]
+def elbow(x,y)=extrude2d([(0,0),(0.96,0),(0.96,1.9),(1.2,2.25),(1.76,2.48),(2.65,2.48),(2.65,3.5),(1.55,3.5),(0.64,3.2),(0.15,2.65),(0,2.08)],0,1.15,plane="xz") | move(x,y,R+0.02)
+_ducts=[elbow(1.95,123.8),elbow(19.45,123.8)]
+_masts=[cyl(0.055,h,segs=6,at=(x,y,z+h/2+0.02)) for (x,y,z,h) in [(10.5,45.2,55.92,1.9),(18.7,46.6,55.92,1.25),(7.8,82.2,53.31,2.5),(15.4,104.1,53.31,2.0),(9.8,123.9,53.10,1.65)]]
+precast=union([union(_core+_piloti+_sidePiloti+_belts+_rails+_shafts+_endseams+_piers+_roofpiers),union(_railposts),union(_forks+_endforks)]) | mat("concrete_precast",color=(1,1,1)) | vcolor(color=(0.98,0.97,0.95))
+concrete=union([tint(union(_podium+[_joinDeck,_slope,_slope2]),0.98,0.97,0.94),tint(union(_openCore),0.60,0.60,0.58)]) | mat("concrete",color=(1,1,1))
+glass=union([union(_windows),tint(union(_endwin+_lowWin+_northWindow),0.46,0.57,0.61),tint(union(_openGlazing+_openEnd),0.37,0.43,0.45)]) | mat("glass",color=(1,1,1))
+frame=union([union(_postsW),union(_postsE),union(_trim+_endFrames+_lowFrames+_lowPosts+_transom+_northFrame+_northPosts)]) | mat("window_frame",color=(1,1,1)) | vcolor(color=(0.90,0.89,0.86))
+metal=union([tint(union(_roofblocks+_tallplant+_endplant),0.66,0.65,0.61),tint(union(_flights+_lands+_stairRails+_stairPosts),0.65,0.67,0.67),tint(union(_recess),0.69,0.68,0.65),tint(union(_ducts+_masts),0.83,0.87,0.89),tint(union(_slots),0.30,0.31,0.30)]) | mat("metal_panel",color=(1,1,1))
+roof=union([bx(0.25,W-0.25,6.1,23.1,R+0.022,R+0.08),bx(0.25,W-0.25,116.7,121.6,R+0.022,R+0.08)]) | mat("roof_gravel",color=(1,1,1)) | vcolor(color=(0.67,0.66,0.64))

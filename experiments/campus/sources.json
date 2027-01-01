@@ -1,0 +1,38 @@
+{
+  "provider": "Landesamt für Geoinformation und Landentwicklung Baden-Württemberg (LGL)",
+  "portal": "https://opengeodata.lgl-bw.de/",
+  "catalogueUrl": "https://opengeodata.lgl-bw.de/assets/config/local/odp-products.json",
+  "tileGridUrlTemplate": "https://opengeodata.lgl-bw.de/tiles/vts/2x2Gitter/{z}/{x}/{y}.pbf",
+  "license": {
+    "name": "Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0)",
+    "url": "https://www.govdata.de/dl-de/by-2-0",
+    "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0",
+    "evidence": "https://opengeodata.lgl-bw.de/assets/config/local/odp-disclaimer-desktop.html and GOVDATA-Datenlizenz_Deutschland.pdf inside every archive"
+  },
+  "retrievedAtUtc": "2026-12-28T15:59:55Z",
+  "userAgent": "campus-geodata-probe/1.0",
+  "tileCell": "507-5398",
+  "datasets": {
+    "dgm1": {
+      "url": "https://opengeodata.lgl-bw.de/data/dgm/dgm1_32_507_5398_2_bw.zip",
+      "bytes": 13174494,
+      "sha256": "115cffc65cc685144b9453635c217a14224a08e5e85f025010212c208903ad22",
+      "serverLastModified": "2026-07-17T21:10:05Z",
+      "format": "XYZ ASCII, 1 m grid, 4 x 1 km members"
+    },
+    "lod2": {
+      "url": "https://opengeodata.lgl-bw.de/data/lod2/LoD2_32_507_5398_2_bw.zip",
+      "bytes": 8108267,
+      "sha256": "de63b8192ae01a560e2442213dbd08e4bb6373e4377ce791578c0e13d6ba73f5",
+      "serverLastModified": "2026-04-20T14:48:32Z",
+      "format": "CityGML 1.0 LoD2, 4 x 1 km members"
+    },
+    "dop20": {
+      "url": "https://opengeodata.lgl-bw.de/data/dop20/dop20rgb_32_507_5398_2_bw.zip",
+      "bytes": 283685125,
+      "sha256": "b7645f813b0f8d02d9c7d739a14e68f566529440547faa92d3107351942dec6b",
+      "serverLastModified": "2026-12-11T22:26:49Z",
+      "format": "GeoTIFF RGB (LZW) + TFW + CSV, 0.2 m, 4 x 1 km members"
+    }
+  }
+}

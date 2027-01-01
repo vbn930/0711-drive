@@ -1,0 +1,45 @@
+{
+  "id": "informatik",
+  "name": "Informatik, hand-made",
+  "kind": "sculta",
+  "lod2": [
+    "DEBW_5221000QfxH"
+  ],
+  "near": "experiments/v04-buildings/glb/informatik.glb",
+  "far": "experiments/v04-buildings/glb/informatik-far.glb",
+  "position": [-196.17, 0, -95.41],
+  "rotationDeg": -3.9,
+  "build": [
+    "node",
+    "experiments/v04-buildings/scripts/build-models.mjs"
+  ],
+  "needsSculta": true,
+  "closed": [
+    "far"
+  ],
+  "accepted": {
+    "LoD2 top height": "white covers over the courtyards, height from their shadows in the orthophoto; LoD2 has none",
+    "LoD2 outline": "bollards and free-standing slabs at both entrances, seen in photos"
+  },
+  "ground": {
+    "points": [
+      [
+        0,
+        -79.89
+      ],
+      [
+        67.93,
+        -79.89
+      ],
+      [
+        67.93,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "bottom": 2.8
+  }
+}
