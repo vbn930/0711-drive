@@ -1,0 +1,660 @@
+{
+ "id": "mensa",
+ "author": "Project Implementer (refine pipeline)",
+ "sources": [
+  {
+   "id": "sw",
+   "kind": "photo",
+   "file": "z_sw.jpg",
+   "link": "https://www.mapillary.com/app/?pKey=1866452937290159",
+   "author": "unknown",
+   "license": "view-only",
+   "date": "unknown",
+   "facing": "south-west",
+   "faces": [
+    "south",
+    "west"
+   ],
+   "sha256": "36d9b9d10a187ab40339704e1637bc8a440f94e54ce119cb85e552f6ba423b8d",
+   "evidenceClass": "verified_fitted_camera_overlay"
+  },
+  {
+   "id": "n2",
+   "kind": "photo",
+   "file": "z_n2.jpg",
+   "link": "https://www.mapillary.com/app/?pKey=1338223088095851",
+   "author": "unknown",
+   "license": "view-only",
+   "date": "unknown",
+   "facing": "north",
+   "faces": [
+    "north"
+   ],
+   "sha256": "c55bf59d4b64ce69f6a2fef985ddd6bbc9ab2649c21db66876edca0cdf0336d7",
+   "evidenceClass": "verified_fitted_camera_overlay"
+  },
+  {
+   "id": "north",
+   "kind": "photo",
+   "file": "z_north.jpg",
+   "link": "https://api.panoramax.xyz",
+   "author": "unknown",
+   "license": "view-only",
+   "date": "unknown",
+   "facing": "north",
+   "faces": [
+    "north"
+   ],
+   "sha256": "a5065a63d42867695af52d6d0908c6f420251226b4a32495f333900f1c9fb0cd",
+   "evidenceClass": "verified_fitted_camera_overlay"
+  },
+  {
+   "id": "terrace",
+   "kind": "photo",
+   "file": "official.jpg",
+   "link": "https://www.studierendenwerk-stuttgart.de",
+   "author": "Studierendenwerk Stuttgart",
+   "license": "view-only",
+   "date": "unknown",
+   "facing": "north-east",
+   "faces": [
+    "east",
+    "north"
+   ],
+   "sha256": "0591d9351b887c9c570f6ce5773d9f1d444b73e10c9bdf0ce3768468a2d16424",
+   "evidenceClass": "verified_fitted_camera_overlay"
+  }
+ ],
+ "faces": {
+  "north": {
+   "status": "estimated",
+   "note": "upper north face has fitted photos; lower north wall below dining has no photo"
+  },
+  "south": {
+   "status": "confirmed",
+   "note": "south-west and south photos"
+  },
+  "east": {
+   "status": "estimated",
+   "note": "terrace photo covers east; kitchen east wall has no photo"
+  },
+  "west": {
+   "status": "confirmed",
+   "note": "south-west photo"
+  },
+  "roof": {
+   "status": "estimated",
+   "note": "roof seen only from terrace and north photos"
+  }
+ },
+ "photos": {
+  "sw": {
+   "source": "sw",
+   "width": 1700,
+   "height": 1100,
+   "start": {
+    "eye": [
+     -35,
+     0,
+     55
+    ],
+    "look": [
+     -21.684,
+     5.96,
+     28.786
+    ],
+    "fov": 57
+   },
+   "fit": [
+    {
+     "feature": "chimney top, south-west",
+     "point": [
+      -21.7,
+      33.7,
+      2.8
+     ],
+     "pixel": [
+      667,
+      126
+     ]
+    },
+    {
+     "feature": "chimney top, south-east",
+     "point": [
+      -18.2,
+      33.7,
+      2.8
+     ],
+     "pixel": [
+      722,
+      139
+     ]
+    },
+    {
+     "feature": "hall roof corner",
+     "point": [
+      -15,
+      14.15,
+      34.4
+     ],
+     "pixel": [
+      1165,
+      228
+     ]
+    },
+    {
+     "feature": "hall upper floor corner",
+     "point": [
+      -15,
+      10.8,
+      34.4
+     ],
+     "pixel": [
+      1168,
+      350
+     ]
+    },
+    {
+     "feature": "last truss, east top",
+     "point": [
+      -29.7,
+      9.2,
+      24.8
+     ],
+     "pixel": [
+      573,
+      402
+     ]
+    },
+    {
+     "feature": "last truss, west top",
+     "point": [
+      -42.6,
+      9.2,
+      24.8
+     ],
+     "pixel": [
+      52,
+      313
+     ]
+    },
+    {
+     "feature": "footbridge column, foot",
+     "point": [
+      -28.1,
+      -2.2,
+      31
+     ],
+     "pixel": [
+      665,
+      800
+     ]
+    }
+   ],
+   "check": [
+    {
+     "feature": "hall roof edge at first south-face post",
+     "face": "south",
+     "point": [
+      -11.7875,
+      14.15,
+      34.4
+     ],
+     "pixel": [
+      1246,
+      261
+     ]
+    },
+    {
+     "feature": "hall upper floor line at first south-face post",
+     "face": "south",
+     "point": [
+      -11.7875,
+      10.8,
+      34.4
+     ],
+     "pixel": [
+      1248,
+      364
+     ]
+    }
+   ]
+  },
+  "n2": {
+   "source": "n2",
+   "width": 1600,
+   "height": 1000,
+   "start": {
+    "eye": [
+     -31,
+     1,
+     -82
+    ],
+    "look": [
+     -32.516,
+     6.96,
+     -52.637
+    ],
+    "fov": 47
+   },
+   "fit": [
+    {
+     "feature": "kitchen roof corner",
+     "point": [
+      -18.3,
+      14.8,
+      -42.9
+     ],
+     "pixel": [
+      262,
+      168
+     ]
+    },
+    {
+     "feature": "span top, east",
+     "point": [
+      -28.1,
+      7.55,
+      -20.1
+     ],
+     "pixel": [
+      936,
+      622
+     ]
+    },
+    {
+     "feature": "span top, west",
+     "point": [
+      -41,
+      7.55,
+      -20.1
+     ],
+     "pixel": [
+      1332,
+      606
+     ]
+    },
+    {
+     "feature": "span floor, east",
+     "point": [
+      -28.1,
+      4.2,
+      -20.1
+     ],
+     "pixel": [
+      936,
+      716
+     ]
+    },
+    {
+     "feature": "span floor, west",
+     "point": [
+      -41,
+      4.2,
+      -20.1
+     ],
+     "pixel": [
+      1332,
+      712
+     ]
+    },
+    {
+     "feature": "chimney top, north-west",
+     "point": [
+      -21.8,
+      33.7,
+      -0.7
+     ],
+     "pixel": [
+      875,
+      213
+     ]
+    },
+    {
+     "feature": "chimney top, north-east",
+     "point": [
+      -18.2,
+      33.7,
+      -0.7
+     ],
+     "pixel": [
+      820,
+      222
+     ]
+    },
+    {
+     "feature": "block beside the chimney",
+     "point": [
+      -21.8,
+      19.4,
+      -4.2
+     ],
+     "pixel": [
+      866,
+      437
+     ]
+    }
+   ],
+   "check": [
+    {
+     "feature": "span north face post 1 floor",
+     "face": "north",
+     "point": [
+      -31.325,
+      4.2,
+      -20.1
+     ],
+     "pixel": [
+      1026,
+      712
+     ]
+    },
+    {
+     "feature": "span north face post 3 floor",
+     "face": "north",
+     "point": [
+      -37.775,
+      4.2,
+      -20.1
+     ],
+     "pixel": [
+      1230,
+      711
+     ]
+    }
+   ]
+  },
+  "north": {
+   "source": "north",
+   "width": 1600,
+   "height": 1200,
+   "start": {
+    "eye": [
+     -34,
+     0.8,
+     -30
+    ],
+    "look": [
+     -34,
+     8.222,
+     -0.933
+    ],
+    "fov": 72
+   },
+   "fit": [
+    {
+     "feature": "span top, east",
+     "point": [
+      -28.1,
+      7.55,
+      -20.1
+     ],
+     "pixel": [
+      72,
+      165
+     ]
+    },
+    {
+     "feature": "span top, west",
+     "point": [
+      -41,
+      7.55,
+      -20.1
+     ],
+     "pixel": [
+      1405,
+      128
+     ]
+    },
+    {
+     "feature": "span floor, east",
+     "point": [
+      -28.1,
+      4.2,
+      -20.1
+     ],
+     "pixel": [
+      5,
+      492
+     ]
+    },
+    {
+     "feature": "span floor, west",
+     "point": [
+      -41,
+      4.2,
+      -20.1
+     ],
+     "pixel": [
+      1478,
+      462
+     ]
+    },
+    {
+     "feature": "middle post, top",
+     "point": [
+      -34.55,
+      7.55,
+      -20.1
+     ],
+     "pixel": [
+      728,
+      158
+     ]
+    },
+    {
+     "feature": "middle post, foot",
+     "point": [
+      -34.55,
+      4.2,
+      -20.1
+     ],
+     "pixel": [
+      727,
+      480
+     ]
+    }
+   ],
+   "check": [
+    {
+     "feature": "span north face post 1 floor",
+     "face": "north",
+     "point": [
+      -31.325,
+      4.2,
+      -20.1
+     ],
+     "pixel": [
+      351,
+      477
+     ]
+    },
+    {
+     "feature": "span north face post 3 floor",
+     "face": "north",
+     "point": [
+      -37.775,
+      4.2,
+      -20.1
+     ],
+     "pixel": [
+      1095,
+      468
+     ]
+    }
+   ]
+  },
+  "terrace": {
+   "source": "terrace",
+   "width": 2000,
+   "height": 1333,
+   "start": {
+    "eye": [
+     60,
+     6.6,
+     0
+    ],
+    "look": [
+     33.242,
+     6.6,
+     13.565
+    ],
+    "fov": 70
+   },
+   "fit": [
+    {
+     "feature": "cafeteria corner, floor",
+     "point": [
+      49.5,
+      4.2,
+      5.1
+     ],
+     "pixel": [
+      1040,
+      880
+     ]
+    },
+    {
+     "feature": "cafeteria inner corner, floor",
+     "point": [
+      36.4,
+      4.2,
+      5.1
+     ],
+     "pixel": [
+      1248,
+      792
+     ]
+    },
+    {
+     "feature": "hall roof, north-east",
+     "point": [
+      36.4,
+      14.15,
+      -4.2
+     ],
+     "pixel": [
+      1738,
+      335
+     ]
+    },
+    {
+     "feature": "hall roof, south-east",
+     "point": [
+      36.4,
+      14.15,
+      34.4
+     ],
+     "pixel": [
+      500,
+      483
+     ]
+    },
+    {
+     "feature": "hall upper floor, north-east",
+     "point": [
+      36.4,
+      10.8,
+      -4.2
+     ],
+     "pixel": [
+      1722,
+      500
+     ]
+    },
+    {
+     "feature": "cafeteria corner, head",
+     "point": [
+      49.5,
+      7.5,
+      5.1
+     ],
+     "pixel": [
+      1050,
+      617
+     ]
+    },
+    {
+     "feature": "cafeteria post 4, floor",
+     "point": [
+      49.5,
+      4.2,
+      24.4
+     ],
+     "pixel": [
+      232,
+      778
+     ]
+    },
+    {
+     "feature": "cafeteria post 2, floor",
+     "point": [
+      49.5,
+      4.2,
+      11.5
+     ],
+     "pixel": [
+      670,
+      832
+     ]
+    },
+    {
+     "feature": "cafeteria post 3, floor",
+     "point": [
+      49.5,
+      4.2,
+      18
+     ],
+     "pixel": [
+      415,
+      800
+     ]
+    },
+    {
+     "feature": "cafeteria inner corner, head",
+     "point": [
+      36.4,
+      7.5,
+      5.1
+     ],
+     "pixel": [
+      1254,
+      658
+     ]
+    }
+   ],
+   "cameraHeightNote": "the photographer stood on the 4.2 m plaza, which the game terrain does not have",
+   "check": [
+    {
+     "feature": "cafeteria post 2 glass head",
+     "face": "east",
+     "point": [
+      49.5,
+      6.5,
+      11.5
+     ],
+     "pixel": [
+      670,
+      691
+     ]
+    },
+    {
+     "feature": "cafeteria post 4 glass head",
+     "face": "east",
+     "point": [
+      49.5,
+      6.5,
+      24.4
+     ],
+     "pixel": [
+      227,
+      681
+     ]
+    }
+   ]
+  }
+ },
+ "drawings": [],
+ "differences": [],
+ "notes": "Public metadata only. The four private photo files stay outside Git; only their SHA-256 is stored."
+}
