@@ -13,7 +13,7 @@ import { readGlb, parseGlb } from './glb.mjs';
 import { triangles } from './geometry.mjs';
 import {
   validateEvidence, validateDifferences, reviewStatus, advanceRefineState, roundGuard,
-  loadRefineState, saveRefineStateFile, queueText,
+  loadRefineState, saveRefineStateFile, queueText, evidenceDrawingRecords, evidenceDrawingNotFound,
 } from './evidence.mjs';
 import { drawingStage } from './drawing-adapter.mjs';
 
@@ -217,12 +217,13 @@ export function buildDifferences({ photoResults = [], drawingResults = [], agent
 }
 
 /** Look at the needs in a consistent order. Failures win over missing stages only after required inputs exist. */
-export function decideVerdict({ evidenceInvalid = false, missingInputs = [], failures = [], differenceErrors = [], openDifferences = 0, review = { ok: false, reasons: ['no independent review record'] } }) {
+export function decideVerdict({ evidenceInvalid = false, missingInputs = [], failures = [], differenceErrors = [], drawingNotChecked = false, drawingReasons = [], openDifferences = 0, review = { ok: false, reasons: ['no independent review record'] } }) {
   if (evidenceInvalid) return { verdict: 'INCOMPLETE', missingStages: [...missingInputs, 'evidence'], failureCauses: [] };
   if (missingInputs.length) return { verdict: 'INCOMPLETE', missingStages: missingInputs, failureCauses: [] };
   if (differenceErrors.length) return { verdict: 'INCOMPLETE', missingStages: ['differences: invalid difference list'], failureCauses: differenceErrors };
   if (failures.length) return { verdict: 'NEEDS_FIX', missingStages: [], failureCauses: failures };
   if (openDifferences > 0) return { verdict: 'NEEDS_FIX', missingStages: [], failureCauses: [`${openDifferences} open difference${openDifferences === 1 ? '' : 's'} in the difference list`] };
+  if (drawingNotChecked) return { verdict: 'INCOMPLETE', missingStages: [`drawing comparison: ${shortList(drawingReasons, 2) || 'configured drawing not checked'}`], failureCauses: [] };
   if (!review.ok) return { verdict: 'INCOMPLETE', missingStages: ['independent review'], failureCauses: [] };
   return { verdict: 'COMPLETE', missingStages: [], failureCauses: [] };
 }
@@ -266,7 +267,7 @@ export function refineReportText(result) {
   } else lines.push(`Photo comparison: ${ph?.status ?? 'not_checked'}${ph?.reasons?.length ? ` (${shortList(ph.reasons, 2)})` : ''}`);
   if (result.beforeAfter) lines.push(`Before/after: ${result.beforeAfter.improved.length} improved, ${result.beforeAfter.stayed.length} stayed, ${result.beforeAfter.worsened.length} worsened, ${result.beforeAfter.newlyFailing.length} newly failing`);
   else lines.push('Before/after: not checked (no --before model given)');
-  lines.push(`Drawing comparison: ${result.stages?.drawings?.status ?? 'not_checked'}${result.stages?.drawings?.reasons?.length ? ` (${shortList(result.stages.drawings.reasons, 2)})` : ''}`);
+  lines.push(`Drawing comparison: ${result.stages?.drawings?.status ?? 'not_checked'}${result.stages?.drawings?.reasons?.length ? ` (${shortList(result.stages.drawings.reasons, 1)})` : ''}`);
   const mc = result.modelChecks?.counts;
   lines.push(`Model checks: ${mc ? `${mc.pass} pass, ${mc.fail} fail, ${mc.notChecked} not checked, ${mc.accepted} accepted` : 'not checked'}`);
   lines.push(`Differences: ${result.differences?.open ?? 0} open, ${result.differences?.count ?? 0} total (${result.differences?.generated ?? 0} generated)`);
@@ -345,15 +346,17 @@ export async function refineBuilding({ id, photos = null, out = null, before = n
     result.stages.photos = { status: 'not_checked', reasons: ['photo comparison not run because the evidence file is invalid or missing'] };
   } else {
     const unconfigured = [];
-    for (const name of configPhotoNames) if (!evidencePhotoNames.includes(name)) unconfigured.push(`photo ${name} is configured in the building but not in the evidence file`);
-    for (const name of evidencePhotoNames) if (!configPhotoNames.includes(name)) unconfigured.push(`photo ${name} is in the evidence file but not configured for the building`);
+    for (const name of configPhotoNames) if (!evidencePhotoNames.includes(name)) unconfigured.push(`photo comparison: unconfigured photo ${name} is in the building config but not in the evidence file`);
+    for (const name of evidencePhotoNames) if (!configPhotoNames.includes(name)) unconfigured.push(`photo comparison: unconfigured photo ${name} is in the evidence file but not configured for the building`);
     if (unconfigured.length) {
       missingInputs.push(...unconfigured);
       result.stages.photos = { status: 'not_checked', reasons: unconfigured };
+    } else {
+      result.stages.photos = { status: 'pending', reasons: [] };
     }
   }
 
-  const photoStageCanRun = result.stages.photos.status !== 'not_checked' && configPhotoNames.length > 0 && !evidenceInvalid;
+  const photoStageCanRun = result.stages.photos.status === 'pending' && configPhotoNames.length > 0 && !evidenceInvalid;
   const photoFiles = [];
   if (photoStageCanRun) {
     if (!photos || !fs.existsSync(photos)) {
@@ -368,16 +371,16 @@ export async function refineBuilding({ id, photos = null, out = null, before = n
       for (const [name, photo] of Object.entries(evidence.photos)) {
         const src = evidence.sources.find((s) => s.id === photo.source);
         const file = resolvePhotoSource(photos, id, src?.file);
-        if (!file) { missingInputs.push(`photo ${name}: ${src?.file ?? 'file'} is missing from the photo folder`); photoFiles.push({ name, missing: true }); continue; }
+        if (!file) { missingInputs.push(`photo comparison: photo ${name}: ${src?.file ?? 'file'} is missing from the photo folder`); photoFiles.push({ name, missing: true }); continue; }
         const actual = sha256File(file);
-        if (actual !== src.sha256.toLowerCase()) { missingInputs.push(`photo ${name}: hash mismatch for ${src.file} (evidence ${src.sha256.slice(0, 12)}, file ${actual.slice(0, 12)})`); photoFiles.push({ name, missing: 'hash', actual }); continue; }
+        if (actual !== src.sha256.toLowerCase()) { missingInputs.push(`photo comparison: photo ${name}: hash mismatch for ${src.file} (evidence ${src.sha256.slice(0, 12)}, file ${actual.slice(0, 12)})`); photoFiles.push({ name, missing: 'hash', actual }); continue; }
         photoFiles.push({ name, file, actual });
       }
       if (missingInputs.length) result.stages.photos = { status: 'not_checked', reasons: missingInputs.slice() };
     }
   }
   // Missing photo inputs are required missing stages; never a pass.
-  if (result.stages.photos.status === 'not_checked' && missingInputs.length) result.stages.photos.reasons = [...new Set([...result.stages.photos.reasons, ...missingInputs])];
+  if (result.stages.photos.status === 'not_checked' && missingInputs.length) result.stages.photos.reasons = [...new Set([...(result.stages.photos.reasons ?? []), ...missingInputs])];
 
   // ---------- models and hashes ----------
   let nearGlb = null, farGlb = null, modelError = null, nearTris = null;
@@ -440,7 +443,7 @@ export async function refineBuilding({ id, photos = null, out = null, before = n
 
         const checks = photo.check ?? [];
         if (!checks.length) {
-          missingInputs.push(`photo ${name}: no check points configured (unrun check is never a pass)`);
+          missingInputs.push(`photo comparison: photo ${name}: no check points configured (unrun check is never a pass)`);
           result.photos.push({ name, source: photo.source, fit: { rmsPx: fitRms, maxPx: fitMax, solverRmsPx: fit.rmsPx, eye: fit.eye, clearance, standing, pass: fitPass }, checkSummary: null, checks: [] });
           continue;
         }
@@ -477,20 +480,25 @@ export async function refineBuilding({ id, photos = null, out = null, before = n
     result.stages.photos.status = 'not_checked';
     result.stages.photos.reasons = [...new Set([...(result.stages.photos.reasons ?? []), ...missingInputs])];
   }
+  if (result.stages.photos.status === 'fail') result.failureCauses.push(...(result.stages.photos.reasons ?? []));
+  else if (result.stages.photos.status === 'not_checked' && photoStageCanRun) result.stages.photos.reasons = [...new Set([...(result.stages.photos.reasons ?? []), ...missingInputs])];
 
   // ---------- drawing comparison ----------
+  const drawingRecords = evidence ? evidenceDrawingRecords(evidence) : [];
+  const drawingNotFound = evidence ? evidenceDrawingNotFound(evidence) : null;
   if (!modelError) {
-    const dr = await drawingStage({ records: evidence?.drawings ?? [], triangles: modelTrianglesFloat64(nearGlb), module: drawingModule });
+    const dr = await drawingStage({ records: drawingRecords, triangles: modelTrianglesFloat64(nearGlb), module: drawingModule, notFound: drawingNotFound });
     drawingRecordsResult = dr;
-    result.stages.drawings = { status: dr.status, reasons: dr.reasons, records: dr.records.map((r) => ({ id: r.id, validation: r.validation, compare: r.compare ? { status: r.compare.status, reasons: r.compare.reasons, fit: r.compare.fit, residuals: r.compare.residuals } : null })) };
+    result.stages.drawings = { status: dr.status, reasons: dr.reasons, configured: drawingRecords.length > 0, searched: dr.searched ?? drawingNotFound?.searched ?? null, records: dr.records.map((r) => ({ id: r.id, validation: r.validation, compare: r.compare ? { status: r.compare.status, reasons: r.compare.reasons, fit: r.compare.fit, residuals: r.compare.residuals } : null })) };
     if (dr.overlays.length) {
       const dir = path.join(outDir, 'drawings');
       fs.mkdirSync(dir, { recursive: true });
       for (const o of dr.overlays) fs.writeFileSync(path.join(dir, `overlay-${String(o.id).replace(/[^a-z0-9_-]/gi, '_')}.svg`), o.svg);
     }
     if (dr.status === 'not_checked') result.openPoints.push(`drawing comparison not checked: ${shortList(dr.reasons, 2)}`);
+    if (dr.status === 'not_found') result.openPoints.push(`drawing comparison not_found: no drawing found; searched: ${dr.searched}`);
   } else {
-    result.stages.drawings = { status: 'not_checked', reasons: ['model missing or invalid'] };
+    result.stages.drawings = { status: 'not_checked', reasons: ['model missing or invalid'], configured: drawingRecords.length > 0 };
   }
 
   // ---------- differences ----------
@@ -567,18 +575,21 @@ export async function refineBuilding({ id, photos = null, out = null, before = n
   result.review = { ...rs, path: reviewPath, reviewer: review?.reviewer ?? null };
   result.stages.review = { status: rs.ok ? 'pass' : 'not_checked', reasons: rs.reasons };
 
-  // ---------- drawing failures make the run NEEDS_FIX ----------
+  // ---------- drawing failures make the run NEEDS_FIX; configured unrun drawings block COMPLETE ----------
   if (result.stages.drawings.status === 'fail') result.failureCauses.push(...result.stages.drawings.reasons.map((r) => `drawing comparison: ${r}`));
+  const drawingNotChecked = drawingRecords.length > 0 && result.stages.drawings.status === 'not_checked';
 
   const verdictInfo = decideVerdict({
     evidenceInvalid,
     missingInputs: [...new Set(missingInputs)],
     failures: result.failureCauses,
     differenceErrors: diff.validation,
+    drawingNotChecked,
+    drawingReasons: result.stages.drawings.reasons,
     openDifferences: result.differences.open,
     review: rs,
   });
-  // An explicit drawing module absence is an open point, never a failure; it must stay visible in the report.
+  // An absent drawing module is reported as not_checked; a configured drawing that is not checked stays in the verdict.
   result.verdict = verdictInfo.verdict;
   result.missingStages = [...new Set([...result.missingStages, ...verdictInfo.missingStages])];
   if (verdictInfo.verdict === 'INCOMPLETE' && !result.failureCauses.length) result.failureCauses = verdictInfo.failureCauses;

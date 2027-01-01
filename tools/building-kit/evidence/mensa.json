@@ -656,5 +656,9 @@
  },
  "drawings": [],
  "differences": [],
- "notes": "Public metadata only. The four private photo files stay outside Git; only their SHA-256 is stored."
+ "notes": "Public metadata only. The four private photo files stay outside Git; only their SHA-256 is stored.",
+ "drawingSearch": {
+  "status": "not_found",
+  "searched": "public drawing records named in the building reference audit: PLAN7 elevation crop Ansicht_1-1-1600x586.png and campus guide p6; no scale-verified drawing record with view, anchors and features was prepared for this run"
+ }
 }

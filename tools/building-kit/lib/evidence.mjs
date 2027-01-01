@@ -174,19 +174,45 @@ export function validateEvidence(ev) {
     }
   }
 
-  if (ev.drawings !== undefined && !Array.isArray(ev.drawings)) errors.push('drawings: must be a list of drawing records');
-  if (Array.isArray(ev.drawings)) for (const [i, d] of ev.drawings.entries()) {
+  if (ev.drawings !== undefined && !Array.isArray(ev.drawings) && !isRecord(ev.drawings)) errors.push('drawings: must be a list of drawing records or { status: "not_found", searched, records }');
+  const drawingList = Array.isArray(ev.drawings) ? ev.drawings : isRecord(ev.drawings) ? (ev.drawings.records ?? []) : [];
+  if (!Array.isArray(drawingList)) errors.push('drawings.records: must be a list of drawing records');
+  if (isRecord(ev.drawings) && ev.drawings.status !== undefined && !['not_found', 'found'].includes(ev.drawings.status)) errors.push('drawings.status: must be not_found or found when given');
+  const notFound = (isRecord(ev.drawings) && ev.drawings.status === 'not_found') || (isRecord(ev.drawingSearch) && ev.drawingSearch.status === 'not_found');
+  if (notFound) {
+    const searched = isRecord(ev.drawings) && ev.drawings.status === 'not_found' ? ev.drawings.searched : ev.drawingSearch?.searched;
+    if (!isNonEmpty(searched)) errors.push('drawings: not_found needs what was searched');
+  } else if (ev.drawingSearch !== undefined && (!isRecord(ev.drawingSearch) || ev.drawingSearch.status !== 'not_found' || !isNonEmpty(ev.drawingSearch.searched))) {
+    errors.push('drawingSearch: must be { status: "not_found", searched }');
+  }
+  if (Array.isArray(drawingList)) for (const [i, d] of drawingList.entries()) {
     if (!isRecord(d)) { errors.push(`drawings[${i}]: must be an object`); continue; }
     if (!isNonEmpty(d.id)) errors.push(`drawings[${i}]: id is missing`);
     if (!['plan', 'section', 'elevation'].includes(d.kind)) errors.push(`drawings[${i}]: kind must be plan, section or elevation`);
     if (!isRecord(d.scale) || !SCALE_STATES.includes(d.scale.state)) errors.push(`drawings[${i}]: scale.state must be ${SCALE_STATES.join(', ')}`);
     if (d.sourceId !== undefined && (!isNonEmpty(d.sourceId) || !sourceMap.has(d.sourceId))) errors.push(`drawings[${i}]: sourceId must name a source in this evidence file`);
+    for (const key of ['anchors', 'features', 'view']) if (d[key] === undefined) errors.push(`drawings[${i}]: ${key} is missing`);
+    if (d.anchors !== undefined && !Array.isArray(d.anchors)) errors.push(`drawings[${i}]: anchors must be a list`);
+    if (d.features !== undefined && !Array.isArray(d.features)) errors.push(`drawings[${i}]: features must be a list`);
+    if (d.mirror !== undefined && typeof d.mirror !== 'boolean') errors.push(`drawings[${i}]: mirror must be a boolean`);
   }
+  if (Array.isArray(drawingList) && !drawingList.length && !notFound) errors.push('drawings: no drawing records; a building without a drawing must state not_found with what was searched');
 
   if (ev.differences !== undefined && !Array.isArray(ev.differences)) errors.push('differences: must be a list');
   const known = new Set(sourceMap.keys());
   if (Array.isArray(ev.differences)) errors.push(...validateDifferences(ev.differences, known).map((e) => `differences: ${e}`));
   return errors;
+}
+
+export function evidenceDrawingRecords(ev) {
+  if (Array.isArray(ev?.drawings)) return ev.drawings;
+  if (isRecord(ev?.drawings) && Array.isArray(ev.drawings.records)) return ev.drawings.records;
+  return [];
+}
+export function evidenceDrawingNotFound(ev) {
+  if (isRecord(ev?.drawings) && ev.drawings.status === 'not_found') return { searched: ev.drawings.searched ?? '' };
+  if (isRecord(ev?.drawingSearch) && ev.drawingSearch.status === 'not_found') return { searched: ev.drawingSearch.searched ?? '' };
+  return null;
 }
 
 export function validateDifferences(list, knownSources = null) {
