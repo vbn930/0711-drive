@@ -14,6 +14,12 @@ import { packFaces } from '../../src/signs/atlas.ts';
 import { ATLAS, buildSignGeometry, createSignsLayer, createSignsLayerFromParts, parseSignsAsset } from '../../src/signs/signsLayer.ts';
 import type { SignRecord } from '../../src/signs/types.ts';
 import { isParody } from '../../src/signs/parodyGeometry.ts';
+import { makeObjectGeometry, OBJECT_KINDS } from '../../src/streetFurniture/objects.ts';
+import { makeSignGeometry, SIGN_KINDS } from '../../src/streetFurniture/trafficSigns.ts';
+import { SCULPTURE_PLACEMENTS, sculptureWorldRing, withSculpturePlacements } from '../../src/sculptures/placements.ts';
+import { isSculptureKind } from '../../src/sculptures/models.ts';
+// @ts-expect-error plain script module
+import { FURNITURE_HULLS, SCULPTURE_PLACEMENTS as CLEARANCE_SCULPTURES, nearestFurniture, panelRectangle, placedHull, polygonDistance } from '../../scripts/signs/clearance.mjs';
 import { parseTtf } from './ttf.ts';
 
 const text = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
@@ -122,6 +128,76 @@ describe('sign placement', () => {
     for (const s of signs) for (const p of FAST_TRAVEL_POINTS) {
       if (s.mount !== 'overpass') expect(Math.hypot(s.x - p.seed.x, s.z - p.seed.z), `${s.id} ${p.id}`).toBeGreaterThan(8);
     }
+  });
+
+  it('clears every whole panel width from street furniture and sculptures by 0.3 m in plan', () => {
+    const asset = JSON.parse(text('assets/world/street-furniture.json'));
+    const rows = Object.values(withSculpturePlacements(asset).zones).flat() as { kind: string; x: number; z: number; heading: number; id?: string; osmNodeId?: string }[];
+    const hull = (kind: string): [number, number][] => {
+      const geometry = isSculptureKind(kind) ? null : Object.hasOwn(FURNITURE_HULLS, kind) && (OBJECT_KINDS as readonly string[]).includes(kind)
+        ? makeObjectGeometry(kind as never, 'near')
+        : makeSignGeometry(kind as never, 'near');
+      if (!geometry) return [];
+      const positions = geometry.getAttribute('position');
+      const points = Array.from({ length: positions.count }, (_, i): [number, number] => [positions.getX(i), positions.getZ(i)])
+        .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const unique = points.filter((p, i) => !i || Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]) > 1e-6);
+      const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      const lower: [number, number][] = [];
+      for (const p of unique) { while (lower.length >= 2 && cross(lower.at(-2)!, lower.at(-1)!, p) <= 1e-9) lower.pop(); lower.push(p); }
+      const upper: [number, number][] = [];
+      for (const p of unique.slice().reverse()) { while (upper.length >= 2 && cross(upper.at(-2)!, upper.at(-1)!, p) <= 1e-9) upper.pop(); upper.push(p); }
+      return lower.slice(0, -1).concat(upper.slice(0, -1));
+    };
+    const localHulls = new Map(rows.filter((row) => !isSculptureKind(row.kind)).map((row) => [row.kind, hull(row.kind)]));
+    const obstacles = rows.map((row) => {
+      let poly: [number, number][];
+      if (isSculptureKind(row.kind)) poly = sculptureWorldRing(row as never);
+      else {
+        const local = localHulls.get(row.kind);
+        if (!local?.length) throw new Error(`No plan hull for street furniture kind ${row.kind}`);
+        const c = Math.cos(row.heading), s = Math.sin(row.heading);
+        poly = local.map(([lx, lz]) => [row.x + lx * c + lz * s, row.z - lx * s + lz * c]);
+      }
+      return { id: row.id ?? `${row.kind}@${row.x},${row.z}`, kind: row.kind, poly, bounds: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 } };
+    });
+    for (const obstacle of obstacles) {
+      const xs = obstacle.poly.map((p) => p[0]), zs = obstacle.poly.map((p) => p[1]);
+      obstacle.bounds = { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+    }
+    const failures: string[] = [];
+    for (const sign of signs) {
+      const width = sign.type === 'white_guide_post' ? Math.min(sign.width, 1.1) : sign.type === 'bus_sbahn_sign' ? Math.max(0.6, sign.width) : sign.width;
+      const rect = panelRectangle({ x: sign.x, z: sign.z, yaw: sign.yaw, width, panelShift: sign.panelShiftM ?? 0, depth: 0.04 });
+      const hit = nearestFurniture(rect, obstacles, 10);
+      if (hit && hit.distance < 0.3 - 1e-6) failures.push(`${sign.id}: ${hit.distance.toFixed(3)} m from ${hit.kind} ${hit.id}`);
+    }
+    expect(failures, failures.join('\n')).toEqual([]);
+  }, 30_000);
+
+  it('keeps the generator plan hulls in sync with the game models and runtime sculptures', () => {
+    const hull = (kind: string): [number, number][] => {
+      const geometry = (OBJECT_KINDS as readonly string[]).includes(kind) ? makeObjectGeometry(kind as never, 'near') : makeSignGeometry(kind as never, 'near');
+      const positions = geometry.getAttribute('position');
+      const points = Array.from({ length: positions.count }, (_, i): [number, number] => [positions.getX(i), positions.getZ(i)])
+        .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const unique = points.filter((p, i) => !i || Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]) > 1e-6);
+      const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      const lower: [number, number][] = [];
+      for (const p of unique) { while (lower.length >= 2 && cross(lower.at(-2)!, lower.at(-1)!, p) <= 1e-9) lower.pop(); lower.push(p); }
+      const upper: [number, number][] = [];
+      for (const p of unique.slice().reverse()) { while (upper.length >= 2 && cross(upper.at(-2)!, upper.at(-1)!, p) <= 1e-9) upper.pop(); upper.push(p); }
+      return lower.slice(0, -1).concat(upper.slice(0, -1));
+    };
+    for (const kind of [...OBJECT_KINDS, ...SIGN_KINDS]) {
+      const expected = hull(kind);
+      const actual = FURNITURE_HULLS[kind] as [number, number][];
+      expect(actual, kind).toHaveLength(expected.length);
+      for (const p of expected) expect(Math.min(...actual.map((q) => Math.hypot(q[0] - p[0], q[1] - p[1]))), `${kind} ${p}`).toBeLessThan(1e-3);
+      for (const q of actual) expect(Math.min(...expected.map((p) => Math.hypot(q[0] - p[0], q[1] - p[1]))), `${kind} ${q}`).toBeLessThan(1e-3);
+    }
+    expect(CLEARANCE_SCULPTURES.map((s) => [s.kind, s.x, s.z, s.heading])).toEqual(SCULPTURE_PLACEMENTS.map((s) => [s.kind, s.x, s.z, s.heading]));
+    expect(polygonDistance([[0, 0], [1, 0], [1, 1], [0, 1]], placedHull('postBollard', 2, 0.5, 0))).toBeGreaterThan(0.9);
   });
 });
 

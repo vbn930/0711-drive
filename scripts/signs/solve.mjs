@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { latLonToWorld } from '../build-roads.mjs';
 import { FAST_TRAVEL_SEEDS, PARKED_CARS, gameToWorld } from './obstacles.mjs';
+import { nearestFurniture, panelRectangle } from './clearance.mjs';
 
 const grid = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../../data/world-bounds.json', import.meta.url)), 'utf8'));
 const [E0, N0] = grid.regionOriginUtm;
@@ -51,7 +52,7 @@ export function ringDistance(p, ring) {
   return best;
 }
 
-export function createPlacer({ osm, roads, colliders, vegetation, map, heightAt }) {
+export function createPlacer({ osm, roads, colliders, vegetation, map, heightAt, furniture = [] }) {
   // Each entry is [id, rings, corridor?]; the first ring is the outline, further rings are courtyards.
   const footprints = colliders.footprints.map(([, rings]) => {
     const ring = ringPoints(rings[0]);
@@ -206,7 +207,30 @@ export function createPlacer({ osm, roads, colliders, vegetation, map, heightAt 
     }
     const offset = hit.halfWidth + r + 1;
     const want = [hit.q[0] + out[0] * offset, hit.q[1] + out[1] * offset];
-    const p = clear(want, r, { q: hit.q, out });
+    let p;
+    if (rule.slideAlongRoad) {
+      // Slide the pole along the road at the same kerb offset, facing and
+      // junction; the whole panel envelope must clear all street furniture.
+      const yaw = yawOf(n), width = r * 2, shifts = rule.clearShifts ?? [rule.panelShift ?? 0];
+      const clearPanel = (x, z) => shifts.every((shift) => {
+        const rect = panelRectangle({ x, z, yaw, width, panelShift: shift, depth: 0.04 });
+        const hitFurniture = nearestFurniture(rect, furniture, 0.305);
+        return !hitFurniture || hitFurniture.distance >= 0.305;
+      });
+      p = null;
+      const step = 0.02;
+      for (let i = 0; i <= 600 && !p; i++) {
+        for (const sign of i === 0 ? [1] : [1, -1]) {
+          const s = i * step * sign;
+          const candidate = [want[0] + t[0] * s, want[1] + t[1] * s];
+          if (blocked(candidate, r) || !clearPanel(candidate[0], candidate[1])) continue;
+          p = candidate;
+          break;
+        }
+      }
+    } else {
+      p = clear(want, r, { q: hit.q, out });
+    }
     if (!p) return null;
     return { p, n, out, t, hit };
   }

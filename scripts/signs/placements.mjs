@@ -36,7 +36,7 @@ const road = (name, near, extra = {}) => ({ kind: 'road', road: name, near, ...e
 const junction = (j, roadName, from, back, extra = {}) => ({ kind: 'junction', junction: j, road: roadName, from, back, ...extra });
 const entrance = (numbers, roadName, extra = {}) => ({ kind: 'entrance', numbers, road: roadName, ...extra });
 /** One pole at the Pfaffenwaldring crossing near the footbridge steps to NWZ/Allmandring. */
-const FOOTBRIDGE_POLE = junction(J.ringAllmand, RING, [-465, -200], 30, { accuracy: 20, arrow: { to: [[-185, -40]], dir: 'right' }, pole: 'footbridge' });
+const FOOTBRIDGE_POLE = junction(J.ringAllmand, RING, [-465, -200], 30, { accuracy: 20, arrow: { to: [[-185, -40]], dir: 'right' }, pole: 'footbridge', slideAlongRoad: true, clearShifts: [0.6, -0.6] });
 
 export const PLACEMENTS = {
   // Building boards: at the entrance when OSM maps one, else in front of the addressed building.

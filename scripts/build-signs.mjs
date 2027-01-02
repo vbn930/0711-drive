@@ -15,6 +15,7 @@ import { latLonToWorld } from './build-roads.mjs';
 import { productionPanels } from './signs/text.mjs';
 import { PLACEMENTS, UNPLACED } from './signs/placements.mjs';
 import { createPlacer } from './signs/solve.mjs';
+import { furnitureObstacles } from './signs/clearance.mjs';
 import { loadGameTerrain } from './world/game-terrain.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -135,6 +136,7 @@ export function loadWorld() {
     colliders: read('assets/world/colliders.json'),
     vegetation: read('assets/world/vegetation.json'),
     map: read('src/data/campus-map.json'),
+    furniture: furnitureObstacles(read('assets/world/street-furniture.json')),
   };
 }
 
