@@ -4,6 +4,7 @@ import { SHARED_MATERIALS, computeMaterialTint, hexToLinearRgb } from './shared-
 import { assertValidCard, unwrapCard } from './validator.js';
 import { resolveCard } from './presets.js';
 import { drawHouseNumber, houseNumberWidth } from './house-number.js';
+import { conformWallTJunctions } from './wall-junctions.js';
 import {
   MeshCollector,
   createRng,
@@ -392,7 +393,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
     }
 
     const wallTileM = SHARED_MATERIALS[wallMat].metresPerTile || 4;
-    const glassTileM = SHARED_MATERIALS.glass.metresPerTile || 2;
+
     const frameTileM = SHARED_MATERIALS.window_frame.metresPerTile || 2;
     const volEntrances = vol.entrances ?? (vIdx === 0 && !isOverhang ? card.entrances || [] : []);
     const volBalconies = vol.balconies ?? (vIdx === 0 ? card.balconies || [] : []);
@@ -521,6 +522,39 @@ export function generateBuilding(rawCard, lod2, options = {}) {
         return { ...pt, cx, u0, u1, y0, y1 };
       });
 
+      // Only a photo-supported face may request a pale low strip. Clip the
+      // existing wall polygon by a ground-relative line; no overlay/recess or
+      // new footprint. The two endpoints follow the surveyed terrain while
+      // the uninterrupted strip continues through the originally dark bays.
+      const photoPlinthHeight=card.evidence?faceSpec.pattern.plinthHeight:undefined;
+      const plinthLine=u=>groundAt(ox,oz)+(groundAt(ox+tx*len,oz+tz*len)-groundAt(ox,oz))*u/len+photoPlinthHeight;
+      const plinthPolygons=(u0,u1,y0,y1)=>{
+        const rect=[[u0,y0],[u1,y0],[u1,y1],[u0,y1]];
+        const clip=lower=>{
+          const out=[];
+          for(let i=0;i<rect.length;i++){
+            const a=rect[i],b=rect[(i+1)%rect.length],sa=(a[1]-plinthLine(a[0]))*(lower?-1:1),sb=(b[1]-plinthLine(b[0]))*(lower?-1:1);
+            if(sa>=0)out.push(a);
+            if((sa>0)!==(sb>0)&&Math.abs(sa-sb)>1e-10){
+              const t=sa/(sa-sb);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);
+            }
+          }
+          return out.filter((p,i)=>!i||Math.hypot(p[0]-out[i-1][0],p[1]-out[i-1][1])>1e-7);
+        };
+        return [{lower:true,points:clip(true)},{lower:false,points:clip(false)}];
+      };
+      const emitPlinthSplit=(collector,u0,u1,y0,y1,bodyMat,bodyCol,lowerMat,lowerCol,tileFor)=>{
+        for(const {lower,points} of plinthPolygons(u0,u1,y0,y1)){
+          const mat=lower?lowerMat:bodyMat,col=lower?lowerCol:bodyCol,tile=tileFor(mat);
+          const point=([u,y])=>[ox+tx*u,y,oz+tz*u];
+          const uv=([u,y])=>horizTex?[-y/tile,u/tile]:[u/tile,-y/tile];
+          for(let i=1;i+1<points.length;i++){
+            const a=points[0],b=points[i],c=points[i+1];
+            if(Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))<1e-9)continue;
+            collector.addTri(mat,point(a),point(b),point(c),[nx,0,nz],[uv(a),uv(b),uv(c)],col);
+          }
+        }
+      };
       const panelCol = (k) => {
         const s = 0.94 + 0.06 * (((k * 0.7548777 + edgeIdx * 0.31 + vIdx * 0.17) % 1 + 1) % 1);
         return [wallTint[0] * s, wallTint[1] * s, wallTint[2] * s, 1];
@@ -540,7 +574,9 @@ export function generateBuilding(rawCard, lod2, options = {}) {
         // z-fight; no photograph or additional material is needed.
         const grid=card.evidence && card.wall.panelGrid;
         for(const [u0,u1,y0,y1] of visibleRects(u0_,u1_,y0_,y1_)){
-          quad(u0,u1,y0,y1,col);
+          if(photoPlinthHeight&&d===0&&mat===wallMat&&y0<Math.max(plinthLine(u0),plinthLine(u1)))
+            emitPlinthSplit(near,u0,u1,y0,y1,wallMat,col,plinthMat,[...plinthTint,1],m=>SHARED_MATERIALS[m].metresPerTile||4);
+          else quad(u0,u1,y0,y1,col);
           if(grid && d===0 && mat===wallMat && u1-u0>=grid.width*.90 && y1-y0>=grid.height*.90){
             const joint=[col[0]*.43,col[1]*.43,col[2]*.43,1];
             for(let i=Math.ceil(u0/grid.width);i*grid.width<u1;i++){
@@ -569,7 +605,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
           'glass',
           p0, p1, p2, p3,
           [nx, 0, nz],
-          [[u0 / glassTileM, -y0 / glassTileM], [u1 / glassTileM, -y0 / glassTileM], [u1 / glassTileM, -y1 / glassTileM], [u0 / glassTileM, -y1 / glassTileM]],
+          [[.5,.5],[.5,.5],[.5,.5],[.5,.5]],
           [shadeR, shadeG, shadeB, lit],
         );
       };
@@ -1013,7 +1049,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
       }
 
       if(card.evidence && faceSpec.pattern.ribWidth && !simpleContinuation) {
-        const half=faceSpec.pattern.ribWidth/2, col=[...computeMaterialTint('concrete_precast','#969792'),1];
+        const half=faceSpec.pattern.ribWidth/2, col=[...computeMaterialTint('concrete_precast',faceSpec.pattern.ribColour??'#969792'),1];
         for(let j=1;j<bayCount;j++){
           const u=j*bayW;
           if(portalBoxes.some(p=>p.u0<u+half&&p.u1>u-half))continue;
@@ -1247,8 +1283,11 @@ export function generateBuilding(rawCard, lod2, options = {}) {
         // lightens dark claddings and shifts their hue.
         const renderMean=hexToLinearRgb(SHARED_MATERIALS.render.meanColour);
         const retint=(mat,tint)=>[...hexToLinearRgb(SHARED_MATERIALS[mat].meanColour).map((v,i)=>Math.min(1,v*tint[i]/renderMean[i])),1];
-        const farShell=(u0,u1,y0,y1,c)=>{
+        const farShell=(u0,u1,y0,y1,c,split=false)=>{
           for(const [a,b,c0,d] of visibleRects(u0,u1,y0,y1)) if(b-a>.0001&&d-c0>.0001){
+            if(split&&photoPlinthHeight&&c0<Math.max(plinthLine(a),plinthLine(b))){
+              emitPlinthSplit(far,a,b,c0,d,'render',c,'render',retint(plinthMat,plinthTint),()=>farTile);continue;
+            }
             const pt=(u,y)=>[ox+tx*u,y,oz+tz*u];
             far.addQuad('render',pt(a,c0),pt(b,c0),pt(b,d),pt(a,d),[nx,0,nz],[[a/farTile,c0/farTile],[b/farTile,c0/farTile],[b/farTile,d/farTile],[a/farTile,d/farTile]],c);
           }
@@ -1256,7 +1295,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
         farShell(0,len,edgeBottom,floorBaseY,retint(plinthMat,plinthTint));
         const body=retint(wallMat,wallTint);
         if(simpleContinuation && faceSpec.pattern.farTintScale)for(let k=0;k<3;k++)body[k]=Math.min(1,body[k]*faceSpec.pattern.farTintScale[k]);
-        farShell(0,len,floorBaseY,roofDeckY,body);
+        farShell(0,len,floorBaseY,roofDeckY,body,true);
         farShell(0,len,roofDeckY,volTopY,retint(wallMat,parapetTint));
         const windows=generatedWindows.slice(edgeWindowStart);
         for (const w of windows) {
@@ -1460,8 +1499,12 @@ export function generateBuilding(rawCard, lod2, options = {}) {
     }
   }
 
-  const nearResult = near.finalize();
-  const farResult = far.finalize();
+  // Same fixed center texel as SPORTZ 28B; the shared glass texture and
+  // reflective material stay unchanged. Cover direct glass/roof-glass boxes too.
+  const fixedGlass = mesh => ({...mesh,parts:mesh.parts.map(p=>
+    p.material==='glass'||p.material==='glass_roof'?{...p,uv:new Float32Array(p.uv.length).fill(.5)}:p)});
+  const nearResult = conformWallTJunctions(fixedGlass(near.finalize()));
+  const farResult = conformWallTJunctions(fixedGlass(far.finalize()));
 
   const colliders = {
     aabb: { min: [globalMinX, globalMinY, globalMinZ], max: [globalMaxX, globalMaxY, globalMaxZ] },

@@ -64,8 +64,10 @@
       "reason": "Shared grey procedural horizontal course appearance; actual slate/fibre-cement composition unverified. Red brick base did not match neutral cladding and could not represent pale base."
     },
     "colour": {
-      "value": "#424345",
-      "status": "estimated"
+      "value": "#606069",
+      "status": "estimated",
+      "reason": "Slate-like neutral dark grey, slightly bluish in open shade. Lift prior near-black render toward measured visual shade; no calibrated albedo.",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/90cfe0a5-5ba8-46d3-8cfc-53140d5870c3"
     },
     "panelJoint": {
       "value": 0.008,
@@ -76,8 +78,10 @@
       "status": "estimated"
     },
     "bandColour": {
-      "value": "#424345",
-      "status": "estimated"
+      "value": "#606069",
+      "status": "estimated",
+      "reason": "Match dark grey cladding fields; estimated visual tone, uncalibrated.",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/90cfe0a5-5ba8-46d3-8cfc-53140d5870c3"
     },
     "textureOrientation": {
       "value": "horizontal",
@@ -85,7 +89,9 @@
     },
     "plinthColour": {
       "value": "#c7bca2",
-      "status": "estimated"
+      "status": "estimated",
+      "reason": "Pale buff low foundation strip visible in north/east photography; exact material/color uncalibrated.",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/90cfe0a5-5ba8-46d3-8cfc-53140d5870c3"
     }
   },
   "faces": {
@@ -126,6 +132,12 @@
         "shading": {
           "value": "none",
           "status": "not_found"
+        },
+        "plinthHeight": {
+          "value": 0.36,
+          "status": "estimated",
+          "reason": "Extend pale buff base along photographed north/east sides only; approx 10–14px strip / 75–90px local tier in NE photo, nominal ~2.8–3m tier implies 0.3–0.5m; .36 chosen. Unseen south/west not extended.",
+          "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/90cfe0a5-5ba8-46d3-8cfc-53140d5870c3"
         }
       }
     },
@@ -166,6 +178,12 @@
         "shading": {
           "value": "none",
           "status": "not_found"
+        },
+        "plinthHeight": {
+          "value": 0.36,
+          "status": "estimated",
+          "reason": "Extend pale buff base along photographed north/east sides only; approx 10–14px strip / 75–90px local tier in NE photo, nominal ~2.8–3m tier implies 0.3–0.5m; .36 chosen. Unseen south/west not extended.",
+          "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/3a78c3e2-c571-4aa2-ab0b-d90f5af92350"
         }
       }
     },
@@ -214,12 +232,12 @@
         },
         "farTintScale": {
           "value": [
-            0.96,
-            1,
-            1.24
+            1.01,
+            1.02,
+            1.08
           ],
           "status": "estimated",
-          "reason": "Far shared render tint compensates measured near/far hue weighting difference on planar hidden continuation only; not a new photo color claim."
+          "reason": "Rebalance hidden distant shared render chroma against updated slate-like near wall; no photo colour claim."
         }
       }
     },
@@ -268,12 +286,12 @@
         },
         "farTintScale": {
           "value": [
-            0.96,
-            1,
-            1.24
+            1.01,
+            1.02,
+            1.08
           ],
           "status": "estimated",
-          "reason": "Far shared render tint compensates measured near/far hue weighting difference on planar hidden continuation only; not a new photo color claim."
+          "reason": "Rebalance hidden distant shared render chroma against updated slate-like near wall; no photo colour claim."
         }
       }
     }
@@ -630,7 +648,9 @@
           1,
           1
         ],
-        "method": "AR10A2 east photo adjacent paired-window centers x≈182 and 262 px at row y≈420; local tier center spacing ≈100–117 px; nominal storey ~3m gives apparent pitch ~2.1–2.4m. Use nominal 2.45m allowing obliquity; round each exact LoD2 segment length / nominal pitch, not visible minimum 3."
+        "method": "AR10A2 east photo adjacent paired-window centers x≈182 and 262 px at row y≈420; local tier center spacing ≈100–117 px; nominal storey ~3m gives apparent pitch ~2.1–2.4m. Use nominal 2.45m allowing obliquity; round each exact LoD2 segment length / nominal pitch, not visible minimum 3.",
+        "plinthHeightM": 0.36,
+        "plinthHeightMethod": "NE photo shows continuous pale strip of about 10–14 px compared with 75–90px storey; choose .36m approximate visual height."
       },
       "east": {
         "status": "estimated",
@@ -661,7 +681,9 @@
           4,
           2
         ],
-        "method": "AR10A2 east photo adjacent paired-window centers x≈182 and 262 px at row y≈420; local tier center spacing ≈100–117 px; nominal storey ~3m gives apparent pitch ~2.1–2.4m. Use nominal 2.45m allowing obliquity; round each exact LoD2 segment length / nominal pitch, not visible minimum 3."
+        "method": "AR10A2 east photo adjacent paired-window centers x≈182 and 262 px at row y≈420; local tier center spacing ≈100–117 px; nominal storey ~3m gives apparent pitch ~2.1–2.4m. Use nominal 2.45m allowing obliquity; round each exact LoD2 segment length / nominal pitch, not visible minimum 3.",
+        "plinthHeightM": 0.36,
+        "plinthHeightMethod": "E/NE partial view shows pale strip at lower foundation; continue observed NE nominal .36m along supported east side."
       },
       "south": {
         "status": "estimated",
@@ -691,7 +713,9 @@
           2,
           1
         ],
-        "method": "Unseen face: plain continuation of east paired-window module and color; round each exact LoD2 exposed segment length / nominal 2.45m pitch. No extra feature inferred."
+        "method": "Unseen face: plain continuation of east paired-window module and color; round each exact LoD2 exposed segment length / nominal 2.45m pitch. No extra feature inferred.",
+        "plinthHeightM": null,
+        "plinthHeightMethod": "Not found, no above-ground pale base extension on unseen sides."
       },
       "west": {
         "status": "estimated",
@@ -721,7 +745,9 @@
           1,
           4
         ],
-        "method": "Unseen face: plain continuation of east paired-window module and color; round each exact LoD2 exposed segment length / nominal 2.45m pitch. No extra feature inferred."
+        "method": "Unseen face: plain continuation of east paired-window module and color; round each exact LoD2 exposed segment length / nominal 2.45m pitch. No extra feature inferred.",
+        "plinthHeightM": null,
+        "plinthHeightMethod": "Not found, no above-ground pale base extension on unseen sides."
       }
     },
     "geometry": {

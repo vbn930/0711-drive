@@ -598,3 +598,26 @@ test('planar estimated continuations preserve all photographed-facing edge tuple
   assert.ok(reduced.stats.nearTriangles<full.stats.nearTriangles,id);
  }
 });
+
+test('photo-backed 10A plinth extends only the supported face walls, leaving openings and unseen edges unchanged',()=>{
+ const card=loadCard('allmandring-10a'),baseline=structuredClone(card),lod=lodFor('allmandring-10a');
+ for(const f of ['north','east'])delete baseline.faces[f].pattern.plinthHeight;
+ const a=generateBuilding(card,lod,{captureEdges:true}),b=generateBuilding(baseline,lod,{captureEdges:true});
+ assert.deepEqual(a._debug.windows,b._debug.windows);
+ const supported=e=>['north','east'].includes(e.face);
+ assert.deepEqual(a._debug.edgeEvidence.filter(e=>!supported(e)),b._debug.edgeEvidence.filter(e=>!supported(e)));
+ assert.ok(a._debug.edgeEvidence.filter(supported).some((e,i)=>{
+  const old=b._debug.edgeEvidence.filter(supported)[i];
+  return (e.parts.find(p=>p.k==='concrete_precast')?.pos.length??0)>(old.parts.find(p=>p.k==='concrete_precast')?.pos.length??0);
+ }), 'pale geometry must actually extend, not just metadata');
+});
+test('PWR27 photographed vertical ribs use the requested lighter color and span both tiers',()=>{
+ const raw=loadCard('luftfahrt-2'),lod=lodFor('luftfahrt-2');
+ const a=generateBuilding(raw,lod,{captureEdges:true}),tint=computeMaterialTint('concrete_precast',raw.faces.west.pattern.ribColour.value);
+ const part=a._debug.edgeEvidence.filter(e=>e.face==='west').flatMap(e=>e.parts.filter(p=>p.k==='concrete_precast'));
+ const ys=[];
+ for(const p of part)for(let i=0;i<p.pos.length/3;i++)if(tint.every((v,k)=>Math.abs(p.col[i*4+k]-v)<1e-8))ys.push(p.pos[i*3+1]);
+ assert.ok(ys.length>24,'multiple ribs must have actual light-colored vertices');
+ assert.ok(Math.max(...ys)-Math.min(...ys)>7,'ribs must span the tier walls');
+ assert.ok(tint.every((v,i)=>v>computeMaterialTint('concrete_precast',raw.wall.colour.value)[i]),'rib target must be lighter than wall');
+});

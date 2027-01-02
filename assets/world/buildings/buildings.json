@@ -5459,14 +5459,14 @@
   },
   {
    "file": "models/allmandring-10a-far.glb.gz",
-   "bytes": 9017,
-   "sha256": "58aee0303ebe347d46b487a55f128d7300980d7751d6f3f073b4894804c55e70",
+   "bytes": 9532,
+   "sha256": "8a1d08c8f27b5343de4fcc932e999723a69569809b53f4d113e17ffd64a5cdaf",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/allmandring-10a.glb.gz",
-   "bytes": 40780,
-   "sha256": "77f5b9c887aff3848e6a87d81e097393054e2d65c46f60ec60a66bb89280ed95",
+   "bytes": 49882,
+   "sha256": "a123c8531ca785d64836639cb3dbad76c3fa60962426cbbc3b1c0a1034b4dccf",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
@@ -5531,14 +5531,14 @@
   },
   {
    "file": "models/ifsw-43-far.glb.gz",
-   "bytes": 10514,
-   "sha256": "08f6540c60ef98f1ef489206c69619fe57777f7fd3243ae573704e02c2339731",
+   "bytes": 10840,
+   "sha256": "656f84e0d31c63e4334920c59d1eede30c1864eed7af06d38f8a27a2990bc6b9",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/ifsw-43.glb.gz",
-   "bytes": 93233,
-   "sha256": "d4c652c8f34da5623a1c3bc3f3c6f59faa86d213bca20091d8b654271e609996",
+   "bytes": 106111,
+   "sha256": "b26a08b68a181335ed99453bee493214d31e0ee65fb068a0916e875f550fe66b",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
@@ -5615,14 +5615,14 @@
   },
   {
    "file": "models/luftfahrt-2-far.glb.gz",
-   "bytes": 5655,
-   "sha256": "5180956991344b63b7ca56a8d6aa1812009a618703b1ca2a27b5a25e71be4b26",
+   "bytes": 5607,
+   "sha256": "6dcac1cdbb588b5b43bb3a65df59c1a0a83ebf24c73ba8cf884452edf926a90e",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/luftfahrt-2.glb.gz",
-   "bytes": 45640,
-   "sha256": "0a5a7effb02de384bc59cde9b8161b96fc54d4d18fe21d477bfe7b23d3b7bb46",
+   "bytes": 51711,
+   "sha256": "428185f7a2d75083f72561b30f279651f97f3a4fa42f5dc9bf8b1e35ccb2c4a3",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {

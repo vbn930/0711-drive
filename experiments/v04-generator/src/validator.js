@@ -117,6 +117,8 @@ function validateWindowPattern(pat, path, storeyCount, errors) {
   if(pat.farTintScale!==undefined)checkField(pat.farTintScale,`${path}.farTintScale`,errors,v=>Array.isArray(v)&&v.length===3&&v.every(x=>Number.isFinite(x)&&x>=.8&&x<=1.25)?null:'must specify three bounded .8–1.25 tint scales');
   if(pat.plainContinuation!==undefined)checkField(pat.plainContinuation,`${path}.plainContinuation`,errors,isBool);
   if(pat.ribWidth!==undefined)checkField(pat.ribWidth,`${path}.ribWidth`,errors,isFiniteNum(.04,.3));
+  if(pat.ribColour!==undefined)checkField(pat.ribColour,`${path}.ribColour`,errors,v=>HEX_RE.test(v)?null:'must be a hex colour');
+  if(pat.plinthHeight!==undefined)checkField(pat.plinthHeight,`${path}.plinthHeight`,errors,isFiniteNum(.15,.75));
   if (pat.moduleSequence !== undefined) checkField(pat.moduleSequence, `${path}.moduleSequence`, errors, v =>
     Array.isArray(v) && v.length && v.length <= 20 && v.every(x=>['window','solid','louvre'].includes(x)) ? null : 'must be a nonempty window/solid/louvre sequence (max 20)');
   if (pat.upperWindow !== undefined) checkField(pat.upperWindow, `${path}.upperWindow`, errors, v =>

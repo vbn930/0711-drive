@@ -58,12 +58,16 @@
   },
   "wall": {
     "material": {
-      "value": "concrete",
-      "status": "estimated"
+      "value": "concrete_precast",
+      "status": "estimated",
+      "reason": "Use the existing shared light concrete appearance as a visual proxy for exposed aggregate concrete panels; aggregate-specific grain not reproduced. Original concrete mean RGB clamps before sufficient lightening. Actual construction material not independently verified.",
+      "source": "https://www.uni-stuttgart.de/universitaet/unser-campus/img/vaihingen-gebaeudeansicht/Pfaffenwaldring27_03.jpg"
     },
     "colour": {
-      "value": "#99978e",
-      "status": "estimated"
+      "value": "#c0b9ad",
+      "status": "estimated",
+      "reason": "Warm light-medium grey target, visually adjusted for scene shading; not calibrated albedo. Reference wall regions are light-medium grey (shadowed), not black-green.",
+      "source": "https://www.uni-stuttgart.de/universitaet/unser-campus/img/vaihingen-gebaeudeansicht/Pfaffenwaldring27_03.jpg"
     },
     "panelJoint": {
       "value": 0.045,
@@ -74,8 +78,10 @@
       "status": "estimated"
     },
     "bandColour": {
-      "value": "#98978e",
-      "status": "estimated"
+      "value": "#bfb8ac",
+      "status": "estimated",
+      "reason": "Match main wall field; estimated visual tone, uncalibrated.",
+      "source": "https://www.uni-stuttgart.de/universitaet/unser-campus/img/vaihingen-gebaeudeansicht/Pfaffenwaldring27_03.jpg"
     },
     "panelGrid": {
       "value": {
@@ -144,9 +150,16 @@
           "status": "confirmed"
         },
         "ribWidth": {
-          "value": 0.12,
+          "value": 0.15,
           "status": "estimated",
-          "reason": "Visible narrow projecting concrete structural ribs between west bays; east plain continuation."
+          "reason": "Approx full-height 15cm vertical concrete rib separating broad bay glazing; exact width unmeasured.",
+          "source": "https://www.uni-stuttgart.de/universitaet/unser-campus/img/vaihingen-gebaeudeansicht/Pfaffenwaldring27_03.jpg"
+        },
+        "ribColour": {
+          "value": "#d0c8bc",
+          "status": "estimated",
+          "reason": "Slightly lighter than adjacent concrete panels; exact color not calibrated.",
+          "source": "https://www.uni-stuttgart.de/universitaet/unser-campus/img/vaihingen-gebaeudeansicht/Pfaffenwaldring27_03.jpg"
         }
       },
       "storeyOverrides": [
@@ -221,6 +234,15 @@
           "value": true,
           "status": "estimated",
           "reason": "No usable photograph; same pitch and openings but no invented recessed detailing. Planar framed continuation for estimated surfaces only."
+        },
+        "farTintScale": {
+          "value": [
+            1.0,
+            1.03,
+            1.08
+          ],
+          "status": "estimated",
+          "reason": "Distant shared render chroma rebalances updated warm concrete near material on unphotographed east side; not a new photo colour claim."
         }
       },
       "storeyOverrides": [
@@ -351,7 +373,8 @@
           "material": "concrete_precast",
           "colour": "#a3a29b"
         },
-        "status": "estimated"
+        "status": "estimated",
+        "reason": "Retained small local deck end as visual approximation only, not the full mapped connector; exact height and thickness not found."
       }
     },
     {
@@ -473,7 +496,7 @@
         "bayWidthM": 3.85,
         "wallLengthM": 32.267,
         "derivedCount": 8,
-        "method": "Collinear ground polyline 8.000+4.340+19.927m, nominal west module carried into north structural panel rhythm. Near corner wall seen mostly closed; limited far-side upper strip excluded rather than guessed. North entry location estimated from photo (approximately west third). Deck is local 1.4m end only; adjacent actual bridge full length not visible/not modelled."
+        "method": "Collinear ground polyline 8.000+4.340+19.927m, nominal west module carried into north structural panel rhythm. Near corner wall seen mostly closed; limited far-side upper strip not estimated. North entry location estimated from photo (approximately west third). Exact connector footprint mapped as OSM way519096133 (see bridge evidence); height/thickness not found."
       },
       "south": {
         "status": "estimated",
@@ -489,10 +512,115 @@
     },
     "limitations": [
       "Panel material composition not verified (concrete-like texture only).",
-      "Bridge beside north entrance represented as local end deck, actual span not modelled.",
       "Full north upper strip and lower light wells partly hidden by bridge and trees; no inferred extra geometry.",
       "No photo fit calibrated; views illustrative, no source pixels used in generated assets.",
-      "West temporary scaffold and freestanding sculpture excluded; signs not readable."
-    ]
+      "West temporary scaffold and freestanding sculpture excluded; signs not readable.",
+      "Bridge exact horizontal OSM center/extent found; elevation/thickness/supports not found. Existing small local canopy approximates only visible deck end, not the actual mapped span. Full bridge vertical fit and clearance NC."
+    ],
+    "bridge": {
+      "status": "confirmed",
+      "source": "https://www.openstreetmap.org/way/519096133",
+      "sourcePinnedFile": "data/osm/campus-raw.osm.xml.gz",
+      "sourceWayId": 519096133,
+      "parentWay": "https://www.openstreetmap.org/way/22740299",
+      "sourceTags": {
+        "building:part": "yes",
+        "building:colour": "grey",
+        "building:min_level": "2",
+        "building:levels": "2",
+        "building:levels:underground": "1"
+      },
+      "referencePhoto": "https://www.uni-stuttgart.de/universitaet/unser-campus/img/vaihingen-hauseingaenge/Pfaffenwaldring27_02.jpg",
+      "outlineChunkLocalXZ": [
+        [
+          17.9451,
+          68.2695
+        ],
+        [
+          19.8564,
+          68.3224
+        ],
+        [
+          22.5692,
+          68.5632
+        ],
+        [
+          23.1451,
+          59.8141
+        ],
+        [
+          23.9657,
+          47.3074
+        ],
+        [
+          21.7088,
+          47.1549
+        ],
+        [
+          19.3417,
+          47.0025
+        ],
+        [
+          18.5137,
+          59.5648
+        ]
+      ],
+      "outlineModelLocalXZ": [
+        [
+          -5.4849,
+          -28.6105
+        ],
+        [
+          -3.5736,
+          -28.5576
+        ],
+        [
+          -0.8608,
+          -28.3168
+        ],
+        [
+          -0.2849,
+          -37.0659
+        ],
+        [
+          0.5357,
+          -49.5726
+        ],
+        [
+          -1.7212,
+          -49.7251
+        ],
+        [
+          -4.0883,
+          -49.8775
+        ],
+        [
+          -4.9163,
+          -37.3152
+        ]
+      ],
+      "coordinateMethod": "Pinned OSM WGS84 way vertices projected to EPSG:25832 with PROJ; subtract chunk origin 507750,5399750 and use south-positive z; then subtract LoD2 bbox centre 23.43,96.88m. Published values rounded 4 decimals; source OSM survey accuracy unverified.",
+      "planExtentM": {
+        "lengthApprox": 21.4,
+        "widthApprox": 4.64
+      },
+      "heightStatus": "not_found",
+      "thicknessStatus": "not_found",
+      "attachmentNote": "Actual mapped connector from north edge of PWR27 to adjoining DEBW_5221000QytZ. AERO2 confirms elevated concrete deck. Slab height/thickness and structural supports are not mapped. Existing small local deck end retained for visual reference, not the full span or mapped deck; actual bridge requires verified safe integration.",
+      "intersectingOsmPaths": [
+        {
+          "url": "https://www.openstreetmap.org/way/106960513",
+          "highway": "footway",
+          "surface": "paving_stones"
+        },
+        {
+          "url": "https://www.openstreetmap.org/way/542629763",
+          "highway": "footway",
+          "surface": "paving_stones"
+        }
+      ],
+      "carRouteStatus": "No mapped car-highway way intersects OSM footprint in pinned XML; both intersecting ways are footways. This is not a game collision/clearance test or proof of vehicular access restrictions.",
+      "tagInterpretation": "building:min_level=2 and building:levels=2 indicate tagged level information, not a surveyed underside elevation or thickness. Contradictory/ambiguous count cannot be converted to clearance."
+    }
   }
 }
