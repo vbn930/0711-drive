@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { selectHouseWallLook } from './houseWalls.ts';
 import type {
   Bounds4,
   BuildingData,
@@ -502,6 +503,7 @@ interface GeometryAccumulator {
   normals: number[];
   uvs: number[];
   colors: number[];
+  houseWallLooks: number[];
   indices: number[];
   vertexCount: number;
 }
@@ -512,6 +514,7 @@ function createAccumulator(): GeometryAccumulator {
     normals: [],
     uvs: [],
     colors: [],
+    houseWallLooks: [],
     indices: [],
     vertexCount: 0,
   };
@@ -532,6 +535,7 @@ function finalizeAccumulator(
   if (includeColors) {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(acc.colors, 3));
   }
+  if (acc.houseWallLooks.length) geo.setAttribute('houseWallLook', new THREE.Uint8BufferAttribute(acc.houseWallLooks, 1));
   geo.setIndex(acc.indices);
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
@@ -556,6 +560,8 @@ export interface BuildChunkBuildingsOptions {
   originXZ?: Vec2;
   /** LoD2 ids drawn by a replacement model instead (v0.4 GLB hook). */
   hiddenBuildingIds?: ReadonlySet<string>;
+  /** Keep original walls for all replacement IDs, including partially trimmed LoD2. */
+  protectedHouseWallIds?: ReadonlySet<string>;
   sampleTerrainLocalY: (lx: number, lz: number) => number;
 }
 
@@ -568,6 +574,17 @@ export function collectHiddenBuildingIds(
     for (const ref of list ?? []) {
       for (const id of ref.hideLod2Ids ?? []) ids.add(id);
     }
+  }
+  return ids;
+}
+
+/** All LoD2 host IDs owned by detailed models, including partial trim hosts. */
+export function collectProtectedHouseWallIds(
+  ...lists: (readonly BuildingReplacementRef[] | undefined)[]
+): Set<string> {
+  const ids = collectHiddenBuildingIds(...lists);
+  for (const list of lists) for (const ref of list ?? []) {
+    for (const trim of ref.trim ?? []) ids.add(trim.lod2Id);
   }
   return ids;
 }
@@ -638,6 +655,7 @@ export function buildChunkBuildingGeometries(
     sampleTerrainLocalY,
     originXZ = [0, 0],
     hiddenBuildingIds,
+    protectedHouseWallIds,
   } = options;
 
   const corridorsById = new Map<string, Corridor[]>();
@@ -663,6 +681,7 @@ export function buildChunkBuildingGeometries(
     if (hiddenBuildingIds?.has(building.id)) continue;
     buildingCount++;
     const texKey = selectWallTextureKey(building, texturesManifest);
+    const houseWallLook = selectHouseWallLook(building, texKey, texturesManifest, protectedHouseWallIds);
     const texEntry = texturesManifest.textures[texKey];
     const [repeatW, repeatH] = texEntry ? texEntry.metresPerRepeat : [4, 4];
     const corridors = corridorsById.get(building.id);
@@ -751,6 +770,7 @@ export function buildChunkBuildingGeometries(
             repeatH,
           );
           acc.uvs.push(u, v);
+          if (texKey === 'punched_brick') acc.houseWallLooks.push(houseWallLook);
 
           const relH = Math.max(0, ly - building.baseY);
           const plinthAo =
