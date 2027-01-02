@@ -567,3 +567,21 @@ test('10A card volume outlines exactly match decoded source ground component pol
  const norm=ring=>JSON.stringify(ring.map(p=>p.map(x=>+x.toFixed(4))).sort((a,b)=>a[0]-b[0]||a[1]-b[1]));
  assert.deepEqual(c.volumes.map(v=>norm(v.outline)).sort(),lod.groundComponents.map(norm).sort());
 });
+
+test('actual production indexer preserves every expanded Float32 attribute and triangle, both LODs, all trial cards', async()=>{
+ const {indexExactMesh}=await import('../src/mesh-builder.js');
+ for(const id of ['ifsw-43','allmandring-10a','luftfahrt-2']){
+  const c=loadCard(id),b=generateBuilding(c,lodFor(id));
+  for(const name of ['near','far']){
+   const got=indexExactMesh(b[name]);assert.equal(got.triangles,b[name].triangles);
+   for(let p=0;p<got.parts.length;p++){
+    let a=b[name].parts[p],z=got.parts[p];assert.equal(a.index.length,z.index.length);
+    for(const [k,w] of [['position',3],['normal',3],['uv',2],['color',4]]){
+     const x=new Uint32Array(a[k].buffer,a[k].byteOffset,a[k].length),y=new Uint32Array(z[k].buffer,z[k].byteOffset,z[k].length);
+     for(let i=0;i<a.index.length;i++)for(let j=0;j<w;j++)assert.equal(x[a.index[i]*w+j],y[z.index[i]*w+j]);
+    }
+   }
+   assert.deepEqual(packToGlb(id,got),packToGlb(id,indexExactMesh(b[name])));
+  }
+ }
+});

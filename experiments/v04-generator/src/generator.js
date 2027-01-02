@@ -526,24 +526,30 @@ export function generateBuilding(rawCard, lod2, options = {}) {
 
       const wallQuad = (u0_, u1_, y0_, y1_, col = [...wallTint, 1], d = 0, mat = wallMat) => {
         if (u1_ <= u0_+1e-4 || y1_<=y0_+1e-4) return;
-        const quad=(u0,u1,y0,y1,c)=>{
-          const p0=[ox+tx*u0+nx*d,y0,oz+tz*u0+nz*d],p1=[ox+tx*u1+nx*d,y0,oz+tz*u1+nz*d],
-          p2=[ox+tx*u1+nx*d,y1,oz+tz*u1+nz*d],p3=[ox+tx*u0+nx*d,y1,oz+tz*u0+nz*d];
+        const quad=(u0,u1,y0,y1,c,offset=d)=>{
+          if(u1-u0<.0002||y1-y0<.0002)return;
+          const p0=[ox+tx*u0+nx*offset,y0,oz+tz*u0+nz*offset],p1=[ox+tx*u1+nx*offset,y0,oz+tz*u1+nz*offset],
+          p2=[ox+tx*u1+nx*offset,y1,oz+tz*u1+nz*offset],p3=[ox+tx*u0+nx*offset,y1,oz+tz*u0+nz*offset];
           near.addQuad(mat,p0,p1,p2,p3,[nx,0,nz],wallUVs(u0,u1,y0,y1),c);
         };
-        // Divide the actual wall plane into non-overlapping panel fields and
-        // narrow joints. No backing quads crossing each other at corners.
+        // Fine joints on the broad fields use shallow (9/18 mm) non-coplanar
+        // narrow lines instead of repeatedly triangulating every square field.
+        // The two axes occupy distinct depths, so the intersections do not
+        // z-fight; no photograph or additional material is needed.
         const grid=card.evidence && card.wall.panelGrid;
-        const intervals=(a,b,step,origin,joint)=>{
-          const cuts=[a,b];for(let i=Math.floor((a-origin)/step)-1;i<=Math.ceil((b-origin)/step)+1;i++)for(const x of [origin+i*step-joint/2,origin+i*step+joint/2])if(x>a+.0002&&x<b-.0002)cuts.push(x);
-          cuts.sort((x,y)=>x-y);return cuts.slice(1).map((x,i)=>[cuts[i],x,Math.abs((x+cuts[i])/2-origin-Math.round(((x+cuts[i])/2-origin)/step)*step)<joint/2]);
-        };
         for(const [u0,u1,y0,y1] of visibleRects(u0_,u1_,y0_,y1_)){
-          if(grid && d===0 && mat===wallMat && u1-u0>=grid.width*.48 && y1-y0>=.48) {
-            for(const [a,b,xj] of intervals(u0,u1,grid.width,0,grid.joint))for(const [c,e,yj] of intervals(y0,y1,grid.height,floorBaseY,grid.joint))
-              if(b-a>.0002 && e-c>.0002)quad(a,b,c,e,xj||yj?[col[0]*.43,col[1]*.43,col[2]*.43,1]:col);
-          } else quad(u0,u1,y0,y1,col);
+          quad(u0,u1,y0,y1,col);
+          if(grid && d===0 && mat===wallMat && u1-u0>=grid.width*.90 && y1-y0>=grid.height*.90){
+            const joint=[col[0]*.43,col[1]*.43,col[2]*.43,1];
+            for(let i=Math.ceil(u0/grid.width);i*grid.width<u1;i++){
+              const x=i*grid.width;quad(Math.max(u0,x-grid.joint/2),Math.min(u1,x+grid.joint/2),y0,y1,joint,.009);
+            }
+            for(let i=Math.ceil((y0-floorBaseY)/grid.height);floorBaseY+i*grid.height<y1;i++){
+              const y=floorBaseY+i*grid.height;quad(u0,u1,Math.max(y0,y-grid.joint/2),Math.min(y1,y+grid.joint/2),joint,.018);
+            }
+          }
         }
+
       };
 
       const glassQuad = (u0, u1, y0, y1, recessD, forcedLit = null) => {
@@ -623,6 +629,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
 
       // 3. Per-storey facade bays
       const shifts = faceSpec.pattern.storeyShift || [0];
+      const simpleContinuation=Boolean(card.evidence&&faceSpec.pattern.plainContinuation);
       const hasCornerGlass = Boolean(faceSpec.pattern.cornerGlass) && !e.isHole && len > 6;
 
       for (let sIdx = 0; sIdx < storeyCount; sIdx++) {
@@ -732,7 +739,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
                 const a=bi.bu0+.07,b=bi.bu1-.07,y0=st.y0+bi.win.sill,y1=Math.min(yBand0,st.y0+bi.win.head);
                 if (y1>y0+.4) {
                   wallQuad(a,b,y0,y1,[.075,.085,.09,1],.02);
-                  for(let j=1;j<=7;j++){const y=y0+(y1-y0)*j/8;wallQuad(a,b,y-.024,y+.024,[.32,.35,.37,1],.036);}
+                  for(let j=1;j<=(simpleContinuation?2:7);j++){const y=y0+(y1-y0)*j/(simpleContinuation?3:8);wallQuad(a,b,y-.024,y+.024,[.32,.35,.37,1],.036);}
                 }
               }
             }
@@ -872,8 +879,9 @@ export function generateBuilding(rawCard, lod2, options = {}) {
           const upperOK=upperY1-upperY0>.25;
           if (wy1 < yBand0 - 0.01) {
             if (upperOK) {
-              const pc=computeMaterialTint(wallMat,upper.panelColour??wallColour);
-              wallQuad(bu0+jt,bu1-jt,wy1,upperY0,[...pc,1]);
+              const panelMat=card.evidence?'window_frame':wallMat;
+              const pc=computeMaterialTint(panelMat,upper.panelColour??wallColour);
+              wallQuad(bu0+jt,bu1-jt,wy1,upperY0,[...pc,1],0,panelMat);
               wallQuad(bu0+jt,wu0,upperY0,upperY1,pCol);
               wallQuad(wu1,bu1-jt,upperY0,upperY1,pCol);
               wallQuad(bu0+jt,bu1-jt,upperY1,yBand0-jt,pCol);
@@ -899,7 +907,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
             const q3 = [ox + tx * fu0 - nx * fd, fy1, oz + tz * fu0 - nz * fd];
             near.addQuad('window_frame', q0, q1, q2, q3, [nx, 0, nz], [[0, 0], [0.1, 0], [0.1, 0.5], [0, 0.5]], fCol);
           };
-          if (!compactMode) {
+          if (!compactMode && !simpleContinuation) {
             frameStrip(wu0, wu0 + fw, wy0, wy1);
             frameStrip(wu1 - fw, wu1, wy0, wy1);
             frameStrip(card.evidence?wu0+fw:wu0, card.evidence?wu1-fw:wu1, wy0, wy0 + fw);
@@ -926,7 +934,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
           if(win.shading==='louvres') {
             frameStrip(wu0+fw,wu1-fw,(wy0+wy1)/2-.025,(wy0+wy1)/2+.025);
             // Partial exterior blind in a deterministic subset of the openings.
-            if ((bIdx+sIdx*2+edgeIdx)%4===1) {
+            if (!simpleContinuation && (bIdx+sIdx*2+edgeIdx)%4===1) {
               for(let j=1;j<=5;j++){const y=wy1-(wy1-wy0)*j/7;wallQuad(wu0,wu1,y-.045,y+.045,[.27,.30,.32,1],.04);}
             }
           }
@@ -945,6 +953,16 @@ export function generateBuilding(rawCard, lod2, options = {}) {
           }
 
           biIdx++;
+        }
+      }
+
+      if(card.evidence && faceSpec.pattern.ribWidth) {
+        const half=faceSpec.pattern.ribWidth/2, col=[...computeMaterialTint('concrete_precast','#969792'),1];
+        for(let j=1;j<bayCount;j++){
+          const u=j*bayW;
+          if(portalBoxes.some(p=>p.u0<u+half&&p.u1>u-half))continue;
+          if(shared.some(q=>q.u0<u+half&&q.u1>u-half))continue;
+          near.addWallBox('concrete_precast',ox,oz,tx,tz,nx,nz,u-half,u+half,.004,.065,floorBaseY,roofDeckY,col,63);
         }
       }
 

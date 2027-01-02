@@ -170,12 +170,12 @@
             "window",
             "window",
             "louvre",
-            "window",
             "solid",
             "window",
             "window",
             "window",
             "window",
+            "solid",
             "solid"
           ],
           "status": "estimated",
@@ -201,8 +201,24 @@
       ]
     },
     "south": {},
-    "north": {},
-    "east": {}
+    "north": {
+      "pattern": {
+        "plainContinuation": {
+          "value": true,
+          "status": "estimated",
+          "reason": "No usable photograph; same pitch and openings but no invented detailed external blind/frame treatment."
+        }
+      }
+    },
+    "east": {
+      "pattern": {
+        "plainContinuation": {
+          "value": true,
+          "status": "estimated",
+          "reason": "No usable photograph; same pitch and openings but no invented detailed external blind/frame treatment."
+        }
+      }
+    }
   },
   "entrances": [
     {

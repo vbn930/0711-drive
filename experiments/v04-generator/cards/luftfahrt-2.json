@@ -142,6 +142,11 @@
             "colour": "#d9dbd8"
           },
           "status": "confirmed"
+        },
+        "ribWidth": {
+          "value": 0.12,
+          "status": "estimated",
+          "reason": "Visible narrow projecting concrete structural ribs between west bays; east plain continuation."
         }
       },
       "storeyOverrides": [
@@ -206,6 +211,11 @@
             "colour": "#d9dbd8"
           },
           "status": "estimated"
+        },
+        "ribWidth": {
+          "value": 0.12,
+          "status": "estimated",
+          "reason": "Visible narrow projecting concrete structural ribs between west bays; east plain continuation."
         }
       },
       "storeyOverrides": [

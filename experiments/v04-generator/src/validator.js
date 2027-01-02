@@ -114,6 +114,8 @@ function validateWindowPattern(pat, path, storeyCount, errors) {
   if (pat.mergeAdjacent !== undefined) {
     checkField(pat.mergeAdjacent, `${path}.mergeAdjacent`, errors, isBool, { optional: true });
   }
+  if(pat.plainContinuation!==undefined)checkField(pat.plainContinuation,`${path}.plainContinuation`,errors,isBool);
+  if(pat.ribWidth!==undefined)checkField(pat.ribWidth,`${path}.ribWidth`,errors,isFiniteNum(.04,.3));
   if (pat.moduleSequence !== undefined) checkField(pat.moduleSequence, `${path}.moduleSequence`, errors, v =>
     Array.isArray(v) && v.length && v.length <= 20 && v.every(x=>['window','solid','louvre'].includes(x)) ? null : 'must be a nonempty window/solid/louvre sequence (max 20)');
   if (pat.upperWindow !== undefined) checkField(pat.upperWindow, `${path}.upperWindow`, errors, v =>

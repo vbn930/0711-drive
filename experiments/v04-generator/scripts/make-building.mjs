@@ -8,6 +8,7 @@ import { performance } from 'node:perf_hooks';
 import { validateCard } from '../src/validator.js';
 import { generateBuilding } from '../src/generator.js';
 import { packToGlb } from '../src/glb-writer.js';
+import {indexExactMesh} from '../src/mesh-builder.js';
 import { GEN_ROOT, loadAndResolveCard, getLod2ForCard, checkWatertight } from './pipeline-lib.mjs';
 
 export function makeBuilding(cardPath,{check=false}={}) {
@@ -22,7 +23,7 @@ export function makeBuilding(cardPath,{check=false}={}) {
   if (!built.stats.withinBudget) throw Error(`FAIL budget ${card.id}: ${JSON.stringify(built.stats)}`);
   const watertight=checkWatertight(built);
   if (!watertight.ok) throw Error(`FAIL winding and wall rays ${card.id}: ${JSON.stringify(watertight)}`);
-  const near=Buffer.from(packToGlb(card.id,built.near)),far=Buffer.from(packToGlb(card.id+'-far',built.far));
+  const near=Buffer.from(packToGlb(card.id,indexExactMesh(built.near))),far=Buffer.from(packToGlb(card.id+'-far',indexExactMesh(built.far)));
   if(near.length>2e6 || far.length>2e6) throw Error('GLB byte cap exceeded');
   const parts=built.colliders.parts;
   const ground={outlines:parts.filter(p=>p.kind==='prism').map(p=>p.footprint),circles:parts.filter(p=>p.kind==='column').map(p=>[p.x,p.z,p.radius])};
