@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { QUALITY, type ChunkContext, type ChunkLayer, type QualityProfile } from '../contracts/app.ts';
-import { NEAR_DROP_MARGIN_M, NEAR_FETCH_MARGIN_M, SWITCH_HYSTERESIS, unpack, hasDrawableTriangle } from '../buildings3d/layer.ts';
 import { GROUND_MATERIALS, type SharedMaterialSet } from '../buildings3d/materials.ts';
 import { resolveRelativeUrl, type FetchLike } from '../world3d/loader.ts';
 import type { GpuPreparer } from '../world3d/materials.ts';
+import {
+  distanceToXZBox, disposeModel, isSettled, NEAR_DROP_MARGIN_M, NEAR_FETCH_MARGIN_M, newResource,
+  prepareGlbModel, startResource, SWITCH_HYSTERESIS, type Resource,
+} from '../world3d/modelLoading.ts';
 import type { GroundOpening } from '../world3d/openings.ts';
 import { onNextFrame, REQUEST_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS } from '../world3d/streamer.ts';
 import type { StationData, StationPart } from './data.ts';
@@ -17,13 +20,8 @@ const ARRIVAL_RADIUS_M = 20;
 
 export type StationLevel = 'near' | 'far';
 
-interface Model {
+interface Model extends Resource<THREE.Group> {
   file: string;
-  /** Set only once every mesh and picture is on the GPU. */
-  value: THREE.Group | null;
-  controller: AbortController | null;
-  attempts: number;
-  retryAt: number;
 }
 
 interface Part {
@@ -71,7 +69,7 @@ export interface StationLayer extends ChunkLayer {
 }
 
 function distanceTo([x0, z0, x1, z1]: StationPart['box'], p: Point): number {
-  return Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(z0 - p.z, 0, p.z - z1));
+  return distanceToXZBox(x0, z0, x1, z1, p.x, p.z);
 }
 
 function wallMesh(walls: StationData['cameraWalls'][string] | undefined): THREE.Mesh | null {
@@ -105,7 +103,7 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
   let pending = 0;
   let disposed = false;
 
-  const newModel = (file: string): Model => ({ file, value: null, controller: null, attempts: 0, retryAt: 0 });
+  const newModel = (file: string): Model => ({ ...newResource<THREE.Group>(), file });
   const parts = data.parts.map((part): Part => ({
     data: part,
     models: { near: newModel(part.near), ...(part.far && { far: newModel(part.far) }) },
@@ -116,109 +114,51 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
   const hideDistance = ({ data: d }: Part) => (d.hideDistanceM?.[profile] ?? QUALITY[profile].fogFarM) * scale;
   const switchDistance = ({ data: d }: Part) => (d.far ? d.switchDistanceM![profile] * scale : Infinity);
 
-  function disposeModel(model: THREE.Group): void {
-    model.removeFromParent();
-    model.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.geometry.dispose();
-    });
-  }
-
   async function load(part: Part, level: StationLevel, signal: AbortSignal, progress: () => void): Promise<THREE.Group> {
     const url = resolveRelativeUrl(dataUrl, part.models[level]!.file);
-    const res = await fetchImpl(url, { signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
-    progress();
-    const buffer = await unpack(res);
-    signal.throwIfAborted();
-    progress();
-    const gltf = await loader.parseAsync(buffer, '');
-    const model = new THREE.Group();
-    model.name = `${part.data.id}:${level}`;
-    model.position.set(...part.data.position);
-    model.add(gltf.scene);
-    const meshes: THREE.Mesh[] = [];
-    try {
-      gltf.scene.traverse((o) => {
-        if (!(o instanceof THREE.Mesh)) return;
-        meshes.push(o);
-        const parsed = o.material as THREE.Material;
-        o.material = materials.get(parsed.name);
+    return prepareGlbModel({
+      url, fetchImpl, loader, materials, signal, progress,
+      frame,
+      upload: (mesh) => preparer?.uploadObjects([mesh]),
+      createModel(gltf) {
+        const model = new THREE.Group();
+        model.name = `${part.data.id}:${level}`;
+        model.position.set(...part.data.position);
+        model.add(gltf.scene);
+        return model;
+      },
+      bindMesh(mesh) {
+        const parsed = mesh.material as THREE.Material;
+        mesh.material = materials.get(parsed.name);
         parsed.dispose();
         // Cars throw their shadow on the pavement as they do on the road beside it.
-        o.receiveShadow = (GROUND_MATERIALS as readonly string[]).includes(parsed.name);
-      });
-      // A wholly collapsed component may leave the opened ground unsupported.
-      model.updateMatrixWorld(true);
-      if (meshes.length === 0 || !meshes.every(hasDrawableTriangle)) {
-        throw new Error(`No drawable mesh in one or more components of ${url}`);
-      }
-      signal.throwIfAborted();
-      progress();
-      await materials.ensure(new Set(meshes.map((m) => (m.material as THREE.Material).name)));
-      progress();
-      for (const mesh of meshes) {
-        await frame();
-        signal.throwIfAborted();
-        preparer?.uploadObjects([mesh]);
-        progress();
-      }
-      signal.throwIfAborted();
-      model.visible = false;
-      root.add(model);
-      return model;
-    } catch (err) {
-      disposeModel(model);
-      throw err;
-    }
+        mesh.receiveShadow = (GROUND_MATERIALS as readonly string[]).includes(parsed.name);
+        return parsed.name;
+      },
+      attach: (model) => root.add(model),
+    });
   }
 
   function start(part: Part, level: StationLevel): void {
     const model = part.models[level];
-    if (!model || model.value || model.controller || now() < model.retryAt) return;
-    const controller = new AbortController();
-    model.controller = controller;
-    pending++;
-    let timer: ReturnType<typeof setTimeout>;
-    let finished = false;
-    const finish = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      if (model.controller === controller) model.controller = null;
-      pending--;
-      refresh();
-      for (const check of [...waiters]) check();
-    };
-    const fail = (err: unknown) => {
-      model.retryAt = now() + Math.min(RETRY_BASE_MS * 2 ** model.attempts, RETRY_MAX_MS);
-      model.attempts++;
-      console.warn(`Could not load the station (${part.data.id}, ${level}); the ground stays closed without it`, err);
-    };
-    // The deadline is for one stalled step, not for the whole load.
-    const progress = () => {
-      if (controller.signal.aborted) return;
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        fail(new Error(`Timed out after ${requestTimeoutMs} ms`));
-        controller.abort();
-      }, requestTimeoutMs);
-    };
-    progress();
-    // A download or decoder may ignore the signal. The microtask lets a drop finish first.
-    controller.signal.addEventListener('abort', () => queueMicrotask(finish), { once: true });
-    load(part, level, controller.signal, progress)
-      .then((value) => {
-        if (controller.signal.aborted) {
-          disposeModel(value);
-          return;
-        }
-        model.value = value;
-        model.attempts = 0;
-      })
-      .catch((err: unknown) => {
-        if (!controller.signal.aborted) fail(err);
-      })
-      .finally(finish);
+    if (!model) return;
+    startResource({
+      resource: model, now, requestTimeoutMs,
+      timeoutError: () => new Error(`Timed out after ${requestTimeoutMs} ms`),
+      load: (signal, progress) => load(part, level, signal, progress),
+      discard: disposeModel,
+      start: () => { pending++; },
+      finish: () => {
+        pending--;
+        refresh();
+        for (const check of [...waiters]) check();
+      },
+      fail: (m, err) => {
+        m.retryAt = now() + Math.min(RETRY_BASE_MS * 2 ** m.attempts, RETRY_MAX_MS);
+        m.attempts++;
+        console.warn(`Could not load the station (${part.data.id}, ${level}); the ground stays closed without it`, err);
+      },
+    });
   }
 
   function drop(part: Part, level: StationLevel): void {
@@ -276,8 +216,6 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
     }
   }
 
-  const settled = (m: Model | undefined) => !m || m.value !== null || (m.attempts > 0 && !m.controller);
-
   return {
     id: 'station',
     root,
@@ -327,8 +265,8 @@ export function createStationLayer(options: StationLayerOptions): StationLayer {
               if (d > hideDistance(part)) continue;
               const { near, far } = part.models;
               if (d > switchDistance(part) || (near!.attempts > 0 && !near!.value)) {
-                if (!settled(far)) return;
-              } else if (!settled(near)) return;
+                if (!isSettled(far)) return;
+              } else if (!isSettled(near)) return;
             }
           }
           finish();
