@@ -11,6 +11,7 @@ import {
 import {
   buildChunkBuildingGeometries,
   collectHiddenBuildingIds,
+  collectProtectedHouseWallIds,
   splitReplacedBuildings,
 } from './buildings.ts';
 import { distanceToChunkXZ } from './coords.ts';
@@ -1270,6 +1271,7 @@ export class ChunkStreamer {
           [wx, wz],
         );
         const hiddenBuildingIds=collectHiddenBuildingIds(this.manifest.replacements,meta.replacements,payload.buildings.replacements);
+        const protectedHouseWallIds = collectProtectedHouseWallIds(this.managedReplacements, this.manifest.replacements, meta.replacements, payload.buildings.replacements);
         const buildGeometries = (buildings: BuildingData[]) => buildChunkBuildingGeometries({
           buildings,
           roofBoundsLocal: meta.roofTexture.boundsLocal,
@@ -1278,6 +1280,7 @@ export class ChunkStreamer {
           loopLocal,
           originXZ: [wx, wz],
           hiddenBuildingIds,
+          protectedHouseWallIds,
           sampleTerrainLocalY: (lx, lz) =>
             this.localTerrainY(meta, payload.terrainHeights, lx, lz),
         });
