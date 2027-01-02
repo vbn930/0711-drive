@@ -1,5 +1,7 @@
 # SPORTZ2: one joint solve, retained-model decision
 
+**Historical analysis at the SPORTZ2 head, superseded in geometry only by [SPORTZ3](SPORTZ3.md).** Its FIT failure, frozen marks, original numerical results, and rejected calibration remain valid records; no new camera fit was attempted.
+
 Exact starting head `b3ca47d2e49d746053a21d41d0af77986eed7c94`. **No geometry/registration/packed asset or acceptance limit changed.** The branch retains the three original masses, prior approximate accessory positions and all previous tests. The one-round photo solve does not establish a placement. OSM shows a plausible and clearly better mapped horizontal plan, but applying that plan under the same joint cameras worsens both old-fit-anchor diagnostics; it was not adopted. No unsupported door, canopy, or duct position or height was forced.
 
 ## Frozen inputs and joint search

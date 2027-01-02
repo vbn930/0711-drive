@@ -212,28 +212,24 @@
           -2.7
         ],
         [
-          9.17,
-          -2.72
+          1.8,
+          -0.91
         ],
         [
-          9.17,
-          5.09
+          3.27,
+          -0.96
         ],
         [
-          10.42,
-          5.09
+          7.93,
+          -1.11
         ],
         [
-          14.57,
-          5.09
+          7.94,
+          7.08
         ],
         [
-          14.57,
-          2.04
-        ],
-        [
-          16.73,
-          4.17
+          10.1,
+          9.09
         ],
         [
           16.73,
@@ -353,6 +349,51 @@
     ]
   },
   "views": {
+    "sportz3-p1": {
+      "eye": [
+        22,
+        1.65,
+        -7
+      ],
+      "look": [
+        11,
+        7.55,
+        3
+      ],
+      "fov": 64,
+      "ground": true,
+      "neighbours": false
+    },
+    "sportz3-p2": {
+      "eye": [
+        6.5,
+        1.65,
+        -6.4
+      ],
+      "look": [
+        6.5,
+        7.1,
+        -0.8
+      ],
+      "fov": 79,
+      "ground": true,
+      "neighbours": false
+    },
+    "sportz3-40m": {
+      "eye": [
+        50.627033,
+        1.65,
+        -7.662762
+      ],
+      "look": [
+        11.99,
+        7.5,
+        2.69
+      ],
+      "fov": 48,
+      "ground": true,
+      "neighbours": false
+    },
     "entry-ne": {
       "eye": [
         24,
@@ -433,9 +474,9 @@
         [
           "pyr-front-left-eave",
           [
-            14.37,
-            9.35,
-            -0.10999999999999988
+            14.783071785686863,
+            8.66,
+            2.6899999999999995
           ],
           [
             605,
@@ -445,9 +486,9 @@
         [
           "pyr-front-right-eave",
           [
-            9.37,
-            9.35,
-            -0.10999999999999988
+            11.99,
+            8.66,
+            -0.10307178568686282
           ],
           [
             1087,
@@ -457,9 +498,9 @@
         [
           "pyr-front-left-base",
           [
-            14.37,
-            5.8,
-            -0.10999999999999988
+            14.783071785686863,
+            5.86,
+            2.6899999999999995
           ],
           [
             595,
@@ -469,9 +510,9 @@
         [
           "pyr-front-right-base",
           [
-            9.37,
-            5.8,
-            -0.10999999999999988
+            11.99,
+            5.86,
+            -0.10307178568686282
           ],
           [
             1077,
@@ -481,9 +522,9 @@
         [
           "pyr-apex",
           [
-            11.87,
-            12.8,
-            2.39
+            11.99,
+            10.76,
+            2.69
           ],
           [
             842,
@@ -514,9 +555,9 @@
         [
           "door-left-top",
           [
-            4.6,
-            7.84,
-            -2.77
+            4.48,
+            7.45,
+            -0.9989484978540772
           ],
           [
             1253,
@@ -526,9 +567,9 @@
         [
           "door-right-top",
           [
-            2.15,
-            7.84,
-            -2.77
+            2.08,
+            7.45,
+            -0.9195238095238095
           ],
           [
             1635,
@@ -538,9 +579,9 @@
         [
           "door-left-bottom",
           [
-            4.6,
-            5.62,
-            -2.77
+            4.48,
+            5.05,
+            -0.9989484978540772
           ],
           [
             1251,
@@ -550,9 +591,9 @@
         [
           "door-right-bottom",
           [
-            2.15,
-            5.62,
-            -2.77
+            2.08,
+            5.05,
+            -0.9195238095238095
           ],
           [
             1635,
@@ -576,5 +617,5 @@
       "neighbours": false
     }
   },
-  "note": "LGL dl-de/by-2-0 modified. Independent photo fit and disjoint check point records, source photos not distributed; runtime split at pre-existing chunk boundary (combined mesh budget)."
+  "note": "LGL dl-de/by-2-0 modified. Historical independent photo fit remains FAIL; new SPORTZ3 views are approximate artistic eye views, not calibrated; source photos not distributed; runtime split at pre-existing chunk boundary (combined mesh budget)."
 }

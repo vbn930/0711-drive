@@ -1,7 +1,7 @@
 import {MeshCollector} from '../../../tools/building-kit/parts/mesh-builder.js';
 import {packToGlb} from '../../../tools/building-kit/parts/glb-writer.js';
-import {face,box,beam,makeFrame,paint} from '../../../tools/building-kit/parts/frame.js';
-import {layout,origin,rotationDeg,bodies,pyramid,pyrRing,entrance,canopy,annexCanopy,duct,ground,bottom} from './site.mjs';
+import {face,box,beam,prismAlongU,makeFrame,paint} from '../../../tools/building-kit/parts/frame.js';
+import {layout,origin,rotationDeg,bodies,pyramid,pyrRing,pyrPoint,entrance,canopy,annexCanopy,duct,ductBase,wingPosts,isWingWall,wingV,ground,bottom} from './site.mjs';
 
 const F=makeFrame(0,0), opaque=hex=>paint('window_frame',hex);
 const wall=opaque('#b8b6af'), foundation=opaque('#a0a09b'), roof=opaque('#888b87'), greenRoof=opaque('#696c53'), steel=opaque('#b9bcba'), mullion=opaque('#3c716e'), grey=opaque('#a5a5a5'), glass=paint('glass','#789b95',1), glassFar=opaque('#81938c'), filmGlass=paint('glass','#759a68',1), filmFar=opaque('#78986b'), clear=paint('glass_roof','#659c99',1), timber=paint('wood','#926b46'), timberFar=opaque('#9a826a'), metal=paint('metal_polished','#d1d2cd');
@@ -35,7 +35,62 @@ function extrudedVertical(m,p,a,b,y0,y1,offset){
  quad(m,p,B,A,D,C);quad(m,p,A,a0,d0,D);quad(m,p,b0,B,C,c0);quad(m,p,C,D,d0,c0);quad(m,p,a0,A,B,b0);quad(m,p,a0,b0,c0,d0);
 }
 function frameWall(m,p,a,b,u0,u1,y0,y1,offset){vertical(m,p,interp(a,b,u0),interp(a,b,u1),[y0,y0],[y1,y1],offset);}
+const planRight=(a,b)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1]);return [(b[1]-a[1])/l,-(b[0]-a[0])/l]};
+const shift=(a,n,d)=>[a[0]+n[0]*d,a[1]+n[1]*d];
+const p3=(p,y)=>[p[0],p[1],y]; // beam's local X,Z,Y convention
+function hallRoofEdge(m,a,b,top,far,wing,w){
+ const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.3)return;
+ const n=planRight(a,b),depth=wing?.76:.85,A=shift(a,n,depth),B=shift(b,n,depth),y0=top[0],y1=top[1];
+ // Actual sloped overhang, closed top/wooden underside and grey edge.
+ const R=far?roof:steel,W=far?timberFar:timber;
+ quad(m,R,[a[0],y0,a[1]],[b[0],y1,b[1]],[B[0],y1,B[1]],[A[0],y0,A[1]]);
+ quad(m,W,[b[0],y1-.18,b[1]],[a[0],y0-.18,a[1]],[A[0],y0-.18,A[1]],[B[0],y1-.18,B[1]]);
+ vertical(m,R,A,B,[y0-.18,y1-.18],[y0,y1]);
+ vertical(m,R,a,A,[y0-.18,y0-.18],[y0,y0]);vertical(m,R,B,b,[y1-.18,y1-.18],[y1,y1]);
+ if(wing)for(const {q:foot,h,n} of wingPosts(w)){
+  const g=ground(...foot),tip=shift(foot,n,depth-.34);
+  prismBox(m,foundation,foot[0]-.13,foot[0]+.13,foot[1]-.13,foot[1]+.13,g-.08,g+.12);
+  beam(m,F,steel,p3(foot,g+.105),p3(foot,h-.52),.095);
+  beam(m,F,steel,p3(foot,h-.73),p3(tip,h-.21),.075);
+ }
+ if(far)return;
+ const count=Math.max(1,Math.round(L/(wing?1.35:1.75)));
+ for(let k=0;k<count;k++){
+  const t=(k+.5)/count,p=interp(a,b,t),q=shift(p,n,depth-.04),h=y0+(y1-y0)*t;
+  // tapered light steel strut and narrow timber joist visible from below.
+  beam(m,F,timber,p3(p,h-.215),p3(q,h-.215),.11,.12);
+  if(wing)beam(m,F,steel,p3(p,h-.53),p3(q,h-.21),.095,.12);
+  else{const fr=makeFrame(...p,Math.atan2(b[1]-a[1],b[0]-a[0]));prismAlongU(m,fr,steel,[[-.018,h-.55],[-.018,h-.195],[-depth+.09,h-.195],[-depth+.09,h-.25]],-.036,.036);}
+
+ }
+}
+function entranceFacade(m,b,w,far,shape){
+ if(!w.outer||b.address!=='28B'||w.index!==1&&w.index!==4)return false;
+ const a=w.a,c=w.b,L=Math.hypot(c[0]-a[0],c[1]-a[1]);
+ const wing=isWingWall(w);
+ const notch=w.index===1&&a[0]>=7.90&&a[0]<=8.0&&c[1]>a[1]&&c[1]<=9.10;
+ const diagonal=w.index===4&&a[0]>=10.08&&a[1]>=9.08&&c[1]<=15.30&&c[1]>a[1];
+ if(!wing&&!notch&&!diagonal)return false;
+ const lo=Math.max(ground(...a),ground(...c))+.10,hi=Math.min(...w.top)-.22;
+ vertical(m,shape?grey:wall,a,c,w.bottom,w.top);if(shape||hi-lo<.9)return true;
+ // Concrete wall with narrow strip after the three full-height corner bays.
+ let bands=wing||notch?Math.max(1,Math.round(L/(wing?1.3:2.7))):Math.max(1,Math.round(L/1.6));
+ // The tall diagonal begins with three floor-to-roof glazed bays, then
+ // shifts to exposed concrete with only the upper strip farther left.
+ const zones=diagonal?[...Array.from({length:3},(_,k)=>[.48*k/3,.48*(k+1)/3,lo]),...Array.from({length:4},(_,k)=>[.48+.52*k/4,.48+.52*(k+1)/4,hi-.85])]:Array.from({length:bands},(_,k)=>[k/bands,(k+1)/bands,lo]);
+ for(const [t0,t1,bottomY] of zones){
+  const inset=.05/L;frameWall(m,far?glassFar:glass,a,c,t0+inset,t1-inset,bottomY,hi,.045);
+  if(!far){
+   extrudedVertical(m,mullion,interp(a,c,t0),interp(a,c,t0+2*inset),[bottomY,bottomY],[hi,hi],.072);
+   frameWall(m,mullion,a,c,t0,t1,hi-.055,hi+.035,.075);
+   frameWall(m,mullion,a,c,t0,t1,bottomY-.02,bottomY+.055,.075);
+   if(bottomY===lo)frameWall(m,mullion,a,c,t0,t1,hi-(hi-bottomY)*.24-.035,hi-(hi-bottomY)*.24+.035,.075);
+  }
+ }
+ hallRoofEdge(m,a,c,w.top,far,wing,w);return true;
+}
 function facade(m,b,w,far,shape){
+ if(entranceFacade(m,b,w,far,shape))return;
  const {a,c}= {a:w.a,c:w.b},L=Math.hypot(c[0]-a[0],c[1]-a[1]);
  const wc=w.outer?wall:roof;
  vertical(m,shape?grey:wc,a,c,w.bottom,w.top);
@@ -80,53 +135,72 @@ function shell(m,b,far,shape){
 }
 function prismBox(m,p,u0,u1,v0,v1,y0,y1,mask=63){box(m,F,p,[u0,u1],[v0,v1],[y0,y1],mask);}
 function pyramidMesh(m,far,shape){
- const ring=pyrRing(),apex=[pyramid.center[0],pyramid.apex,pyramid.center[1]];
- const g=shape?grey:far?glassFar:clear, frame=shape?grey:mullion,e=pyramid.eave,b=pyramid.floor;
- // Glass box and triangular roof, with no solid hall roof inside this ring.
- // Avoid transparent backside duplicates: glass_roof already two-sided.
+ const ring=pyrRing(),apex=[pyramid.center[0],pyramid.apex,pyramid.center[1]],g=shape?grey:far?glassFar:clear,frame=shape?grey:mullion,e=pyramid.eave,b=pyramid.floor;
+ const cap=[pyramid.center[0],pyramid.center[1]];
  for(let i=0;i<4;i++){
-  const a=ring[i],q=ring[(i+1)%4];
-  vertical(m,g,a,q,[b,b],[e,e]);
-  tri(m,g,[q[0],e,q[1]],[a[0],e,a[1]],apex);
-  if(!shape&&!far){
-   beam(m,F,frame,[a[0],a[1],b+.06],[a[0],a[1],e-.06],.075);
-   beam(m,F,frame,[...interp(a,q,.02),e],[...interp(a,q,.98),e],.09);
-   beam(m,F,frame,[...interp(a,[apex[0],apex[2]],.025),e+(apex[1]-e)*.025],[...interp(a,[apex[0],apex[2]],.975),e+(apex[1]-e)*.975],.085);
+  const a=ring[i],q=ring[(i+1)%4];vertical(m,g,a,q,[b,b],[e,e]);tri(m,g,[q[0],e,q[1]],[a[0],e,a[1]],apex);
+  if(!shape){
+   const n=planRight(a,q);beam(m,F,far?steel:frame,p3(shift(interp(a,q,.02),n,.028),e-.025),p3(shift(interp(a,q,.98),n,.028),e-.025),.09,.12);
    if(!far){
-    for(let k=1;k<5;k++){
-     const x=interp(a,q,k/5);
-     beam(m,F,frame,[x[0],x[1],b+.06],[x[0],x[1],e-.10],.055);
-     const f=interp(x,[apex[0],apex[2]],.78);
-     beam(m,F,frame,[x[0],x[1],e+.05],[f[0],f[1],e+(apex[1]-e)*.78],.055);
+    const corner=shift(a,[(a[0]-cap[0])/pyramid.half,(a[1]-cap[1])/pyramid.half],.025);beam(m,F,frame,p3(corner,b+.03),p3(corner,e-.09),.07);
+    beam(m,F,frame,p3(interp(a,cap,.023),e+.07),p3(interp(a,cap,.955),pyramid.apex-.035),.08);
+    for(let k=1;k<=4;k++){
+     const x=interp(a,q,k/5),end=interp(x,cap,.89);
+     beam(m,F,frame,p3(shift(x,n,.035),b+.025),p3(shift(x,n,.035),e-.095),.045);
+     beam(m,F,frame,p3(shift(x,n,.022),e+.055),p3(shift(end,n,.022),e+(pyramid.apex-e)*.89+.025),.047);
     }
-    beam(m,F,frame,[a[0],a[1],b+1.40],[q[0],q[1],b+1.40],.065);
+    let y=e-(e-b)*.25;beam(m,F,frame,p3(shift(interp(a,q,.02),n,.035),y),p3(shift(interp(a,q,.98),n,.035),y),.06);
    }
   }
  }
- const [cx,cz]=pyramid.center,hh=pyramid.half;
- // Low base lip and schematic descending stair, not a model of internal layout.
- prismBox(m,shape?grey:foundation,cx-hh,cx+hh,cz-hh,cz+hh,b-.16,b-.025);
+ const fr=makeFrame(...pyramid.center,pyramid.rotationDeg*Math.PI/180),hh=pyramid.half;
+ box(m,fr,shape?grey:foundation,[-hh,hh],[-hh,hh],[b-.18,b-.025]);
+ if(!shape){box(m,fr,far?steel:metal,[-.10,.10],[-.10,.10],[pyramid.apex-.045,pyramid.apex+.12]);}
  if(!shape&&!far){
-  prismBox(m,foundation,cx-hh+.15,cx-hh+.48,cz-hh+.16,cz+hh-.16,b-.8,b+.02);
-  for(let i=0;i<7;i++)prismBox(m,foundation,cx-.72,cx+.72,cz-hh+.27+i*.32,cz-hh+.27+(i+1)*.32,b-1.65,b-i*.17-.05);
-  beam(m,F,steel,[cx+.8,cz-hh+.28,b+.7],[cx+.8,cz-hh+2.55,b-.5],.045);
+  box(m,fr,foundation,[-hh+.12,-hh+.37],[-hh+.15,hh-.15],[b-.75,b+.02]);
+  for(let i=0;i<7;i++)box(m,fr,foundation,[-.67,.67],[-hh+.23+i*.27,-hh+.23+(i+1)*.27],[b-1.42,b-i*.15-.035]);
+  beam(m,fr,steel,[.75,-hh+.28,b+.65],[.75,-hh+2.10,b-.40],.042);
  }
 }
 function doorMesh(m,far,shape){
  if(shape)return;
- const e=entrance,mat=far?glassFar:glass;
- // The north double door is west of the stair box, and is distinct from it.
- const a=[e.right,e.v],b=[e.left,e.v];
- vertical(m,mat,a,b,[e.floor,e.floor],[e.top,e.top],.018);
- vertical(m,mat,a,b,[e.top+.04,e.top+.04],[e.transom,e.transom],.021);
+ const e=entrance,mat=far?glassFar:glass,wallV=wingV;
+ const a=[e.right,wallV(e.right)],b=[e.left,wallV(e.left)],y0=e.floor,y1=e.top,y2=e.transom;
+ // Raised double door and wide single transom, external glazing offset from
+ // continuous collision wall. Frame is light grey, not turquoise mullion.
+ vertical(m,mat,a,b,[y0,y0],[y1,y1],.11);vertical(m,mat,a,b,[y1+.04,y1+.04],[y2,y2],.11);
+ const n=planRight(a,b),A=shift(a,n,.16),B=shift(b,n,.16),M=interp(A,B,.5);
+ const outerA=shift(a,n,.48),outerB=shift(b,n,.48),ga=ground(...outerA)-.025,gb=ground(...outerB)-.025;
+ // A small threshold support follows DGM grade rather than leaving the door floating.
+ const topA=[a[0],y0,a[1]],topB=[b[0],y0,b[1]],frontA=[outerA[0],Math.min(y0-.02,ga+.04),outerA[1]],frontB=[outerB[0],Math.min(y0-.02,gb+.04),outerB[1]];
+ quad(m,foundation,topA,topB,frontB,frontA);
+ tri(m,foundation,topA,frontA,[a[0],Math.min(ga,y0-.03),a[1]]);
+ tri(m,foundation,topB,[b[0],Math.min(gb,y0-.03),b[1]],frontB);
  if(far)return;
- const half=(e.left+e.right)/2;
- for(const x of [e.left,e.right,half])prismBox(m,steel,x-.038,x+.038,e.v-.057,e.v+.018,e.floor,e.top);
- prismBox(m,steel,e.right+.04,e.left-.04,e.v-.059,e.v+.016,e.top-.035,e.top+.035);
- prismBox(m,steel,e.right+.04,e.left-.04,e.v-.059,e.v+.016,e.floor-.03,e.floor+.035);
- for(const x of [e.left,e.right,half])prismBox(m,mullion,x-.032,x+.032,e.v-.056,e.v+.012,e.top+.065,e.transom-.045);
- prismBox(m,mullion,e.right+.04,e.left-.04,e.v-.058,e.v+.012,e.transom-.03,e.transom+.03);
- if(!far)for(const x of [half-.095,half+.095])prismBox(m,steel,x-.025,x+.025,e.v-.135,e.v-.065,e.floor+.91,e.floor+1.25);
+ for(const c of [A,B,M])beam(m,F,steel,p3(c,y0),p3(c,y1),.115);
+ for(const y of [y0+.05,y1,y2])beam(m,F,steel,p3(A,y),p3(B,y),.105);
+ for(const c of [A,B])beam(m,F,mullion,p3(c,y1),p3(c,y2),.075);
+ for(const t of [.45,.55]){const p=shift(interp(A,B,t),n,.08);beam(m,F,steel,p3(p,y0+.95),p3(p,y0+1.20),.034);}
+}
+function skewCanopyMesh(m,C,far,shape){
+ const r=C.ring,y=C.y,A=r.map(p=>[p[0],y,p[1]]),B=r.map(p=>[p[0],y-.22,p[1]]);
+ quad(m,shape?grey:roof,A[3],A[2],A[1],A[0]);quad(m,shape?grey:far?timberFar:timber,B[0],B[1],B[2],B[3]);
+ for(let i=0;i<4;i++)vertical(m,shape?grey:steel,r[i],r[(i+1)%4],[y-.22,y-.22],[y,y]);
+ for(const [x,z] of C.post){const g=ground(x,z);prismBox(m,shape?grey:foundation,x-.16,x+.16,z-.16,z+.16,g-.09,g+.15);prismBox(m,shape?grey:steel,x-.09,x+.09,z-.09,z+.09,g+.135,y-.24);}
+ if(shape||far)return;
+ // Two diagonal-running steel trusses under skew edges, segmented X rods.
+ for(const [a,b] of [[r[0],r[1]],[r[3],r[2]]]){
+  beam(m,F,steel,p3(a,y-.28),p3(b,y-.28),.13,.14);beam(m,F,steel,p3(a,y-.94),p3(b,y-.94),.13,.12);
+  for(let k=0;k<4;k++){
+   const p=interp(a,b,k/4),q=interp(a,b,(k+1)/4),n=planRight(a,b);
+   beam(m,F,steel,p3(shift(p,n,.027),y-.34),p3(shift(q,n,.027),y-.91),.043);beam(m,F,steel,p3(shift(p,n,-.027),y-.91),p3(shift(q,n,-.027),y-.34),.043);
+  }
+ }
+ for(let k=0;k<10;k++){
+  const a=interp(r[0],r[1],(k+.5)/10),b=interp(r[3],r[2],(k+.5)/10);
+  beam(m,F,timber,p3(interp(a,b,.012),y-.27),p3(interp(a,b,.988),y-.27),.13,.14);
+ }
+ for(const [a,b] of [[r[0],r[3]],[r[1],r[2]]])beam(m,F,steel,p3(a,y-.43),p3(b,y-.43),.15,.20);
 }
 function canopyMesh(m,C,far,shape,closed=false){
  const u=C.ring.map(p=>p[0]),v=C.ring.map(p=>p[1]),a=Math.min(...u),b=Math.max(...u),d=Math.min(...v),e=Math.max(...v),y=C.y;
@@ -152,22 +226,25 @@ function canopyMesh(m,C,far,shape,closed=false){
  }
 }
 function tube(m,part,far,shape){
- const n=far?8:16,r=part.r,pts=[[part.u,part.base,part.v],[part.u,part.top-.65,part.v],[part.u+.19,part.top-.21,part.v],[part.u+.48,part.top,part.v]];
+ const n=far?8:24,r=part.r,ux=part.dx,uz=part.dz,pt=(d,y)=>[part.u+ux*d,y,part.v+uz*d],N=far?3:6,bend=.55,pts=[pt(0,part.base-.015),...Array.from({length:N+1},(_,i)=>{const a=i/N*Math.PI*.42;return pt(bend*(1-Math.cos(a)),part.top-bend*Math.sin(Math.PI*.42)+bend*Math.sin(a));})];
  const paint0=shape?grey:far?steel:metal,rings=[];
  for(let i=0;i<pts.length;i++){
-  let p=pts[i],a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy),nx=dy/l,ny=-dx/l;
-  rings.push(Array.from({length:n},(_,j)=>{let t=j*2*Math.PI/n;return [p[0]+r*nx*Math.cos(t),p[1]+r*ny*Math.cos(t),p[2]+r*Math.sin(t)]}));
+  let p=pts[i],a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],d=(b[0]-a[0])*ux+(b[2]-a[2])*uz,dy=b[1]-a[1],l=Math.hypot(d,dy),nx=dy/l,ny=-d/l;
+  rings.push(Array.from({length:n},(_,j)=>{let t=j*2*Math.PI/n;return [p[0]+r*(nx*ux*Math.cos(t)-uz*Math.sin(t)),p[1]+r*ny*Math.cos(t),p[2]+r*(nx*uz*Math.cos(t)+ux*Math.sin(t))]}));
  }
  for(let i=0;i<rings.length-1;i++)for(let j=0;j<n;j++){
   const k=(j+1)%n;quad(m,paint0,rings[i][k],rings[i][j],rings[i+1][j],rings[i+1][k]);
  }
- for(let j=0;j<n;j++){let k=(j+1)%n;tri(m,paint0,pts[0],rings[0][j],rings[0][k]);tri(m,shape?grey:far?steel:opaque('#333936'),pts.at(-1),rings.at(-1)[k],rings.at(-1)[j]);}
+ const last=pts.at(-1),prev=pts.at(-2),L=Math.hypot(...sub(last,prev)),axis=sub(last,prev).map(x=>x/L),outer=rings.at(-1),lip=outer.map(p=>interp(last,p,.79)),back=lip.map(p=>p.map((x,i)=>x-axis[i]*.18));
+ for(let j=0;j<n;j++){let k=(j+1)%n;quad(m,paint0,outer[j],outer[k],lip[k],lip[j]);if(!far){quad(m,paint0,lip[j],lip[k],back[k],back[j]);const deep=last.map((x,i)=>x-axis[i]*.18);tri(m,opaque('#333936'),deep,back[k],back[j]);}else tri(m,opaque('#333936'),last,lip[k],lip[j]);}
+
 }
 export function generate(selection='all',far=false,shape=false){
  const m=new MeshCollector(),selected=bodies.filter(b=>selection==='all'||(selection==='institution'?b.address==='28':b.address!=='28'));
  for(const b of selected)shell(m,b,far,shape);
  if(selection!=='institution'){
-  pyramidMesh(m,far,shape);doorMesh(m,far,shape);canopyMesh(m,canopy,far,shape);canopyMesh(m,annexCanopy,far,shape,true);
+  pyramidMesh(m,far,shape);doorMesh(m,far,shape);skewCanopyMesh(m,canopy,far,shape);canopyMesh(m,annexCanopy,far,shape,true);
+  const fr=makeFrame(...ductBase.center,ductBase.rotationDeg*Math.PI/180);box(m,fr,shape?grey:foundation,[-ductBase.halfLength,ductBase.halfLength],[-ductBase.halfWidth,ductBase.halfWidth],[ductBase.top-.42,ductBase.top]);
   for(const q of duct)tube(m,q,far,shape);
  }
  return packToGlb(selection+(far?'-far':''),m.finalize());
@@ -175,8 +252,12 @@ export function generate(selection='all',far=false,shape=false){
 const rect=(x,z,r)=>[[x-r,z-r],[x+r,z-r],[x+r,z+r],[x-r,z+r]];
 export function colliderSource(selection){
  const selected=bodies.filter(b=>selection==='institution'?b.address==='28':b.address!=='28'),outlines=selected.flatMap(b=>b.collisionFootprint??b.footprint.flatMap(f=>f.holes.length?f.triangles:[f.ring]));
+ const circles=[],volumes=[];
  if(selection!=='institution'){
-  outlines.push(pyrRing(),...canopy.post.map(([x,z])=>rect(x,z,.1)),...annexCanopy.post.map(([x,z])=>rect(x,z,.1)),...duct.map(q=>rect(q.u,q.v,q.r)));
+  const a=ductBase.rotationDeg*Math.PI/180,c=Math.cos(a),s=Math.sin(a),[x,z]=ductBase.center,pad=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>[x+u*ductBase.halfLength*c-v*ductBase.halfWidth*s,z+u*ductBase.halfLength*s+v*ductBase.halfWidth*c]);
+  circles.push(...duct.map(q=>[q.u,q.v,q.r]));
+  volumes.push({outline:pad,minY:ductBase.top-.42,maxY:ductBase.top},...[canopy,annexCanopy].map(C=>({outline:C.ring,minY:C.y-(C===canopy?.22:.18),maxY:C.y})));
+  outlines.push(pyrRing(),...canopy.post.map(([x,z])=>rect(x,z,.16)),...annexCanopy.post.map(([x,z])=>rect(x,z,.1)),...bodies.find(b=>b.address==='28B').walls.flatMap(w=>wingPosts(w).map(({q})=>rect(...q,.13))));
  }
- return {schema:'0711-sportzentrum-runtime-collision/1',origin,rotationDeg,ground:{outlines,circles:[],surfaces:selected.flatMap(b=>b.lowSurfaces??[]),volumes:selection==='institution'?[]:[canopy,annexCanopy].map(C=>({outline:C.ring,minY:C.y-.18,maxY:C.y}))}};
+ return {schema:'0711-sportzentrum-runtime-collision/1',origin,rotationDeg,ground:{outlines,circles,surfaces:selected.flatMap(b=>b.lowSurfaces??[]),volumes}};
 }

@@ -10,7 +10,7 @@ from shapely.ops import unary_union, polygonize, snap
 from shapely.geometry.polygon import orient
 D=Path(__file__).resolve().parents[1]
 src=json.loads((D/'source/lod2-roofs.json').read_text())
-out={'source':'source/lod2-roofs.json, roof polygons noded in XZ; LGL dl-de/by-2-0, changed.','origin':src['origin'],'rotationDeg':src['rotationDeg'],'pyramid':{'center':[11.87,2.39],'half':2.5,'floor':5.8,'eave':9.35,'apex':12.8,'cutHalf':2.70},'bodies':[]}
+out={'source':'source/lod2-roofs.json, roof polygons noded in XZ; LGL dl-de/by-2-0, changed. SPORTZ3 28B entrance clip from joint-topview.json OSM way 808289921, © OpenStreetMap contributors (ODbL 1.0); pyramid way 1541449106.','origin':src['origin'],'rotationDeg':src['rotationDeg'],'pyramid':{'center':[11.99,2.69],'half':1.975,'rotationDeg':45,'floor':5.86,'eave':8.66,'apex':10.76},'bodies':[]}
 def rounded(vals): return [round(float(v),5) for v in vals]
 def ring(p): return [rounded(v) for v in list(p.exterior.coords)[:-1]]
 def coords(ls): return [rounded(v) for v in list(ls.coords)]
@@ -39,9 +39,12 @@ for body in src['bodies']:
    coeff[1]-=1.25/23.3
    coeff[2]+=1.25*20.6/23.3
   polygons.append((i,p,coeff))
- # Remove overlap of the glass staircase with the LoD2 hall, not merely
- # cover it: open a 5.4m pocket extending to the north exterior at the selected center. Keep the 0.15m seam.
- cut=box(11.87-2.7,-3.6,11.87+2.7,2.39+2.7)
+ # SPORTZ3: OSM 808289921 mapped wall turns at the entrance. Clip only
+ # the NE entrance excess, taper the last 0.62m at the original 28F join,
+ # preserve all other LoD2 cells and low service projection. North wing
+ # facade follows the mapped frontage from the existing x=1.80 transition.
+ # Plan precision 0.01m matches the existing source processing.
+ cut=unary_union([Polygon([(7.934,-16),(30,-16),(30,15.28),(16.73,15.28),(7.942,7.082),(7.934,-1.11)]),Polygon([(1.80,-3.0),(7.934,-3.0),(7.934,-1.11),(3.274,-.957),(1.80,-.91)])])
  extent=unary_union([p for _,p,_ in polygons])
  if address=='28B': extent=extent.difference(cut)
  boundary=unary_union([p.boundary for _,p,_ in polygons]+([cut.boundary] if address=='28B' else []))
