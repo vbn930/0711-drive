@@ -33,6 +33,29 @@ const line = (x, period, width) => { const d = Math.abs(mod(x + period / 2, peri
 const shade = (c, d) => c.map(v => v + d);
 const mixc = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 
+// A low-contrast, seamless sky/curtain variation. Rank the quantized colours to
+// preserve the old PNG's exact channel sums (not just the rounded metadata).
+// The center 2x2 is a compatibility contract: constant-UV (0.5, 0.5) users
+// bilinearly sample these four texels, not only the texel at (128, 128).
+function flatGlass(size) {
+  const middle = new Map([[127 * size + 127, [128, 140, 136]], [127 * size + 128, [128, 144, 140]],
+    [128 * size + 127, [128, 140, 136]], [128 * size + 128, [128, 144, 140]]]);
+  const pixels = Array.from({ length: size * size }, (_, i) => {
+    const u = (i % size + 0.5) / size, v = (Math.floor(i / size) + 0.5) / size;
+    return { i, t: noise(u, v, 2, 3, 95) + 0.15 * noise(u, v, 5, 3, 97) };
+  }).filter(({ i }) => !middle.has(i)).sort((a, b) => a.t - b.t || a.i - b.i);
+  const rgb = new Uint8Array(size * size * 3);
+  const sums = [8378368, 9220096, 8957952], low = [124, 140, 136];
+  for (let c = 0; c < 3; c++) {
+    const highCount = (sums[c] - low[c] * pixels.length - [...middle.values()].reduce((s, p) => s + p[c], 0)) / 4;
+    if (!Number.isInteger(highCount) || highCount < 0 || highCount > pixels.length) throw new Error('glass colour balance');
+    for (let k = 0; k < pixels.length; k++) rgb[pixels[k].i * 3 + c] = low[c] + (k >= pixels.length - highCount ? 4 : 0);
+  }
+  for (const [i, colour] of middle) rgb.set(colour, i * 3);
+  return (x, y) => rgb.subarray((y * size + x) * 3, (y * size + x) * 3 + 3);
+}
+const glassPixels = flatGlass(2 * PPM);
+
 // ---------- the set ----------
 // draw(x, y, u, v): x and y in metres, y downwards. Colours are sRGB.
 const tileCells = (x, y, w, h, shift = 0.5) => { const r = Math.floor(y / h), o = mod(r, 2) * shift * w, c = Math.floor((x + o) / w); return { r, c, dx: mod(x + o, w), dy: mod(y, h) }; };
@@ -46,7 +69,7 @@ const M = {
   brick: { m: 4, rough: 0.92, metal: 0, env: 0, use: 'brick, 25 x 8.3 cm courses', draw: (x, y, u, v) => { const t = tileCells(x, y, 0.25, 4 / 48), j = t.dx < 0.014 || t.dy < 0.014, k = hash(mod(t.c, 16), t.r, 61); return j ? shade([176, 168, 156], (fbm(u, v, 16, 62) - 0.5) * 16) : shade(mixc([156, 78, 58], [128, 62, 50], k), (fbm(u, v, 32, 63, 2) - 0.5) * 26); } },
   wood: { m: 2, rough: 0.78, metal: 0, env: 0, use: 'vertical boards 12.5 cm', draw: (x, y, u, v) => { const b = Math.floor(x / 0.125), g = noise(u, v, 128, 6, 71 + b) * 0.6 + noise(u, v, 64, 3, 91 + b) * 0.4; return shade(mixc([164, 122, 80], [138, 98, 62], hash(b, 0, 72)), (g - 0.5) * 34 - (mod(x, 0.125) < 0.01 ? 50 : 0)); } },
   render: { m: 4, rough: 0.92, metal: 0, env: 0, use: 'plastered walls', draw: (x, y, u, v) => shade([226, 222, 212], (fbm(u, v, 5, 81) - 0.5) * 12 + (noise(u, v, 256, 256, 82) - 0.5) * 12) },
-  glass: { m: 2, rough: 0.07, metal: 0.62, env: 1.0, use: 'all window panes; the faint stripes are inside louvres', draw: (x, y, u, v) => shade([128, 141, 137], Math.sin(x * Math.PI * 2 * 8) * 7 + (noise(u, v, 16, 1, 95) - 0.5) * 9) },
+  glass: { m: 2, rough: 0.07, metal: 0.62, env: 1.0, use: 'all window panes; weak irregular colour variation', draw: (x, y) => glassPixels(Math.floor(x * PPM), Math.floor(y * PPM)) },
   window_frame: { m: 2, rough: 0.5, metal: 0.1, env: 0.5, use: 'frames, painted metal, roof covers; coloured by tint', draw: (x, y, u, v) => shade([224, 226, 226], (fbm(u, v, 4, 101) - 0.5) * 8) },
   roof_green: { m: 4, rough: 0.98, metal: 0, env: 0, use: 'planted flat roof', draw: (x, y, u, v) => { const a = fbm(u, v, 4, 111), b = fbm(u, v, 32, 112, 3); return shade(mixc([92, 100, 72], [112, 102, 82], ease(a)), (b - 0.5) * 48); } },
   roof_gravel: { m: 4, rough: 0.97, metal: 0, env: 0, use: 'gravel and bitumen flat roof', draw: (x, y, u, v) => shade([142, 134, 126], (noise(u, v, 128, 128, 121) - 0.5) * 48 + (fbm(u, v, 4, 122) - 0.5) * 26) },

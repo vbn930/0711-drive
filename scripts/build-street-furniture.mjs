@@ -797,6 +797,8 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
 
   const osm = parseOsmFurniture(xml.toString('utf8'));
   const world = buildSpatialWorld(manifest, roadsAsset, collidersAsset, stationAsset, buildingsAsset);
+  const fixes = sourceFixes === undefined ? readFurnitureSourceFixes(ROOT) : sourceFixes;
+  const rackMoves = fixes?.move ?? {};
 
   const zones = {};
   const omitted = [];
@@ -867,7 +869,13 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
     }
 
     // Building footprint check
-    if (world.inBuilding(node.x, node.z, clearance)) {
+    const buildingBlockedSource = world.inBuilding(node.x, node.z, clearance);
+    // An explicitly moved expanded rack retains the original OSM-derived id even
+    // when the source node is now blocked by a newly modelled building entrance.
+    // Only named rack fixes may survive this source-node rejection; every final
+    // position still passes the same world and furniture-conflict checks below.
+    const hasNamedRackMove = isCycle && Object.keys(rackMoves).some(id => id.startsWith(`osm-${node.id}-cycleRack-`));
+    if (buildingBlockedSource && !hasNamedRackMove) {
       omitted.push({ osmNodeId: node.id, rawKind: rawCategory, reason: 'inside building footprint' });
       continue;
     }
@@ -961,7 +969,7 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
       moved.push({ osmNodeId: node.id, kind, movedM: round2(movedM), reason: moveReason });
     }
 
-    const pushItem = (itemKind, x, z, itemHeading, extra = {}) => {
+    const pushItem = (itemKind, x, z, itemHeading, extra = {}, sourceId = null) => {
       const chunk = world.findChunk(x, z);
       if (!chunk) return false;
       const y = world.heightAt(x, z);
@@ -977,7 +985,7 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
         osmNodeId: node.id,
         ...extra,
       };
-      const placedRow = { id: sourceFurniturePieceId(row), ...row };
+      const placedRow = { id: sourceId ?? sourceFurniturePieceId(row), ...row };
       if (furnitureConflict(placedRow, placedRows)) return false;
       zones[chunk.id].push(placedRow);
       placedRows.push(placedRow);
@@ -1001,12 +1009,24 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
         const offset = (r - (rackCount - 1) / 2) * RACK_SPACING_M;
         const rx = px + dirX * offset;
         const rz = pz + dirZ * offset;
-        if (world.inStationModel(rx, rz) || world.inBuilding(rx, rz, rackClearance) || world.onRoadLane(rx, rz, rackClearance)) continue;
+        const sourceId = sourceFurniturePieceId({ kind: 'cycleRack', osmNodeId: node.id, x: round2(rx), z: round2(rz) });
+        // The narrow recovery is for a newly occupied building footprint, not
+        // for a road-lane or station exclusion. Those original checks stay hard.
+        if (world.inStationModel(rx, rz) || world.onRoadLane(rx, rz, rackClearance)) continue;
+        const sourceBlocked = buildingBlockedSource || world.inBuilding(rx, rz, rackClearance);
+        const move = sourceBlocked ? rackMoves[sourceId] : null;
+        if (sourceBlocked && !move) continue;
+        const x = move ? move.x : rx, z = move ? move.z : rz;
+        if (move) {
+          if (Math.hypot(x - round2(rx), z - round2(rz)) > 2) throw new Error(`Street furniture source fixes: ${sourceId} exceeds 2 m displacement`);
+          const refusal = furniturePlacementRefusal(world, 'cycleRack', x, z);
+          if (refusal) throw new Error(`Street furniture source fixes: ${sourceId} refused: ${refusal}`);
+        }
         const extra = {
           ...(capacityEstimated ? { capacityEstimated: true } : {}),
           ...(movedM > 0 ? { movedM: round2(movedM), moveReason } : {}),
         };
-        if (pushItem('cycleRack', rx, rz, heading, extra)) placedRacks++;
+        if (pushItem('cycleRack', x, z, heading, extra, sourceId)) placedRacks++;
       }
       if (placedRacks === 0) {
         omitted.push({ osmNodeId: node.id, rawKind: rawCategory, reason: 'cycle racks blocked by lane/building/station' });
@@ -1055,7 +1075,6 @@ export function buildStreetFurnitureAsset({ xml, sourceJson, manifest, roadsAsse
     },
     zones: sortedZones,
   };
-  const fixes = sourceFixes === undefined ? readFurnitureSourceFixes(ROOT) : sourceFixes;
   let asset = fixes ? applyFurnitureSourceFixes(baseAsset, fixes, { heightAt: world.heightAt, world }) : baseAsset;
   if (overrides && Object.keys(overrides).length) {
     asset = applyFurnitureOverrides(asset, overrides, { heightAt: world.heightAt, world });

@@ -21,6 +21,41 @@
       "x": -56.17,
       "z": -276.04,
       "reason": "shifted 0.05 m west of source off LoD2 footprint/wall DEBW_5221000c6Kt"
+    },
+    "osm-10537669278-cycleRack-x-15302-z-17372": {
+      "x": -152.58,
+      "z": -174.29,
+      "reason": "INFGLASS: estimated shift 0.72 m from OSM-derived rack position to clear new north vestibule/board and nominal 2 m footway; original node, ID and heading retained"
+    },
+    "osm-10537669277-cycleRack-x-15414-z-17444": {
+      "x": -155.75,
+      "z": -174.35,
+      "reason": "INFGLASS: estimated shift 1.61 m from OSM-derived rack position to clear new north vestibule/board and nominal 2 m footway; original node, ID and heading retained"
+    },
+    "osm-10537669278-cycleRack-x-15203-z-17386": {
+      "x": -151.49,
+      "z": -173.02,
+      "reason": "INFGLASS: estimated shift 1.00 m from OSM-derived rack position to clear new north vestibule/board and nominal 2 m footway; original node, ID and heading retained"
+    },
+    "osm-10537669277-cycleRack-x-15513-z-17430": {
+      "x": -156.49,
+      "z": -174.99,
+      "reason": "INFGLASS: estimated shift 1.53 m from OSM-derived rack position to clear new north vestibule/board and nominal 2 m footway; original node, ID and heading retained"
+    },
+    "osm-10537669277-cycleRack-x-15612-z-17416": {
+      "x": -157.46,
+      "z": -175.05,
+      "reason": "INFGLASS: estimated shift 1.61 m from OSM-derived rack position to clear new north vestibule/board and nominal 2 m footway; original node, ID and heading retained"
+    },
+    "osm-10537669277-cycleRack-x-15711-z-17401": {
+      "x": -157.1,
+      "z": -174.21,
+      "reason": "INFGLASS: estimated shift 0.20 m from OSM-derived rack position to clear new north vestibule/board and nominal 2 m footway; original node, ID and heading retained"
+    },
+    "osm-10537669277-cycleRack-x-15810-z-17387": {
+      "x": -158.07,
+      "z": -174.27,
+      "reason": "INFGLASS: estimated shift 0.40 m from OSM-derived rack position to clear new north vestibule/board and nominal 2 m footway; original node, ID and heading retained"
     }
   }
 }

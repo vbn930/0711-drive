@@ -2,7 +2,7 @@
  "schema": "shared-materials/0.1",
  "source": "Drawn by scripts/build-materials.mjs from formulas with fixed seeds. No photo and no downloaded file is used.",
  "licence": "Own work of this project",
- "totalBytes": 1015490,
+ "totalBytes": 1015308,
  "totalGpuBytes": 19922938,
  "materials": {
   "concrete": {
@@ -132,11 +132,11 @@
    "envMapIntensity": 0
   },
   "glass": {
-   "use": "all window panes; the faint stripes are inside louvres",
+   "use": "all window panes; weak irregular colour variation",
    "file": "glass.png",
    "size": 256,
-   "bytes": 1192,
-   "sha256": "de0d6608ec1e840e0ed78f9758a674e0b1bcd9be634ad3056ee5982f8ffc6269",
+   "bytes": 1010,
+   "sha256": "de4764c629c3070c651c1a858d9b60fa3fd9b18a113cd5ddd371374ec50dfbbf",
    "gpuBytes": 349525,
    "meanColour": "#808d89",
    "metresPerTile": 2,
@@ -253,8 +253,8 @@
    "use": "see-through roof glass; same texture as glass",
    "file": "glass.png",
    "size": 256,
-   "bytes": 1192,
-   "sha256": "de0d6608ec1e840e0ed78f9758a674e0b1bcd9be634ad3056ee5982f8ffc6269",
+   "bytes": 1010,
+   "sha256": "de4764c629c3070c651c1a858d9b60fa3fd9b18a113cd5ddd371374ec50dfbbf",
    "gpuBytes": 349525,
    "meanColour": "#808d89",
    "metresPerTile": 2,
