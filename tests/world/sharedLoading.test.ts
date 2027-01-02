@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import rawBuildings from '../../assets/world/buildings/buildings.json';
 import rawStation from '../../assets/world/station/station.json';
@@ -9,6 +10,7 @@ import { createBuildingLayer, SWITCH_HYSTERESIS, type BuildingLayer } from '../.
 import { createSharedMaterials, type SharedMaterialSet } from '../../src/buildings3d/materials.ts';
 import { parseStationData } from '../../src/station3d/data.ts';
 import { createStationLayer, type StationLayer } from '../../src/station3d/layer.ts';
+import { prepareGlbModel, unpack } from '../../src/world3d/modelLoading.ts';
 
 const BUILDING_DIR = path.resolve('assets/world/buildings');
 const BUILDING_BASE = 'http://game.test/buildings/';
@@ -132,6 +134,29 @@ function disposeStation(t: { layer: StationLayer; materials: SharedMaterialSet }
 function disposeBuilding(t: { layer: BuildingLayer; materials: SharedMaterialSet }): void {
   t.layer.dispose();
   t.materials.dispose();
+}
+
+async function collapsedGlb(file: string): Promise<ArrayBuffer> {
+  const buf = new Uint8Array(await unpack(new Response(new Uint8Array(fs.readFileSync(path.join(BUILDING_DIR, file))))));
+  const view = new DataView(buf.buffer);
+  const oldLength = view.getUint32(12, true);
+  const gltf = JSON.parse(new TextDecoder().decode(buf.subarray(20, 20 + oldLength)));
+  for (const node of gltf.nodes) {
+    delete node.matrix;
+    node.scale = [0, 0, 0];
+  }
+  const json = new TextEncoder().encode(JSON.stringify(gltf));
+  const paddedLength = json.length + (4 - json.length % 4) % 4;
+  const tail = buf.subarray(20 + oldLength);
+  const changed = new Uint8Array(20 + paddedLength + tail.length);
+  changed.set(buf.subarray(0, 20));
+  changed.fill(32, 20, 20 + paddedLength);
+  changed.set(json, 20);
+  changed.set(tail, 20 + paddedLength);
+  const header = new DataView(changed.buffer);
+  header.setUint32(8, changed.length, true);
+  header.setUint32(12, paddedLength, true);
+  return changed.buffer;
 }
 
 describe('characterisation: building and station loading', () => {
@@ -369,6 +394,159 @@ describe('characterisation: building and station loading', () => {
         expect(t.layer.shownLevels()).toEqual({ plaza: null, stops: null });
       } finally {
         t.materials.dispose();
+      }
+    });
+  });
+
+  describe('shared loading invariants', () => {
+    it('pins literal hysteresis 1.1 and the literal 140/154 m and 150/165 m switch boundaries', async () => {
+      expect(SWITCH_HYSTERESIS).toBe(1.1);
+
+      const building = buildingSetup();
+      try {
+        building.view(400);
+        await building.idle();
+        building.view(100);
+        await building.idle();
+        expect(building.layer.shownLevels().informatik).toBe('near');
+        building.view(153.9);
+        expect(building.layer.shownLevels().informatik).toBe('near');
+        building.view(154.1);
+        expect(building.layer.shownLevels().informatik).toBe('far');
+        building.view(140.1);
+        expect(building.layer.shownLevels().informatik).toBe('far');
+        building.view(139.9);
+        expect(building.layer.shownLevels().informatik).toBe('near');
+      } finally { disposeBuilding(building); }
+
+      const station = stationSetup();
+      try {
+        station.layer.mount(WEST);
+        station.layer.updateView(...north(220));
+        await station.idle();
+        station.layer.updateView(...north(100));
+        await station.idle();
+        expect(station.layer.shownLevels().plaza).toBe('near');
+        station.layer.updateView(...north(164.9));
+        expect(station.layer.shownLevels().plaza).toBe('near');
+        station.layer.updateView(...north(165.1));
+        expect(station.layer.shownLevels().plaza).toBe('far');
+        station.layer.updateView(...north(150.1));
+        expect(station.layer.shownLevels().plaza).toBe('far');
+        station.layer.updateView(...north(149.9));
+        expect(station.layer.shownLevels().plaza).toBe('near');
+      } finally { disposeStation(station); }
+    });
+
+    it('disposes geometry and own materials but not shared materials when loading fails after createModel', async () => {
+      const bytes = await collapsedGlb(informatik.distantGlb);
+      const own = new THREE.MeshStandardMaterial({ name: 'own' });
+      const shared = new THREE.MeshStandardMaterial({ name: 'shared' });
+      let ownDisposed = 0;
+      let sharedDisposed = 0;
+      own.addEventListener('dispose', () => { ownDisposed++; });
+      shared.addEventListener('dispose', () => { sharedDisposed++; });
+      const geometries = new Set<THREE.BufferGeometry>();
+      const disposed = new Set<THREE.BufferGeometry>();
+      let model: THREE.Group | null = null;
+      let first = true;
+      const ensure = vi.fn(async () => {});
+      const frame = vi.fn(async () => {});
+      const upload = vi.fn();
+      const attach = vi.fn();
+      const loader = new GLTFLoader();
+      await expect(prepareGlbModel({
+        url: `http://game.test/buildings/${informatik.distantGlb}`,
+        fetchImpl: async () => new Response(new Uint8Array(bytes)),
+        loader,
+        materials: { ensure },
+        signal: new AbortController().signal,
+        progress: () => {},
+        frame,
+        upload,
+        createModel(gltf) {
+          const group = new THREE.Group();
+          group.name = 'failed';
+          group.add(gltf.scene);
+          model = group;
+          return group;
+        },
+        bindMesh(mesh) {
+          geometries.add(mesh.geometry);
+          mesh.geometry.addEventListener('dispose', () => { disposed.add(mesh.geometry); });
+          if (first) {
+            first = false;
+            mesh.material = own;
+            mesh.userData.ownMaterial = true;
+            return own.name;
+          }
+          mesh.material = shared;
+          return shared.name;
+        },
+        attach,
+      })).rejects.toThrow('No drawable mesh');
+      expect(model).not.toBeNull();
+      expect(model!.parent).toBeNull();
+      expect(geometries.size).toBeGreaterThan(1);
+      expect(disposed.size).toBe(geometries.size);
+      for (const geometry of geometries) expect(disposed.has(geometry)).toBe(true);
+      expect(ownDisposed).toBe(1);
+      expect(sharedDisposed).toBe(0);
+      expect(ensure).not.toHaveBeenCalled();
+      expect(frame).not.toHaveBeenCalled();
+      expect(upload).not.toHaveBeenCalled();
+      expect(attach).not.toHaveBeenCalled();
+    });
+
+    it('starts no material work and disposes geometry when aborted between parse and ensure/upload', async () => {
+      const bytes = fs.readFileSync(path.join(BUILDING_DIR, informatik.distantGlb));
+      const loader = new GLTFLoader();
+      const parse = loader.parseAsync.bind(loader);
+      const controller = new AbortController();
+      const parseSpy = vi.spyOn(loader, 'parseAsync').mockImplementation(async (data, path) => {
+        const gltf = await parse(data, path);
+        controller.abort();
+        return gltf;
+      });
+      const geometries = new Set<THREE.BufferGeometry>();
+      const disposed = new Set<THREE.BufferGeometry>();
+      const ensure = vi.fn(async () => {});
+      const frame = vi.fn(async () => {});
+      const upload = vi.fn();
+      const attach = vi.fn();
+      try {
+        await expect(prepareGlbModel({
+          url: `http://game.test/buildings/${informatik.distantGlb}`,
+          fetchImpl: async () => new Response(new Uint8Array(bytes)),
+          loader,
+          materials: { ensure },
+          signal: controller.signal,
+          progress: () => {},
+          frame,
+          upload,
+          createModel(gltf) {
+            const group = new THREE.Group();
+            group.name = 'aborted';
+            group.add(gltf.scene);
+            return group;
+          },
+          bindMesh(mesh) {
+            geometries.add(mesh.geometry);
+            mesh.geometry.addEventListener('dispose', () => { disposed.add(mesh.geometry); });
+            return (mesh.material as THREE.Material).name;
+          },
+          attach,
+        })).rejects.toThrow();
+        expect(controller.signal.aborted).toBe(true);
+        expect(geometries.size).toBeGreaterThan(0);
+        expect(disposed.size).toBe(geometries.size);
+        for (const geometry of geometries) expect(disposed.has(geometry)).toBe(true);
+        expect(ensure).not.toHaveBeenCalled();
+        expect(frame).not.toHaveBeenCalled();
+        expect(upload).not.toHaveBeenCalled();
+        expect(attach).not.toHaveBeenCalled();
+      } finally {
+        parseSpy.mockRestore();
       }
     });
   });
