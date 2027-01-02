@@ -15,7 +15,7 @@ const HELP = `node tools/building-kit/kit.mjs <command> <building or all> [optio
   photos <building|all>     photo comparison   --photos <folder> --photo-out <folder outside Git> [--only <part>] [--grey]
   verify <building|all>     all checks without pictures
   check <building|all>      verify, shots and photos, with a report   [--photos ... --photo-out ...]
-  refine <building|queue>   connected refinement flow   [--photos <folder>] [--out <folder outside Git>] [--before <model dir or git ref>]
+  refine <building|queue>   connected refinement flow   [--photos <folder>] [--out <folder outside Git>] [--before <model dir or git ref>] [--review <file>]
   --out <folder>            where results go (default output/building-kit, ignored by Git)`;
 
 function parse(argv) {

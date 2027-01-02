@@ -43,17 +43,60 @@ A building on another branch: `copy <id> <branch or commit>` unpacks that commit
 
 ## Refine a building
 
-`node tools/building-kit/kit.mjs refine <id> [--photos <folder>] [--out <folder outside Git>] [--before <model dir or git ref>]` runs the connected refinement flow and writes `refine.json` and a short `report.md` outside Git. `refine queue` prints the order, state, failed round count and next building. ETI and ZVE are listed as photo comparison missing until photos are configured. Two failed fix rounds stop a building as `STOPPED_NEEDS_OWNER`; the queue does not silently continue with it.
+`node tools/building-kit/kit.mjs refine <id> [--photos <folder>] [--out <folder outside Git>] [--before <model dir or git ref>] [--review <file>]` runs the connected refinement flow and writes `refine.json` and a short `report.md` outside Git. `--review` names a different review file than the default `evidence/<id>.review.json`. `refine queue` prints the order, state, failed round count and next building. ETI and ZVE are listed as photo comparison missing only while their building config has no photos; the line is derived from the configs and clears when photos exist. Round counts live in `output/building-kit/refine-state.json` (ignored by Git; override with `BUILDING_KIT_REFINE_STATE=<file>`). After two failed fix rounds (`failedRounds: 2`) the building state becomes `STOPPED_NEEDS_OWNER`; the queue stops at it instead of silently continuing, and a third round exits 1. The owner resets it by setting `failedRounds: 0` and `state: "PENDING"` (or removing the building entry) in that state file. A `COMPLETE` run resets `failedRounds` to 0.
 
 Steps and who does what:
 
-1. **Evidence** (`tools/building-kit/evidence/<id>.json`): per public source id, kind, public link, author, licence or view-only, date or `unknown`, facing, faces, drawing scale state, private file SHA-256 and audit evidence class; per photo separate `fit` and `check` points (never the same point); per building faces `confirmed`/`estimated`/`not_found` with what was searched. A building without a drawing states `drawingSearch: { status: "not_found", searched: "..." }` and the report keeps it visible.
-2. **Photo comparison**: fit cameras from `fit` points only, compare the photo/model/blend with the existing limits (`FIT` RMS 12 px, max 20 px, eye 0.8-3 m), then measure the separate `check` points on the model. A missing photo folder, unconfigured photo, hash mismatch, failed fit or unrun check is never a pass.
-3. **Drawing comparison**: `lib/drawings.mjs` checks a scaled drawing record (`id, kind, view, mirror, scale, anchors, features`) against the model. Its record format is documented at the top of that file. Unscaled drawings are `reference_only` and give no metre difference; coarse drawings are `not_checked`. A configured drawing that fails or is not checked stays in the verdict; an absent drawing module is reported as `not_checked`.
-4. **Difference list**: generated from check-point and drawing residuals plus agent entries (`feature, face, sourceIds, sizePx, sizeM` or why metres are unavailable, class `fix|estimated|no_source`, state `open|fixed|accepted` with reason). A `fix` without a source or `accepted` without a reason is an error. **An agent** edits the model for `fix` entries and records decisions for ambiguous evidence.
-5. **Model checks and re-comparison**: the existing verify checks run unchanged; with `--before` the same cameras report each check point as improved, stayed or worsened. A worsened or newly failing point fails the run.
-6. **Independent review**: `COMPLETE` requires `evidence/<id>.review.json` with a reviewer different from the evidence author and the current SHA-256 of both model files and the evidence file. Any later change makes the review stale. **A reviewer other than the author** checks sources, fits, residuals and limits.
-7. **Verdicts**: `COMPLETE` (exit 0), `NEEDS_FIX` (exit 1), `INCOMPLETE` (exit 2, listing the exact missing stage). `queue` chooses the next building. **An agent** does model edits and first-pass photo/drawing checks; **humans or a separate reviewer** decide ambiguous evidence and approve the review.
+1. **Evidence** (`tools/building-kit/evidence/<id>.json`, public metadata only):
+   ```json
+   {
+     "id": "mensa", "author": "Name", "authorRef": "worker:author-ref",
+     "sources": [{
+       "id": "sw", "kind": "photo", "file": "z_sw.jpg", "link": "https://...",
+       "author": "unknown", "license": "view-only", "date": "unknown",
+       "facing": "south-west", "faces": ["south", "west"],
+       "sha256": "<64 hex of the private local file>",
+       "evidenceClass": "verified_fitted_camera_overlay"
+     }],
+     "faces": { "north": { "status": "estimated", "note": "..." },
+                "west": { "status": "not_found", "searched": "what was searched" } },
+     "photos": { "sw": {
+       "source": "sw", "width": 1700, "height": 1100,
+       "start": { "eye": [-35, 0, 55], "look": [-21.68, 5.96, 28.79], "fov": 57 },
+       "fit":   [{ "feature": "corner", "point": [-21.7, 33.7, 2.8], "pixel": [667, 126] }],
+       "check": [{ "feature": "roof edge", "face": "south", "point": [-11.79, 14.15, 34.4], "pixel": [1246, 261], "tolerancePx": 20 }]
+     } },
+     "drawings": [],
+     "drawingSearch": { "status": "not_found", "searched": "which drawing archives/pages were searched" },
+     "differences": []
+   }
+   ```
+   A photo point is exactly `{ feature, point, pixel }` (plus optional `face` on check points and optional `tolerancePx`). `point` is `[x, y, z]` in building axes, `pixel` is `[u, v]` in the photo. `fit` and `check` are separate lists with at least four fit points; a check point may not reuse a fit point. The building config `buildings/<id>.json` must declare matching `photos` keys (same names as the evidence `photos`); an unconfigured photo is an error. Sources list kind (`photo | plan | section | elevation | orthophoto`), public link, author, licence or `view-only`, date or `unknown`, facing, covered faces, drawing `scale.state`, private file name and SHA-256; Google Maps/Street View hosts (`google.*`, `maps.google.*`, `streetview.google.*`, `g.co`, `goo.gl`, `maps.app.goo.gl`) are rejected. Photos stay outside every Git checkout.
+2. **Photo comparison**: fit cameras from `fit` points only, compare the photo/model/blend with the existing limits (`FIT` RMS 12 px, max 20 px, eye 0.8-3 m), then measure the separate `check` points on the model (surface tolerance 0.35 m). A missing photo folder, unconfigured photo, hash mismatch, failed fit or unrun check is never a pass.
+3. **Drawing comparison** (`lib/drawings.mjs`, full record comment at its top): record `{ id, kind, view: { origin, u, v }, mirror, scale, anchors, features }`; scale states `printed` (ratio + full `pageMm` + `imagePx`), `bar` or `dimension` (points + metres), or `none` (reference only, must carry no other scale field). Optional scale `enlargement` is drawing pixels per original scan pixel; reading errors are counted in original scan pixels (`readingErrorPx * enlargement`). Scale uncertainty grows with the measured length; short bars or enlargement that make a feature uncertain return `not_checked`. The maximum caller `toleranceM` is **0.25 m** (the largest tolerance used by the existing kit defaults/tests, also used by the annex check); a larger value is always `not_checked`, never pass. Nearly collinear anchors are invalid; competing edges in the search range are ambiguous; an opening/width must be one continuous opening or solid; outline edges must cover the marked extent; rejected alignment names the worst anchors, lists every feature `not_checked` and writes a diagnostic SVG; degenerate triangles are skipped and counted in `modelStats`; an unscaled record without anchors/features is `reference_only`. A configured drawing that fails or is not checked stays in the verdict; no drawing is declared with `drawingSearch: { status: "not_found", searched: "..." }` (or `drawings: { status: "not_found", searched }`) and stays visible in the report. Example drawing record:
+   ```json
+   { "id": "plan", "kind": "plan", "face": "all", "sourceId": "plan-src",
+     "view": { "origin": [0, 0, 0], "u": [1, 0, 0], "v": [0, 0, 1] }, "mirror": false,
+     "scale": { "state": "bar", "points": [[0, 0], [1000, 0]], "metres": 10, "enlargement": 1 },
+     "anchors": [{ "image": [200, 200], "model": [2, 0, -2] }],
+     "features": [{ "id": "east_edge", "kind": "outline_edge", "points": [[1000, 0], [1000, 1000]], "toleranceM": 0.15, "readingErrorPx": 0.5, "searchM": 1 }] }
+   ```
+4. **Difference list**: generated from check-point and drawing residuals plus agent entries:
+   ```json
+   { "feature": "wall", "face": "north", "sourceIds": ["sw"], "sizePx": 12.3,
+     "sizeM": 0.4, "sizeNote": "why metres are unavailable when sizeM is null",
+     "class": "fix | estimated | no_source", "state": "open | fixed | accepted", "reason": "needed when accepted" }
+   ```
+   Every difference needs `sizePx` or `sizeM` or a nonempty `sizeNote`; `sizeM: null` needs a nonempty `sizeNote`; `fix` needs a source, `accepted` needs a reason. A failing drawing resolves to its source (explicit `sourceId`, a source with the same id, or the only drawing source). **An agent** edits the model for `fix` entries and records decisions for ambiguous evidence.
+5. **Model checks and re-comparison**: the existing verify checks run unchanged; with `--before` the same cameras report each check point as improved, stayed or worsened. A worsened or newly failing point fails the run; a bad `--before` error is shown in the report.
+6. **Independent review** (`evidence/<id>.review.json` or `--review <file>`):
+   ```json
+   { "id": "mensa", "reviewer": "Other Person", "reviewerRef": "worker:reviewer-1 or PR #25",
+     "verdict": "accepted",
+     "sha256": { "near": "<sha>", "far": "<sha>", "evidence": "<sha>" } }
+   ```
+   The exact fields are `{ id, reviewer, reviewerRef, verdict, sha256: { near, far, evidence } }` where `sha256` is an object with `near`, `far` and `evidence` SHA-256 strings. `verdict` must be explicitly `accepted` (or `approved`); `reviewerRef` is the reviewer's worker, dispatch or PR reference and must differ from the evidence `authorRef`; the reviewer name must differ from the author after normalising case, spaces, punctuation and parenthesised suffixes, including contained names. Any later change to the model files or evidence file makes the review stale. Identity matching is only a guard: **the coordinator still checks the reviewer identity by eye**. **A reviewer other than the author** checks sources, fits, residuals and limits.
+7. **Verdicts**: `COMPLETE` (exit 0), `NEEDS_FIX` (exit 1), `INCOMPLETE` (exit 2, listing the exact missing stage). `COMPLETE` is impossible while any stage is `not_checked` (including model checks through the programmatic API); a documented `not_found` drawing is allowed but visible. `queue` chooses the next building. **An agent** does model edits and first-pass photo/drawing checks; **humans or a separate reviewer** decide ambiguous evidence and approve the review.
 
 ## Parts
 

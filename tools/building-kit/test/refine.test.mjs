@@ -86,7 +86,7 @@ function writeFixture({ maxX = 10, checkPoint = [10, 1.5, -5], drawings = 'not_f
   fs.writeFileSync(nearPath, packToGlb('m', (() => { const m = new MeshCollector(); box(m, F, WALL, [0, nearMaxX ?? maxX], [-10, 0], [0, 3]); return m.finalize(); })()));
   fs.writeFileSync(farPath, packToGlb('m', (() => { const m = new MeshCollector(); box(m, F, WALL, [0, maxX], [-10, 0], [0, 3]); return m.finalize(); })()));
   const evidence = {
-    id: 'synthetic', author: 'Test Author',
+    id: 'synthetic', author: 'Test Author', authorRef: 'worker:author-1',
     sources: [{
       id: 'synth', kind: 'photo', file: 'synth.jpg', link: 'https://example.org/photo',
       author: 'test', license: 'view-only', date: 'unknown', facing: 'south', faces: ['south'],
@@ -116,14 +116,15 @@ function writeFixture({ maxX = 10, checkPoint = [10, 1.5, -5], drawings = 'not_f
   return { dir, photosDir, nearPath, farPath, evidencePath, evidence, config, reviewPath, out: path.join(dir, 'out'), stateFile: path.join(dir, 'state.json') };
 }
 
-function writeReview(f, { reviewer = 'Independent Reviewer', evidenceOverride = null } = {}) {
+function writeReview(f, { reviewer = 'Independent Reviewer', reviewerRef = 'worker:reviewer-1', verdict = 'approved', evidenceOverride = null } = {}) {
   const review = {
-    id: 'synthetic', reviewer, verdict: 'approved',
+    id: 'synthetic', reviewer, reviewerRef, verdict,
     sha256: {
       near: sha256File(f.nearPath), far: sha256File(f.farPath),
       evidence: sha256(fs.readFileSync(evidenceOverride ?? f.evidencePath)),
     },
   };
+  if (verdict === null) delete review.verdict;
   fs.writeFileSync(f.reviewPath, JSON.stringify(review));
   return review;
 }
@@ -135,7 +136,7 @@ const run = (f, extra = {}) => refineBuilding({
 
 test('evidence validation: fields, overlap, Google, faces and difference rules', () => {
   const good = {
-    id: 'x', author: 'A',
+    id: 'x', author: 'A', authorRef: 'worker:author-1',
     sources: [{ id: 's', kind: 'photo', file: 'a.jpg', link: 'https://example.org/a', author: 'unknown', license: 'view-only', date: 'unknown', facing: 'north', faces: ['north'], sha256: 'b'.repeat(64), evidenceClass: 'verified_fitted_camera_overlay' }],
     faces: { north: { status: 'confirmed' } },
     photos: { p: { source: 's', ...syntheticPhoto(), source_synth: undefined } },
@@ -209,18 +210,20 @@ test('drawing adapter: absent module is not_checked; real module handles pass, m
   assert.match(notFound.reasons.join(), /no drawing found; searched: plan archive/);
 });
 
-test('known-good synthetic building is COMPLETE with a valid independent review; no drawing is not_found and visible', async () => {
+test('known-good synthetic building with valid review is still INCOMPLETE while model checks are not checked (P8); no drawing is not_found and visible', async () => {
   const f = writeFixture();
   try {
     writeReview(f);
     const r = await run(f);
-    assert.equal(r.verdict, 'COMPLETE', JSON.stringify({ missing: r.missingStages, causes: r.failureCauses, stages: r.stages }));
-    assert.equal(r.exitCode, 0);
+    assert.equal(r.verdict, 'INCOMPLETE', JSON.stringify({ missing: r.missingStages, causes: r.failureCauses, stages: r.stages }));
+    assert.equal(r.exitCode, 2);
     assert.equal(r.stages.photos.status, 'pass');
     assert.equal(r.stages.drawings.status, 'not_found');
     assert.match(r.report, /Drawing comparison: not_found/);
     assert.match(r.report, /no drawing found; searched/);
     assert.equal(r.stages.review.status, 'pass');
+    assert.equal(r.stages.modelChecks.status, 'not_checked');
+    assert.match(r.missingStages.join('\n'), /model checks/);
     assert.equal(r.photos[0].checkSummary.pass, true);
     assert.ok(fs.existsSync(path.join(f.out, 'refine.json')));
     assert.ok(fs.existsSync(path.join(f.out, 'report.md')));
@@ -228,13 +231,14 @@ test('known-good synthetic building is COMPLETE with a valid independent review;
   } finally { fs.rmSync(f.dir, { recursive: true, force: true }); }
 });
 
-test('a configured drawing passes and a wall moved by 0.5 m gives NEEDS_FIX with a difference entry', async () => {
+test('a configured drawing passes (model checks still required for COMPLETE) and a wall moved by 0.5 m gives NEEDS_FIX with a difference entry', async () => {
   const good = writeFixture({ drawings: 'pass', checkPoint: [0, 1.5, -5] });
   try {
     writeReview(good);
     const r = await run(good);
-    assert.equal(r.verdict, 'COMPLETE', JSON.stringify({ missing: r.missingStages, causes: r.failureCauses, draw: r.stages.drawings }));
     assert.equal(r.stages.drawings.status, 'pass');
+    assert.notEqual(r.verdict, 'COMPLETE', JSON.stringify({ missing: r.missingStages, causes: r.failureCauses, draw: r.stages.drawings }));
+    assert.match(r.missingStages.join('\n'), /model checks/);
   } finally { fs.rmSync(good.dir, { recursive: true, force: true }); }
 
   const moved = writeFixture({ drawings: 'pass', checkPoint: [0, 1.5, -5], maxX: 10.5 });
@@ -380,7 +384,7 @@ test('a model part moved by 1 m fails check points; an earlier model makes a che
   } finally { fs.rmSync(f.dir, { recursive: true, force: true }); fs.rmSync(beforeDir, { recursive: true, force: true }); }
 });
 
-test('queue order, ETI/ZVE missing photos, two failed rounds stop for the owner and block a third round', async () => {
+test('queue order, ETI/ZVE missing photos, two failed rounds stop for the owner and block a third round; COMPLETE resets rounds', async () => {
   assert.deepEqual(queueEntries().map((e) => e.id), ['informatik', 'library', 'nwz1', 'nwz2', 'hdm', 'iwz2', 'iwz1', 'arena2036', 'iz', 'mensa']);
   const initial = queueText();
   assert.match(initial, /Photo comparison missing: ETI \(eti\), ZVE \(zve\)/);
@@ -399,6 +403,7 @@ test('queue order, ETI/ZVE missing photos, two failed rounds stop for the owner 
   const after = queueEntries({ buildings: { informatik: entry } });
   assert.equal(after[0].state, 'STOPPED_NEEDS_OWNER');
   assert.equal(advanceRefineState(entry, 'NEEDS_FIX').failedRounds, 3);
+  assert.equal(advanceRefineState({ state: 'NEEDS_FIX', failedRounds: 1 }, 'COMPLETE').failedRounds, 0);
 
   const f = writeFixture();
   try {
@@ -438,4 +443,116 @@ test('pure check-point helpers mark improved, stayed, worsened and off-model poi
   assert.equal(decideVerdict({ failures: [], review: { ok: false } }).verdict, 'INCOMPLETE');
   assert.equal(decideVerdict({ failures: [], review: { ok: true } }).verdict, 'COMPLETE');
   assert.equal(decideVerdict({ drawingNotChecked: true, drawingReasons: ['coarse'] }).missingStages[0].startsWith('drawing comparison'), true);
+});
+
+test('P1 failing drawing without sourceId resolves to the unique drawing source and gives NEEDS_FIX with valid difference', async () => {
+  const f = writeFixture({
+    drawings: 'pass', checkPoint: [0, 1.5, -5], maxX: 10.5,
+    mutateEvidence: (ev) => { delete ev.drawings[0].sourceId; },
+  });
+  try {
+    writeReview(f);
+    const r = await run(f);
+    assert.equal(r.stages.evidence.status, 'pass', r.stages.evidence.reasons.join('\n'));
+    assert.equal(r.verdict, 'NEEDS_FIX', JSON.stringify({ missing: r.missingStages, causes: r.failureCauses, diff: r.differencesList }));
+    assert.equal(r.exitCode, 1);
+    assert.equal(r.stages.drawings.status, 'fail');
+    const diff = r.differencesList.find((d) => d.origin === 'drawing');
+    assert.ok(diff, 'drawing difference must exist');
+    assert.deepEqual(diff.sourceIds, ['plan-src']);
+    assert.equal(r.differences.validation.length, 0);
+  } finally { fs.rmSync(f.dir, { recursive: true, force: true }); }
+});
+
+test('P2 malformed evidence gives INCOMPLETE with validation reasons and replaces an old report', async () => {
+  for (const mutate of [(ev) => { ev.sources = [null]; }, (ev) => { ev.differences = {}; }]) {
+    const f = writeFixture({ mutateEvidence: mutate });
+    try {
+      fs.mkdirSync(f.out, { recursive: true });
+      fs.writeFileSync(path.join(f.out, 'report.md'), 'STALE OLD REPORT\n');
+      const r = await run(f);
+      assert.equal(r.verdict, 'INCOMPLETE');
+      assert.equal(r.stages.evidence.status, 'invalid');
+      assert.ok(r.stages.evidence.reasons.length > 0);
+      assert.match(r.missingStages.join('\n'), /evidence/);
+      const report = fs.readFileSync(path.join(f.out, 'report.md'), 'utf8');
+      assert.doesNotMatch(report, /STALE OLD REPORT/);
+      assert.match(report, /evidence/);
+      assert.ok(fs.existsSync(path.join(f.out, 'refine.json')));
+    } finally { fs.rmSync(f.dir, { recursive: true, force: true }); }
+  }
+});
+
+test('P3 review gate requires explicit verdict, normalised different reviewer and a different reviewerRef', () => {
+  const hashes = { near: 'a'.repeat(64), far: 'b'.repeat(64), evidence: 'c'.repeat(64) };
+  const base = { reviewer: 'Independent Reviewer', reviewerRef: 'worker:reviewer-1', verdict: 'approved', sha256: hashes };
+  const status = (review) => reviewStatus({
+    review, evidenceAuthor: 'Project Implementer (refine pipeline)', evidenceAuthorRef: 'worker:author-1',
+    modelHashes: { near: hashes.near, far: hashes.far }, evidenceHash: hashes.evidence,
+  });
+  const noVerdict = { ...base }; delete noVerdict.verdict;
+  assert.equal(status(noVerdict).ok, false);
+  assert.match(status(noVerdict).reasons.join('\n'), /explicit accepted verdict/);
+  for (const reviewer of ['Project Implementer (refine pipeline).', 'Project Implementer', 'project implementer (REFINE PIPELINE)']) {
+    const s = status({ ...base, reviewer });
+    assert.equal(s.ok, false, reviewer);
+    assert.match(s.reasons.join('\n'), /same as author/);
+  }
+  const noRef = { ...base }; delete noRef.reviewerRef;
+  assert.equal(status(noRef).ok, false);
+  assert.match(status(noRef).reasons.join('\n'), /reviewerRef/);
+  assert.equal(status({ ...base, reviewerRef: 'worker:author-1' }).ok, false);
+  assert.match(status({ ...base, reviewerRef: 'worker:author-1' }).reasons.join('\n'), /author reference|same as/);
+  assert.equal(status({ ...base, verdict: 'rejected' }).ok, false);
+  assert.equal(status({ ...base, reviewer: 'Other Reviewer', reviewerRef: 'PR #25', verdict: 'accepted' }).ok, true);
+});
+
+test('P4 bad --before shows its real error in the report', async () => {
+  const f = writeFixture();
+  try {
+    const r = await run(f, { before: 'no-such-ref-xyz' });
+    assert.equal(r.verdict, 'INCOMPLETE');
+    assert.match(r.missingStages.join('\n'), /before model/);
+    assert.match(r.report, /Before\/after: not checked \(/);
+    assert.match(r.report, /no-such-ref-xyz/);
+    assert.doesNotMatch(r.report, /no --before model given/);
+  } finally { fs.rmSync(f.dir, { recursive: true, force: true }); }
+});
+
+test('P5 every difference needs a measured size or nonempty sizeNote', () => {
+  const known = new Set(['s']);
+  const missing = validateDifferences([{ feature: 'wall', face: 'south', sourceIds: ['s'], class: 'estimated', state: 'fixed' }], known);
+  assert.ok(missing.some((e) => /needs sizePx, sizeM or a nonempty sizeNote/.test(e)), missing.join(';'));
+  const nullSizeM = validateDifferences([{ feature: 'wall', face: 'south', sourceIds: ['s'], class: 'estimated', state: 'fixed', sizeM: null }], known);
+  assert.ok(nullSizeM.length > 0);
+  assert.ok(nullSizeM.some((e) => /sizePx|sizeM|sizeNote/.test(e)));
+  assert.deepEqual(validateDifferences([{ feature: 'wall', face: 'south', sourceIds: ['s'], class: 'estimated', state: 'fixed', sizeM: null, sizeNote: 'metres unavailable: no camera depth' }], known), []);
+  assert.deepEqual(validateDifferences([{ feature: 'wall', face: 'south', sourceIds: ['s'], class: 'estimated', state: 'fixed', sizePx: 4 }], known), []);
+});
+
+test('P6 Google Maps/Street View hosts including g.co and streetview.google.com are rejected, unrelated hosts are not', () => {
+  for (const link of ['https://g.co/maps/abc', 'https://streetview.google.com/x', 'https://maps.app.goo.gl/x', 'https://www.google.de/maps/place/x', 'https://earth.google.com/web/']) {
+    assert.equal(isGoogleMapsLink(link), true, link);
+  }
+  for (const link of ['https://notgoogle.com/maps/x', 'https://example.org/maps/x', 'https://maps.example.org/x', 'https://google.com/search?q=x']) {
+    assert.equal(isGoogleMapsLink(link), false, link);
+  }
+});
+
+test('P7 README documents exact schemas, state file, reset, --review and drawing limits', () => {
+  const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  for (const needle of [
+    'authorRef', 'reviewerRef', 'sizeNote', 'enlargement', '--review',
+    'refine-state.json', 'STOPPED_NEEDS_OWNER', 'failedRounds', 'matching `photos`',
+    '{ feature, point, pixel }', 'sha256: { near, far, evidence }', '0.25 m', 'modelStats', '"anchors"', '"features"', '"scale": { "state": "bar"', '"readingErrorPx"',
+  ]) assert.ok(readme.includes(needle), needle);
+});
+
+test('P9 photo-missing queue line derives from config and clears when photos exist; COMPLETE resets failed rounds', () => {
+  const noPhotos = queueText({}, { configs: { eti: { photos: {} }, zve: { photos: { p: {} } } } });
+  assert.match(noPhotos, /Photo comparison missing: ETI \(eti\)/);
+  assert.doesNotMatch(noPhotos, /ZVE/);
+  const cleared = queueText({}, { configs: { eti: { photos: { p: {} } }, zve: { photos: { p: {} } } } });
+  assert.match(cleared, /Photo comparison missing: none/);
+  assert.equal(advanceRefineState({ state: 'NEEDS_FIX', failedRounds: 1 }, 'COMPLETE').failedRounds, 0);
 });

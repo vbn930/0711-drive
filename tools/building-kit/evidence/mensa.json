@@ -1,6 +1,7 @@
 {
  "id": "mensa",
  "author": "Project Implementer (refine pipeline)",
+ "authorRef": "worker:refine-pipeline-author",
  "sources": [
   {
    "id": "sw",

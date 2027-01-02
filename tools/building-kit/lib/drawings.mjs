@@ -23,9 +23,10 @@
  * of printed evidence; no other scale fields/sources (e.g. fitted scale)
  * are accepted. Source authenticity and scan rectification are not verified.
  * anchorReadingErrorPx (optional, defaults to 1), scale.readingErrorPx
- * (optional for bar/dimension, defaults to 0) and feature readingErrorPx
- * are independent bounds on manual pixel reading error, in addition to half
- * a pixel per endpoint. Scale calibration and alignment uncertainty also
+ * (optional for bar/dimension, defaults to 0), scale.enlargement (optional,
+ * drawing pixels per original scan pixel, defaults to 1; applies to reading
+ * errors) and feature readingErrorPx are independent bounds on manual pixel
+ * reading error, in addition to half a pixel per endpoint. Scale calibration and alignment uncertainty also
  * increase with extrapolation away from the calibration/anchor baseline. Feature toleranceM
  * is the TOTAL permitted positional/dimensional error, not a fitted value.
  * searchM (optional, defaults to max(1,4*toleranceM)) is correspondence search
@@ -44,6 +45,9 @@
  */
 const EPS = 1e-7;
 const AXIS_EPS = 1e-6;
+/** Largest total feature tolerance accepted from a caller; larger values stay not_checked. */
+export const MAX_TOLERANCE_M = 0.25;
+const MIN_SPREAD_FACTOR = 2.5;
 const isNum = n => typeof n === 'number' && Number.isFinite(n);
 const positive = n => isNum(n) && n > 0;
 const nonnegative = n => isNum(n) && n >= 0;
@@ -80,12 +84,18 @@ function finiteRecord(x,ancestors=new Set()) {
   return ok;
 }
 function scaleOf(s) {
-  if(s===undefined||s?.state==='none') return {none:true};
+  if(s===undefined) return {none:true};
   if(!object(s)) return {error:'scale must describe independent printed evidence'};
-  let mpp,relativeError=0;
-  const allowed=s.state==='printed'?['state','ratio','pageMm','imagePx']:
-    ['state','points','metres','readingErrorPx'];
+  if(s.state==='none') {
+    if(Object.keys(s).some(k=>k!=='state')) return {error:'scale state none must not carry other scale fields or sources; use a separate record for unscaled references'};
+    return {none:true};
+  }
+  let mpp,relativeError=0,enlargement=1;
+  const allowed=s.state==='printed'?['state','ratio','pageMm','imagePx','enlargement']:
+    ['state','points','metres','readingErrorPx','enlargement'];
   if(Object.keys(s).some(k=>!allowed.includes(k)))return {error:'scale contains undeclared evidence fields; only independent printed scale/bar/dimension permitted'};
+  if(s.enlargement!==undefined && !(isNum(s.enlargement)&&s.enlargement>=1)) return {error:'scale enlargement must be a finite number of at least 1 (drawing pixels per original scan pixel)'};
+  enlargement=s.enlargement??1;
   if(s.state==='printed') {
     if(!positive(s.ratio)||!vec(s.pageMm,2)||!s.pageMm.every(positive)||
        !vec(s.imagePx,2)||!s.imagePx.every(n=>Number.isSafeInteger(n)&&n>0))
@@ -100,13 +110,14 @@ function scaleOf(s) {
     if(!Array.isArray(s.points)||s.points.length!==2||!s.points.every(p=>vec(p,2))||
        !positive(s.metres)||dist(...s.points)<2)
       return {error:'scale bar/dimension requires distinct printed points and positive metres'};
-    const baseline=dist(...s.points),error=2*(0.5+(s.readingErrorPx??0));
-    if(!nonnegative(s.readingErrorPx??0)||!Number.isFinite(baseline)||baseline<=error)
+    if(!nonnegative(s.readingErrorPx??0)) return {error:'scale readingErrorPx must be non-negative'};
+    const baseline=dist(...s.points),error=2*(0.5+(s.readingErrorPx??0)*enlargement);
+    if(!Number.isFinite(baseline)||baseline<=error)
       return {error:'scale bar/dimension endpoints are unresolved at their stated reading precision'};
     relativeError=error/(baseline-error);
     mpp=s.metres/baseline;
   } else return {error:'scale state must be printed, bar, dimension or none; model/LoD2 fitting is not evidence'};
-  return positive(mpp)&&nonnegative(relativeError)?{mpp,relativeError}:{error:'invalid metres per pixel or scale uncertainty'};
+  return positive(mpp)&&nonnegative(relativeError)?{mpp,relativeError,enlargement}:{error:'invalid metres per pixel or scale uncertainty'};
 }
 function viewOf(r) {
   const q=r.view;
@@ -129,6 +140,21 @@ function noncollinear(points) {
 }
 const distinct = points => points.every((p,i)=>points.slice(0,i).every(q=>dist(p,q)>EPS));
 
+function spreadMetrics(points) {
+  let a=null,b=null,longest=0;
+  for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++){
+    const d=dist(points[i],points[j]);
+    if(d>longest){a=points[i];b=points[j];longest=d;}
+  }
+  if(!(longest>EPS)) return {longest,height:0};
+  let height=0;
+  for(const p of points) {
+    const d=Math.abs(cross2(sub(b,a),sub(p,a)))/longest;
+    if(d>height)height=d;
+  }
+  return {longest,height};
+}
+
 export function validateDrawing(record) {
   const reasons=[];
   if(!object(record)||!finiteRecord(record)) return {status:'invalid',reasons:['record must contain finite values and no cycles']};
@@ -137,10 +163,15 @@ export function validateDrawing(record) {
   if(record.mirror!==undefined&&typeof record.mirror!=='boolean') reasons.push('mirror must be an explicit boolean');
   const scale=scaleOf(record.scale);
   if(scale.error) reasons.push(scale.error);
+  if(scale.none) {
+    if(reasons.length) return {status:'invalid',reasons};
+    return {status:'reference_only',reasons:['no independently proven printed scale; no metric comparison']};
+  }
   const view=viewOf(record);
   if(!view) reasons.push('view requires orthonormal model axes and correct plan/vertical orientation');
   const read=record.anchorReadingErrorPx??1;
   if(!nonnegative(read)) reasons.push('invalid anchorReadingErrorPx');
+  const enlargement=scale.enlargement;
   const aa=record.anchors;
   if(!Array.isArray(aa)||aa.length<3||aa.some(a=>!object(a)||!vec(a.image,2)||!vec(a.model,3))) {
     reasons.push('at least three finite anchor pairs required');
@@ -153,6 +184,21 @@ export function validateDrawing(record) {
         reasons.push('projected model anchors coincide or are collinear');
       if(record.kind!=='elevation'&&pp.some(p=>Math.abs(p[2])>EPS))
         reasons.push('plan/section anchors must lie on the selected cut plane');
+      if(!reasons.length && !scale.error) {
+        const anchorErrorM=(0.5+read*enlargement)*scale.mpp;
+        const thresholdFor=(longest)=>MIN_SPREAD_FACTOR*(anchorErrorM+longest*scale.relativeError);
+        for(const [label,points] of [
+          ['model',pp.map(p2)],
+          ['image',aa.map(a=>[a.image[0]*scale.mpp,-a.image[1]*scale.mpp])],
+        ]) {
+          const {longest,height}=spreadMetrics(points);
+          const threshold=thresholdFor(longest);
+          if(!(longest>EPS)||height<=threshold) {
+            reasons.push(`drawing anchors are too nearly collinear for their reading error and scale uncertainty in ${label}: perpendicular spread ${height.toFixed(4)} m over baseline ${longest.toFixed(2)} m is below ${threshold.toFixed(4)} m`);
+            break;
+          }
+        }
+      }
     }
   }
   const ff=record.features;
@@ -167,9 +213,10 @@ export function validateDrawing(record) {
         reasons.push('invalid or duplicate feature (id, kind, distinct points, tolerance, reading error, search)');continue;
       }
       ids.add(f.id);
+      const markErrorPx=0.5+(read+f.readingErrorPx)*enlargement;
       if(Array.isArray(aa)&&aa.some(a=>vec(a?.image,2)&&(
         edgeKinds.has(f.kind)?pointSegmentDistance(a.image,...f.points):
-          Math.min(...f.points.map(p=>dist(p,a.image))))<=0.5+read+f.readingErrorPx))
+          Math.min(...f.points.map(p=>dist(p,a.image))))<=markErrorPx))
         reasons.push('anchor reused as measured feature: '+f.id);
     }
   }
@@ -179,7 +226,6 @@ export function validateDrawing(record) {
     if(points.some(p=>vec(p,2)&&(p[0]<0||p[0]>w||p[1]<0||p[1]>h)))reasons.push('marked pixel outside the full printed page raster');
   }
   if(reasons.length) return {status:'invalid',reasons};
-  if(scale.none) return {status:'reference_only',reasons:['no independently proven printed scale; no metric comparison']};
   return {status:'usable',reasons:[]};
 }
 // Proper 2D rigid alignment after metric conversion. Scale never changes.
@@ -200,22 +246,28 @@ function alignment(record,view,mpp) {
   if(!isNum(rmsM)||!isNum(maxM))return null;
   let baselineM=0;
   for(let i=0;i<b.length;i++)for(let j=i+1;j<b.length;j++)baselineM=Math.max(baselineM,dist(b[i],b[j]));
-  return {transform,center:cb,baselineM,fit:{rmsM,maxM,metresPerPixel:mpp}};
+  return {transform,center:cb,baselineM,fit:{rmsM,maxM,metresPerPixel:mpp},anchorErrors:errors};
 }
 const key3=p=>p.map(x=>Math.round(x/EPS)).join(',');
 const key2=p=>p.map(x=>Math.round(x/EPS)).join(',');
 const undirected=(a,b,key)=>[key(a),key(b)].sort().join('|');
 function trianglesOf(model,view) {
   const a=model?.triangles;
-  if(!(a instanceof Float64Array)||!a.length||a.length%9||!a.every(isNum))return null;
+  if(!(a instanceof Float64Array)||!a.length||a.length%9) return {error:'model must contain a finite nonempty Float64Array triangle list', stats:null};
+  const total=a.length/9;
   const out=[];
+  let skippedDegenerate=0;
   for(let i=0;i<a.length;i+=9){
+    if(!a.subarray(i,i+9).every(isNum)) return {error:'model contains a non-finite triangle coordinate', stats:{total,used:out.length,skippedDegenerate}};
     const world=[Array.from(a.subarray(i,i+3)),Array.from(a.subarray(i+3,i+6)),Array.from(a.subarray(i+6,i+9))];
     const q=world.map(view.project),n=cross3(sub(world[1],world[0]),sub(world[2],world[0]));
-    if(q.some(p=>!vec(p,3))||!Number.isFinite(norm(n))||norm(n)<=EPS*EPS)return null;
+    if(q.some(p=>!vec(p,3))||!Number.isFinite(norm(n))) return {error:'model triangle could not be projected', stats:{total,used:out.length,skippedDegenerate}};
+    if(norm(n)<=EPS*EPS){skippedDegenerate++;continue;}
     out.push({q,n:unit(n)});
   }
-  return out;
+  const stats={total,used:out.length,skippedDegenerate};
+  if(!out.length) return {error:`model has no usable triangles (${skippedDegenerate} degenerate skipped)`, stats};
+  return {tris:out, stats};
 }
 function depthAt(q,p) {
   const a=p2(q[0]),u=sub(p2(q[1]),a),v=sub(p2(q[2]),a),d=sub(p,a),den=cross2(u,v);
@@ -311,9 +363,75 @@ function intersections(origin,direction,edges,tris,min,max,parallel=null) {
 function closest(hits,target,uncertainty) {
   const ranked=hits.map(h=>({...h,error:Math.abs(h.t-target)})).sort((a,b)=>a.error-b.error||a.t-b.t);
   if(!ranked.length)return {status:'missing'};
-  if(ranked.length>1&&ranked[1].error-ranked[0].error<=uncertainty&&Math.abs(ranked[1].t-ranked[0].t)>EPS)
+  // Any other visible edge inside the search range could explain the mark too.
+  if(ranked.length>1&&Math.abs(ranked[1].t-ranked[0].t)>EPS)
     return {status:'ambiguous'};
   return {status:'ok',hit:ranked[0]};
+}
+function pointInTriangle2D(p,a,b,c) {
+  if(Math.abs(cross2(sub(b,a),sub(c,a)))<=EPS*EPS) return false;
+  const s1=cross2(sub(b,a),sub(p,a)),s2=cross2(sub(c,b),sub(p,b)),s3=cross2(sub(a,c),sub(p,c));
+  return (s1>=-EPS&&s2>=-EPS&&s3>=-EPS)||(s1<=EPS&&s2<=EPS&&s3<=EPS);
+}
+export function distanceToModel2D(p,tris) {
+  let best=Infinity;
+  for(const {q} of tris){
+    const a=p2(q[0]),b=p2(q[1]),c=p2(q[2]);
+    if(pointInTriangle2D(p,a,b,c)) return 0;
+    best=Math.min(best,pointSegmentDistance(p,a,b),pointSegmentDistance(p,b,c),pointSegmentDistance(p,c,a));
+  }
+  return Number.isFinite(best)?best:null;
+}
+function closestPointOnTriangle3D(p,a,b,c) {
+  const ab=sub(b,a), ac=sub(c,a), ap=sub(p,a);
+  const d1=dot(ab,ap), d2=dot(ac,ap);
+  if(d1<=0&&d2<=0)return a;
+  const bp=sub(p,b), d3=dot(ab,bp), d4=dot(ac,bp);
+  if(d3>=0&&d4<=d3)return b;
+  const vc=d1*d4-d3*d2;
+  if(vc<=0&&d1>=0&&d3<=0)return add(a,mul(ab,d1/(d1-d3)));
+  const cp=sub(p,c), d5=dot(ab,cp), d6=dot(ac,cp);
+  if(d6>=0&&d5<=d6)return c;
+  const vb=d5*d2-d1*d6;
+  if(vb<=0&&d2>=0&&d6<=0)return add(a,mul(ac,d2/(d2-d6)));
+  const va=d3*d6-d5*d4;
+  if(va<=0&&(d4-d3)>=0&&(d5-d6)>=0)return add(b,mul(sub(c,b),(d4-d3)/((d4-d3)+(d5-d6))));
+  const denom=1/(va+vb+vc);
+  return add(a,add(mul(ab,vb*denom),mul(ac,vc*denom)));
+}
+export function distanceToModel3D(p,tris) {
+  let best=Infinity;
+  for(const {q} of tris){
+    const h=closestPointOnTriangle3D(p,q[0],q[1],q[2]);
+    const d=dist(p,h);
+    if(d<best)best=d;
+    if(best<=EPS)return 0;
+  }
+  return Number.isFinite(best)?best:null;
+}
+const fmtPoint=a=>'['+a.map(v=>Number(v.toFixed(3))).join(', ')+']';
+function rejectedResult({record,view,transform,fit,reasons,modelStats}) {
+  const residuals=(record.features??[]).map(f=>({feature:f.id??'',drawingM:null,modelM:null,deltaM:null,toleranceM:isNum(f?.toleranceM)?f.toleranceM:null,status:'not_checked'}));
+  const allReasons=[...reasons];
+  for(const r of residuals) if(r.feature) allReasons.push(r.feature+': not_checked (alignment rejected)');
+  const lines=[],labels=[];
+  (record.anchors??[]).forEach((a,i)=>{
+    if(!vec(a?.image,2))return;
+    if(transform) {
+      const q=transform(a.image),p=vec(a.model,3)&&view?p2(view.project(a.model)):q;
+      lines.push({a:q,b:p,color:'#b45309'});
+      labels.push({p:q,text:'anchor '+(i+1)});
+    } else labels.push({p:a.image,text:'anchor '+(i+1)});
+  });
+  (record.features??[]).forEach(f=>{
+    let pts=f?.points;
+    if(transform&&Array.isArray(pts)) pts=pts.map(transform);
+    if(Array.isArray(pts)&&pts.length===2&&vec(pts[0],2)&&vec(pts[1],2)) {
+      lines.push({a:pts[0],b:pts[1],color:'#2563eb'});
+      labels.push({p:pts[0],text:(f.id??'feature')+' not_checked'});
+    }
+  });
+  return result('fail',allReasons,fit,residuals,overlay(lines,labels),modelStats??null);
 }
 const escape=s=>String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 function overlay(lines,labels) {
@@ -328,26 +446,40 @@ function overlay(lines,labels) {
     lines.map(l=>'<line x1="'+n(l.a[0])+'" y1="'+n(-l.a[1])+'" x2="'+n(l.b[0])+'" y2="'+n(-l.b[1])+'" stroke="'+l.color+'" stroke-width="'+n(stroke)+'"/>').join('')+
     labels.map(l=>'<text x="'+n(l.p[0])+'" y="'+n(-l.p[1])+'" font-size="'+n(font)+'" fill="#222">'+escape(l.text)+'</text>').join('')+'</svg>';
 }
-const result=(status,reasons,fit=null,residuals=[],overlaySvg=null)=>({status,reasons,fit,residuals,overlaySvg});
+const result=(status,reasons,fit=null,residuals=[],overlaySvg=null,modelStats=null)=>({status,reasons,fit,residuals,overlaySvg,modelStats});
 
 export function compareDrawing(input={}) {
   if(!object(input))return result('fail',['comparison input must contain record and model']);
   const {record,model}=input;
   const checked=validateDrawing(record);
   if(checked.status!=='usable')return result(checked.status==='reference_only'?'not_checked':'fail',checked.reasons);
-  const {mpp,relativeError}=scaleOf(record.scale),view=viewOf(record),aligned=alignment(record,view,mpp);
+  const scale=scaleOf(record.scale),{mpp,relativeError,enlargement}=scale,view=viewOf(record),aligned=alignment(record,view,mpp);
   if(!aligned)return result('fail',['alignment is degenerate or non-finite']);
-  const {fit,transform}=aligned,anchorError=(0.5+(record.anchorReadingErrorPx??1))*mpp;
-  const tris=trianglesOf(model,view);
-  if(!tris)return result('fail',['model must contain a finite nonempty nondegenerate Float64Array triangle list'],fit);
+  const {fit,transform}=aligned,anchorError=(0.5+(record.anchorReadingErrorPx??1)*enlargement)*mpp;
+  const triResult=trianglesOf(model,view);
+  if(triResult.error)return result('fail',[triResult.error],fit,[],null,triResult.stats);
+  const tris=triResult.tris,modelStats=triResult.stats;
+  const reject=(reasons)=>rejectedResult({record,view,transform,fit,reasons,modelStats});
   // Before any feature checks, verify the supplied corresponding anchor points
   // lie on actual triangle surfaces (not arbitrary coordinates or a bbox).
-  if(record.anchors.some(a=>!onModel(view.project(a.model),tris)))
-    return result('fail',['an anchor does not lie on actual model geometry'],fit);
-  if(record.kind==='elevation'&&record.anchors.some(a=>{const p=view.project(a.model);return !pointVisible(p2(p),p[2],tris);}))
-    return result('fail',['elevation anchor is occluded or does not project onto a visible model face'],fit);
-  if(fit.maxM>2*anchorError+relativeError*aligned.baselineM+EPS)
-    return result('fail',['fixed-scale anchor misalignment exceeds reading uncertainty; wrong scale, pose or unflagged mirroring'],fit);
+  const offMesh=record.anchors.map((a,i)=>({i:i+1,a,p:view.project(a.model)}))
+    .map(x=>({...x,distance:distanceToModel3D(x.p,tris)}))
+    .filter(x=>x.distance===null||x.distance>1e-4)
+    .sort((a,b)=>(b.distance??Infinity)-(a.distance??Infinity));
+  if(offMesh.length)
+    return reject([`anchor off the model mesh: ${offMesh.map(x=>`anchor ${x.i} (image ${fmtPoint(x.a.image)}, model ${fmtPoint(x.a.model)}) lies ${(x.distance??Infinity).toFixed(3)} m from the model mesh`).join('; ')}`]);
+  if(record.kind==='elevation'){
+    const occluded=record.anchors.map((a,i)=>({i:i+1,a,p:view.project(a.model)}))
+      .filter(x=>!pointVisible(p2(x.p),x.p[2],tris));
+    if(occluded.length)
+      return reject([`elevation anchor ${occluded.map(x=>`${x.i} (image ${fmtPoint(x.a.image)}, model ${fmtPoint(x.a.model)})`).join(', ')} is occluded or does not project onto a visible model face`]);
+  }
+  if(fit.maxM>2*anchorError+relativeError*aligned.baselineM+EPS){
+    const worst=record.anchors.map((a,i)=>({i:i+1,image:a.image,model:a.model,errorM:aligned.anchorErrors[i]}))
+      .sort((a,b)=>b.errorM-a.errorM).slice(0,3)
+      .map(a=>`anchor ${a.i} (image ${fmtPoint(a.image)}, model ${fmtPoint(a.model)}) error ${a.errorM.toFixed(3)} m`).join(', ');
+    return reject([`fixed-scale anchor misalignment exceeds reading uncertainty; worst anchors: ${worst}; rmsM ${fit.rmsM.toFixed(3)}, maxM ${fit.maxM.toFixed(3)}; wrong scale, pose or unflagged mirroring`]);
+  }
   const edges=record.kind==='elevation'?elevationEdges(tris):cutEdges(tris);
   if(!edges.length)return result('not_checked',['selected view has no measurable geometric edges'],fit);
   const reasons=[],residuals=[],lines=[],labels=[];
@@ -364,17 +496,20 @@ export function compareDrawing(input={}) {
     // A conservative chord bound on rotation from the longest anchor pair.
     // Nearby anchors cannot establish precise angles for distant features.
     const chord=Math.min(2,2*(anchorError+fit.maxM)/Math.max(EPS,aligned.baselineM));
-    const pointError=(0.5+f.readingErrorPx)*mpp+anchorError+fit.maxM+
+    const pointError=(0.5+f.readingErrorPx*enlargement)*mpp+anchorError+fit.maxM+
       lever*(chord+relativeError);
     const uncertainty=edge?pointError:2*pointError;
     const drawingM=edge?dot(normal,a):len;
     let modelM=null,deltaM=null,status='not_checked',note='',modelLine=null,extraError=0;
     if(![len,drawingM,uncertainty,search].every(isNum)||len<=EPS||!vec(a,2)||!vec(b,2))
       note='invalid transformed feature coordinates';
+    else if(tol>MAX_TOLERANCE_M)
+      note=`toleranceM ${tol} m exceeds the documented maximum ${MAX_TOLERANCE_M} m; not checked`;
     else if(uncertainty>=tol)note='drawing resolution/reading/alignment uncertainty is too coarse for tolerance';
     else if(len<=2*pointError)note='feature endpoints cannot be resolved independently';
     else if(edge){
-      const samples=[0.1,0.3,0.5,0.7,0.9].map(t=>add(a,mul(d,t*len)));
+      // Cover the marked extent close to both ends as well as the interior.
+      const samples=[0.01,0.1,0.3,0.5,0.7,0.9,0.99].map(t=>add(a,mul(d,t*len)));
       const hits=samples.map(p=>closest(intersections(p,normal,edges,tris,-search,search,d),0,pointError));
       if(hits.some(h=>h.status==='ambiguous'))note='ambiguous geometric edge correspondence';
       else if(hits.some(h=>h.status==='missing')){status='fail';note='marked edge absent within the search distance';}
@@ -393,9 +528,17 @@ export function compareDrawing(input={}) {
       else if(first.status==='missing'||last.status==='missing'){status='fail';note='marked geometric dimension boundary absent within search distance';}
       else if(last.hit.t-first.hit.t<=2*pointError)note='model dimension boundaries are not independently resolved';
       else {
-        modelM=last.hit.t-first.hit.t;deltaM=modelM-drawingM;
-        extraError=Math.max(Math.abs(first.hit.t),Math.abs(last.hit.t-len));
-        modelLine={a:first.hit.p,b:last.hit.p,color:'#15803d'};
+        const margin=Math.max(2*pointError,1e-4);
+        const internal=(f.kind==='width'||f.kind==='opening')?
+          intersections(a,d,edges,tris,first.hit.t+margin,last.hit.t-margin):[];
+        if(internal.length){
+          status='fail';
+          note='marked span crosses internal edges; it is not one continuous opening or solid';
+        } else {
+          modelM=last.hit.t-first.hit.t;deltaM=modelM-drawingM;
+          extraError=Math.max(Math.abs(first.hit.t),Math.abs(last.hit.t-len));
+          modelLine={a:first.hit.p,b:last.hit.p,color:'#15803d'};
+        }
       }
     }
     if(deltaM!==null){
@@ -414,5 +557,5 @@ export function compareDrawing(input={}) {
     labels.push({p:a,text:f.id+' '+status+(deltaM===null?'':' Δ '+deltaM.toFixed(3)+' m')});
   }
   const status=residuals.some(r=>r.status==='fail')?'fail':residuals.some(r=>r.status==='not_checked')?'not_checked':'pass';
-  return result(status,reasons,fit,residuals,overlay(lines,labels));
+  return result(status,reasons,fit,residuals,overlay(lines,labels),modelStats);
 }

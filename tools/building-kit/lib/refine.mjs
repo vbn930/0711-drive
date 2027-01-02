@@ -14,6 +14,7 @@ import { triangles } from './geometry.mjs';
 import {
   validateEvidence, validateDifferences, reviewStatus, advanceRefineState, roundGuard,
   loadRefineState, saveRefineStateFile, queueText, evidenceDrawingRecords, evidenceDrawingNotFound,
+  resolveDrawingSourceId,
 } from './evidence.mjs';
 import { drawingStage } from './drawing-adapter.mjs';
 
@@ -217,14 +218,14 @@ export function buildDifferences({ photoResults = [], drawingResults = [], agent
 }
 
 /** Look at the needs in a consistent order. Failures win over missing stages only after required inputs exist. */
-export function decideVerdict({ evidenceInvalid = false, missingInputs = [], failures = [], differenceErrors = [], drawingNotChecked = false, drawingReasons = [], openDifferences = 0, review = { ok: false, reasons: ['no independent review record'] } }) {
+export function decideVerdict({ evidenceInvalid = false, missingInputs = [], failures = [], differenceErrors = [], drawingNotChecked = false, drawingReasons = [], notCheckedStages = [], openDifferences = 0, review = { ok: false, reasons: ['no independent review record'] } }) {
   if (evidenceInvalid) return { verdict: 'INCOMPLETE', missingStages: [...missingInputs, 'evidence'], failureCauses: [] };
   if (missingInputs.length) return { verdict: 'INCOMPLETE', missingStages: missingInputs, failureCauses: [] };
   if (differenceErrors.length) return { verdict: 'INCOMPLETE', missingStages: ['differences: invalid difference list'], failureCauses: differenceErrors };
   if (failures.length) return { verdict: 'NEEDS_FIX', missingStages: [], failureCauses: failures };
   if (openDifferences > 0) return { verdict: 'NEEDS_FIX', missingStages: [], failureCauses: [`${openDifferences} open difference${openDifferences === 1 ? '' : 's'} in the difference list`] };
   if (drawingNotChecked) return { verdict: 'INCOMPLETE', missingStages: [`drawing comparison: ${shortList(drawingReasons, 2) || 'configured drawing not checked'}`], failureCauses: [] };
-  if (!review.ok) return { verdict: 'INCOMPLETE', missingStages: ['independent review'], failureCauses: [] };
+  if (notCheckedStages.length || !review.ok) return { verdict: 'INCOMPLETE', missingStages: [...new Set([...notCheckedStages, ...(review.ok ? [] : ['independent review'])])], failureCauses: [] };
   return { verdict: 'COMPLETE', missingStages: [], failureCauses: [] };
 }
 
@@ -266,6 +267,7 @@ export function refineReportText(result) {
     lines.push(`Photo comparison: ${ph.status}. fits ${fits || 'none'}; check points ${passed}/${checks} pass`);
   } else lines.push(`Photo comparison: ${ph?.status ?? 'not_checked'}${ph?.reasons?.length ? ` (${shortList(ph.reasons, 2)})` : ''}`);
   if (result.beforeAfter) lines.push(`Before/after: ${result.beforeAfter.improved.length} improved, ${result.beforeAfter.stayed.length} stayed, ${result.beforeAfter.worsened.length} worsened, ${result.beforeAfter.newlyFailing.length} newly failing`);
+  else if (result.before?.error) lines.push(`Before/after: not checked (${result.before.error})`);
   else lines.push('Before/after: not checked (no --before model given)');
   lines.push(`Drawing comparison: ${result.stages?.drawings?.status ?? 'not_checked'}${result.stages?.drawings?.reasons?.length ? ` (${shortList(result.stages.drawings.reasons, 1)})` : ''}`);
   const mc = result.modelChecks?.counts;
@@ -285,6 +287,12 @@ export async function refineBuilding({ id, photos = null, out = null, before = n
   const outDir = path.resolve(out ?? path.join(os.tmpdir(), '0711-building-kit-refine', id));
   if (insideGit(outDir)) throw new Error('The refine output folder is inside a Git checkout. Reports and comparison pictures stay outside Git.');
   fs.mkdirSync(outDir, { recursive: true });
+  // Never leave an older report behind as if it were current; write a fail-closed placeholder first.
+  const reportFile = path.join(outDir, 'report.md'), jsonFile = path.join(outDir, 'refine.json');
+  fs.rmSync(reportFile, { force: true });
+  fs.rmSync(jsonFile, { force: true });
+  fs.writeFileSync(jsonFile, `${JSON.stringify({ id, verdict: 'INCOMPLETE', exitCode: 2, missingStages: ['run did not finish'], failureCauses: [], stages: {} }, null, 1)}\n`);
+  fs.writeFileSync(reportFile, `# refine ${id}: INCOMPLETE\n\nMissing stages: run did not finish\n`);
   config = config ?? loadConfig(id);
   const statePath = stateFile ?? process.env.BUILDING_KIT_REFINE_STATE ?? path.join(REPO, 'output/building-kit/refine-state.json');
   const state = loadRefineState(statePath);
@@ -302,7 +310,8 @@ export async function refineBuilding({ id, photos = null, out = null, before = n
       review: { status: 'not_checked', reasons: [] },
     },
     photos: [], differences: [], differencesList: [], modelChecks: { counts: { pass: 0, fail: 0, accepted: 0, notChecked: 0, info: 0 }, failed: [] },
-    beforeAfter: null, review: { ok: false, reasons: [] }, hashes: { near: null, far: null, evidence: null },
+    beforeAfter: null, before: { requested: before, error: null, label: null },
+    review: { ok: false, reasons: [] }, hashes: { near: null, far: null, evidence: null },
     state: { path: statePath, entry: prevEntry },
   };
 
@@ -313,8 +322,8 @@ export async function refineBuilding({ id, photos = null, out = null, before = n
     result.stages.modelChecks.status = 'not_checked';
     result.stages.modelChecks.reasons.push('third fix round blocked by STOPPED_NEEDS_OWNER');
     result.report = refineReportText(result);
-    fs.writeFileSync(path.join(outDir, 'refine.json'), `${JSON.stringify(result, null, 1)}\n`);
-    fs.writeFileSync(path.join(outDir, 'report.md'), result.report);
+    fs.writeFileSync(jsonFile, `${JSON.stringify(result, null, 1)}\n`);
+    fs.writeFileSync(reportFile, result.report);
     return result;
   }
 
@@ -329,7 +338,7 @@ export async function refineBuilding({ id, photos = null, out = null, before = n
     try {
       evidence = JSON.parse(raw.toString('utf8'));
       evidenceErrors = validateEvidence(evidence);
-      if (evidence.id !== id) evidenceErrors.push(`evidence id "${evidence.id}" does not match "${id}"`);
+      if (evidence && typeof evidence === 'object' && evidence.id !== id) evidenceErrors.push(`evidence id "${evidence.id}" does not match "${id}"`);
     } catch (error) { evidenceErrors.push(`evidence/${id}.json is not valid JSON: ${error.message}`); }
   }
   const evidenceInvalid = evidenceErrors.length > 0;
@@ -397,8 +406,11 @@ export async function refineBuilding({ id, photos = null, out = null, before = n
   // ---------- before model ----------
   let beforeModels = null, beforeError = null;
   if (before) {
-    try { beforeModels = resolveBeforeModels(config, before, outDir); }
-    catch (error) { beforeError = error.message; missingInputs.push(`before model: ${error.message}`); }
+    result.before.requested = before;
+    try { beforeModels = resolveBeforeModels(config, before, outDir); result.before.label = beforeModels.label; }
+    catch (error) { beforeError = error.message; result.before.error = beforeError; missingInputs.push(`before model: ${beforeError}`); }
+  } else {
+    result.before = { requested: null, error: null, label: null };
   }
 
   // ---------- photo comparison ----------
@@ -484,9 +496,11 @@ export async function refineBuilding({ id, photos = null, out = null, before = n
   else if (result.stages.photos.status === 'not_checked' && photoStageCanRun) result.stages.photos.reasons = [...new Set([...(result.stages.photos.reasons ?? []), ...missingInputs])];
 
   // ---------- drawing comparison ----------
-  const drawingRecords = evidence ? evidenceDrawingRecords(evidence) : [];
-  const drawingNotFound = evidence ? evidenceDrawingNotFound(evidence) : null;
-  if (!modelError) {
+  const drawingRecords = evidence && !evidenceInvalid ? evidenceDrawingRecords(evidence) : [];
+  const drawingNotFound = evidence && !evidenceInvalid ? evidenceDrawingNotFound(evidence) : null;
+  if (evidenceInvalid) {
+    result.stages.drawings = { status: 'not_checked', reasons: ['drawing comparison not run because the evidence file is invalid or missing'], configured: false };
+  } else if (!modelError) {
     const dr = await drawingStage({ records: drawingRecords, triangles: modelTrianglesFloat64(nearGlb), module: drawingModule, notFound: drawingNotFound });
     drawingRecordsResult = dr;
     result.stages.drawings = { status: dr.status, reasons: dr.reasons, configured: drawingRecords.length > 0, searched: dr.searched ?? drawingNotFound?.searched ?? null, records: dr.records.map((r) => ({ id: r.id, validation: r.validation, compare: r.compare ? { status: r.compare.status, reasons: r.compare.reasons, fit: r.compare.fit, residuals: r.compare.residuals } : null })) };
@@ -503,19 +517,25 @@ export async function refineBuilding({ id, photos = null, out = null, before = n
 
   // ---------- differences ----------
   const photoResultsWithName = result.photos.map((p) => ({ ...p }));
-  // Each drawing residual carries its own recordId/sourceId; shape it for the difference builder.
+  // Each drawing residual carries its own recordId/sourceId; resolve the record's source when omitted.
   const perDrawing = [];
   for (const r of drawingRecordsResult?.residuals ?? []) {
-    const rec = drawingRecordsResult.records.find((x) => x.id === r.recordId);
     let item = perDrawing.find((x) => x.id === r.recordId);
-    if (!item) { item = { id: r.recordId, sourceId: r.sourceId, residuals: [] }; perDrawing.push(item); }
-    item.residuals.push(r);
+    if (!item) {
+      const rec = drawingRecords.find((d) => d?.id === r.recordId);
+      const sourceId = resolveDrawingSourceId(rec, evidence?.sources) ?? r.sourceId;
+      item = { id: r.recordId, sourceId, residuals: [] };
+      perDrawing.push(item);
+    }
+    item.residuals.push({ ...r, sourceId: item.sourceId });
   }
+  const safeEvidenceSources = Array.isArray(evidence?.sources) ? evidence.sources : [];
+  const safeAgentDifferences = Array.isArray(evidence?.differences) ? evidence.differences : [];
   const diff = buildDifferences({
     photoResults: photoResultsWithName,
     drawingResults: perDrawing,
-    agentDifferences: evidence?.differences ?? [],
-    knownSources: new Set((evidence?.sources ?? []).map((s) => s.id)),
+    agentDifferences: safeAgentDifferences,
+    knownSources: new Set(safeEvidenceSources.filter((s) => s && typeof s === 'object' && typeof s.id === 'string').map((s) => s.id)),
   });
   result.differencesList = diff.merged;
   result.differences = {
@@ -571,7 +591,7 @@ export async function refineBuilding({ id, photos = null, out = null, before = n
   const reviewPath = reviewFile ?? path.join(KIT, 'evidence', `${id}.review.json`);
   let review = null;
   if (fs.existsSync(reviewPath)) { try { review = JSON.parse(fs.readFileSync(reviewPath, 'utf8')); } catch (error) { review = { error: `review record is not valid JSON: ${error.message}` }; } }
-  const rs = review && review.error ? { ok: false, missing: false, stale: false, reasons: [review.error] } : reviewStatus({ review, evidenceAuthor: evidence?.author, modelHashes: { near: result.hashes.near, far: result.hashes.far }, evidenceHash: evidenceSha });
+  const rs = review && review.error ? { ok: false, missing: false, stale: false, reasons: [review.error] } : reviewStatus({ review, evidenceAuthor: evidence?.author, evidenceAuthorRef: evidence?.authorRef, modelHashes: { near: result.hashes.near, far: result.hashes.far }, evidenceHash: evidenceSha });
   result.review = { ...rs, path: reviewPath, reviewer: review?.reviewer ?? null };
   result.stages.review = { status: rs.ok ? 'pass' : 'not_checked', reasons: rs.reasons };
 
@@ -579,6 +599,11 @@ export async function refineBuilding({ id, photos = null, out = null, before = n
   if (result.stages.drawings.status === 'fail') result.failureCauses.push(...result.stages.drawings.reasons.map((r) => `drawing comparison: ${r}`));
   const drawingNotChecked = drawingRecords.length > 0 && result.stages.drawings.status === 'not_checked';
 
+  const notCheckedStages = [];
+  if (result.stages.photos.status === 'not_checked') notCheckedStages.push('photo comparison');
+  if (result.stages.modelChecks.status === 'not_checked') notCheckedStages.push('model checks');
+  if (result.stages.drawings.status === 'not_checked' && !drawingNotChecked) notCheckedStages.push('drawing comparison');
+  if (result.stages.evidence.status === 'not_checked') notCheckedStages.push('evidence');
   const verdictInfo = decideVerdict({
     evidenceInvalid,
     missingInputs: [...new Set(missingInputs)],
@@ -586,6 +611,7 @@ export async function refineBuilding({ id, photos = null, out = null, before = n
     differenceErrors: diff.validation,
     drawingNotChecked,
     drawingReasons: result.stages.drawings.reasons,
+    notCheckedStages,
     openDifferences: result.differences.open,
     review: rs,
   });
@@ -607,8 +633,8 @@ export async function refineBuilding({ id, photos = null, out = null, before = n
   if (nextEntry.state === 'STOPPED_NEEDS_OWNER') result.openPoints.push(`${id} is STOPPED_NEEDS_OWNER after ${nextEntry.failedRounds} failed fix rounds; the queue does not continue silently`);
 
   result.report = refineReportText(result);
-  result.reportPath = path.join(outDir, 'report.md');
-  result.jsonPath = path.join(outDir, 'refine.json');
+  result.reportPath = reportFile;
+  result.jsonPath = jsonFile;
   fs.writeFileSync(result.jsonPath, `${JSON.stringify(result, null, 1)}\n`);
   fs.writeFileSync(result.reportPath, result.report);
   return result;

@@ -1,14 +1,17 @@
 // Reference evidence, difference lists, independent review records and the refinement queue.
 // Public metadata only. Photos and drawings stay outside every Git checkout; only their SHA-256 is stored here.
 import fs from 'node:fs';
+import { loadConfig } from './config.mjs';
 
 export const SOURCE_KINDS = ['photo', 'plan', 'section', 'elevation', 'orthophoto'];
+export const DRAWING_SOURCE_KINDS = ['plan', 'section', 'elevation', 'orthophoto'];
 export const SCALE_STATES = ['printed', 'bar', 'dimension', 'none'];
 export const FACE_STATES = ['confirmed', 'estimated', 'not_found'];
 export const DIFFERENCE_CLASSES = ['fix', 'estimated', 'no_source'];
 export const DIFFERENCE_STATES = ['open', 'fixed', 'accepted'];
 export const QUEUE_ORDER = ['informatik', 'library', 'nwz1', 'nwz2', 'hdm', 'iwz2', 'iwz1', 'arena2036', 'iz', 'mensa'];
-export const PHOTO_MISSING = ['eti', 'zve'];
+/** Finished hand-authored buildings watched beside the main queue; their "no photos" state comes from the config. */
+export const QUEUE_EXTRA = ['eti', 'zve'];
 export const QUEUE_NAMES = {
   informatik: 'Informatik', library: 'Library', nwz1: 'NWZ I', nwz2: 'NWZ II', hdm: 'HdM',
   iwz2: 'IWZ II', iwz1: 'IWZ I', arena2036: 'ARENA2036', iz: 'IZ', mensa: 'Mensa', eti: 'ETI', zve: 'ZVE',
@@ -56,12 +59,25 @@ const HEX64 = /^[0-9a-f]{64}$/i;
 
 /** Google Maps, Street View and Earth are forbidden as measurement or comparison input (owner rule). */
 export function isGoogleMapsLink(link) {
-  const s = String(link ?? '').trim().toLowerCase();
-  if (!s) return false;
-  if (/(?:^|\/\/|\.)google\.[a-z.]+\/(?:maps|streetview|earth)/.test(s)) return true;
-  if (/(?:^|\/\/)(?:maps\.google\.|maps\.app\.goo\.gl|goo\.gl\/maps|earth\.google\.)/.test(s)) return true;
-  return /(?:^|[./])google(?:\.[a-z.]+)?\/(maps|streetview)/.test(s);
+  let url;
+  try { url = new URL(String(link ?? '').trim()); } catch { return false; }
+  if (!/^https?:$/.test(url.protocol.toLowerCase())) return false;
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
+  const labels = host.split('.'), path = url.pathname.toLowerCase();
+  if (host === 'g.co' || host.endsWith('.g.co') || host === 'goo.gl' || host.endsWith('.goo.gl')) return true;
+  const afterGoogle = (idx) => labels.slice(idx + 1);
+  const tldLike = (after) => after.length >= 1 && after.length <= 2 && after.every((l) => /^[a-z]{2,3}$/.test(l));
+  let googleDomain = false;
+  const gi = labels.indexOf('google');
+  if (gi >= 0 && tldLike(afterGoogle(gi))) googleDomain = true;
+  const ai = labels.indexOf('googleapis');
+  if (ai >= 0 && tldLike(afterGoogle(ai))) googleDomain = true;
+  if (!googleDomain) return false;
+  if (labels.some((l) => ['maps', 'streetview', 'earth'].includes(l))) return true;
+  return /(?:^|\/)(?:maps|streetview|earth)(?:\/|$)/.test(path) || path.includes('streetview');
 }
+
+
 
 const sourceKey = (s) => (s.licence ?? s.license);
 
@@ -121,6 +137,7 @@ export function validateEvidence(ev) {
   if (!isRecord(ev)) return ['evidence must be an object'];
   if (!isNonEmpty(ev.id) || !/^[a-z0-9][a-z0-9-]*$/.test(ev.id)) errors.push('id: small letters, digits and dashes');
   if (!isNonEmpty(ev.author)) errors.push('author is missing');
+  if (!isNonEmpty(ev.authorRef)) errors.push('authorRef is missing (the author\'s worker, dispatch or PR reference)');
   if (ev.notes !== undefined && !isNonEmpty(ev.notes)) errors.push('notes must be text when present');
 
   const sources = ev.sources;
@@ -190,8 +207,9 @@ export function validateEvidence(ev) {
     if (!isNonEmpty(d.id)) errors.push(`drawings[${i}]: id is missing`);
     if (!['plan', 'section', 'elevation'].includes(d.kind)) errors.push(`drawings[${i}]: kind must be plan, section or elevation`);
     if (!isRecord(d.scale) || !SCALE_STATES.includes(d.scale.state)) errors.push(`drawings[${i}]: scale.state must be ${SCALE_STATES.join(', ')}`);
-    if (d.sourceId !== undefined && (!isNonEmpty(d.sourceId) || !sourceMap.has(d.sourceId))) errors.push(`drawings[${i}]: sourceId must name a source in this evidence file`);
-    for (const key of ['anchors', 'features', 'view']) if (d[key] === undefined) errors.push(`drawings[${i}]: ${key} is missing`);
+    const resolved = resolveDrawingSourceId(d, Array.from(sourceMap.values()));
+    if (!resolved) errors.push(`drawings[${i}]: sourceId is missing, invalid or cannot be resolved to a drawing source in this evidence file`);
+    if (d.scale?.state !== 'none') for (const key of ['anchors', 'features', 'view']) if (d[key] === undefined) errors.push(`drawings[${i}]: ${key} is missing`);
     if (d.anchors !== undefined && !Array.isArray(d.anchors)) errors.push(`drawings[${i}]: anchors must be a list`);
     if (d.features !== undefined && !Array.isArray(d.features)) errors.push(`drawings[${i}]: features must be a list`);
     if (d.mirror !== undefined && typeof d.mirror !== 'boolean') errors.push(`drawings[${i}]: mirror must be a boolean`);
@@ -202,6 +220,17 @@ export function validateEvidence(ev) {
   const known = new Set(sourceMap.keys());
   if (Array.isArray(ev.differences)) errors.push(...validateDifferences(ev.differences, known).map((e) => `differences: ${e}`));
   return errors;
+}
+
+/** Resolves a drawing record to a source in the evidence file (explicit sourceId, matching id, or the only drawing source). */
+export function resolveDrawingSourceId(record, sources = []) {
+  if (!isRecord(record)) return null;
+  const list = (Array.isArray(sources) ? sources : []).filter((s) => isRecord(s) && isNonEmpty(s.id) && isNonEmpty(s.kind));
+  if (isNonEmpty(record.sourceId)) return list.some((s) => s.id === record.sourceId && DRAWING_SOURCE_KINDS.includes(s.kind)) ? record.sourceId : null;
+  const byId = list.find((s) => s.id === record.id && DRAWING_SOURCE_KINDS.includes(s.kind));
+  if (byId) return byId.id;
+  const drawingSources = list.filter((s) => DRAWING_SOURCE_KINDS.includes(s.kind));
+  return drawingSources.length === 1 ? drawingSources[0].id : null;
 }
 
 export function evidenceDrawingRecords(ev) {
@@ -232,22 +261,35 @@ export function validateDifferences(list, knownSources = null) {
     if (d.state === 'accepted' && !isNonEmpty(d.reason)) errors.push(`${where}: accepted without a reason is an error`);
     if (d.sizePx !== undefined && d.sizePx !== null && !(Number.isFinite(d.sizePx) && d.sizePx >= 0)) errors.push(`${where}: sizePx must be a non-negative number or null`);
     if (d.sizeM !== undefined && d.sizeM !== null && !(Number.isFinite(d.sizeM) && d.sizeM >= 0)) errors.push(`${where}: sizeM must be a non-negative number or null`);
-    if (d.sizeM === null && d.sizeNote !== undefined && !isNonEmpty(d.sizeNote)) errors.push(`${where}: sizeNote must explain why metres are not available`);
+    if (d.sizeNote !== undefined && !isNonEmpty(d.sizeNote)) errors.push(`${where}: sizeNote must explain why metres are not available`);
+    if (!(Number.isFinite(d.sizePx) || Number.isFinite(d.sizeM) || isNonEmpty(d.sizeNote))) errors.push(`${where}: needs sizePx, sizeM or a nonempty sizeNote`);
+    if (d.sizeM === null && !isNonEmpty(d.sizeNote)) errors.push(`${where}: sizeM is null without a nonempty sizeNote`);
   }
   return errors;
 }
 
 const lower = (s) => String(s ?? '').trim().toLowerCase();
+const normalizeName = (s) => String(s ?? '').normalize('NFKD').replace(/\([^)]*\)/g, ' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const normalizeRef = (s) => String(s ?? '').trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const containedName = (a, b) => a.length > 0 && b.length > 0 && (a === b || a.includes(b) || b.includes(a));
 
 /** Checks an independent review record against current model and evidence hashes. Any later change makes it stale. */
-export function reviewStatus({ review, evidenceAuthor, modelHashes, evidenceHash }) {
+export function reviewStatus({ review, evidenceAuthor, evidenceAuthorRef, modelHashes, evidenceHash }) {
   if (!review) return { ok: false, missing: true, stale: false, reasons: ['no independent review record'] };
   const reasons = [];
   if (!isRecord(review)) return { ok: false, missing: false, stale: false, reasons: ['review record must be an object'] };
   const reviewer = review.reviewer ?? review.reviewedBy ?? review.author;
   if (!isNonEmpty(reviewer)) reasons.push('review record needs a reviewer');
-  else if (isNonEmpty(evidenceAuthor) && lower(reviewer) === lower(evidenceAuthor)) reasons.push(`reviewer "${reviewer}" is the same as author "${evidenceAuthor}"; independent review needs a different reviewer`);
-  if (review.verdict !== undefined && !['approved', 'pass', 'passed', 'accept', 'accepted'].includes(lower(review.verdict))) reasons.push(`review verdict must be approved (got "${review.verdict}")`);
+  else if (isNonEmpty(evidenceAuthor) && containedName(normalizeName(reviewer), normalizeName(evidenceAuthor)))
+    reasons.push(`reviewer "${reviewer}" is the same as author "${evidenceAuthor}" (or contains the author name after normalising case, spaces, punctuation and a parenthesised suffix); independent review needs a different reviewer`);
+  const reviewerRef = review.reviewerRef ?? review.reviewRef ?? review.reference ?? review.worker ?? review.dispatch ?? review.pr ?? review.pullRequest;
+  if (!isNonEmpty(reviewerRef)) reasons.push('review record needs a reviewerRef (worker, dispatch or PR reference)');
+  else {
+    const ref = normalizeRef(reviewerRef), authorRef = normalizeRef(evidenceAuthorRef ?? evidenceAuthor);
+    if (authorRef && containedName(ref, authorRef)) reasons.push(`reviewerRef "${reviewerRef}" is the same as or contains the author reference "${evidenceAuthorRef ?? evidenceAuthor}"`);
+  }
+  if (!isNonEmpty(review.verdict)) reasons.push('review record needs an explicit accepted verdict (verdict is missing)');
+  else if (!['accepted', 'approved', 'pass', 'passed', 'accept'].includes(lower(review.verdict))) reasons.push(`review verdict must be explicitly accepted (got "${review.verdict}")`);
   const hashBlock = isRecord(review.sha256) ? review.sha256 : isRecord(review.hashes) ? review.hashes : {};
   const near = hashBlock.near ?? review.nearSha256 ?? review.near ?? review.model?.near ?? review.models?.near;
   const far = hashBlock.far ?? review.farSha256 ?? review.far ?? review.model?.far ?? review.models?.far;
@@ -288,7 +330,7 @@ export function advanceRefineState(prev, verdict) {
     const rounds = failedRounds + 1;
     return { ...base, state: rounds >= 2 ? 'STOPPED_NEEDS_OWNER' : 'NEEDS_FIX', failedRounds: rounds, lastVerdict: verdict };
   }
-  if (verdict === 'COMPLETE') return { ...base, state: 'COMPLETE', failedRounds, lastVerdict: verdict };
+  if (verdict === 'COMPLETE') return { ...base, state: 'COMPLETE', failedRounds: 0, lastVerdict: verdict };
   return { ...base, state: 'INCOMPLETE', failedRounds, lastVerdict: verdict };
 }
 
@@ -318,11 +360,24 @@ export function nextBuilding(entries) {
   return { id: first.id, text: `${first.name} (${first.id})` };
 }
 
-export function queueText(state = emptyState()) {
+/** Derives which watched buildings have no photos configured; clears as soon as photos exist. */
+export function photoMissingIds(configs = null) {
+  const map = configs ?? Object.fromEntries(QUEUE_EXTRA.map((id) => {
+    try { return [id, loadConfig(id)]; } catch { return [id, null]; }
+  }));
+  const get = (id) => (map instanceof Map ? map.get(id) : map?.[id]);
+  return QUEUE_EXTRA.filter((id) => {
+    const config = get(id);
+    return config && !(isRecord(config.photos) && Object.keys(config.photos).length > 0);
+  });
+}
+
+export function queueText(state = emptyState(), { configs = null } = {}) {
   const entries = queueEntries(state), next = nextBuilding(entries);
+  const multiple = photoMissingIds(configs);
   const lines = ['Refine queue:'];
   for (const e of entries) lines.push(`${e.index}. ${e.name} (${e.id})  state=${e.state}  failed rounds=${e.failedRounds}`);
-  lines.push(`Photo comparison missing: ${PHOTO_MISSING.map((id) => `${QUEUE_NAMES[id]} (${id})`).join(', ')}`);
+  lines.push(`Photo comparison missing: ${multiple.length ? multiple.map((id) => `${QUEUE_NAMES[id] ?? id} (${id})`).join(', ') : 'none'}`);
   lines.push(`Next building: ${next.text}`);
   return lines.join('\n');
 }
