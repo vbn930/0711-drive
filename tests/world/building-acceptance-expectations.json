@@ -2614,5 +2614,334 @@
         }
       }
     }
+  },
+  "sportzentrum-institute": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 160,
+        "maxTriangles": 10000,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          1.4,
+          1.5
+        ],
+        "topY": [
+          10.7,
+          10.9
+        ],
+        "planBounds": {
+          "x": [
+            -0.55369,
+            31.47822
+          ],
+          "z": [
+            -32.27485,
+            -9.44481
+          ],
+          "toleranceM": 0.45
+        }
+      },
+      "far": {
+        "minValidTriangles": 100,
+        "maxTriangles": 400,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          1.4,
+          1.5
+        ],
+        "topY": [
+          10.7,
+          10.9
+        ],
+        "planBounds": {
+          "x": [
+            -0.55369,
+            31.47822
+          ],
+          "z": [
+            -32.27485,
+            -9.44481
+          ],
+          "toleranceM": 0.45
+        }
+      },
+      "colliderBounds": {
+        "x": [
+          -0.55369,
+          31.47822
+        ],
+        "z": [
+          -32.27485,
+          -9.44481
+        ],
+        "toleranceM": 0.15
+      },
+      "wallProbes": [
+        {
+          "from": [
+            15,
+            5.9,
+            -35
+          ],
+          "to": [
+            15,
+            5.9,
+            -30
+          ],
+          "expectedBoundary": [
+            15,
+            -32.16
+          ],
+          "maxErrorM": 0.4
+        },
+        {
+          "from": [
+            35,
+            6.3,
+            -15
+          ],
+          "to": [
+            29,
+            6.3,
+            -15
+          ],
+          "expectedBoundary": [
+            31.48,
+            -15
+          ],
+          "maxErrorM": 0.4
+        }
+      ],
+      "routes": [
+        {
+          "name": "LoD2 south forecourt open strip",
+          "start": [
+            16,
+            -7.5
+          ],
+          "end": [
+            26,
+            -7.5
+          ],
+          "halfWidthM": 1.02,
+          "groundY": [
+            4.9,
+            5.65
+          ],
+          "minClearanceM": 1.7
+        },
+        {
+          "name": "OSM Allmandring east road beside institute",
+          "start": [
+            63.706,
+            -29.926
+          ],
+          "end": [
+            55.386,
+            4.17
+          ],
+          "halfWidthM": 1.02,
+          "groundY": [
+            5.8,
+            6.2
+          ],
+          "minClearanceM": 1.7
+        }
+      ],
+      "basis": "Pinned source LoD2 DEBW_5221000Qyai roof rings in shared origin (-1030,0,250), 9.47° frame, x -0.55369..31.47822, z -32.27485..-9.44481, 10.80m crest. North and east wall targets taken from original source ring edges. The foundation y1.45 is project buried-support design (lowest measured DGM terrain >2.3m), not surveyed foundation. Min triangle floors derived from nine source roof patches, exterior wall and base triangulation and near-only facade strips, not measured GLB totals. Shared combined model budget apportioned conservatively to institute 10k near/400 far; remainder hall group. DGM-sampled open strip south of institute plus actual Allmandring road subsegment, 2.04m width and 1.7m height; route is a clearance oracle, not permission for real vehicle access. Independent photo fit of whole Sportzentrum remains failed."
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": -972.45,
+          "z": 215,
+          "heading": -1.3132024729790093
+        },
+        "far": {
+          "x": -953,
+          "z": 85,
+          "heading": -0.42927719545780196
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": -972.45,
+          "z": 215,
+          "heading": -1.3132024729790093
+        },
+        "far": {
+          "x": -953,
+          "z": 85,
+          "heading": -0.42927719545780196
+        }
+      }
+    }
+  },
+  "sportzentrum-hall": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 300,
+        "maxTriangles": 20000,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          1.4,
+          1.5
+        ],
+        "topY": [
+          13.75,
+          13.95
+        ],
+        "planBounds": {
+          "x": [
+            -42.05619,
+            25.60474
+          ],
+          "z": [
+            -13.97369,
+            53.99698
+          ],
+          "toleranceM": 0.45
+        }
+      },
+      "far": {
+        "minValidTriangles": 200,
+        "maxTriangles": 1100,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          1.4,
+          1.5
+        ],
+        "topY": [
+          13.75,
+          13.95
+        ],
+        "planBounds": {
+          "x": [
+            -42.05619,
+            25.60474
+          ],
+          "z": [
+            -13.97369,
+            53.99698
+          ],
+          "toleranceM": 0.45
+        }
+      },
+      "colliderBounds": {
+        "x": [
+          -34.98487,
+          25.60474
+        ],
+        "z": [
+          -13.97369,
+          53.99698
+        ],
+        "toleranceM": 0.15
+      },
+      "wallProbes": [
+        {
+          "from": [
+            -38,
+            7.2,
+            20
+          ],
+          "to": [
+            -33,
+            7.2,
+            20
+          ],
+          "expectedBoundary": [
+            -34.94,
+            20
+          ],
+          "maxErrorM": 0.4
+        },
+        {
+          "from": [
+            29,
+            6.5,
+            35
+          ],
+          "to": [
+            24,
+            6.5,
+            35
+          ],
+          "expectedBoundary": [
+            25.6,
+            35
+          ],
+          "maxErrorM": 0.4
+        }
+      ],
+      "routes": [
+        {
+          "name": "OSM access road north of main hall",
+          "start": [
+            -42.397,
+            -10.215
+          ],
+          "end": [
+            -11.983,
+            -9.603
+          ],
+          "halfWidthM": 1.02,
+          "groundY": [
+            2.1,
+            3.1
+          ],
+          "minClearanceM": 1.7
+        },
+        {
+          "name": "Observed open covered entry route (clearance only, not public vehicle access)",
+          "start": [
+            6.6,
+            -13
+          ],
+          "end": [
+            6.6,
+            -4.4
+          ],
+          "halfWidthM": 1.02,
+          "groundY": [
+            4.9,
+            5.65
+          ],
+          "minClearanceM": 1.7,
+          "roof": {
+            "fromM": 4.6,
+            "toM": 8.4,
+            "maxClearanceM": 4.5
+          }
+        }
+      ],
+      "basis": "Pinned source LoD2 DEBW_5221000QWtz and DEBW_5221000QWrB original roof rings share origin (-1030,0,250) and 9.47° axes. Combined plan x -42.05619..25.60474, z -13.97369..53.99698, source crest 13.85m. Source west wall target outside low projection at v20 and annex east wall at v35. ColliderBounds intentionally describes only footprint outlines; western service projection source x -42.05619..-34.88 uses exact sloped roof and exterior wall collision surfaces, independently checked against model/terrain by runtime tests. Main outline source min x -34.98487. y1.45 is a designed buried support, not surveyed. Minimum triangle floors based on source roof/outer-wall/base topology plus separate glazed stair, covered entrance and ducts, not GLB totals. 20k near and 1100 far allocated within combined site limits. Exact DGM1 bands for source OSM access segment (-1073.5,246.9) to (-1043.4,242.5) and open covered hall entry supported by official campus entrance imagery; latter is clearance oracle, not a public vehicle route. SPORTZ3 covered segment starts at the pinned OSM way 1541449105 skewed front edge near v=-9.05; full unchanged route/cross-section still tested (roof required only inside the mapped plan, v<=-4.4). Standing roof under canopy measured from design estimate only; photo likeness remains FAIL, no inferred exact dimensions."
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": -977.28,
+          "z": 280,
+          "heading": -1.7923251314116446
+        },
+        "far": {
+          "x": -978.2,
+          "z": 414.6,
+          "heading": -2.7742372327025695
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": -977.28,
+          "z": 280,
+          "heading": -1.7923251314116446
+        },
+        "far": {
+          "x": -978.2,
+          "z": 414.6,
+          "heading": -2.7742372327025695
+        }
+      }
+    }
   }
 }

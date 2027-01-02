@@ -1,0 +1,57 @@
+{
+  "method": "One joint-round freeze: native 2000x1333 University official photographs viewed locally. Existing marks from first round explicitly reused as fitting inputs only where stated. Fourteen NEW check coordinates (seven per photo) selected visually now, before joint solve, overhead measurement or revised model dimensions. They have not appeared in either prior held-out table and must never guide fitting or geometry changes in this round. Marks span pyramid glazing, hall wall or ducts, and canopy/door depths. Image coordinates describe observed semantic landmarks, not inferred surveyed coordinates. Roof edges are sampled image lines, not fabricated 3D-to-2D point identities. No source pixels in the repository or deliverables.",
+  "photos": [
+    {
+      "file": "28B_01.jpg",
+      "imageSize": [2000,1333],
+      "fit": [
+        {"id":"pyr-front-left-eave","px":[605,520],"basis":"prior fit"},
+        {"id":"pyr-front-right-eave","px":[1087,542],"basis":"prior fit"},
+        {"id":"pyr-front-left-base","px":[595,882],"basis":"prior fit"},
+        {"id":"pyr-front-right-base","px":[1077,870],"basis":"prior fit"},
+        {"id":"pyr-apex","px":[842,284],"basis":"prior fit; metal tip excluded"},
+        {"id":"hall-visible-roof-corner","px":[503,318],"basis":"old check now fit; visible outer lip of main hall eave, exact LoD2 correspondence hypothesis to be documented"}
+      ],
+      "fitLines": [
+        {"id":"hall-roof-from-corner-left","px":[[102,422],[302,370],[503,318]],"basis":"visible outer upper roof edge on left of corner; line, not point correspondences"},
+        {"id":"hall-roof-from-corner-right","px":[[503,318],[688,368],[735,381]],"basis":"visible roof edge right of corner before pyramid occlusion; line only"}
+      ],
+      "checks": [
+        {"id":"p1-pyr-front-third-mullion-base","px":[909,873],"landmark":"base joint of third vertical mullion from left, new point"},
+        {"id":"p1-pyr-front-fourth-mullion-base","px":[998,870],"landmark":"base joint of fourth front mullion"},
+        {"id":"p1-pyr-front-left-crossbar","px":[601,616],"landmark":"outer front-left post at first continuous horizontal glazing bar"},
+        {"id":"p1-hall-glazed-wall-corner-base","px":[587,800],"landmark":"ground end of visible hall glazed corner, behind pyramid; surveyed roof edge may overhang this wall"},
+        {"id":"p1-tall-duct-foot","px":[293,737],"landmark":"tall duct center at base collar atop concrete plinth"},
+        {"id":"p1-short-duct-mouth","px":[156,564],"landmark":"far-left outer lip of short bent duct outlet"},
+        {"id":"p1-canopy-visible-roof-tip","px":[1309,530],"landmark":"near apparent outer corner of suspended canopy roof to right, beyond pyramid"}
+      ]
+    },
+    {
+      "file": "28B_02.jpg",
+      "imageSize": [2000,1333],
+      "fit": [
+        {"id":"pyr-front-left-eave","px":[472,463],"basis":"old check now fit; directly visible"},
+        {"id":"pyr-front-left-base","px":[466,755],"basis":"old check now fit; directly visible"},
+        {"id":"pyr-front-right-eave","px":[871,490],"basis":"visible end of front eave before glazed connector, partly occluded; candidate correspondence"},
+        {"id":"door-left-top","px":[1253,463],"basis":"prior fit, now unknown door plane feature; not surveyed camera anchor"},
+        {"id":"door-right-top","px":[1635,433],"basis":"prior fit, unknown door plane feature"},
+        {"id":"door-left-bottom","px":[1251,807],"basis":"prior fit, unknown door plane feature"},
+        {"id":"door-right-bottom","px":[1635,825],"basis":"prior fit, unknown door plane feature"}
+      ],
+      "fitLines": [
+        {"id":"hall-visible-upper-eave","px":[[760,352],[1010,294],[1460,184],[1960,75]],"basis":"outer metal edge of timber eave visible behind canopy; both physical endpoints obscured or off-frame; correspondence to LoD2 roof edge uncertain"},
+        {"id":"pyr-left-hip-to-hidden-apex","px":[[520,427],[570,387],[625,342]],"basis":"left sloping outer pyramid hip, apex itself hidden by canopy; line only"}
+      ],
+      "checks": [
+        {"id":"p2-pyr-first-mullion-base","px":[550,751],"landmark":"first front mullion at base, not prior mark"},
+        {"id":"p2-pyr-third-mullion-eave","px":[739,481],"landmark":"third visible mullion at front upper horizontal bar"},
+        {"id":"p2-pyr-center-crossbar","px":[632,554],"landmark":"middle vertical mullion and horizontal glazing crossbar junction"},
+        {"id":"p2-door-left-handle-center","px":[1406,650],"landmark":"left handle center on actual double doors deeper than pyramid"},
+        {"id":"p2-door-right-handle-center","px":[1449,650],"landmark":"right handle center on actual double doors"},
+        {"id":"p2-canopy-far-left-post-foot","px":[808,770],"landmark":"leftmost visible hall-side canopy pillar foot near pyramid"},
+        {"id":"p2-canopy-right-post-foot","px":[1744,813],"landmark":"rightmost visible hall-side canopy pillar foot beside double door"}
+      ],
+      "occlusion": "Pyramid apex and right base are partly/fully hidden, and no uniquely identifiable surveyed hall roof corner is visible. The long roof lip is a line constraint only. Door is not an independently measured rigid metric reference."
+    }
+  ]
+}

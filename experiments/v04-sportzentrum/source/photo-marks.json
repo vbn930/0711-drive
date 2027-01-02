@@ -1,0 +1,44 @@
+{
+  "method": "Visual marks on native 2000×1333 JPEGs before repository checkout/model dimensions were examined. No source pixels included in repository or deliverables. Fit marks and checks are disjoint. Both photos view-only; map position and physical dimensions estimated independently from LoD2 and visual evidence.",
+  "photos":[
+    {
+      "file":"28B_01.jpg","url":"https://www.uni-stuttgart.de/universitaet/unser-campus/img/vaihingen-gebaeudeansicht/Allmandring28B_01.jpg",
+      "imageSize":[2000,1333],
+      "fit":[
+        {"id":"pyr-front-left-eave","px":[605,520]},
+        {"id":"pyr-front-right-eave","px":[1087,542]},
+        {"id":"pyr-front-left-base","px":[595,882]},
+        {"id":"pyr-front-right-base","px":[1077,870]},
+        {"id":"pyr-apex","px":[842,284]}
+      ],
+      "checks":[
+        {"id":"pyr-front-first-mullion-eave","px":[704,523]},
+        {"id":"pyr-front-center-mullion-eave","px":[793,526]},
+        {"id":"pyr-front-third-mullion-eave","px":[919,531]},
+        {"id":"pyr-front-first-mullion-base","px":[697,879]},
+        {"id":"pyr-front-center-mullion-base","px":[785,878]},
+        {"id":"hall-roof-ne-corner","px":[503,318]},
+        {"id":"hall-tall-duct-outlet","px":[265,505]}
+      ]
+    },
+    {
+      "file":"28B_02.jpg","url":"https://www.uni-stuttgart.de/universitaet/unser-campus/img/vaihingen-hauseingaenge/Allmandring28B_02.jpg",
+      "imageSize":[2000,1333],
+      "fit":[
+        {"id":"door-left-top","px":[1253,463]},
+        {"id":"door-right-top","px":[1635,433]},
+        {"id":"door-left-bottom","px":[1251,807]},
+        {"id":"door-right-bottom","px":[1635,825]}
+      ],
+      "checks":[
+        {"id":"door-center-top","px":[1430,449]},
+        {"id":"door-center-bottom","px":[1428,817]},
+        {"id":"door-transom-left-top","px":[1250,348]},
+        {"id":"door-transom-right-top","px":[1640,284]},
+        {"id":"pyr-front-left-eave","px":[472,463]},
+        {"id":"pyr-front-left-base","px":[466,755]},
+        {"id":"entry-left-column-foot","px":[1170,790]}
+      ]
+    }
+  ]
+}
