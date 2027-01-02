@@ -15,6 +15,7 @@ const HELP = `node tools/building-kit/kit.mjs <command> <building or all> [optio
   photos <building|all>     photo comparison   --photos <folder> --photo-out <folder outside Git> [--only <part>] [--grey]
   verify <building|all>     all checks without pictures
   check <building|all>      verify, shots and photos, with a report   [--photos ... --photo-out ...]
+  refine <building|queue>   connected refinement flow   [--photos <folder>] [--out <folder outside Git>] [--before <model dir or git ref>] [--review <file>]
   --out <folder>            where results go (default output/building-kit, ignored by Git)`;
 
 function parse(argv) {
@@ -24,10 +25,10 @@ function parse(argv) {
     const key = argv[i].slice(2);
     if (Object.hasOwn(options, key)) throw new Error(`Duplicate option --${key}`);
     if (key === 'grey') options.grey = true;
-    else if (['out', 'photos', 'photo-out', 'only'].includes(key) && argv[i + 1] && !argv[i + 1].startsWith('--')) options[key] = argv[++i];
+    else if (['out', 'photos', 'photo-out', 'only', 'before', 'review'].includes(key) && argv[i + 1] && !argv[i + 1].startsWith('--')) options[key] = argv[++i];
     else throw new Error(`Unknown or incomplete option --${key}\n${HELP}`);
   }
-  const allowed = { list: [], view: [], shots: ['out', 'only', 'grey'], photos: ['photos', 'photo-out', 'only', 'grey'], verify: ['out'], check: ['out', 'photos', 'photo-out'], copy: [] };
+  const allowed = { list: [], view: [], shots: ['out', 'only', 'grey'], photos: ['photos', 'photo-out', 'only', 'grey'], verify: ['out'], check: ['out', 'photos', 'photo-out'], copy: [], refine: ['photos', 'out', 'before', 'review'] };
   const command = words[0];
   if (!Object.hasOwn(allowed, command) || words.length !== ({ list: 1, copy: 3 }[command] ?? 2)) throw new Error(HELP);
   for (const key of Object.keys(options)) if (!allowed[command].includes(key)) throw new Error(`--${key} is not valid for ${command}`);
@@ -42,6 +43,14 @@ async function main() {
     const { name, commit } = (await import('./lib/copies.mjs')).makeCopy(target, ref);
     console.log(`${target} is now read from .copies/${name} (commit ${commit})`);
     return 0;
+  }
+  if (command === 'refine') {
+    const { printQueue } = await import('./lib/refine.mjs');
+    if (target === 'queue') { console.log(printQueue()); return 0; }
+    const { refineBuilding } = await import('./lib/refine.mjs');
+    const result = await refineBuilding({ id: target, photos: options.photos, out: options.out, before: options.before, reviewFile: options.review });
+    console.log(result.report);
+    return result.exitCode;
   }
   if (!['view', 'shots', 'photos', 'verify', 'check'].includes(command) || !target || (command === 'view' && target === 'all')) { console.log(HELP); return 2; }
   if (options.only && command === 'check') throw new Error('check always runs everything; use shots or photos with --only');
