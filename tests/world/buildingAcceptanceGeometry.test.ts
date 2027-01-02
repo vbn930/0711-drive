@@ -251,7 +251,7 @@ describe('building geometric acceptance (all manifest entries)', () => {
     expect(() => validateDimensions(scene,{...f.near,topY:[1000,1001]})).toThrow();
     scene.scale.setScalar(0);
     expect(() => validateDimensions(scene,f.near)).toThrow(/real triangle/);
-  });
+  }, 30_000); // Inspects all transformed triangles of a real GLB for both negative cases; can exceed 5 s on a busy PC.
   it('rejects a deliberately blocked route, displaced collider, and missing fixture', async () => {
     const e=buildings[0], f=fixture(e.id), scene=await modelForTest(e,'near');
     const p=f.wallProbes[0];

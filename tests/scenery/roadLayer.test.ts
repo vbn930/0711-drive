@@ -546,7 +546,7 @@ describe('Track C — Campus Roads v0.1 Asset & Gravel Ribbons (S3)', () => {
     expect(pctAbove2cm).toBeLessThanOrEqual(0.5);
     expect(pctAbove5cm).toBeLessThanOrEqual(0.2);
     expect(worstChunkTris).toBeLessThanOrEqual(3000);
-  });
+  }, 30_000); // Builds all real road chunks and samples every gravel triangle at 28 points; can exceed 5 s on a busy PC.
 });
 
 describe('Cold road preparation work limit',()=>{

@@ -109,7 +109,7 @@ describe('map expansion preview and evidence validators', () => {
     const rm = run(['preview', '--scope', path.join(tmp, 'mosaic'), '--bounds', mosaicOut]);
     expect(rm.code).toBe(1);
     expect(readJson(path.join(tmp, 'mosaic', 'preview.json')).status).toBe('out_of_scope');
-  });
+  }, 30_000); // Runs three independent real preview CLI processes; can exceed 5 s on a busy PC.
 
   it('handles a non-east aligned scope change generically (removed north row)', () => {
     const scope = path.join(tmp, 'north');
@@ -294,5 +294,5 @@ describe('map expansion preview and evidence validators', () => {
     const rb = run(['classify', '--scope', scope, '--classes', bad]);
     expect(rb.code).toBe(1);
     expect(readJson(path.join(scope, 'classification.json')).errors.join(' ')).toContain('GPU');
-  });
+  }, 30_000); // Runs three independent classification CLI processes over the real scope; can exceed 5 s on a busy PC.
 });

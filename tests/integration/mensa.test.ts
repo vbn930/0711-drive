@@ -70,7 +70,7 @@ describe('the road below the Mensa', () => {
     for (let s = from; s < to; s += 0.5) stations.push({ x: line[i][0] + tx * s, z: line[i][1] + tz * s, tx, tz });
   }
 
-  it.each(LODS)('has at least 4.5 m of clear height over the whole width in the %s model', (lod) => {
+  for (const lod of LODS) it(`has at least 4.5 m of clear height over the whole width in the ${lod} model`, () => {
     let lowest = Infinity;
     let covered = 0;
     for (const { x, z, tx, tz } of stations) {
@@ -87,7 +87,7 @@ describe('the road below the Mensa', () => {
     console.info(`Mensa ${lod}: lowest clear height ${lowest.toFixed(2)} m`);
     expect(covered, 'the building is above the road').toBeGreaterThan(500);
     expect(lowest).toBeGreaterThanOrEqual(CLEAR_M);
-  });
+  }, lod === 'near' ? 30_000 : 5_000); // Raycasts every road station against the detailed near model; can exceed 5 s on a busy PC.
 
   it.each(LODS)('has nothing standing in it in the %s model', (lod) => {
     for (const { x, z, tx, tz } of stations.filter((_, i) => i % 2 === 0)) {

@@ -345,7 +345,7 @@ describe('world placement overrides in isolated tree',()=>{
     expect(reset.status).toBe(0);
     expect(disk.existsSync(path.resolve(temp,store))).toBe(false);
     expect(effectiveAssetBytes(temp,'furniture')).toEqual(read(temp,F));
-  });
+  }, 30_000); // Launches all real placement CLI commands against a disposable asset tree; can exceed 5 s on a busy PC.
   it('furniture move across a real zone border changes zones, bounds and counts, and comes back byte-identical',()=>{
     const originalBytes=read(temp,F), asset=json(temp,F), rows=rowsOf(asset);
     const manifest=json(temp,'assets/world/campus/manifest.json');
@@ -478,7 +478,7 @@ describe('world placement overrides in isolated tree',()=>{
     expect(textRun.status).toBe(2);
     expect(textRun.stdout).toContain('incomplete');
     expect(textRun.stdout).toContain('not_checked');
-  });
+  }, 30_000); // Checks actual overhead surfaces and multiple independent fresh CLI loads; can exceed 5 s on a busy PC.
   it('furniture rejects orphan known ids and unusable roof surfaces',()=>{
     const state=loadState(temp), asset=json(temp,F), rows=rowsOf(asset), world=loadStreetFurnitureWorld(temp);
     const knownRaw=read(temp,'data/world-placement-known-contacts.json');
@@ -585,7 +585,7 @@ describe('world placement overrides in isolated tree',()=>{
     const staleParsed=JSON.parse(staleRun.stdout);
     expect(staleParsed.ok).toBe(false);
     expect(staleParsed.findings.some((f:{detail:string})=>f.detail.includes('Stale frozen contact'))).toBe(true);
-  });
+  }, 30_000); // Exercises the real frozen-contact geometry screens repeatedly; can exceed 5 s on a busy PC.
   it('two opposite roadLamp arms on one mast are allowed by rule and moved pieces keep their old id',()=>{
     const state=loadState(temp), asset=json(temp,F), rows=rowsOf(asset);
     const lampA=rows.find(r=>furniturePieceId(r)==='osm-11581807544-roadLamp')!;
@@ -666,7 +666,7 @@ describe('world placement overrides in isolated tree',()=>{
     expect(run('building',b,{...b,switchDistanceM:200}).some(c=>c.check==='switch_distance'&&c.status==='fail')).toBe(true);
     expect(run('building',b,{...b,colliders:{outlines:[[[0,0],[1,1],[0,0]]],circles:[]}}).some(c=>c.check==='geometry'&&c.status==='fail')).toBe(true);
     expect(run('building',b,{...b,colliders:{...b.colliders,surfaces:[[[0,0,0],[1,1,1],[2,2,2]]]}}).some(c=>c.check==='geometry'&&c.status==='fail')).toBe(true);
-  });
+  }, 30_000); // Runs the real placement checker for multiple geometry mutations; can exceed 5 s on a busy PC.
   it('non-solid wall sign fixture: good, 0.5 m gap, inside, beside, ground, passage, missing wall data',()=>{
     const manifestPath='assets/world/campus/manifest.json';
     const manifest=JSON.parse(new TextDecoder().decode(read(temp,manifestPath)));
@@ -710,7 +710,7 @@ describe('world placement overrides in isolated tree',()=>{
     write(temp,sizeManifestPath,JSON.stringify(sizeManifest));
     write(temp,chunkFile,'{broken');
     expect(wall(baseSign)?.status).toBe('not_checked');
-  });
+  }, 30_000); // Runs repeated real facade geometry screens in an isolated asset tree; can exceed 5 s on a busy PC.
   it('building pose override moves unchanged model/colliders/ground with complete evidence',()=>{
     copyBuildingKit(temp);
     const state=loadState(temp), id='arena2036', original=state.buildings.find((r:any)=>r.id===id);

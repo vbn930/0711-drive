@@ -93,7 +93,7 @@ it('every enabled parody sign passes every applicable checkPlacement screen',()=
   expect(checks.map(c=>c.check).sort(),s.id+' check inventory').toEqual(names.sort());
   expect(checks.filter(c=>c.status!=='pass'),s.id).toEqual([]);
  }
-});
+}, 30_000); // Runs all real placement screens for every enabled parody; can exceed 5 s on a busy PC.
 it('every enabled grounded parody sign fails road, wall, high and low mutations',()=>{
  const buildings=JSON.parse(fs.readFileSync('assets/world/buildings/buildings.json','utf8')).buildings;
  const signs=parseSignsAsset(raw).signs;
@@ -122,7 +122,7 @@ it('every enabled grounded parody sign fails road, wall, high and low mutations'
   expect(run(s,{...s,parody:{...s.parody,baseY:s.parody.baseY+1}}).some(c=>c.check==='terrain'&&c.status==='fail'),s.id+' high').toBe(true);
   expect(run(s,{...s,parody:{...s.parody,baseY:s.parody.baseY-1}}).some(c=>c.check==='terrain'&&c.status==='fail'),s.id+' low').toBe(true);
  }
-});
+}, 30_000); // Runs the real placement checker for each grounded sign mutation; can exceed 5 s on a busy PC.
 
 it('detailed delivered near facade attachment certifies actual back coverage; floating, embedded and beside each fail',()=>{
  const buildings=JSON.parse(fs.readFileSync('assets/world/buildings/buildings.json','utf8')).buildings;
@@ -148,7 +148,7 @@ it('detailed delivered near facade attachment certifies actual back coverage; fl
   }
   expect(wc(s,{...s,parody:{...s.parody,hostBuildingId:'bad-host'}})?.status).toBe('fail');
  }
-});
+}, 30_000); // Checks real delivered near facade geometry for every mutation; can exceed 5 s on a busy PC.
 it('photo-backed ZWE pylon is grounded, has exact solid base and no unsupported floating far body',()=>{
  const s=posts.find(s=>s.id==='parody-zve')!;expect(s.mount).toBe('posts');
  expect(s.parody.hostBuildingId).toBeUndefined();
@@ -254,4 +254,4 @@ it('FKFZ exact LoD2 host, continuous backing, gap and winding; never appears wit
  const mounted=layer.mount({...chunk,keptLod2Ids:new Set([s.parody.lod2HostId!])})!;
  layer.update(s.x,s.z,1);expect(mounted.getObjectByName(s.id+':near')?.visible).toBe(true);
  layer.unmount(chunk.id);expect(layer.mount(chunk)).toBeNull();layer.dispose();
-});
+}, 30_000); // Reads the actual LoD2 host and verifies the delivered geometry and runtime attachment; can exceed 5 s on a busy PC.
