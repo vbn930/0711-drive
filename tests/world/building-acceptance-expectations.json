@@ -2679,13 +2679,13 @@
           ],
           "minClearanceM": 1.7,
           "roof": {
-            "fromM": 1.6,
+            "fromM": 4.6,
             "toM": 8.4,
             "maxClearanceM": 4.5
           }
         }
       ],
-      "basis": "Pinned source LoD2 DEBW_5221000QWtz and DEBW_5221000QWrB original roof rings share origin (-1030,0,250) and 9.47° axes. Combined plan x -42.05619..25.60474, z -13.97369..53.99698, source crest 13.85m. Source west wall target outside low projection at v20 and annex east wall at v35. ColliderBounds intentionally describes only footprint outlines; western service projection source x -42.05619..-34.88 uses exact sloped roof and exterior wall collision surfaces, independently checked against model/terrain by runtime tests. Main outline source min x -34.98487. y1.45 is a designed buried support, not surveyed. Minimum triangle floors based on source roof/outer-wall/base topology plus separate glazed stair, covered entrance and ducts, not GLB totals. 20k near and 1100 far allocated within combined site limits. Exact DGM1 bands for source OSM access segment (-1073.5,246.9) to (-1043.4,242.5) and open covered hall entry supported by official campus entrance imagery; latter is clearance oracle, not a public vehicle route. Standing roof under canopy measured from design estimate only; photo likeness remains FAIL, no inferred exact dimensions."
+      "basis": "Pinned source LoD2 DEBW_5221000QWtz and DEBW_5221000QWrB original roof rings share origin (-1030,0,250) and 9.47° axes. Combined plan x -42.05619..25.60474, z -13.97369..53.99698, source crest 13.85m. Source west wall target outside low projection at v20 and annex east wall at v35. ColliderBounds intentionally describes only footprint outlines; western service projection source x -42.05619..-34.88 uses exact sloped roof and exterior wall collision surfaces, independently checked against model/terrain by runtime tests. Main outline source min x -34.98487. y1.45 is a designed buried support, not surveyed. Minimum triangle floors based on source roof/outer-wall/base topology plus separate glazed stair, covered entrance and ducts, not GLB totals. 20k near and 1100 far allocated within combined site limits. Exact DGM1 bands for source OSM access segment (-1073.5,246.9) to (-1043.4,242.5) and open covered hall entry supported by official campus entrance imagery; latter is clearance oracle, not a public vehicle route. SPORTZ3 covered segment starts at the pinned OSM way 1541449105 skewed front edge near v=-9.05; full unchanged route/cross-section still tested (roof required only inside the mapped plan, v<=-4.4). Standing roof under canopy measured from design estimate only; photo likeness remains FAIL, no inferred exact dimensions."
     },
     "browser": {
       "desktop": {
