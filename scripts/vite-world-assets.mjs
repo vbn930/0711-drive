@@ -212,7 +212,10 @@ export function worldAssetsPlugin(mounts = DEFAULT_MOUNTS) {
           next();
           return;
         }
-        if (!decodedPath.startsWith('/world/') || !decodedPath.toLowerCase().endsWith('.bin')) {
+        const lowerPath = decodedPath.toLowerCase();
+        // Packed terrain and precompressed models are served byte-for-byte, so the
+        // session cache keeps the compressed bytes and the loader unpacks them on demand.
+        if (!decodedPath.startsWith('/world/') || !(lowerPath.endsWith('.bin') || lowerPath.endsWith('.gz'))) {
           next();
           return;
         }
