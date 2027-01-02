@@ -18,6 +18,14 @@ A1 = 11.65
 B0 = 12.10          # second floor glass [P]
 B1 = 15.10
 J = 0.012           # open joint between metal elements
+# North entrance (INF04 fitted view): photo envelope x539..610 px. Width 5.2 m
+# chosen by projection using the existing facade frame. Depth 0.76 m [A]: INF06
+# shows the other entrance but cannot establish a calibrated depth; LoD2 has no projection.
+VX0 = 30.3
+VX1 = 35.5
+VD = 0.76
+VZ0 = 4.94
+VZ1 = 7.59
 
 # ---------- window positions in modules ----------
 # n0, n1: north face, measured from the north-east corner. The south face is the north face turned by 180 degrees [P].
@@ -55,7 +63,10 @@ def corner(x, y, s, z0, z1) = bx(x - 0.18, x + 0.18, y - 0.18, y + 0.18, z0, z1)
 _c = [corner(x, y, 7, B0, B1) for x in [0.25, W - 0.25] for y in [0.25, L - 0.25]] + [corner(x, y, 5, A0, A1) for x in [0.25, W - 0.25] for y in [0.25, L - 0.25]] + [corner(x, L - 0.25, 7, SN, G1) for x in [0.25, W - 0.25]] + [corner(x, 0.25, 7, SS, G1) for x in [0.25, W - 0.25]]
 # entrance: fanlight and narrow glass strips in the metal doors [P]
 def dgl(z0, zt) = union([nb(13.21, 14.17, -0.14, -0.06, zt + 0.08, G1), nb(14.21, 15.17, -0.14, -0.06, zt + 0.08, G1)] + [nb(13.19 + u + a, 13.19 + u + b, -0.10, -0.01, z0 + 0.12, zt - 0.10) for u in [0, 1] for (a, b) in [(0.09, 0.31), (0.36, 0.44), (0.53, 0.63)]]) | vcolor(color=(0.62, 0.72, 0.72))
-glass = union([union(_gn), union(_gw), union(_ggn), union(_ggw), union(_c), dgl(4.94, 7.42), turn(union(_gn)), turn(union(_gw)), turn(union(_ggs)), turn(union(_gge)), turn(dgl(4.02, 6.65))]) | mat("glass", color=(1, 1, 1))
+# The shared opaque glass material supplies the panes, the existing frame material
+# supplies thin perimeter rails, and the original doors remain behind the vestibule.
+_vg = [bx(VX0+0.07, VX1-0.07, L+VD-0.08, L+VD-0.04, VZ0+0.10, VZ1-0.10), bx(VX0+0.04, VX0+0.08, L+0.03, L+VD-0.08, VZ0+0.10, VZ1-0.10), bx(VX1-0.08, VX1-0.04, L+0.03, L+VD-0.08, VZ0+0.10, VZ1-0.10)]
+glass = union([union(_vg) | vcolor(color=(0.78, 0.84, 0.86)), union(_gn), union(_gw), union(_ggn), union(_ggw), union(_c), dgl(4.94, 7.42), turn(union(_gn)), turn(union(_gw)), turn(union(_ggs)), turn(union(_gge)), turn(dgl(4.02, 6.65))]) | mat("glass", color=(1, 1, 1))
 
 # ---------- metal panels between the windows ----------
 # tint differs slightly from element to element, as in the photos
@@ -80,7 +91,8 @@ def doors(z0, zt) = nb(13.19, 15.19, -0.115, -0.02, z0, zt + 0.08) | vcolor(colo
 # roof edge: two parallel rims [D orthophoto]
 def rim(o, i, z0, z1) = extrude2d(rect2d(W - 2*o, L - 2*o, at=(W/2, L/2)), z0, z1, holes=[rect2d(W - 2*i, L - 2*i, at=(W/2, L/2))])
 _rims = [rim(0.13, 0.36, 15.1, TOP - 0.004), rim(0.50, 0.82, 15.1, 15.78)]
-metal = union([union(_pn), union(_pw), pgn(SN), union(_pgw), union(_sw), plinth(SN - J), union(_bn), union(_bw), doors(4.94, 7.42), turn(union(_pn)), turn(union(_pw)), turn(pgn(SS)), turn(union(_pgw)), turn(union(_se)), turn(plinth(SS - J)), turn(union(_bn)), turn(union(_bw)), turn(doors(4.02, 6.65)), union(_rims)]) | mat("metal_panel", color=(1, 1, 1))
+_vcap = bx(VX0, VX1, L, L+VD, VZ1-0.06, VZ1) | vcolor(color=(0.9, 0.9, 0.9))
+metal = union([_vcap, union(_pn), union(_pw), pgn(SN), union(_pgw), union(_sw), plinth(SN - J), union(_bn), union(_bw), doors(4.94, 7.42), turn(union(_pn)), turn(union(_pw)), turn(pgn(SS)), turn(union(_pgw)), turn(union(_se)), turn(plinth(SS - J)), turn(union(_bn)), turn(union(_bw)), turn(doors(4.02, 6.65)), union(_rims)]) | mat("metal_panel", color=(1, 1, 1))
 
 # ---------- frames, vent flaps, dark core behind the joints ----------
 def fr(m) = m | vcolor(color=(0.42, 0.45, 0.46))
@@ -93,20 +105,23 @@ _fln = [flap(nb(n0[k][1] + 0.10, n0[k][1] + (0.20 if opened(k) else 0.25), -0.1,
 _flg = [flap(nb(ng[k][1] + 0.10, ng[k][1] + (0.20 if opened(k + 65) else 0.25), -0.1, 0.022, 5.25, 7.35), k + 65) for k in range(25) if k != 12]
 _flw = [flap(wb(w0[k + 1][0] - 0.26, w0[k + 1][0] - (0.16 if opened(k + 97) else 0.11), -0.1, 0.022, B0 + 0.75, B0 + 2.65), k + 97) for k in range(31)] + [flap(wb(w1[k + 1][0] - 0.26, w1[k + 1][0] - (0.16 if opened(k + 140) else 0.11), -0.1, 0.022, A0 + 0.75, A0 + 2.65), k + 140) for k in range(31)] + [flap(wb(w0[k + 1][0] - 0.26, w0[k + 1][0] - (0.16 if opened(k + 180) else 0.11), -0.1, 0.022, 5.3, 7.3), k + 180) for k in range(31)]
 _core = bx(0.16, W - 0.16, 0.16, L - 0.16, FOOT + 0.05, 15.05) | vcolor(color=(0.13, 0.14, 0.15))
-# yellow bollards at both entrances [P: four at the north door, four at the south door]
+# Only three visible north bollards [P: INF04]; south entrance unchanged.
+# North x coordinates chosen by accepted photo projection, n is estimated at L+1.21.
 def post(m) = m | vcolor(color=(0.93, 0.86, 0.10))
-_bol = [post(cyl(0.07, 1.25, segs=8, at=(W - e * M, L + 2.2, 5.35))) for e in [12.9, 13.95, 14.1, 15.2]]
+_bol = [post(cyl(0.07, 1.25, segs=8, at=(x, L + 1.21, 5.35))) for x in [33.12, 31.07, 28.89]]
 _bols = [post(cyl(0.07, 1.25, segs=8, at=(e * M, -2.2, 4.45))) for e in [13.2, 14.25, 14.4, 15.4]]
 # white covers over the four courtyards and two roof hatches [D orthophoto 2026; height from their shadows]
 def cov(x0, x1, y0, y1, n) = extrude2d([(x0, 15.2), (x1, 15.2)] + [(x1 - (x1 - x0) / n * (i + t), 17.35 + h) for i in range(n) for (t, h) in [(0, 0), (0.25, 0.24), (0.5, 0.32), (0.75, 0.24)]] + [(x0, 17.35)], y0, y1, plane="xz") | vcolor(color=(0.95, 0.96, 0.95))
 _covers = [cov(8.75, 32.75, 45.45, 68.1, 15), cov(42.45, 62.15, 45.5, 67.8, 12), cov(6.45, 25.8, 11.95, 34.3, 12), cov(35.45, 59.5, 11.9, 34.35, 15)]
 _side = [bx(x, x + 2.38, y0 + 0.1, y1 - 0.1, 15.2, 17.2) | vcolor(color=(0.80, 0.82, 0.82)) for (x, y0, y1) in [(6.35, 45.45, 68.1), (40.05, 45.5, 67.8), (4.05, 11.95, 34.3), (33.05, 11.9, 34.35)]]
 _hut = [bx(35.99, 39.63, 69.62, 75.25, 15.2, 16.4) | vcolor(color=(0.93, 0.93, 0.92)), bx(28.44, 32.02, 4.96, 10.42, 15.2, 16.4) | vcolor(color=(0.93, 0.93, 0.92))]
-frame = union([fr(fn(n0, B0, B1)), fr(fn(n1, A0, A1)), fr(fw(w0, B0, B1)), fr(fw(w1, A0, A1)), fr(fn(ng, SN, G1)), fr(fw(w0, 5.0, G1)), fr(turn(fn(n0, B0, B1))), fr(turn(fn(n1, A0, A1))), fr(turn(fw(w0, B0, B1))), fr(turn(fw(w1, A0, A1))), fr(turn(fn(ng, SS, G1))), fr(turn(fw(w0, 5.0, G1))), union(_fln), union(_flg), union(_flw), turn(union(_fln)), turn(union(_flg)), turn(union(_flw)), _core, union(_bol), union(_bols), union(_covers), union(_side), union(_hut)]) | mat("window_frame", color=(1, 1, 1))
+# Front glazing mullions and perimeter, with short rails attaching to the existing facade.
+_vfr = [bx(x-0.045, x+0.045, L+VD-0.09, L+VD, VZ0, VZ1-0.07) for x in [VX0+0.045, VX0+1.5, (VX0+VX1)/2, VX1-1.5, VX1-0.045]] + [bx(VX0, VX1, L+VD-0.09, L+VD, z, z+0.08) for z in [VZ0, VZ1-0.15]] + [bx(x, x+0.09, L, L+VD-0.09, z, z+0.08) for x in [VX0, VX1-0.09] for z in [VZ0, VZ1-0.15]]
+frame = union([fr(union(_vfr)), fr(fn(n0, B0, B1)), fr(fn(n1, A0, A1)), fr(fw(w0, B0, B1)), fr(fw(w1, A0, A1)), fr(fn(ng, SN, G1)), fr(fw(w0, 5.0, G1)), fr(turn(fn(n0, B0, B1))), fr(turn(fn(n1, A0, A1))), fr(turn(fw(w0, B0, B1))), fr(turn(fw(w1, A0, A1))), fr(turn(fn(ng, SS, G1))), fr(turn(fw(w0, 5.0, G1))), union(_fln), union(_flg), union(_flw), turn(union(_fln)), turn(union(_flg)), turn(union(_flw)), _core, union(_bol), union(_bols), union(_covers), union(_side), union(_hut)]) | mat("window_frame", color=(1, 1, 1))
 
 # ---------- roof [D orthophoto: planted, gravel strip east of each cover] ----------
 green = bx(0.83, W - 0.83, 0.83, L - 0.83, 15.06, 15.42) | mat("roof_green", color=(1, 1, 1)) | vcolor(color=(1, 1, 1))
 gravel = union([bx(x0, x1, y0, y1, 15.1, 15.46) for (x0, x1, y0, y1) in [(32.7, 36.1, 45.4, 68.3), (62.1, 66.7, 45.6, 67.805), (25.7, 28.9, 11.8, 34.4), (59.4, 62.4, 11.895, 34.3)]]) | mat("roof_gravel", color=(1, 1, 1)) | vcolor(color=(1, 1, 1))
 
 # free-standing concrete slab beside each entrance [P]
-stele = union([bx(W - 12.55 * M, W - 12.2 * M, L + 2.6, L + 2.95, 4.7, 7.35), bx(15.75 * M, 16.1 * M, -2.95, -2.6, 3.8, 6.5)]) | mat("concrete", color=(1, 1, 1)) | vcolor(color=(1, 1, 1))
+stele = union([bx(38.03, 38.87, L + 0.855, L + 1.205, 4.7, 7.35), bx(15.75 * M, 16.1 * M, -2.95, -2.6, 3.8, 6.5)]) | mat("concrete", color=(1, 1, 1)) | vcolor(color=(1, 1, 1))

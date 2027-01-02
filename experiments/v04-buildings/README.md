@@ -55,7 +55,7 @@ Colours are sRGB averages of the finished texture.
 | brick | brick, 25 x 8.3 cm courses | #965b4c | 4 | 0.92 | 0 | 0 |
 | wood | vertical boards 12.5 cm | #946b44 | 2 | 0.78 | 0 | 0 |
 | render | plastered walls | #e2ded4 | 4 | 0.92 | 0 | 0 |
-| glass | all window panes; the faint stripes are inside louvres | #808d89 | 2 | 0.07 | 0.62 | 1 |
+| glass | all window panes; weak irregular colour variation | #808d89 | 2 | 0.07 | 0.62 | 1 |
 | glass_roof | see-through roof glass, half transparent, seen from both sides; the glass picture again | #808d89 | 2 | 0.12 | 0 | 0.8 |
 | window_frame | frames, painted metal, roof covers; coloured by tint | #e0e2e2 | 2 | 0.5 | 0.1 | 0.5 |
 | roof_green | planted flat roof | #67654e | 4 | 0.98 | 0 | 0 |
@@ -86,7 +86,7 @@ Four covered courtyards, planted roof, gravel strips and two roof hatches come f
 
 **Measured in or seen on photos:** three storeys with silver-grey panels, 2.40 m facade module, window and panel widths,
 windows shifted from floor to floor, storey heights, glass corners, north and south entrances in the centre with column
-sign and four yellow bollards, narrow windows on the west side with three wide ones at each end.
+sign and three visible north yellow bollards (INF04; south unchanged), narrow windows on the west side with three wide ones at each end.
 
 **Assumed:**
 - **The east face is an estimate.** No open photo shows it. It is the west face turned round.
@@ -96,7 +96,7 @@ sign and four yellow bollards, narrow windows on the west side with three wide o
 - The order of windows at the south end of the west face comes from a small 2002 photo.
 - Which ventilation flaps are open, the shade of each pane and the lit windows are random with a fixed seed.
 - The courtyard covers are about 2 m higher than the roof, estimated from shadows. Their material and the hatch heights are unknown.
-- The column signs and bollards may be off by some decimetres. The signs carry no text. The separate information board is left out.
+- INFGLASS: the north vestibule's full fitted-image envelope was 539–610 px (INF04, ±15 px); a 5.2 m wide, 0.76 m projecting glazed assembly follows that outline. Projection is not a surveyed width/depth: INF06 shows the other entrance but its clearance fails the camera-fit gate, and LoD2 has no vestibule. The 0.76 m depth is a small estimate. The three visible north bollards and blank grey slab are repositioned by the fitted photograph; depth and slab identity remain uncertain. The existing south entrance and the vent flaps are unchanged. The pinned OSM footway 455293172 has a nominal 2 m clear corridor alongside the vestibule (actual footway width is untagged); the connected 22923356 and 517920611 remain clear of the new geometry.
 
 **Differs from LoD2:** LoD2 has four narrow open slots and no covers, so the covers reach 17.67 m instead of 15.81 m.
 An aerial photo from 2003 shows the courtyards open; the present orthophoto shows them covered.

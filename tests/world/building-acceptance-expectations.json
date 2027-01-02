@@ -19,7 +19,7 @@
             67.93
           ],
           "z": [
-            -82.84,
+            -81.17,
             2.95
           ],
           "toleranceM": 0.1
@@ -43,7 +43,7 @@
             67.93
           ],
           "z": [
-            -79.89,
+            -80.65,
             0
           ],
           "toleranceM": 0.1
@@ -104,14 +104,14 @@
           "minClearanceM": 2.5
         }
       ],
-      "basis": "Plan bounds: LoD2 footprint 67.93 x 79.89 m (experiments/v04-buildings/README.md). The near model and the colliders reach 2.95 m beyond both ends: free-standing concrete slab beside each entrance (informatik.sculta, stele, y -2.95 and L+2.95). The far model has no slabs, hence its former 3 m allowance. Heights: foot 2.8, far covers 17.5, near covers 17.67 (same source and README). Routes and wall probes: game car-park driving test and DGM1.",
+      "basis": "Plan bounds: LoD2 footprint 67.93 x 79.89 m (experiments/v04-buildings/README.md). INFGLASS: the north near extent is the three repositioned bollards, radius 0.07 m at y=L+1.21; collision radius 0.10 m; the south slab remains y=-2.95. The far model includes the north vestibule to L+0.76, without small furniture. Bounds use the updated source geometry and do not widen tolerances. Heights: foot 2.8, far covers 17.5, near covers 17.67 (same source and README). Routes and wall probes: game car-park driving test and DGM1.",
       "colliderBounds": {
         "x": [
           0,
           67.93
         ],
         "z": [
-          -82.84,
+          -81.20,
           2.95
         ],
         "toleranceM": 0.15
