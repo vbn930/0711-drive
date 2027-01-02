@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { isSculptureKind } from '../sculptures/models.ts';
+import { buildSculptureSolids, withSculpturePlacements } from '../sculptures/placements.ts';
 import type { ChunkContext, ChunkLayer, QualityProfile } from '../contracts/app.ts';
 import type { CircleCollider, HeightSampler, StaticCollider } from '../contracts/world.ts';
 import {
@@ -177,6 +179,7 @@ export function createStreetFurnitureLayerFromAsset(
 ): StreetFurnitureLayerBundle {
   const range = STREET_FURNITURE_RANGE[profile];
   const colliders = buildStreetFurnitureColliders(asset);
+  const sculptureSolids = buildSculptureSolids(asset);
   const mounted = new Map<string, MountedZone>();
   let anchorCellX = NaN;
   let anchorCellZ = NaN;
@@ -245,13 +248,15 @@ export function createStreetFurnitureLayerFromAsset(
 
   const layer: ChunkLayer = {
     id: 'street-furniture',
+    staticColliders: sculptureSolids.colliders,
+    staticFootprints: sculptureSolids.footprints,
 
     mount(chunk: ChunkContext): THREE.Object3D | null {
       const raw = asset.zones[chunk.id];
       if (!raw?.length) return null;
       const rows = raw.filter(
         (r) =>
-          VALID_KINDS.has(r.kind) &&
+          (VALID_KINDS.has(r.kind) || isSculptureKind(r.kind)) &&
           Number.isFinite(r.x) &&
           Number.isFinite(r.y) &&
           Number.isFinite(r.z) &&
@@ -361,7 +366,7 @@ export function createStreetFurnitureLayerFromAsset(
       visibleInstances,
       visibleTriangles,
       visibleDrawCalls,
-      colliderCount: colliders.length,
+      colliderCount: colliders.length + sculptureSolids.colliders.length,
       nightGlow: getStreetFurnitureNightGlow(),
     };
   };
@@ -386,5 +391,5 @@ export async function createStreetFurnitureLayer(
   const response = await fetch(url);
   if (!response.ok) throw new Error(`HTTP ${response.status} loading ${url}`);
   const asset = parseStreetFurnitureAsset(await response.json());
-  return createStreetFurnitureLayerFromAsset(asset, heights, profile);
+  return createStreetFurnitureLayerFromAsset(withSculpturePlacements(asset), heights, profile);
 }
