@@ -19,4 +19,7 @@ def cov(x0, x1, y0, y1) = bx(x0, x1, y0, y1, 15.5, 17.5)
 _covers = [cov(6.35, 32.75, 45.45, 68.1), cov(40.05, 62.15, 45.5, 67.8), cov(4.05, 25.8, 11.95, 34.3), cov(33.05, 59.5, 11.9, 34.35), bx(35.99, 39.63, 69.62, 75.25, 15.5, 16.4), bx(28.44, 32.02, 4.96, 10.42, 15.5, 16.4)]
 _roof = [bx(0.81, W - 0.81, 0.81, L - 0.81, B1 + 0.01, 15.42)]
 _gravel = [bx(x0, x1, y0, y1, 15.5, 15.6) for (x0, x1, y0, y1) in [(32.8, 36.1, 45.4, 68.3), (62.2, 66.7, 45.6, 67.8), (25.9, 28.9, 11.8, 34.4), (59.6, 62.4, 11.9, 34.3)]]
-body = union([tint(union(_metal), 0.87, 0.90, 0.96), tint(union(_covers), 0.98, 1, 1), tint(union(_roof), 0.40, 0.41, 0.30), tint(union(_gravel), 0.58, 0.55, 0.52)]) | mat("render", color=(1, 1, 1))
+# The two blank solid stele also remain in the far silhouette. Reuse the
+# render material and tint to match concrete; no new material or draw call.
+_stele = [bx(38.03, 38.87, L + 0.855, L + 1.205, 4.7, 7.35), bx(15.75*M, 16.1*M, -2.95, -2.6, 3.8, 6.5)]
+body = union([tint(union(_stele), 0.75, 0.74, 0.73), tint(union(_metal), 0.87, 0.90, 0.96), tint(union(_covers), 0.98, 1, 1), tint(union(_roof), 0.40, 0.41, 0.30), tint(union(_gravel), 0.58, 0.55, 0.52)]) | mat("render", color=(1, 1, 1))

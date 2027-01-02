@@ -72,6 +72,8 @@ test('three north bollards and blank slab have matching delivered collision',()=
   assert.ok(posts.every(p=>circles.some(([x,z,r])=>Math.hypot(p[0]-x,p[2]-z)<=r)));
   const slab=north.find(r=>box(r)[1]-box(r)[0]<2), actual=vertices(model,'concrete').filter(p=>p[2]<-80);assert.ok(actual.length>0);
   box(actual.map(p=>[p[0],p[2]])).forEach((v,i)=>almost(v,box(slab)[i]));
+  const far=vertices(near('far'),'render').filter(p=>p[2]<-80.70);
+  box(far.map(p=>[p[0],p[2]])).forEach((v,i)=>almost(v,box(slab)[i]));
 });
 
 test('new collision leaves a 2m nominal corridor along pinned OSM footway centerlines',()=>{
