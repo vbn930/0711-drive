@@ -1,0 +1,40 @@
+# B008 – Hochschule für Technik, Zentrum für Bauphysik
+
+Pfaffenwaldring 10A, Stuttgart-Vaihingen. One source body `DEBW_5221000R0RY` (`c_2033_21598`); the separately registered workshop at Pfaffenwaldring 10/2 remains untouched. Licenced LGL source positions from the committed LoD2 tile. World north-west corner `(253.69, 12.32, -720.50)`, local positive x east, positive z south, rotated -3.82062854° about Y. LoD2 rectangle ~23.262 × 42.645 m, measuredHeight 8.928 m, roof top Y=21.25 m, baseY=12.32 m. Preserved top/footprint rather than changing them to the published approximate size of the office. Geometry is reauthored on that survey envelope; the stepped roof deliberately lowers the flat LoD2 approximation by up to 0.85 m, not higher than source crest. Foundation bottom Y=11.57 m; local boundary samples tested below terrain. No interiors, markings, logos, invented signage or lamp patterns. Near 3,516 triangles, 4 material draws, 223,400 decoded bytes; far 660 triangles, 2 draws, 43,996 decoded bytes. Reuses shared materials; no new or embedded texture/image.
+
+## Evidence and uncertainty
+
+All public photos and drawings were viewed as references only; no reuse permission established for them, none included in Git/production or posted. LGL geometry distributed under dl-de/by-2-0 (changed data) and attributed in the registry.
+
+- [TIB project report, PDF page 92, figures 10–12](https://edocs.tib.eu/files/e01fb12/727481797.pdf#page=92): confirmed north three-storey glazed office, east continuous metallic horizontal cladding, grey plinth without ordinary punched windows, four stepped/sloping roof-eave bays. Figure 12 confirms the NE corner and ribbed panels. North facade counts ten vertical bays and ten horizontal rows; brighter repeated opening-frame grid, entrance towards right as seen from north.
+- [IDW archival 2002 north-east photograph](https://idw-online.de/en/newsimage5507?size=screen): captures north/east shape and roof steps, pale ribs, glazing and fence/ground under construction. No fence or signs reinstated.
+- [DEGA report 2003, p. 1](https://pub.dega-akustik.de/DAGA_1999-2008/data/articles/000933.pdf#page=1): reported inauguration 14 October 2002, ground-floor diagram without metric scale, north elevation and testing hall/office split. No scale inferred from unscaled plan.
+- [Mapillary 1423513781374759](https://www.mapillary.com/app/?pKey=1423513781374759) confirms the dark, grid-glazed north elevation, silver-clad corner and westward ground-level entrance; [228576988640237](https://www.mapillary.com/app/?pKey=228576988640237) and [975009396660830](https://www.mapillary.com/app/?pKey=975009396660830) show contextual street views. These thumbnails were viewed after model dimensions were known; visual context only, not calibration or an independent pixel fit. No Google Maps or Street View used. The complete west/south geometry, scale-calibrated plan/section, exact roof equipment, as-built current facade/terrain state are not found/verified. No invented equipment; west/south simply close the source envelope. Roof height difference, exact metal panel ribs pitch/depth, frame width, glazing hue, door details and plinth heights estimated from photos. Thin silver ribs geometric; glass dark blue-green by shared material, no copied reflections or photo texture.
+
+## Camera calibration and independent checks
+
+Manual markings on reference-resolution originals were frozen before opening the LoD2/model numbers (raw observation SHA256 `5cd336ee73a18920f4d1cea6017b755441c8f7d982aae0c6f1b566e89c932ca2`). `photo-marks.json` records pixel and subsequently assigned model-space correspondence values; north viewing orientation corrected after assigning model coordinates (no pixel changes). Width/height are original extracted image sizes. Fit and check points disjoint. A grey kit comparison was done before detail refinement; north frames enlarged and visible opening-sash frames added after comparing full-size grey view. The whole body's silhouette stayed within the LoD2 constraint. Final colour photo comparison was viewed full size. The source photo/model/blend composites are private temporary reference outputs and not distributed; deliver only generated model images and numeric marks. Photo pixels were manually read at ~1–3 px for visible marks, larger uncertainty at partially obscured fence/grade marks. No fit limit modified: RMS ≤12, max ≤20 px, eye clearance 0.8–3 m.
+
+| Image (px) | Fitted marks | Fitted framebuffer RMS / max (px) | Eye clearance (m) | Result | Independent checks |
+|---|---:|---:|---:|---|---|
+| IDW NE (800×600) | 6 | 8.46 / 12.37 | 0.934 | Fit passes | 4 measured |
+| TIB figure 10 north (638×425) | 4 | 5.20 / 7.28 | 4.889 | Camera refused; NC | 5 NC |
+| TIB figure 11 east (638×425) | 4 | 2.12 / 2.24 | 8.948 | Camera refused; NC | 4 NC |
+| DEGA north (473×315) | 4 | 0.79 / 1.12 | 7.307 | Camera refused; NC | 4 NC |
+
+Rejected cameras are not evidence of geometric resemblance; front-on planar views can admit degenerate fitted poses, but actual source camera heights and crop/perspective are unknown. No height exception, second-angle fit is **not checked**. Point error only measured for accepted camera. Actual marker pixels read back from `captureFittedFrame`, independent of the fit point set. Readback vs analytic projection <1 px for each independent mark. IDW fit checkpoints = north facade outer roof corners and grade edges, including distant east roof/grade. Four withheld checks:
+
+| IDW north roofline check | Reference px | Rendered marker px | Euclidean error px |
+|---|---|---|---:|
+| Mullion 1 | (396,140) | (396,140.5) | 0.50 |
+| Mullion 2 | (459,155) | (456,156) | 3.16 |
+| Mullion 3 | (516,168) | (510,170) | 6.32 |
+| Mullion 6 | (650,199) | (643,204) | 8.60 |
+
+Model vs photo: the projected north roof edge drifts down several pixels towards the west; the grade is partially obscured, so this is not assigned exclusively to model geometry or lens. Actual reflections and construction site omitted; glazing is opaque dark green; door in model simplified. East roof risers align approximately in accepted NE view, but a second calibrated roof-side fit is NC. Simple unseen elevations and exact equipment remain NC. Actual mobile/GPU FPS and full-tour residency NC.
+
+## Verification
+
+`node experiments/v04-east-b008-hft/scripts/build.mjs [--check]`, `node --test experiments/v04-east-b008-hft/scripts/model.test.mjs`, `node tools/building-kit/kit.mjs check east-b008-hft`, `node tools/building-kit/kit.mjs photos east-b008-hft --photos <outside-checkout-ref-folder> --photo-out <outside-checkout-output-folder> [--grey]`. `--check` rebuilds in memory only. `--grey` standalone optional writes ignored output, and kit `--grey` uses original geometry and grey display. `photo-results.json` records camera fit and withheld marker numerical results including NC. Geometry checks verify source position, LoD2 coverage and heights, deep foundations, four sloped bays in both actual GLBs, north-only glazing and solid facade rays, no picture/texture, no coincident faces or far opposite coplanar faces, near/far colour parity and no glow. Runtime colliders keep surveyed footprint; registration/packed files separate from model commit. Tests use actual replacement GLB and collision groups including the four local approach roads.
+
+The complete kit check measured 44 pass, 0 fail, 2 NC (photos run separately; visual quality requires human review); all 24 generated model pictures were inspected full-size. The near/far pairs retain roof silhouette, plinth and curtain wall; far simplification removes secondary sash frames and some ribs. Shared glass viewer night treatment illuminates the north glazing; this is the existing runtime material behaviour, not authored luminous geometry (0 glowing triangles measured); actual night appearance is NC. Nearby unmodified LoD2 buildings occlude some west/south context and the kit hides neighbours in named comparison views; this is not evidence of architectural detail on unseen sides.
