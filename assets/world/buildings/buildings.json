@@ -5586,14 +5586,14 @@
   },
   {
    "file": "models/nwz2-far.glb.gz",
-   "bytes": 22665,
-   "sha256": "4659f28412d69ddadad80d754144313896a5cc8ba9ef7f9c6ad2d5f8c10a83e2",
+   "bytes": 22597,
+   "sha256": "57b2a332de9d715ec5eaca8e5080acca5befa9c011807dcbea113613a814dcaf",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
    "file": "models/nwz2.glb.gz",
-   "bytes": 370948,
-   "sha256": "e9986a46b74b76ef6126f255ac230f1a670ebffa08c4285ad845f799dc7f3684",
+   "bytes": 370359,
+   "sha256": "fc91bb06067ec6a2929fdb4125a9d496e86a57a5a4c4202ddc56e4f44eead796",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
