@@ -56,6 +56,24 @@ async function parseModel(entry: BuildingEntry, level: Level) {
   return gltf.scene;
 }
 
+// The first near GLB is used by the normal acceptance test and both negative
+// tests. Parse the immutable source once, but return independent scene trees,
+// geometries and materials; mutations in a negative test must never contaminate
+// another test or the canonical parsed object.
+let firstNear: ReturnType<typeof parseModel> | undefined;
+async function modelForTest(entry: BuildingEntry, level: Level) {
+  if (entry !== buildings[0] || level !== 'near') return parseModel(entry,level);
+  firstNear ??= parseModel(entry,level);
+  const scene=(await firstNear).clone(true);
+  scene.traverse(o => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.geometry=o.geometry.clone();
+    o.material=Array.isArray(o.material)?o.material.map(mat=>mat.clone()):o.material.clone();
+  });
+  scene.updateMatrixWorld(true);
+  return scene;
+}
+
 function inspect(scene: THREE.Object3D) {
   let triangles = 0, valid = 0, meshes = 0;
   const bounds = new THREE.Box3();
@@ -147,12 +165,11 @@ function collision(e: BuildingEntry) {
   return world;
 }
 
-function validateWall(scene: THREE.Object3D, e: BuildingEntry, p: Probe) {
+function validateWall(scene: THREE.Object3D, e: BuildingEntry, p: Probe, world=collision(e)) {
   const real = hits(scene, vec(p.from), vec(p.to))[0];
   expect(real, 'model must have a wall along probe').toBeDefined();
   const from = toWorldXZ(e, p.from[0], p.from[2]), to = toWorldXZ(e, p.to[0], p.to[2]);
   const target = toWorldXZ(e, ...p.expectedBoundary);
-  const world = collision(e);
   const len = Math.hypot(to[0]-from[0],to[1]-from[1]);
   const n = Math.ceil(len / 0.025);
   const radius = 0.025;
@@ -168,11 +185,10 @@ function validateWall(scene: THREE.Object3D, e: BuildingEntry, p: Probe) {
   expect(Math.hypot(modelHit[0]-measured[0],modelHit[1]-measured[1]), 'geometry vs collision boundary (m)').toBeLessThanOrEqual(p.maxErrorM);
 }
 
-function validatePath(scene: THREE.Object3D, e: BuildingEntry, r: Route) {
+function validatePath(scene: THREE.Object3D, e: BuildingEntry, r: Route, world=collision(e)) {
   const dx=r.end[0]-r.start[0], dz=r.end[1]-r.start[1], length=Math.hypot(dx,dz);
   expect(length).toBeGreaterThan(0); expect(r.halfWidthM).toBeGreaterThan(0); expect(r.minClearanceM).toBeGreaterThan(0);
   const steps=Math.ceil(length / 0.5), wsteps=Math.max(2,Math.ceil(r.halfWidthM*4));
-  const world=collision(e);
   let roofSamples=0;
   for (let j=0;j<=wsteps;j++) {
     const offset=-r.halfWidthM+2*r.halfWidthM*j/wsteps;
@@ -217,24 +233,27 @@ describe('building geometric acceptance (all manifest entries)', () => {
   });
   for (const e of buildings) for (const level of ['near','far'] as const) {
     it(`${e.id} ${level}: real GLB, valid triangles, dimensions, collision alignment and driveable clearance`, async () => {
-      const f=fixture(e.id), scene=await parseModel(e,level);
+      const f=fixture(e.id), scene=await modelForTest(e,level);
       const m=validateDimensions(scene,f[level]);
       validateColliderBounds(e,f.colliderBounds);
       for(const l of f.levels ?? []) validateLevel(scene,l);
-      for(const p of f.wallProbes) validateWall(scene,e,p);
-      for(const r of f.routes) validatePath(scene,e,r);
+      // These probes only query the same static collision world. A negative
+      // test with a displaced collider still builds its own world.
+      const world=collision(e);
+      for(const p of f.wallProbes) validateWall(scene,e,p,world);
+      for(const r of f.routes) validatePath(scene,e,r,world);
       console.log(`BUILDING_GEOMETRY ${e.id} ${level}: ${m.valid}/${m.triangles} valid, plan bounds delta ${m.error.toFixed(3)}m`);
     }, 30_000);
   }
 
   it('rejects a collapsed transformed GLB mesh and a deliberately false height expectation', async () => {
-    const e=buildings[0], f=fixture(e.id), scene=await parseModel(e,'near');
+    const e=buildings[0], f=fixture(e.id), scene=await modelForTest(e,'near');
     expect(() => validateDimensions(scene,{...f.near,topY:[1000,1001]})).toThrow();
     scene.scale.setScalar(0);
     expect(() => validateDimensions(scene,f.near)).toThrow(/real triangle/);
-  });
+  }, 30_000); // Inspects all transformed triangles of a real GLB for both negative cases; can exceed 5 s on a busy PC.
   it('rejects a deliberately blocked route, displaced collider, and missing fixture', async () => {
-    const e=buildings[0], f=fixture(e.id), scene=await parseModel(e,'near');
+    const e=buildings[0], f=fixture(e.id), scene=await modelForTest(e,'near');
     const p=f.wallProbes[0];
     const moved=structuredClone(e);
     for(const ring of moved.colliders.outlines) for(const point of ring) point[0]+=20;

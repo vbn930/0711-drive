@@ -18,14 +18,23 @@ const spawnSync = nodeSpawnSync as unknown as (
   options: { encoding: 'utf8'; timeout?: number; maxBuffer?: number },
 ) => { status: number | null; stdout: string; stderr: string; error?: Error };
 
+// Both inventory tests use the same static Playwright collection and one
+// identical grep. Reuse actual CLI output for identical arguments only, with
+// independent copies; different greps are still collected by Playwright.
+const listings = new Map<string, CiTest[]>();
 function playwrightList(extraArgs: string[] = []) {
+  const key = JSON.stringify(extraArgs);
+  const known = listings.get(key);
+  if (known) return structuredClone(known);
   const result = spawnSync(execPath, [
     'node_modules/playwright/cli.js', 'test', '--config', 'playwright.ci.config.ts',
     '--list', ...extraArgs, '--reporter=json',
   ], { encoding: 'utf8', timeout: 90_000, maxBuffer: 64 * 1024 * 1024 });
   if (result.error) throw result.error;
   if (result.status !== 0) throw Error(`playwright --list exited ${result.status}: ${result.stderr}`);
-  return flattenBrowserReport(JSON.parse(result.stdout).suites);
+  const tests=flattenBrowserReport(JSON.parse(result.stdout).suites);
+  listings.set(key,tests);
+  return structuredClone(tests);
 }
 
 describe('CI browser test groups', () => {

@@ -97,6 +97,9 @@ describe('station in the campus world', () => {
     expect(joints.length).toBeGreaterThan(0);
     const layer = createRoadLayer(campusRoads, heights, groundPlan);
     const ray = new THREE.Raycaster();
+    // The wedge probes do not mutate a mounted road mesh. Build each actual
+    // chunk once within this test instead of remounting it for every joint.
+    const asphaltByChunk = new Map<string, THREE.Object3D>();
     let tested = 0;
     for (const { at: [x, z], a, b } of joints) {
       // Outside of the bend, half a kerb inside the asphalt edge.
@@ -106,16 +109,20 @@ describe('station in the campus world', () => {
       const pz = z + (out[1] / length) * (Math.min(a.half, b.half) - 0.3);
       if (length < 0.1 || heights.heightAt(px, pz) === null || groundPlan.isLot(px, pz)) continue;
       const chunk = campusManifest.chunks.find(({ worldPosition: [ox, , oz] }) => px >= ox && px < ox + 250 && pz >= oz && pz < oz + 250)!;
-      const group = layer.mount({ id: chunk.id, originX: chunk.worldPosition[0], originZ: chunk.worldPosition[2], size: 250, stride: 1 })!;
-      const asphalt = group.children.find((c) => c.name.startsWith('road-asphalt'))!;
+      let asphalt = asphaltByChunk.get(chunk.id);
+      if (!asphalt) {
+        const group = layer.mount({ id: chunk.id, originX: chunk.worldPosition[0], originZ: chunk.worldPosition[2], size: 250, stride: 1 })!;
+        asphalt = group.children.find((c) => c.name.startsWith('road-asphalt'))!;
+        asphaltByChunk.set(chunk.id, asphalt);
+      }
       ray.set(new THREE.Vector3(px, 300, pz), new THREE.Vector3(0, -1, 0));
       const hit = ray.intersectObject(asphalt)[0];
       expect(hit, `bend at ${x} ${z}`).toBeDefined();
       expect(Math.abs(hit.point.y - heights.heightAt(px, pz)! - 0.06)).toBeLessThan(0.05);
-      layer.unmount(chunk.id);
       tested++;
     }
     expect(tested).toBeGreaterThan(50);
+    for (const id of asphaltByChunk.keys()) layer.unmount(id);
     layer.dispose();
   });
 
