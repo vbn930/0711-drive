@@ -6298,19 +6298,9 @@
    {
     "id": "osm-10537669277-cycleRack-x-15810-z-17387",
     "kind": "cycleRack",
-    "x": -158.1,
-    "y": 4.91,
-    "z": -173.87,
-    "heading": -1.426,
-    "headingEstimated": true,
-    "osmNodeId": "10537669277"
-   },
-   {
-    "id": "osm-10537669277-cycleRack-x-15711-z-17401",
-    "kind": "cycleRack",
-    "x": -157.11,
-    "y": 4.91,
-    "z": -174.01,
+    "x": -158.07,
+    "y": 4.92,
+    "z": -174.27,
     "heading": -1.426,
     "headingEstimated": true,
     "osmNodeId": "10537669277"
@@ -6318,9 +6308,19 @@
    {
     "id": "osm-10537669277-cycleRack-x-15612-z-17416",
     "kind": "cycleRack",
-    "x": -156.12,
+    "x": -157.46,
+    "y": 4.92,
+    "z": -175.05,
+    "heading": -1.426,
+    "headingEstimated": true,
+    "osmNodeId": "10537669277"
+   },
+   {
+    "id": "osm-10537669277-cycleRack-x-15711-z-17401",
+    "kind": "cycleRack",
+    "x": -157.1,
     "y": 4.91,
-    "z": -174.16,
+    "z": -174.21,
     "heading": -1.426,
     "headingEstimated": true,
     "osmNodeId": "10537669277"
@@ -6328,9 +6328,9 @@
    {
     "id": "osm-10537669277-cycleRack-x-15513-z-17430",
     "kind": "cycleRack",
-    "x": -155.13,
+    "x": -156.49,
     "y": 4.92,
-    "z": -174.3,
+    "z": -174.99,
     "heading": -1.426,
     "headingEstimated": true,
     "osmNodeId": "10537669277"
@@ -6338,9 +6338,9 @@
    {
     "id": "osm-10537669277-cycleRack-x-15414-z-17444",
     "kind": "cycleRack",
-    "x": -154.14,
-    "y": 4.93,
-    "z": -174.44,
+    "x": -155.75,
+    "y": 4.92,
+    "z": -174.35,
     "heading": -1.426,
     "headingEstimated": true,
     "osmNodeId": "10537669277"
@@ -6348,9 +6348,9 @@
    {
     "id": "osm-10537669278-cycleRack-x-15302-z-17372",
     "kind": "cycleRack",
-    "x": -153.02,
-    "y": 4.93,
-    "z": -173.72,
+    "x": -152.58,
+    "y": 4.94,
+    "z": -174.29,
     "heading": -1.426,
     "headingEstimated": true,
     "osmNodeId": "10537669278"
@@ -6358,9 +6358,9 @@
    {
     "id": "osm-10537669278-cycleRack-x-15203-z-17386",
     "kind": "cycleRack",
-    "x": -152.03,
+    "x": -151.49,
     "y": 4.94,
-    "z": -173.86,
+    "z": -173.02,
     "heading": -1.426,
     "headingEstimated": true,
     "osmNodeId": "10537669278"
