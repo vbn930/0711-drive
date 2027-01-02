@@ -57,6 +57,10 @@ function pack(source, name) {
     views.push({ buffer: 0, byteOffset: offset, byteLength: buffer.length, target }); chunks.push(buffer, pad); offset += buffer.length + pad.length;
     accessors.push({ bufferView: views.length - 1, ...accessor }); return accessors.length - 1;
   };
+  // NWZ II's independently closed, non-deforming components share materials.
+  // Combine their primitive arrays before the ordinary packing pass: one draw
+  // per existing material, no global geometric decimation or vertex movement.
+  const inputs = [];
   for (const node of json.nodes) {
     if (node.mesh === undefined) continue;
     if (node.translation || node.rotation || node.scale || node.matrix) throw new Error(`${name}: unexpected node transform`);
@@ -65,6 +69,16 @@ function pack(source, name) {
       if (!spec) throw new Error(`${name}: ${key} is not a shared material`);
       const pos = read(p.attributes.POSITION), nor = read(p.attributes.NORMAL), col = p.attributes.COLOR_0 === undefined ? null : read(p.attributes.COLOR_0);
       const index = p.indices === undefined ? pos.map((_, i) => i) : read(p.indices).map(v => v[0]);
+      const prev = name.startsWith('nwz2') ? inputs.find(q => q.key === key) : null;
+      if (prev) {
+        const shift = prev.pos.length;
+        prev.pos.push(...pos); prev.nor.push(...nor);
+        prev.col = (prev.col ?? Array.from({length:shift},()=>[1,1,1])).concat(col ?? pos.map(()=>[1,1,1]));
+        prev.index.push(...index.map(v => v + shift));
+      } else inputs.push({key,spec,pos,nor,col,index});
+    }
+  }
+  for (const {key,spec,pos,nor,col,index} of inputs) {
       const seen = new Map(), verts = [], order = [];
       for (let t = 0; t < index.length; t += 3) {
         const tri = [0, 1, 2].map(k => index[t + k]), model = v => [v[0], -v[2], v[1]];
@@ -102,7 +116,6 @@ function pack(source, name) {
       materials.push({ name: key, pbrMetallicRoughness: { baseColorFactor: [0.6, 0.6, 0.6, 1], metallicFactor: 0, roughnessFactor: spec.roughness }, extras: { sharedMaterial: key } });
       meshes.push({ name: key, primitives: [{ attributes, indices, material: materials.length - 1 }] });
       nodes.push({ name: key, mesh: meshes.length - 1 });
-    }
   }
   const gltf = { asset: { version: '2.0', generator: 'Sculta 0.6.0, repacked by build-models.mjs' }, extensionsUsed: ['KHR_mesh_quantization'], extensionsRequired: ['KHR_mesh_quantization'], scene: 0, scenes: [{ name, nodes: nodes.map((_, i) => i) }], nodes, meshes, materials, accessors, bufferViews: views, buffers: [{ byteLength: offset }] };
   let text = Buffer.from(JSON.stringify(gltf)); text = Buffer.concat([text, Buffer.alloc((4 - text.length % 4) % 4, 0x20)]);

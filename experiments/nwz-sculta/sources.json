@@ -35,6 +35,33 @@
       "taken": "uploaded 2019-05-05",
       "sha1": "672243eb8ca11ef1b6084d575dd8b5517c2e6020",
       "use": "Looked at only, no pixels used: north part of the east facade (blank panel position)."
+    },
+    {
+      "key": "plan7_nwz2_07",
+      "title": "NW2-07, Naturwissenschaftliches Zentrum, ShiftN adjusted photograph",
+      "author": "PLAN7 Architekten (page attribution; photographer not verified)",
+      "page": "https://plan7-architekten.de/projekt/naturwissenschaftliches-zentrum/",
+      "file": "https://plan7-architekten.de/wp-content/uploads/2024/01/IMG_7610_ShiftN-scaled.jpg",
+      "license": "not checked; visual reference only, no photo or pixels redistributed",
+      "use": "Fixed PHOTOCMP2 measuring aid; north stair, glazing, roof housing/duct. Fit passes only training, C3 failed. Not accepted."
+    },
+    {
+      "key": "uni_nwz2_14",
+      "title": "NW2-14 east façade",
+      "author": "University of Stuttgart (page attribution; photographer not verified)",
+      "page": "https://www.uni-stuttgart.de/universitaet/unser-campus/barriere-informationen/Naturwissenschaftliches-Zentrum-II/",
+      "file": "https://www.uni-stuttgart.de/universitaet/unser-campus/img/vaihingen-gebaeudeansicht/Pfaffenwaldring57_04.jpg",
+      "license": "not checked; visual reference only, no photo or pixels redistributed",
+      "use": "East shaft visual count, approximate relative positioning; independently check LoD2 roof parts and orthophoto. Photo camera not accepted."
+    },
+    {
+      "key": "uni_nwz2_15",
+      "title": "NW2-15, Haupteingang Pfaffenwaldring 57",
+      "author": "University of Stuttgart (page attribution; photographer not verified)",
+      "page": "https://www.uni-stuttgart.de/universitaet/unser-campus/barriere-informationen/Naturwissenschaftliches-Zentrum-II/",
+      "file": "https://www.uni-stuttgart.de/universitaet/unser-campus/img/vaihingen-hauseingaenge/Pfaffenwaldring57_02.jpg",
+      "license": "not checked; visual reference only, no photo or pixels redistributed",
+      "use": "East entrance place proved by official caption/east ramp and OSM node; retained adjoining mass blocks approach, omitted within scope."
     }
   ],
   "data": [
@@ -46,6 +73,15 @@
       "license": "dl-de/by-2-0",
       "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
       "use": "Footprint, heights, orientation, roof plan. Measured only, no pixels used."
+    },
+    {
+      "key": "nwz2_osm_main_entry",
+      "title": "OSM node 9903647121 / covered footway 1080484231",
+      "author": "© OpenStreetMap contributors",
+      "page": "https://www.openstreetmap.org/node/9903647121",
+      "license": "ODbL",
+      "licenseUrl": "https://www.openstreetmap.org/copyright",
+      "use": "Plan location confirmed; no entrance construction because retained DEBW_5221000Qyeq blocks this passage."
     }
   ],
   "tool": {
