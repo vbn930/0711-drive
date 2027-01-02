@@ -1,0 +1,282 @@
+{
+  "method": "Fixed selected joint-camera diagnostic, no camera refit, no new holdout pixels. Same semantic face nearest selected joint solution modulo 90 degrees. OSM plan supported independently; height preserved. This is diagnostic only if joint FIT fails. Predeclared criterion: combined old FIT-anchor RMS must not worsen and no individual photo RMS may worsen >20px; apply geometry only if physical/clearance/model checks also pass.",
+  "oldCombinedRmsPx": 247.21442208691957,
+  "osmCombinedRmsPx": 313.06419835521575,
+  "acceptPhotoDiagnostic": false,
+  "rows": [
+    {
+      "file": "28B_01.jpg",
+      "fixedCamera": [
+        21.182624690091316,
+        6.211227559866373,
+        -1.6426971286816958
+      ],
+      "old": {
+        "faceDeg": 90.0,
+        "rmsPx": 112.42105433034665,
+        "maxPx": 179.36139514673613,
+        "points": [
+          {
+            "id": "pyr-front-left-eave",
+            "px": [
+              605,
+              520
+            ],
+            "projectedPx": [
+              610.3797451035687,
+              628.7691966548923
+            ],
+            "depthM": 8.515028149909257,
+            "errorPx": 108.9021569957639
+          },
+          {
+            "id": "pyr-front-right-eave",
+            "px": [
+              1087,
+              542
+            ],
+            "projectedPx": [
+              977.8822270795574,
+              565.0933574813092
+            ],
+            "depthM": 7.559637452676761,
+            "errorPx": 111.53470996455233
+          },
+          {
+            "id": "pyr-front-left-base",
+            "px": [
+              595,
+              882
+            ],
+            "projectedPx": [
+              588.2217399558142,
+              915.8424128241429
+            ],
+            "depthM": 7.585136992197001,
+            "errorPx": 34.514543528581086
+          },
+          {
+            "id": "pyr-front-right-base",
+            "px": [
+              1077,
+              870
+            ],
+            "projectedPx": [
+              1004.077166701781,
+              884.6045389628424
+            ],
+            "depthM": 6.629746294964506,
+            "errorPx": 74.3709094643666
+          },
+          {
+            "id": "pyr-apex",
+            "px": [
+              842,
+              284
+            ],
+            "projectedPx": [
+              860.6821740327225,
+              462.38577982113566
+            ],
+            "depthM": 11.305976944179655,
+            "errorPx": 179.36139514673613
+          }
+        ]
+      },
+      "osm": {
+        "faceDeg": 45.0,
+        "rmsPx": 133.4098399855301,
+        "maxPx": 178.10055189471976,
+        "points": [
+          {
+            "id": "pyr-front-left-eave",
+            "px": [
+              605,
+              520
+            ],
+            "projectedPx": [
+              741.8550906401473,
+              591.076233448054
+            ],
+            "depthM": 7.704462896649319,
+            "errorPx": 154.21137051231082
+          },
+          {
+            "id": "pyr-front-right-eave",
+            "px": [
+              1087,
+              542
+            ],
+            "projectedPx": [
+              1017.201415163873,
+              625.933403002308
+            ],
+            "depthM": 9.812954746922403,
+            "errorPx": 109.1634489409063
+          },
+          {
+            "id": "pyr-front-left-base",
+            "px": [
+              595,
+              882
+            ],
+            "projectedPx": [
+              735.0924870375344,
+              907.3234296990878
+            ],
+            "depthM": 6.774571738937063,
+            "errorPx": 142.36284984533847
+          },
+          {
+            "id": "pyr-front-right-base",
+            "px": [
+              1077,
+              870
+            ],
+            "projectedPx": [
+              1040.8676162581262,
+              870.7647801674347
+            ],
+            "depthM": 8.883063589210147,
+            "errorPx": 36.14047652666644
+          },
+          {
+            "id": "pyr-apex",
+            "px": [
+              842,
+              284
+            ],
+            "projectedPx": [
+              841.7970934485438,
+              462.10043631090616
+            ],
+            "depthM": 11.250346747665562,
+            "errorPx": 178.10055189471976
+          }
+        ]
+      }
+    },
+    {
+      "file": "28B_02.jpg",
+      "fixedCamera": [
+        9.824074293342195,
+        6.564057185554319,
+        -3.8099888932819495
+      ],
+      "old": {
+        "faceDeg": 0.0,
+        "rmsPx": 376.7082410471103,
+        "maxPx": 546.7568796826779,
+        "points": [
+          {
+            "id": "pyr-front-left-eave",
+            "px": [
+              472,
+              463
+            ],
+            "projectedPx": [
+              733.3891642064983,
+              398.5066540019305
+            ],
+            "depthM": 5.462826229674892,
+            "errorPx": 269.22794587969213
+          },
+          {
+            "id": "pyr-front-left-base",
+            "px": [
+              466,
+              755
+            ],
+            "projectedPx": [
+              696.9446613743626,
+              786.0658603320016
+            ],
+            "depthM": 5.1733161595334085,
+            "errorPx": 233.02472893554972
+          },
+          {
+            "id": "pyr-front-right-eave",
+            "px": [
+              871,
+              490
+            ],
+            "projectedPx": [
+              1361.2940558817286,
+              248.0189589092098
+            ],
+            "depthM": 3.3943261898746653,
+            "errorPx": 546.7568796826779
+          }
+        ]
+      },
+      "osm": {
+        "faceDeg": -45.0,
+        "rmsPx": 481.3462410467567,
+        "maxPx": 502.50877734266754,
+        "points": [
+          {
+            "id": "pyr-front-left-eave",
+            "px": [
+              472,
+              463
+            ],
+            "projectedPx": [
+              960.3532891136953,
+              344.5680097344548
+            ],
+            "depthM": 4.482275185330006,
+            "errorPx": 502.50877734266754
+          },
+          {
+            "id": "pyr-front-left-base",
+            "px": [
+              466,
+              755
+            ],
+            "projectedPx": [
+              931.0574587173764,
+              819.0402182995265
+            ],
+            "depthM": 4.192765115188522,
+            "errorPx": 469.4460453220533
+          },
+          {
+            "id": "pyr-front-right-eave",
+            "px": [
+              871,
+              490
+            ],
+            "projectedPx": [
+              1340.7872245179342,
+              451.42650891706455
+            ],
+            "depthM": 5.859408433482269,
+            "errorPx": 471.3681687753101
+          }
+        ]
+      }
+    }
+  ],
+  "oldPlan": {
+    "center": [
+      11.87,
+      2.39
+    ],
+    "half": 2.5,
+    "floor": 5.8,
+    "eave": 9.35,
+    "apex": 12.8,
+    "cutHalf": 2.7
+  },
+  "osmPlan": {
+    "center": [
+      11.989,
+      2.688
+    ],
+    "half": 1.975,
+    "floor": 5.8,
+    "eave": 9.35,
+    "apex": 12.8,
+    "angleDeg": 45
+  }
+}

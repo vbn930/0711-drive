@@ -41,6 +41,10 @@ export interface SignRecord {
   position: { method: string; accuracyM: number };
   /** Street name plates: one yaw per plate, each along its street. */
   plates?: { yaw: number }[];
+  /** Guide posts sharing one pole: sideways shift of this sign's blades from the pole. */
+  panelShiftM?: number;
+  /** Another sign on the same pole carries the taller post already. */
+  omitPost?: boolean;
   panels: SignPanelData[];
 }
 

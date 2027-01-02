@@ -1,0 +1,46 @@
+{
+  "reports": [
+    {
+      "file": "28B_01.jpg",
+      "exactDgmEyeClearanceM": 0.7999991281776095,
+      "candidatePointOnlySolverRmsPx": 20.39813250929512,
+      "candidatePointOnlySolverMaxPx": 33.11549223402732,
+      "framebuffer": {
+        "rmsPx": 20.47,
+        "maxPx": 32.89,
+        "perPointPx": [
+          13.89,
+          32.89,
+          24.04,
+          20.52,
+          7.62,
+          13.45
+        ]
+      },
+      "sourcePhotoNotIncluded": true,
+      "notLikeness": true
+    },
+    {
+      "file": "28B_02.jpg",
+      "exactDgmEyeClearanceM": 0.9285410199192006,
+      "candidatePointOnlySolverRmsPx": 12.156391092950264,
+      "candidatePointOnlySolverMaxPx": 20.45442310524802,
+      "framebuffer": {
+        "rmsPx": 12.13,
+        "maxPx": 20.35,
+        "perPointPx": [
+          15.01,
+          20.35,
+          2,
+          7.62,
+          9.43,
+          11.05,
+          10.82
+        ]
+      },
+      "sourcePhotoNotIncluded": true,
+      "notLikeness": true
+    }
+  ],
+  "problems": []
+}

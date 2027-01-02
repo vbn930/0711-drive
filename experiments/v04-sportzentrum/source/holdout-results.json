@@ -1,0 +1,208 @@
+[
+  {
+    "file": "28B_01.jpg",
+    "fitCount": 5,
+    "fitRmsPx": 1.99,
+    "fitMaxPx": 2.91,
+    "eyeHeightM": 2.516,
+    "heldOutCount": 7,
+    "heldOutRmsPx": 64.18,
+    "heldOutMaxPx": 158.57,
+    "checks": [
+      {
+        "id": "pyr-front-first-mullion-eave",
+        "photoPx": [
+          704,
+          523
+        ],
+        "projectedPx": [
+          708.46,
+          525.36
+        ],
+        "depth": 11,
+        "errorPx": 5.05
+      },
+      {
+        "id": "pyr-front-center-mullion-eave",
+        "photoPx": [
+          793,
+          526
+        ],
+        "projectedPx": [
+          808.97,
+          530.53
+        ],
+        "depth": 11.23,
+        "errorPx": 16.6
+      },
+      {
+        "id": "pyr-front-third-mullion-eave",
+        "photoPx": [
+          919,
+          531
+        ],
+        "projectedPx": [
+          905.29,
+          535.48
+        ],
+        "depth": 11.47,
+        "errorPx": 14.42
+      },
+      {
+        "id": "pyr-front-first-mullion-base",
+        "photoPx": [
+          697,
+          879
+        ],
+        "projectedPx": [
+          700.3,
+          877.9
+        ],
+        "depth": 10.98,
+        "errorPx": 3.48
+      },
+      {
+        "id": "pyr-front-center-mullion-base",
+        "photoPx": [
+          785,
+          878
+        ],
+        "projectedPx": [
+          801.12,
+          875.59
+        ],
+        "depth": 11.22,
+        "errorPx": 16.3
+      },
+      {
+        "id": "hall-roof-ne-corner",
+        "photoPx": [
+          503,
+          318
+        ],
+        "projectedPx": [
+          455.97,
+          344.27
+        ],
+        "depth": 14.36,
+        "errorPx": 53.87
+      },
+      {
+        "id": "hall-tall-duct-outlet",
+        "photoPx": [
+          265,
+          505
+        ],
+        "projectedPx": [
+          419.45,
+          540.9
+        ],
+        "depth": 16.29,
+        "errorPx": 158.57
+      }
+    ]
+  },
+  {
+    "file": "28B_02.jpg",
+    "fitCount": 4,
+    "fitRmsPx": 0.24,
+    "fitMaxPx": 0.27,
+    "eyeHeightM": 1.498,
+    "heldOutCount": 7,
+    "heldOutRmsPx": 189.97,
+    "heldOutMaxPx": 357.53,
+    "checks": [
+      {
+        "id": "door-center-top",
+        "photoPx": [
+          1430,
+          449
+        ],
+        "projectedPx": [
+          1431.61,
+          448.94
+        ],
+        "depth": 11.2,
+        "errorPx": 1.61
+      },
+      {
+        "id": "door-center-bottom",
+        "photoPx": [
+          1428,
+          817
+        ],
+        "projectedPx": [
+          1430.46,
+          815.43
+        ],
+        "depth": 11.16,
+        "errorPx": 2.92
+      },
+      {
+        "id": "door-transom-left-top",
+        "photoPx": [
+          1250,
+          348
+        ],
+        "projectedPx": [
+          1253.3,
+          356.49
+        ],
+        "depth": 11.94,
+        "errorPx": 9.11
+      },
+      {
+        "id": "door-transom-right-top",
+        "photoPx": [
+          1640,
+          284
+        ],
+        "projectedPx": [
+          1635.48,
+          311.61
+        ],
+        "depth": 10.48,
+        "errorPx": 27.97
+      },
+      {
+        "id": "pyr-front-left-eave",
+        "photoPx": [
+          472,
+          463
+        ],
+        "projectedPx": [
+          819.81,
+          380.22
+        ],
+        "depth": 17.76,
+        "errorPx": 357.53
+      },
+      {
+        "id": "pyr-front-left-base",
+        "photoPx": [
+          466,
+          755
+        ],
+        "projectedPx": [
+          816.68,
+          749.51
+        ],
+        "depth": 17.7,
+        "errorPx": 350.72
+      },
+      {
+        "id": "entry-left-column-foot",
+        "photoPx": [
+          1170,
+          790
+        ],
+        "projectedPx": [
+          1140.63,
+          796.54
+        ],
+        "depth": 11.94,
+        "errorPx": 30.09
+      }
+    ]
+  }
+]

@@ -42,7 +42,7 @@ describe('CI browser test groups', () => {
     }
   }, 120_000);
 
-  it('preserves the sign split and prior cases, adding only short-hop, the activated workshop and HFT cases without overlap', () => {
+  it('preserves the sign split and prior cases, adding only short-hop, activated workshop, HFT and Sportzentrum cases without overlap', () => {
     // Freeze the previous selection rather than deriving it from the changed groups:
     // dropping a case or relaxing a pattern must fail this migration regression.
     const before = {
@@ -55,7 +55,7 @@ describe('CI browser test groups', () => {
     const next = partitionBrowserTests(full);
     const ids = (tests: CiTest[], group: string) => tests.filter(t => t.group === group).map(t => t.id).sort();
     expect(Object.keys(browserGroups).sort()).toEqual(['browser', 'browser-eti', 'browser-signs', 'browser-weather']);
-    // One short-hop case, two profile-specific workshop and two HFT cases are the only
+    // One short-hop, two workshop, two HFT and four Sportzentrum profile cases are the only
     // added general browser cases; the previous selected inventory stays intact.
     const shortHop = playwrightList(['--grep', 'mobile repeated short fast travel respects the 250k rendered triangle limit']);
     const shortHopIds = shortHop.map(t => t.id);
@@ -64,8 +64,10 @@ describe('CI browser test groups', () => {
     expect(workshopIds).toHaveLength(2);
     const hftIds = playwrightList(['--grep','east-b008-hft: near/far actual visible draw and budgets']).map(t=>t.id);
     expect(hftIds).toHaveLength(2);
+    const sportzentrumIds = playwrightList(['--grep','sportzentrum-(institute|hall): near/far actual visible draw and budgets']).map(t=>t.id);
+    expect(sportzentrumIds).toHaveLength(4);
     expect(next.filter(t => t.group !== null).map(t => t.id).sort()).toEqual(
-      [...old.filter(t => t.group !== null).map(t => t.id), ...shortHopIds, ...workshopIds, ...hftIds].sort());
+      [...old.filter(t => t.group !== null).map(t => t.id), ...shortHopIds, ...workshopIds, ...hftIds, ...sportzentrumIds].sort());
     expect(ids(next, 'browser-weather')).toEqual(ids(old, 'browser-weather'));
     expect(ids(next, 'browser-eti')).toEqual(ids(old, 'browser-eti'));
     const signs = playwrightList(['--grep', 'approved parody signs|missing sign data|loaded signs stop real car movement']);
@@ -75,7 +77,7 @@ describe('CI browser test groups', () => {
     expect(signIds.filter(id=>!fkfzIds.includes(id))).toHaveLength(6);
     expect(signIds).toHaveLength(8);
     expect(ids(next, 'browser-signs')).toEqual(signIds);
-    expect(ids(next, 'browser')).toEqual([...ids(old, 'browser').filter(id => !signIds.includes(id)), ...shortHopIds, ...workshopIds, ...hftIds].sort());
+    expect(ids(next, 'browser')).toEqual([...ids(old, 'browser').filter(id => !signIds.includes(id)), ...shortHopIds, ...workshopIds, ...hftIds, ...sportzentrumIds].sort());
     expect(new Set(next.filter(t => t.group !== null).map(t => t.id)).size).toBe(next.filter(t => t.group !== null).length);
   }, 120_000);
 
