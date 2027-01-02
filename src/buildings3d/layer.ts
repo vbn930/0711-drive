@@ -3,17 +3,20 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ChunkContext, ChunkLayer, QualityProfile } from '../contracts/app.ts';
 import { createChunkOrthoTexture, type GpuPreparer } from '../world3d/materials.ts';
 import { resolveRelativeUrl, type FetchLike } from '../world3d/loader.ts';
+import {
+  distanceToXZBox, disposeModel, isSettled, NEAR_DROP_MARGIN_M, NEAR_FETCH_MARGIN_M,
+  newResource, prepareGlbModel, startResource, SWITCH_HYSTERESIS, type Resource,
+} from '../world3d/modelLoading.ts';
 import { onNextFrame, REQUEST_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS, type BuiltChunk } from '../world3d/streamer.ts';
 
 import { buildingInteractionPoints, toModelXZ, type BuildingEntry, type BuildingsData, type GroundEntry } from './data.ts';
 import { parseFarNight } from './farNight.ts';
 import { GROUND_MATERIALS, type AerialRoof, type LoadImage, type SharedMaterialSet } from './materials.ts';
 
-/** Back to the far model only this much beyond the switch distance, so it cannot flicker. */
-export const SWITCH_HYSTERESIS = 1.1;
-/** The near model is fetched this far before the switch and dropped this far after it. */
-export const NEAR_FETCH_MARGIN_M = 60;
-export const NEAR_DROP_MARGIN_M = 150;
+export {
+  hasDrawableTriangle, NEAR_DROP_MARGIN_M, NEAR_FETCH_MARGIN_M, SWITCH_HYSTERESIS, unpack,
+} from '../world3d/modelLoading.ts';
+
 /** Ground pictures are fetched this far before the made ground starts to show. */
 const GROUND_FETCH_MARGIN_M = 60;
 /** Made ground that arrives late fades in instead of jumping. */
@@ -27,14 +30,6 @@ const START_RADIUS_M = 20;
 type Level = 'near' | 'far';
 
 const ALWAYS_AERIAL: AerialRoof['fade'] = { value: new THREE.Vector2(0, 0.01) };
-
-/** One download with retries. `value` is set only once everything is on the GPU. */
-interface Resource<T> {
-  value: T | null;
-  controller: AbortController | null;
-  attempts: number;
-  retryAt: number;
-}
 
 interface Slot {
   entry: BuildingEntry;
@@ -100,30 +95,10 @@ export interface BuildingLayer extends ChunkLayer {
   readonly gpuTextureBytes: number;
 }
 
-const newResource = <T>(): Resource<T> => ({ value: null, controller: null, attempts: 0, retryAt: 0 });
-
 function boxOf(points: readonly (readonly [number, number])[]) {
   const xs = points.map((p) => p[0]);
   const zs = points.map((p) => p[1]);
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
-}
-
-/** Unpacks gzip, unless a server that knows the file already did. */
-export async function unpack(res: Response): Promise<ArrayBuffer> {
-  const packed = await res.arrayBuffer();
-  const bytes = new Uint8Array(packed);
-  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return packed;
-  if (typeof DecompressionStream === 'function') {
-    return new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  }
-  // Older WebGL2-capable browsers lack Compression Streams. Three already
-  // includes fflate (MIT): load the small fallback only when necessary.
-  const { gunzipSync } = await import('three/examples/jsm/libs/fflate.module.js');
-  return new Uint8Array(gunzipSync(bytes)).buffer;
-}
-
-function distanceToBox(box: Slot['box'], x: number, z: number): number {
-  return Math.hypot(Math.max(box.minX - x, 0, x - box.maxX), Math.max(box.minZ - z, 0, z - box.maxZ));
 }
 
 /** A safe far mesh permits proximity to actual separate bodies, rather than a
@@ -132,7 +107,7 @@ function distanceToBox(box: Slot['box'], x: number, z: number): number {
 export function buildingLodDistance(entry: BuildingEntry, profile: QualityProfile, box: Slot['box'], x: number, z: number): number {
   if (profile !== 'mobile' || entry.farCollisionSafe !== true || entry.colliders.outlines.length < 2 ||
       entry.colliders.circles.length || entry.colliders.surfaces?.length || entry.colliders.volumes?.length) {
-    return distanceToBox(box, x, z);
+    return distanceToXZBox(box.minX, box.minZ, box.maxX, box.maxZ, x, z);
   }
   let bestSquared = Infinity;
   for (const ring of entry.colliders.outlines) {
@@ -148,28 +123,6 @@ export function buildingLodDistance(entry: BuildingEntry, profile: QualityProfil
     if (inside) return 0;
   }
   return Math.sqrt(bestSquared);
-}
-
-/** A corrupt export must not hide a usable LoD2 body. Count alone is not enough. */
-export function hasDrawableTriangle(mesh: THREE.Mesh): boolean {
-  const geometry = mesh.geometry;
-  const position = geometry.getAttribute('position');
-  if (!position || position.count < 3) return false;
-  const index = geometry.getIndex();
-  const total = index?.count ?? position.count;
-  const start = geometry.drawRange.start;
-  const end = Math.min(total, start + geometry.drawRange.count);
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  for (let i = start; i + 2 < end; i += 3) {
-    const ia = index ? index.getX(i) : i, ib = index ? index.getX(i + 1) : i + 1, ic = index ? index.getX(i + 2) : i + 2;
-    if (ia < 0 || ib < 0 || ic < 0 || ia >= position.count || ib >= position.count || ic >= position.count) continue;
-    a.fromBufferAttribute(position, ia).applyMatrix4(mesh.matrixWorld);
-    b.fromBufferAttribute(position, ib).applyMatrix4(mesh.matrixWorld);
-    c.fromBufferAttribute(position, ic).applyMatrix4(mesh.matrixWorld);
-    const areaSquared = b.sub(a).cross(c.sub(a)).lengthSq();
-    if (Number.isFinite(areaSquared) && areaSquared > 0) return true;
-  }
-  return false;
 }
 
 export function createBuildingLayer(options: BuildingLayerOptions): BuildingLayer {
@@ -205,128 +158,61 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
 
   /** Runs `load` unless it is running, done or waiting after a failure. */
   function start<T>(resource: Resource<T>, what: string, load: (signal: AbortSignal, progress: () => void) => Promise<T>, discard: (v: T) => void): void {
-    if (resource.value !== null || resource.controller || now() < resource.retryAt) return;
-    const controller = new AbortController();
-    resource.controller = controller;
-    pending++;
-    let finished = false;
-    const finish = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      if (resource.controller === controller) resource.controller = null;
-      pending--;
-      if (camera) refresh();
-      for (const check of [...waiters]) check();
-    };
-    const fail = (err: unknown) => {
-      resource.attempts++;
-      resource.retryAt = resource.attempts >= 3
-        ? Infinity
-        : now() + Math.min(RETRY_BASE_MS * 2 ** (resource.attempts - 1), RETRY_MAX_MS);
-      console.warn(`Could not load ${what}; the LGL data stays visible`, err);
-    };
-    const timeout = () => {
-      fail(new Error(`Timed out after ${requestTimeoutMs}ms`));
-      controller.abort();
-      finish();
-    };
-    let timer: ReturnType<typeof setTimeout>;
-    // Bound a stalled stage without charging completed stages and GPU slices
-    // against the same deadline. A mounted resource gets two retries.
-    const progress = () => {
-      if (controller.signal.aborted) return;
-      clearTimeout(timer);
-      timer = setTimeout(timeout, requestTimeoutMs);
-    };
-    progress();
-    // Drop/unmount can abort even if a decoder or injected fetch ignores its signal.
-    // Wait a microtask so slot removal/replacement is complete before refresh.
-    controller.signal.addEventListener('abort', () => queueMicrotask(finish), { once: true });
-    load(controller.signal, progress)
-      .then((value) => {
-        if (controller.signal.aborted) {
-          discard(value);
-          return;
-        }
-        resource.value = value;
-        resource.attempts = 0;
-      })
-      .catch((err: unknown) => {
-        if (!controller.signal.aborted) fail(err);
-      })
-      .finally(finish);
-  }
-
-  function disposeModel(model: THREE.Group): void {
-    model.removeFromParent();
-    model.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      o.geometry.dispose();
-      if (o.userData.ownMaterial) (o.material as THREE.Material).dispose();
+    startResource({
+      resource, now, requestTimeoutMs,
+      timeoutError: () => new Error(`Timed out after ${requestTimeoutMs}ms`),
+      load, discard,
+      start: () => { pending++; },
+      finish: () => {
+        pending--;
+        if (camera) refresh();
+        for (const check of [...waiters]) check();
+      },
+      fail: (r, err) => {
+        r.attempts++;
+        r.retryAt = r.attempts >= 3
+          ? Infinity
+          : now() + Math.min(RETRY_BASE_MS * 2 ** (r.attempts - 1), RETRY_MAX_MS);
+        console.warn(`Could not load ${what}; the LGL data stays visible`, err);
+      },
+      finishTimeoutSynchronously: true,
     });
   }
 
   async function loadModel(slot: Slot, level: Level, signal: AbortSignal, progress: () => void): Promise<THREE.Group> {
     const { entry } = slot;
     const url = resolveRelativeUrl(dataUrl, level === 'near' ? entry.detailedGlb : entry.distantGlb);
-    const res = await fetchImpl(url, { signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
-    progress();
-    const buffer = await unpack(res);
-    signal.throwIfAborted();
-    progress();
-    const gltf = await loader.parseAsync(buffer, '');
-    const model = new THREE.Group();
-    const farNight = level === 'far' ? parseFarNight(gltf.parser.json.extras?.farNight) : null;
-    model.name = `${entry.id}:${level}`;
-    model.add(gltf.scene);
-    const meshes: THREE.Mesh[] = [];
-    try {
-      const names = new Set<string>();
-      gltf.scene.traverse((o) => {
-        if (!(o instanceof THREE.Mesh)) return;
-        meshes.push(o);
-        const parsed = o.material as THREE.Material;
+    let farNight: ReturnType<typeof parseFarNight> = null;
+    return prepareGlbModel({
+      url, fetchImpl, loader, materials, signal, progress,
+      frame,
+      upload: (mesh) => preparer?.uploadObjects([mesh]),
+      createModel(gltf) {
+        farNight = level === 'far' ? parseFarNight(gltf.parser.json.extras?.farNight) : null;
+        const model = new THREE.Group();
+        model.name = `${entry.id}:${level}`;
+        model.add(gltf.scene);
+        return model;
+      },
+      bindMesh(mesh) {
+        const parsed = mesh.material as THREE.Material;
         const name = parsed.name;
         parsed.dispose();
-        names.add(name);
-        o.material = materials.get(name);
+        mesh.material = materials.get(name);
         const aerial = level === 'far' ? name === 'render' : name.startsWith('roof_');
         if (aerial && slot.roof) {
           const fade = level === 'far' ? ALWAYS_AERIAL : slot.roofFade;
-          o.material = materials.roofVariant(name, { ...slot.roof, minY: entry.roofMinY, fade });
-          o.userData.ownMaterial = true;
+          mesh.material = materials.roofVariant(name, { ...slot.roof, minY: entry.roofMinY, fade });
+          mesh.userData.ownMaterial = true;
         }
         if (farNight && !GROUND_MATERIALS.includes(name as never) && !name.startsWith('roof_')) {
-          o.material = materials.farNightVariant(o.material as THREE.MeshStandardMaterial, farNight, !!o.userData.ownMaterial);
-          o.userData.ownMaterial = true;
+          mesh.material = materials.farNightVariant(mesh.material as THREE.MeshStandardMaterial, farNight, !!mesh.userData.ownMaterial);
+          mesh.userData.ownMaterial = true;
         }
-      });
-      // Reject empty exports and wholly collapsed components. A mesh with some
-      // zero-area triangles can still be valid (committed assets contain them).
-      model.updateMatrixWorld(true);
-      if (meshes.length === 0 || !meshes.every(hasDrawableTriangle)) {
-        throw new Error(`No drawable mesh in one or more components of ${url}`);
-      }
-      signal.throwIfAborted();
-      progress();
-      await materials.ensure(names);
-      progress();
-      for (const mesh of meshes) {
-        await frame();
-        signal.throwIfAborted();
-        preparer?.uploadObjects([mesh]);
-        progress();
-      }
-      signal.throwIfAborted();
-      model.visible = false;
-      slot.group.add(model);
-      return model;
-    } catch (err) {
-      disposeModel(model);
-      throw err;
-    }
+        return name;
+      },
+      attach: (model) => slot.group.add(model),
+    });
   }
 
   function dropModel(slot: Slot, level: Level): void {
@@ -379,7 +265,7 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
   }
 
   function refreshGround(slot: GroundSlot, view: Point): void {
-    const reach = Math.min(...[view, ...pins].map((p) => distanceToBox(slot.box, p.x, p.z)));
+    const reach = Math.min(...[view, ...pins].map((p) => distanceToXZBox(slot.box.minX, slot.box.minZ, slot.box.maxX, slot.box.maxZ, p.x, p.z)));
     if (reach > data.groundFadeM[profile][1] + GROUND_FETCH_MARGIN_M) return;
     start(slot.resource, `ground of ${slot.entry.chunk}`, async (signal, progress) => {
       const [image] = await Promise.all([
@@ -407,8 +293,6 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
     for (const slot of slots.values()) refreshBuilding(slot, camera);
     for (const slot of grounds.values()) refreshGround(slot, camera);
   }
-
-  const settled = (r: Resource<unknown>) => r.value !== null || (r.attempts > 0 && !r.controller);
 
   return {
     id: 'buildings',
@@ -504,11 +388,11 @@ export function createBuildingLayer(options: BuildingLayerOptions): BuildingLaye
           for (const slot of slots.values()) {
             const d = slotDistance(slot, pin);
             if (d > ENSURE_RADIUS_M || heldBack(slot)) continue;
-            if (!settled(slot.models.far)) return;
-            if (d <= switchDistance(slot.entry) && !settled(slot.models.near)) return;
+            if (!isSettled(slot.models.far)) return;
+            if (d <= switchDistance(slot.entry) && !isSettled(slot.models.near)) return;
           }
           for (const slot of grounds.values()) {
-            if (distanceToBox(slot.box, x, z) <= data.groundFadeM[profile][1] && !settled(slot.resource)) return;
+            if (distanceToXZBox(slot.box.minX, slot.box.minZ, slot.box.maxX, slot.box.maxZ, x, z) <= data.groundFadeM[profile][1] && !isSettled(slot.resource)) return;
           }
           finish();
         };
