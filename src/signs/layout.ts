@@ -22,7 +22,7 @@ export interface TextItem {
   width: number;
   bold: boolean;
   color: string;
-  align: 'left' | 'center';
+  align: 'left' | 'center' | 'right';
   /** Reads bottom to top, turned about (x, y). */
   rotated?: boolean;
 }
@@ -65,14 +65,14 @@ interface Spec {
   color?: string;
   /** Filled bar behind the line. */
   bar?: string;
-  align?: 'left' | 'center';
+  align?: 'left' | 'center' | 'right';
 }
 
 /** Lays text runs inside `[x, x + maxW]`, shrinking to fit. Returns the item. */
-function run(measure: Measure, text: string, x: number, maxW: number, baseline: number, size: number, bold: boolean, color: string, align: 'left' | 'center' = 'left'): TextItem {
+function run(measure: Measure, text: string, x: number, maxW: number, baseline: number, size: number, bold: boolean, color: string, align: 'left' | 'center' | 'right' = 'left'): TextItem {
   const natural = measure(text, bold);
   const fitted = natural * size > maxW ? maxW / natural : size;
-  return { kind: 'text', text, x: align === 'center' ? x + maxW / 2 : x, y: baseline, size: fitted, width: natural * fitted, bold, color, align };
+  return { kind: 'text', text, x: align === 'center' ? x + maxW / 2 : align === 'right' ? x + maxW : x, y: baseline, size: fitted, width: natural * fitted, bold, color, align };
 }
 
 /**
@@ -240,6 +240,7 @@ function numberPanel(sign: SignRecord, measure: Measure): Omit<SignLayout, 'post
 const GUIDE_STYLES: Record<string, Spec> = {
   arrow_header: { size: 0.085, bold: true },
   section_header: { size: 0.07, bold: true },
+  section_header_right: { size: 0.07, bold: false, align: 'right' },
   body: { size: 0.062, bold: false },
   body_bold: { size: 0.075, bold: true },
   body_small: { size: 0.055, bold: false },
@@ -266,11 +267,11 @@ function guidePost(sign: SignRecord, measure: Measure): Omit<SignLayout, 'postCo
     f.items.push({ kind: 'rect', x: 0, y: 0, w, h: 0.012, color: ink });
     f.items.push({ kind: 'rect', x: 0, y: h - 0.012, w, h: 0.012, color: ink });
     y -= h;
-    const panel: Panel = { face: f, offset: 0, bottom: y, yaw: 0, twoSided: false };
+    const panel: Panel = { face: f, offset: sign.panelShiftM ?? 0, bottom: y, yaw: 0, twoSided: false };
     y -= gap;
     return panel;
   });
-  return { panels, posts: [{ offset: 0, depth: -0.07, top, radius: 0.045 }] };
+  return { panels, posts: sign.omitPost ? [] : [{ offset: 0, depth: -0.07, top, radius: 0.045 }] };
 }
 
 function streetPlate(sign: SignRecord, measure: Measure): Omit<SignLayout, 'postColor' | 'backColor'> {
