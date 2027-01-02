@@ -1,0 +1,246 @@
+{
+  "id": "allmandring-10a",
+  "name": "Allmandring I, 10A",
+  "kind": "generator",
+  "lod2": [
+    "DEBW_5221000Qxla"
+  ],
+  "near": "experiments/v04-generator/glb/allmandring-10a.glb",
+  "far": "experiments/v04-generator/glb/allmandring-10a-far.glb",
+  "position": [
+    -569.67,
+    0,
+    -146.24
+  ],
+  "rotationDeg": 0,
+  "axesDeg": 0,
+  "build": [
+    "node",
+    "experiments/v04-generator/scripts/make-building.mjs",
+    "experiments/v04-generator/cards/allmandring-10a.json"
+  ],
+  "card": "experiments/v04-generator/cards/allmandring-10a.json",
+  "flatNormals": true,
+  "accepted": {},
+  "ground": {
+    "rings": [
+      [
+        [
+          -0.1,
+          10.25
+        ],
+        [
+          -0.1,
+          10.26
+        ],
+        [
+          -0.19,
+          11.82
+        ],
+        [
+          -3.89,
+          11.57
+        ],
+        [
+          -3.8,
+          10
+        ]
+      ],
+      [
+        [
+          1.17,
+          -11.43
+        ],
+        [
+          0.95,
+          -8.09
+        ],
+        [
+          -5.92,
+          -8.49
+        ],
+        [
+          -5.71,
+          -11.82
+        ]
+      ],
+      [
+        [
+          -6.97,
+          8.08
+        ],
+        [
+          -10.28,
+          7.85
+        ],
+        [
+          -9.93,
+          2.63
+        ],
+        [
+          -6.65,
+          2.85
+        ],
+        [
+          -6.64,
+          2.85
+        ]
+      ],
+      [
+        [
+          0.95,
+          -8.09
+        ],
+        [
+          4.07,
+          -7.91
+        ],
+        [
+          3.92,
+          -6.24
+        ],
+        [
+          2.99,
+          -6.3
+        ],
+        [
+          -6.03,
+          -6.87
+        ],
+        [
+          -5.92,
+          -8.49
+        ]
+      ],
+      [
+        [
+          7.11,
+          -4.53
+        ],
+        [
+          7.13,
+          -4.53
+        ],
+        [
+          6.77,
+          0.78
+        ],
+        [
+          6.1,
+          10.66
+        ],
+        [
+          1.89,
+          10.39
+        ],
+        [
+          -0.1,
+          10.26
+        ],
+        [
+          -0.1,
+          10.25
+        ],
+        [
+          -3.8,
+          10
+        ],
+        [
+          -7.08,
+          9.78
+        ],
+        [
+          -6.96,
+          8.08
+        ],
+        [
+          -6.97,
+          8.08
+        ],
+        [
+          -6.64,
+          2.85
+        ],
+        [
+          -6.65,
+          2.85
+        ],
+        [
+          -6.03,
+          -6.87
+        ],
+        [
+          2.99,
+          -6.3
+        ],
+        [
+          3.92,
+          -6.24
+        ],
+        [
+          7.23,
+          -6.03
+        ]
+      ],
+      [
+        [
+          7.13,
+          -4.53
+        ],
+        [
+          10.28,
+          -4.3
+        ],
+        [
+          9.98,
+          0.96
+        ],
+        [
+          6.77,
+          0.78
+        ]
+      ]
+    ],
+    "bottom": -3.5300000000000002
+  },
+  "views": {
+    "trial-photo-direction": {
+      "eye": [
+        22.433571999999998,
+        0.2599999999999998,
+        -4.349366
+      ],
+      "look": [
+        0,
+        3.572,
+        0
+      ],
+      "fov": 70,
+      "neighbours": false,
+      "ground": false
+    },
+    "trial-distance-40m": {
+      "eye": [
+        49.873571999999996,
+        0.2599999999999998,
+        -9.669366
+      ],
+      "look": [
+        0,
+        3.572,
+        0
+      ],
+      "fov": 52,
+      "neighbours": false,
+      "ground": false
+    }
+  },
+  "note": "Photo-direction camera approximate, not calibrated; source pixels not included.",
+  "tests": [
+    [
+      "node",
+      "--test",
+      "experiments/v04-generator/test/generator.test.mjs"
+    ]
+  ]
+}

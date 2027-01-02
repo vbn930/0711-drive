@@ -44,12 +44,26 @@ describe('generic housing wall looks', () => {
     expect(selectHouseWallLook(b, 'punched_brick', texturesManifest, ids)).toBe(0);
   });
 
-  it('meets the 60/25/15 share in all 808 actual generic houses, excludes custom/non-housing and varies named streets', () => {
+  it('meets the 60/25/15 share in all 807 actual generic houses after the 10A custom replacement, excludes custom/non-housing and varies named streets', () => {
+    // The independently audited pre-trial inventory was 808 generic houses.
+    // Exactly one previously offwhite residential LoD2 host is now a custom model.
+    const hostId = 'DEBW_5221000Qxla';
+    const replacement = detailed.find(b => b.id === 'allmandring-10a');
+    expect(replacement?.hideLod2Ids).toEqual([hostId]);
+    const chunk = manifest.chunks.find(c => c.id === 'c_2029_21596')!;
+    const payload = expandChunkBuildings(JSON.parse(fs.readFileSync(worldDir + chunk.buildings.file, 'utf8')));
+    const host = payload.buildings.find(b => b.id === hostId)!;
+    expect(host.function).toBe('31001_1010');
+    expect(selectWallTextureKey(host, texturesManifest)).toBe('punched_brick');
+    expect(selectHouseWallLook(host, 'punched_brick', texturesManifest)).toBe(HOUSE_WALL_LOOK.offwhite);
+    const protectedIds = collectProtectedHouseWallIds(detailed, manifest.replacements, chunk.replacements, payload.replacements);
+    expect(protectedIds.has(hostId)).toBe(true);
+    expect(selectHouseWallLook(host, 'punched_brick', texturesManifest, protectedIds)).toBe(HOUSE_WALL_LOOK.brick);
     const run = spawnSync(execPath, ['scripts/world/check-house-walls.mjs'], {encoding:'utf8'});
     expect(run.status).toBe(0);
     const result = JSON.parse(run.stdout);
-    expect(result.totalGenericHouses).toBe(808);
-    expect(result.looks).toEqual({punched_brick:124,offwhite:485,beige:199});
+    expect(result.totalGenericHouses).toBe(808 - 1);
+    expect(result.looks).toEqual({punched_brick:124,offwhite:485 - 1,beige:199});
     expect(result.otherCount).toBeGreaterThan(0);
     expect(result.protectedCount).toBeGreaterThan(0);
     expect(result.uniformGroups).toEqual([]);

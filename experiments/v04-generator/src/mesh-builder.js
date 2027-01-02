@@ -375,3 +375,27 @@ export class MeshCollector {
     return { parts, triangles: totalTriangles, drawCalls: parts.length };
   }
 }
+
+/** Losslessly index exact position/normal/UV/RGBA tuples in a generated mesh.
+ * Existing callers keep their original byte output unless they opt in.
+ * The order of triangles and each expanded float32 attribute is unchanged.
+ */
+export function indexExactMesh(mesh) {
+  return {...mesh,parts:mesh.parts.map(part=>{
+    const groups=[['position',3],['normal',3],['uv',2],['color',4]];
+    const bitViews=groups.map(([k])=>new Uint32Array(part[k].buffer,part[k].byteOffset,part[k].length));
+    const arrays=groups.map(()=>[]),seen=new Map(),indices=[];
+    for(const i of part.index){
+      const key=bitViews.flatMap((bits,j)=>Array.from(bits.subarray(i*groups[j][1],(i+1)*groups[j][1]))).join(',');
+      let n=seen.get(key);
+      if(n===undefined){
+        n=seen.size;seen.set(key,n);
+        groups.forEach(([k,w],j)=>arrays[j].push(...part[k].subarray(i*w,(i+1)*w)));
+      }
+      indices.push(n);
+    }
+    const next={...part,index:seen.size>65535?Uint32Array.from(indices):Uint16Array.from(indices),vertices:seen.size};
+    groups.forEach(([k],j)=>next[k]=Float32Array.from(arrays[j]));
+    return next;
+  })};
+}

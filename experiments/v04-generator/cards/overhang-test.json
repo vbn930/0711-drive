@@ -1,0 +1,112 @@
+{
+  "schema": "building-card/0.1",
+  "id": "overhang-test",
+  "seed": 99,
+  "name": { "value": "Big Shape Test — Overhang on Columns", "status": "confirmed" },
+  "address": { "value": "Synthetic test building (row scene)", "status": "confirmed" },
+  "lod2Ids": { "value": ["SYNTH_OVERHANG_TEST"], "status": "confirmed" },
+  "features": [
+    { "value": "Set-back ground-floor core with a 1.8 m deep cut-away glass entrance", "status": "confirmed" },
+    { "value": "Two-storey overhanging upper box projecting 5 m over the ground floor with closed underside", "status": "confirmed" },
+    { "value": "Concrete support columns under the overhang perimeter (car-passable clearance 3.8 m)", "status": "confirmed" },
+    { "value": "Stepped-back upper penthouse volume on the roof", "status": "confirmed" }
+  ],
+  "storeys": {
+    "count": { "value": 2, "status": "confirmed" },
+    "heights": { "value": [3.4, 3.4], "status": "confirmed" },
+    "plinthHeight": { "value": 0.15, "status": "confirmed" }
+  },
+  "wall": {
+    "material": { "value": "concrete_precast", "status": "confirmed" },
+    "colour": { "value": "#d6d2ca", "status": "confirmed" },
+    "panelJoint": { "value": 0.0, "status": "confirmed" },
+    "bandHeight": { "value": 0.35, "status": "confirmed" },
+    "bandColour": { "value": "#ccc8c0", "status": "confirmed" }
+  },
+  "volumes": [
+    {
+      "id": "ground_core",
+      "status": "confirmed",
+      "outline": [[-8, -7], [-8, 7], [8, 7], [8, -7]],
+      "bottomY": "ground",
+      "topY": 3.8,
+      "storeys": { "count": 1, "heights": [3.5], "plinthHeight": 0.1 },
+      "wall": { "material": "concrete", "colour": "#8e8b85", "bandHeight": 0.25, "bandColour": "#8e8b85" },
+      "roof": { "material": "concrete", "colour": "#8e8b85", "parapetHeight": 0.1, "parapetWidth": 0.2 },
+      "cuts": [
+        {
+          "face": "south",
+          "position": 0.5,
+          "width": 5.0,
+          "height": 3.0,
+          "depth": 1.8,
+          "door": "recessed_glass",
+          "status": "confirmed"
+        }
+      ],
+      "faces": {
+        "default": {
+          "bayWidth": 3.2,
+          "pattern": {
+            "windowType": "full_height",
+            "widthShare": 0.72,
+            "sill": 0.1,
+            "head": 3.1,
+            "recess": 0.16,
+            "divisions": 2,
+            "frameColour": "#484e54",
+            "shading": "none"
+          }
+        }
+      }
+    },
+    {
+      "id": "overhang_box",
+      "status": "confirmed",
+      "outline": [[-13, -9], [-13, 12], [13, 12], [13, -9]],
+      "bottomY": 3.8,
+      "topY": 11.2,
+      "storeys": { "count": 2, "heights": [3.4, 3.4], "plinthHeight": 0.0 },
+      "columns": { "spacing": 6.0, "inset": 0.7, "radius": 0.28, "colour": "#d4d0c8" }
+    },
+    {
+      "id": "roof_step",
+      "status": "confirmed",
+      "outline": [[-7, -5], [-7, 5], [7, 5], [7, -5]],
+      "bottomY": 11.2,
+      "topY": 14.6,
+      "storeys": { "count": 1, "heights": [3.1], "plinthHeight": 0.0 },
+      "wall": { "material": "metal_panel", "colour": "#c4c8cc", "bandHeight": 0.25, "bandColour": "#c4c8cc" }
+    }
+  ],
+  "faces": {
+    "default": {
+      "bayWidth": { "value": 2.6, "status": "confirmed" },
+      "pattern": {
+        "windowType": { "value": "band", "status": "confirmed" },
+        "widthShare": { "value": 0.96, "status": "confirmed" },
+        "sill": { "value": 0.9, "status": "confirmed" },
+        "head": { "value": 2.75, "status": "confirmed" },
+        "recess": { "value": 0.18, "status": "confirmed" },
+        "divisions": { "value": 2, "status": "confirmed" },
+        "frameColour": { "value": "#50565c", "status": "confirmed" },
+        "shading": { "value": "none", "status": "confirmed" }
+      }
+    }
+  },
+  "entrances": [],
+  "balconies": [],
+  "outsideStairs": [],
+  "roof": {
+    "type": { "value": "flat", "status": "confirmed" },
+    "material": { "value": "roof_gravel", "status": "confirmed" },
+    "colour": { "value": "#8e867e", "status": "confirmed" },
+    "coverHoles": { "value": false, "status": "confirmed" },
+    "edge": {
+      "parapetHeight": { "value": 0.4, "status": "confirmed" },
+      "parapetWidth": { "value": 0.35, "status": "confirmed" },
+      "colour": { "value": "#d6d2ca", "status": "confirmed" }
+    },
+    "objects": []
+  }
+}
