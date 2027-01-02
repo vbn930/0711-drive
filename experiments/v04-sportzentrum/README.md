@@ -1,6 +1,6 @@
 # Sportzentrum / Allmandring 28, 28B, 28F
 
-**Current model: [SPORTZ3](SPORTZ3.md).** The coordinator selected OSM-based pyramid/canopy plan and rebuilt the entrance notch after the failed joint photo solve. The original SPORTZ/SPORTZ2 measurements and photo results below are historical snapshots, not the current geometry; do not rerun previous photo-fitting commands as part of SPORTZ3. Photo FIT remains FAIL. Current generation and verification are in SPORTZ3.
+**Current model: [SPORTZ4](SPORTZ4.md), map geometry from [SPORTZ3](SPORTZ3.md).** The coordinator selected OSM-based pyramid/canopy plan and rebuilt the entrance notch after the failed joint photo solve. The original SPORTZ/SPORTZ2 measurements and photo results below are historical snapshots, not the current geometry; do not rerun previous photo-fitting commands as part of SPORTZ3. Photo FIT remains FAIL. Current generation and verification are in SPORTZ3.
 
 Three LoD2 masses (28 institute, 28B sports hall, 28F research extension), generated from the source roof polygons at base `93606cea1b8234671252346f1ae21c22b7d67db1`. Model axes +9.47°, origin (-1030,0,250). Runtime is split into two independently loaded entries solely because the original buildings live in two chunks: 28 in c_2027_21595, 28B/28F in c_2027_21594. Combined limits apply to both entries. No limits, global runtime code, or shared material definitions changed.
 
