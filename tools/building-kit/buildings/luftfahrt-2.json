@@ -1,0 +1,96 @@
+{
+  "id": "luftfahrt-2",
+  "name": "Luftfahrt 2, Pfaffenwaldring 27",
+  "kind": "generator",
+  "lod2": [
+    "DEBW_5221000Qz2r"
+  ],
+  "near": "experiments/v04-generator/glb/luftfahrt-2.glb",
+  "far": "experiments/v04-generator/glb/luftfahrt-2-far.glb",
+  "position": [
+    -226.57,
+    0,
+    -653.12
+  ],
+  "rotationDeg": 0,
+  "axesDeg": 0,
+  "build": [
+    "node",
+    "experiments/v04-generator/scripts/make-building.mjs",
+    "experiments/v04-generator/cards/luftfahrt-2.json"
+  ],
+  "card": "experiments/v04-generator/cards/luftfahrt-2.json",
+  "flatNormals": true,
+  "accepted": {},
+  "ground": {
+    "rings": [
+      [
+        [
+          -18.02,
+          27.02
+        ],
+        [
+          -14.17,
+          -29.25
+        ],
+        [
+          -6.19,
+          -28.69
+        ],
+        [
+          -1.86,
+          -28.39
+        ],
+        [
+          18.02,
+          -27.02
+        ],
+        [
+          14.17,
+          29.25
+        ]
+      ]
+    ],
+    "bottom": 8.688168192797635
+  },
+  "views": {
+    "trial-photo-direction": {
+      "eye": [
+        -36.036325,
+        12.87,
+        -42.13478
+      ],
+      "look": [
+        0,
+        14.718,
+        0
+      ],
+      "fov": 70,
+      "neighbours": false,
+      "ground": false
+    },
+    "trial-distance-40m": {
+      "eye": [
+        -46.436325000000004,
+        12.87,
+        -54.29478
+      ],
+      "look": [
+        0,
+        14.718,
+        0
+      ],
+      "fov": 52,
+      "neighbours": false,
+      "ground": false
+    }
+  },
+  "note": "Photo-direction camera approximate, not calibrated; source pixels not included.",
+  "tests": [
+    [
+      "node",
+      "--test",
+      "experiments/v04-generator/test/generator.test.mjs"
+    ]
+  ]
+}

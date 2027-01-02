@@ -4926,6 +4926,157 @@
      }
     ]
    }
+  },
+  {
+   "id": "ifsw-43",
+   "label": "IFSW, Pfaffenwaldring 43",
+   "chunk": "c_2030_21597",
+   "hideLod2Ids": [
+    "DEBW_5221000QyY3"
+   ],
+   "trim": [],
+   "worldPosition": [-410.755,0,-355.405],
+   "rotationYRad": 0,
+   "detailedGlb": "models/ifsw-43.glb.gz",
+   "distantGlb": "models/ifsw-43-far.glb.gz",
+   "switchDistanceM": 90,
+   "switchDistanceMobileM": 55,
+   "roofMinY": 11.29,
+   "fetchAfterStart": true,
+   "farCollisionSafe": false,
+   "source": "experiments/v04-generator/glb",
+   "colliderSource": "experiments/v04-generator/glb/ifsw-43-colliders.json",
+   "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
+   "creditName": "IFSW, Pfaffenwaldring 43",
+   "colliders": {
+    "outlines": [
+     [[17.435,20.055],[20.035,-17.465],[-17.465,-20.055],[-20.035,17.415]]
+    ],
+    "circles": [],
+    "volumes": [
+     {
+      "outline": [[-17.835302376593248,-14.656077801187166],[-18.234364814914613,-14.683448777074167],[-18.521760061728116,-10.493293174699833],[-18.12269762340675,-10.465922198812832]],
+      "minY": 1.2125076814407558,
+      "maxY": 2.14
+     },
+     {
+      "outline": [[-18.234364814914613,-14.683448777074167],[-18.63342725323598,-14.710819752961168],[-18.920822500049482,-10.520664150586834],[-18.521760061728116,-10.493293174699833]],
+      "minY": 1.2125076814407558,
+      "maxY": 2.078929668777251
+     },
+     {
+      "outline": [[-18.63342725323598,-14.710819752961168],[-19.03248969155734,-14.738190728848167],[-19.319884938370844,-10.548035126473833],[-18.920822500049482,-10.520664150586834]],
+      "minY": 1.2125076814407558,
+      "maxY": 2.0178593375545018
+     },
+     {
+      "outline": [[-19.03248969155734,-14.738190728848167],[-19.431552129878707,-14.765561704735168],[-19.71894737669221,-10.575406102360834],[-19.319884938370844,-10.548035126473833]],
+      "minY": 1.2125076814407558,
+      "maxY": 1.9567890063317526
+     },
+     {
+      "outline": [[-19.431552129878707,-14.765561704735168],[-19.830614568200073,-14.792932680622169],[-20.118009815013576,-10.602777078247835],[-19.71894737669221,-10.575406102360834]],
+      "minY": 1.2125076814407558,
+      "maxY": 1.8957186751090034
+     },
+     {
+      "outline": [[-19.830614568200073,-14.792932680622169],[-20.229677006521438,-14.82030365650917],[-20.51707225333494,-10.630148054134835],[-20.118009815013576,-10.602777078247835]],
+      "minY": 1.2125076814407558,
+      "maxY": 1.8346483438862542
+     },
+     {
+      "outline": [[-20.229677006521438,-14.82030365650917],[-20.6287394448428,-14.847674632396169],[-20.916134691656303,-10.657519030021835],[-20.51707225333494,-10.630148054134835]],
+      "minY": 1.2125076814407558,
+      "maxY": 1.773578012663505
+     }
+    ],
+    "surfaces": []
+   },
+   "budgetSpots": [
+    {
+     "name": "ifsw_43_trial",
+     "x": -410.4182945997411,
+     "z": -332.2447519089383,
+     "heading": 0
+    }
+   ]
+  },
+  {
+   "id": "allmandring-10a",
+   "label": "Allmandring I, 10A",
+   "chunk": "c_2029_21596",
+   "hideLod2Ids": [
+    "DEBW_5221000Qxla"
+   ],
+   "trim": [],
+   "worldPosition": [-569.67,0,-146.24],
+   "rotationYRad": 0,
+   "detailedGlb": "models/allmandring-10a.glb.gz",
+   "distantGlb": "models/allmandring-10a-far.glb.gz",
+   "switchDistanceM": 90,
+   "switchDistanceMobileM": 55,
+   "roofMinY": 3.98,
+   "fetchAfterStart": true,
+   "farCollisionSafe": false,
+   "source": "experiments/v04-generator/glb",
+   "colliderSource": "experiments/v04-generator/glb/allmandring-10a-colliders.json",
+   "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
+   "creditName": "Allmandring I, 10A",
+   "colliders": {
+    "outlines": [
+     [[7.23,-6.03],[-6.03,-6.87],[-7.08,9.78],[6.1,10.66]],
+     [[-3.8,10],[-3.89,11.57],[-0.19,11.82],[-0.1,10.25]],
+     [[-5.71,-11.82],[-5.92,-8.49],[0.95,-8.09],[1.17,-11.43]],
+     [[-6.65,2.85],[-9.93,2.63],[-10.28,7.85],[-6.97,8.08]],
+     [[-5.92,-8.49],[-6.03,-6.87],[3.92,-6.24],[4.07,-7.91]],
+     [[6.77,0.78],[9.98,0.96],[10.28,-4.3],[7.13,-4.53]]
+    ],
+    "circles": []
+   },
+   "budgetSpots": [
+    {
+     "name": "allmandring_10a_trial",
+     "x": -577.3397940187674,
+     "z": -190.23427031984656,
+     "heading": 0
+    }
+   ]
+  },
+  {
+   "id": "luftfahrt-2",
+   "label": "Luftfahrt 2, Pfaffenwaldring 27",
+   "chunk": "c_2031_21598",
+   "hideLod2Ids": [
+    "DEBW_5221000Qz2r"
+   ],
+   "trim": [],
+   "worldPosition": [-226.57,0,-653.12],
+   "rotationYRad": 0,
+   "detailedGlb": "models/luftfahrt-2.glb.gz",
+   "distantGlb": "models/luftfahrt-2-far.glb.gz",
+   "switchDistanceM": 90,
+   "switchDistanceMobileM": 55,
+   "roofMinY": 19.79,
+   "fetchAfterStart": true,
+   "farCollisionSafe": false,
+   "source": "experiments/v04-generator/glb",
+   "colliderSource": "experiments/v04-generator/glb/luftfahrt-2-colliders.json",
+   "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
+   "creditName": "Luftfahrt 2, Pfaffenwaldring 27",
+   "colliders": {
+    "outlines": [
+     [[14.17,29.25],[18.02,-27.02],[-14.17,-29.25],[-18.02,27.02]]
+    ],
+    "circles": []
+   },
+   "budgetSpots": [
+    {
+     "name": "luftfahrt_2_trial",
+     "x": -231.71470134898559,
+     "z": -589.5152263888085,
+     "heading": 0
+    }
+   ]
   }
  ],
  "ground": [
@@ -5266,6 +5417,18 @@
    "license": "Own work, drawn from formulas"
   },
   {
+   "file": "models/allmandring-10a-far.glb.gz",
+   "bytes": 8994,
+   "sha256": "c29e0b726b8d691d030ab2d2e758b747164b68843c50c41b27e2a6e9ddfc25f4",
+   "license": "Own work, measured in LGL dl-de/by-2-0 data"
+  },
+  {
+   "file": "models/allmandring-10a.glb.gz",
+   "bytes": 59123,
+   "sha256": "996cec6377c9c352743e546daa8f33c44d187ca238cb9cfc6e6cdc23cfdeeb27",
+   "license": "Own work, measured in LGL dl-de/by-2-0 data"
+  },
+  {
    "file": "models/arena2036-far.glb.gz",
    "bytes": 11584,
    "sha256": "95fdb42b86919f29d5a49e46721c5f7836f6b336a8fd0b81199a2aed5e813742",
@@ -5311,6 +5474,18 @@
    "file": "models/hdm.glb.gz",
    "bytes": 242516,
    "sha256": "6915098f21f5d3bbdf5f2c9fb348191c9319233ac7c49594b76db921500ca465",
+   "license": "Own work, measured in LGL dl-de/by-2-0 data"
+  },
+  {
+   "file": "models/ifsw-43-far.glb.gz",
+   "bytes": 10652,
+   "sha256": "189e4265096a93479a09f26fb919a2df913729e22a93d34f93972cdfa2d230d5",
+   "license": "Own work, measured in LGL dl-de/by-2-0 data"
+  },
+  {
+   "file": "models/ifsw-43.glb.gz",
+   "bytes": 125887,
+   "sha256": "bd0db92f7606fd93191afa3b759cbbb07bae60aa661ade33e716a17275c51cd3",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
@@ -5383,6 +5558,18 @@
    "file": "models/library.glb.gz",
    "bytes": 183051,
    "sha256": "4b16abaabd4f17863faeea667eec0550df4273c0de7b3edf4c907431f54a7090",
+   "license": "Own work, measured in LGL dl-de/by-2-0 data"
+  },
+  {
+   "file": "models/luftfahrt-2-far.glb.gz",
+   "bytes": 5658,
+   "sha256": "f93366ac4c224043f96de508e4cf40e2179cd2f26acfb04d8acecd74857fb8af",
+   "license": "Own work, measured in LGL dl-de/by-2-0 data"
+  },
+  {
+   "file": "models/luftfahrt-2.glb.gz",
+   "bytes": 66240,
+   "sha256": "5ac97fcb0e2094f07be889661b1c62e3e3ec5cf3871fcd3659ee5a74e083ec32",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {

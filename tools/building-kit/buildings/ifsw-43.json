@@ -1,0 +1,90 @@
+{
+  "id": "ifsw-43",
+  "name": "IFSW, Pfaffenwaldring 43",
+  "kind": "generator",
+  "lod2": [
+    "DEBW_5221000QyY3"
+  ],
+  "near": "experiments/v04-generator/glb/ifsw-43.glb",
+  "far": "experiments/v04-generator/glb/ifsw-43-far.glb",
+  "position": [
+    -410.755,
+    0,
+    -355.405
+  ],
+  "rotationDeg": 0,
+  "axesDeg": 0,
+  "build": [
+    "node",
+    "experiments/v04-generator/scripts/make-building.mjs",
+    "experiments/v04-generator/cards/ifsw-43.json"
+  ],
+  "card": "experiments/v04-generator/cards/ifsw-43.json",
+  "flatNormals": true,
+  "accepted": {
+    "LoD2 outline": "Photo-supported raised exterior access stairs and projecting glass canopy, missing from main LoD2 solid."
+  },
+  "ground": {
+    "rings": [
+      [
+        [
+          -20.035,
+          17.415
+        ],
+        [
+          -17.465,
+          -20.055
+        ],
+        [
+          20.035,
+          -17.465
+        ],
+        [
+          17.435,
+          20.055
+        ]
+      ]
+    ],
+    "bottom": -0.2523874509334575
+  },
+  "views": {
+    "trial-photo-direction": {
+      "eye": [
+        -32.379644,
+        3.66,
+        -17.293673499999997
+      ],
+      "look": [
+        0,
+        5.8296,
+        0
+      ],
+      "fov": 70,
+      "neighbours": false,
+      "ground": false
+    },
+    "trial-distance-40m": {
+      "eye": [
+        -57.01964400000001,
+        3.66,
+        -30.4536735
+      ],
+      "look": [
+        0,
+        5.8296,
+        0
+      ],
+      "fov": 52,
+      "neighbours": false,
+      "ground": false
+    }
+  },
+  "note": "Photo-direction camera approximate, not calibrated; source pixels not included.",
+  "tests": [
+    [
+      "node",
+      "--test",
+      "experiments/v04-generator/test/generator.test.mjs"
+    ]
+  ]
+}

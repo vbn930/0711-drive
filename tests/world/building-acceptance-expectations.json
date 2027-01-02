@@ -2384,5 +2384,542 @@
         }
       }
     }
+  },
+  "ifsw-43": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 500,
+        "maxTriangles": 30000,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          -0.39,
+          -0.14
+        ],
+        "topY": [
+          11.379999999999999,
+          11.48
+        ],
+        "planBounds": {
+          "x": [
+            -20.916134691656303,
+            20.035
+          ],
+          "z": [
+            -20.055,
+            20.055
+          ],
+          "toleranceM": 0.25
+        }
+      },
+      "far": {
+        "minValidTriangles": 80,
+        "maxTriangles": 1500,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          -0.39,
+          -0.14
+        ],
+        "topY": [
+          11.379999999999999,
+          11.48
+        ],
+        "planBounds": {
+          "x": [
+            -20.916134691656303,
+            20.035
+          ],
+          "z": [
+            -20.055,
+            20.055
+          ],
+          "toleranceM": 0.25
+        }
+      },
+      "wallProbes": [
+        {
+          "from": [
+            24.72065,
+            2.38728,
+            1.70978
+          ],
+          "to": [
+            16.73978,
+            2.38728,
+            1.15674
+          ],
+          "expectedBoundary": [
+            18.735,
+            1.295
+          ],
+          "maxErrorM": 0.28
+        },
+        {
+          "from": [
+            -24.73594,
+            2.26434,
+            -1.73056
+          ],
+          "to": [
+            -16.75469,
+            2.26434,
+            -1.18315
+          ],
+          "expectedBoundary": [
+            -18.75,
+            -1.32
+          ],
+          "maxErrorM": 0.28
+        },
+        {
+          "from": [
+            -1.72169,
+            1.89526,
+            24.72016
+          ],
+          "to": [
+            -1.15944,
+            1.89526,
+            16.73995
+          ],
+          "expectedBoundary": [
+            -1.3,
+            18.735
+          ],
+          "maxErrorM": 0.28
+        },
+        {
+          "from": [
+            1.69842,
+            2.66888,
+            -24.74574
+          ],
+          "to": [
+            1.14719,
+            2.66888,
+            -16.76475
+          ],
+          "expectedBoundary": [
+            1.285,
+            -18.76
+          ],
+          "maxErrorM": 0.28
+        }
+      ],
+      "routes": [
+        {
+          "name": "Existing mapped road centreline segment",
+          "start": [
+            -3.65964,
+            22.9892
+          ],
+          "end": [
+            4.33305,
+            23.3313
+          ],
+          "halfWidthM": 1,
+          "groundY": [
+            0.19,
+            0.43
+          ],
+          "minClearanceM": 2.5
+        }
+      ],
+      "basis": "Independent LGL current decoded exact LoD2 ground and crest, foundation minus 0.8m; IFSW exterior steps/canopy estimated from public photo, PWR27 local deck projection estimated 1.4m only; route sampled on existing mapped road centreline and decoded gameplay terrain. Bounds are local x east/z south, world Y absolute. Foundation sampled independently every 0.1m on surveyed ground rings, 0.8m below local minimum; centimetre-scale stagger at adjacent volume undersides. Stair collision is a height-aware tread volume; outline bounds refer to main LoD2 solid only.",
+      "colliderBounds": {
+        "x": [
+          -20.035,
+          20.035
+        ],
+        "z": [
+          -20.055,
+          20.055
+        ],
+        "toleranceM": 0.15
+      }
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": -410.4182945997411,
+          "z": -332.2447519089383,
+          "heading": 0
+        },
+        "far": {
+          "x": -245.72,
+          "z": -355.405,
+          "heading": -1.5707963267948966
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": -410.4182945997411,
+          "z": -332.2447519089383,
+          "heading": 0
+        },
+        "far": {
+          "x": -295.72,
+          "z": -355.405,
+          "heading": -1.5707963267948966
+        }
+      }
+    }
+  },
+  "allmandring-10a": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 500,
+        "maxTriangles": 30000,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          -3.66,
+          -3.42
+        ],
+        "topY": [
+          10.36,
+          10.46
+        ],
+        "planBounds": {
+          "x": [
+            -10.28,
+            10.28
+          ],
+          "z": [
+            -11.82,
+            11.82
+          ],
+          "toleranceM": 0.25
+        }
+      },
+      "far": {
+        "minValidTriangles": 80,
+        "maxTriangles": 1500,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          -3.66,
+          -3.42
+        ],
+        "topY": [
+          10.36,
+          10.46
+        ],
+        "planBounds": {
+          "x": [
+            -10.28,
+            10.28
+          ],
+          "z": [
+            -11.82,
+            11.82
+          ],
+          "toleranceM": 0.25
+        }
+      },
+      "wallProbes": [
+        {
+          "from": [
+            16.12027,
+            -0.22072,
+            -1.32835
+          ],
+          "to": [
+            8.13324,
+            -0.22072,
+            -1.78388
+          ],
+          "expectedBoundary": [
+            10.13,
+            -1.67
+          ],
+          "maxErrorM": 0.28
+        },
+        {
+          "from": [
+            -16.09156,
+            -0.0617,
+            4.8386
+          ],
+          "to": [
+            -8.10948,
+            -0.0617,
+            5.3738
+          ],
+          "expectedBoundary": [
+            -10.105,
+            5.24
+          ],
+          "maxErrorM": 0.28
+        },
+        {
+          "from": [
+            3.61099,
+            1.05014,
+            16.5127
+          ],
+          "to": [
+            4.123,
+            1.05014,
+            8.5291
+          ],
+          "expectedBoundary": [
+            3.995,
+            10.525
+          ],
+          "maxErrorM": 0.28
+        },
+        {
+          "from": [
+            -1.93043,
+            -1.28562,
+            -17.61538
+          ],
+          "to": [
+            -2.38319,
+            -1.28562,
+            -9.62821
+          ],
+          "expectedBoundary": [
+            -2.27,
+            -11.625
+          ],
+          "maxErrorM": 0.28
+        }
+      ],
+      "routes": [
+        {
+          "name": "Existing mapped road centreline segment",
+          "start": [
+            -3.76184,
+            -44.84742
+          ],
+          "end": [
+            -11.57775,
+            -43.14112
+          ],
+          "halfWidthM": 1,
+          "groundY": [
+            -5.05,
+            -4.5
+          ],
+          "minClearanceM": 2.5
+        }
+      ],
+      "basis": "Independent LGL current decoded exact LoD2 ground and crest, foundation minus 0.8m; IFSW exterior steps/canopy estimated from public photo, PWR27 local deck projection estimated 1.4m only; route sampled on existing mapped road centreline and decoded gameplay terrain. Bounds are local x east/z south, world Y absolute. Foundation sampled independently every 0.1m on surveyed ground rings, 0.8m below local minimum; centimetre-scale stagger at adjacent volume undersides.",
+      "colliderBounds": {
+        "x": [
+          -10.28,
+          10.28
+        ],
+        "z": [
+          -11.82,
+          11.82
+        ],
+        "toleranceM": 0.15
+      }
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": -577.3397940187674,
+          "z": -190.23427031984656,
+          "heading": 0
+        },
+        "far": {
+          "x": -414.39,
+          "z": -146.24,
+          "heading": -1.5707963267948966
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": -577.3397940187674,
+          "z": -190.23427031984656,
+          "heading": 0
+        },
+        "far": {
+          "x": -464.39,
+          "z": -146.24,
+          "heading": -1.5707963267948966
+        }
+      }
+    }
+  },
+  "luftfahrt-2": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 500,
+        "maxTriangles": 30000,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          8.55,
+          8.8
+        ],
+        "topY": [
+          19.919999999999998,
+          20.02
+        ],
+        "planBounds": {
+          "x": [
+            -18.02,
+            18.02
+          ],
+          "z": [
+            -30.65,
+            29.25
+          ],
+          "toleranceM": 0.6
+        }
+      },
+      "far": {
+        "minValidTriangles": 80,
+        "maxTriangles": 1500,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          8.55,
+          8.8
+        ],
+        "topY": [
+          19.919999999999998,
+          20.02
+        ],
+        "planBounds": {
+          "x": [
+            -18.02,
+            18.02
+          ],
+          "z": [
+            -30.65,
+            29.25
+          ],
+          "toleranceM": 0.6
+        }
+      },
+      "wallProbes": [
+        {
+          "from": [
+            22.08101,
+            12.39688,
+            1.52456
+          ],
+          "to": [
+            14.09966,
+            12.39688,
+            0.97848
+          ],
+          "expectedBoundary": [
+            16.095,
+            1.115
+          ],
+          "maxErrorM": 0.28
+        },
+        {
+          "from": [
+            -21.311005179122787,
+            12.418043836593627,
+            -12.778563176463887
+          ],
+          "to": [
+            -13.329664940292403,
+            12.418043836593627,
+            -12.232478941178709
+          ],
+          "expectedBoundary": [
+            -15.325,
+            -12.369000000000003
+          ],
+          "maxErrorM": 0.28
+        },
+        {
+          "from": [
+            -2.33966,
+            12.33772,
+            34.12065
+          ],
+          "to": [
+            -1.78678,
+            12.33772,
+            26.13978
+          ],
+          "expectedBoundary": [
+            -1.925,
+            28.135
+          ],
+          "maxErrorM": 0.28
+        },
+        {
+          "from": [
+            2.3396632039581284,
+            12.376480127334595,
+            -34.12065405175434
+          ],
+          "to": [
+            1.7867789320139558,
+            12.376480127334595,
+            -26.139781982748552
+          ],
+          "expectedBoundary": [
+            1.924999999999999,
+            -28.134999999999998
+          ],
+          "maxErrorM": 0.28
+        }
+      ],
+      "routes": [
+        {
+          "name": "Existing mapped road centreline segment",
+          "start": [
+            -9.13735,
+            63.36239
+          ],
+          "end": [
+            -1.15205,
+            63.84716
+          ],
+          "halfWidthM": 1,
+          "groundY": [
+            9.39,
+            9.53
+          ],
+          "minClearanceM": 2.5
+        }
+      ],
+      "basis": "Independent LGL current decoded exact LoD2 ground and crest, foundation minus 0.8m; IFSW exterior steps/canopy estimated from public photo, PWR27 local deck projection estimated 1.4m only; route sampled on existing mapped road centreline and decoded gameplay terrain. Bounds are local x east/z south, world Y absolute. Foundation sampled independently every 0.1m on surveyed ground rings, 0.8m below local minimum; centimetre-scale stagger at adjacent volume undersides.",
+      "colliderBounds": {
+        "x": [
+          -18.02,
+          18.02
+        ],
+        "z": [
+          -29.25,
+          29.25
+        ],
+        "toleranceM": 0.15
+      }
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": -231.71470134898559,
+          "z": -589.5152263888085,
+          "heading": 0
+        },
+        "far": {
+          "x": -63.54999999999998,
+          "z": -653.12,
+          "heading": -1.5707963267948966
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": -231.71470134898559,
+          "z": -589.5152263888085,
+          "heading": 0
+        },
+        "far": {
+          "x": -113.55,
+          "z": -653.12,
+          "heading": -1.5707963267948966
+        }
+      }
+    }
   }
 }

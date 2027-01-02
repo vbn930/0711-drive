@@ -300,6 +300,10 @@ async function regen(){
   if(fs.existsSync(script))await node(id+'-rebuild',[script,'--check']);
  }
  for(const id of ['v04-iwz1','v04-iwz2','v04-eti','v04-hdm','v04-arena2036','v04-zve','v04-rennteam','v04-ilek','v04-east-b001']){const f='experiments/'+id+'/scripts/model.test.mjs';if(fs.existsSync(f))await nodeTests(id+'-model',[f]);}
+ if(fs.existsSync('experiments/v04-generator/scripts/make-all.mjs')) {
+  await node('generator-trial-rebuild',['experiments/v04-generator/scripts/make-all.mjs','--check']);
+  await nodeTests('generator-trial-model',fs.readdirSync('experiments/v04-generator/test').filter(f=>f.endsWith('.test.mjs')).sort().map(f=>'experiments/v04-generator/test/'+f));
+ }
  if(fs.existsSync('experiments/v04-mensa/test'))await nodeTests('mensa-model',fs.readdirSync('experiments/v04-mensa/test').filter(f=>f.endsWith('.test.mjs')).map(f=>'experiments/v04-mensa/test/'+f));
  if(fs.existsSync('scripts/scene-checks.mjs'))await sceneChecks();
  if(fs.existsSync('scripts/model-checks.mjs'))await modelChecks();
