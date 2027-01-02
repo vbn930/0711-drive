@@ -216,6 +216,11 @@
           "value": 0.12,
           "status": "estimated",
           "reason": "Visible narrow projecting concrete structural ribs between west bays; east plain continuation."
+        },
+        "plainContinuation": {
+          "value": true,
+          "status": "estimated",
+          "reason": "No usable photograph; same pitch and openings but no invented recessed detailing. Planar framed continuation for estimated surfaces only."
         }
       },
       "storeyOverrides": [
@@ -303,6 +308,11 @@
         "shading": {
           "value": "none",
           "status": "estimated"
+        },
+        "plainContinuation": {
+          "value": true,
+          "status": "estimated",
+          "reason": "No usable photograph; same pitch and openings but no invented recessed detailing. Planar framed continuation for estimated surfaces only."
         }
       }
     }

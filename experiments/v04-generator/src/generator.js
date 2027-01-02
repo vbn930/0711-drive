@@ -251,6 +251,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
   const near = new MeshCollector();
   const far = new MeshCollector();
   const generatedWindows = [], derivedBays = [];
+  const edgeEvidence=options.captureEdges?[]:null;
   const colliderParts = [];
   let totalEdges = 0;
   let globalMinY = Infinity, globalMaxY = -Infinity;
@@ -419,6 +420,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
     // ---------- BUILD WALLS FOR THIS VOLUME ----------
     for (let edgeIdx = 0; edgeIdx < edges.length; edgeIdx++) {
       const firstWindow = generatedWindows.length;
+      const starts=edgeEvidence?new Map([...near.buckets].map(([k,b])=>[k,Object.fromEntries(Object.entries(b).map(([k,v])=>[k,v.length]))])):null;
       const e = edges[edgeIdx];
       const { a, len, tx, tz, nx, nz, faceSpec } = e;
       const ox = a[0], oz = a[1];
@@ -706,6 +708,60 @@ export function generateBuilding(rawCard, lod2, options = {}) {
           bayInfos.push({ bIdx, bu0, bu1, origBu0, origBu1, localG, hitPortal, partialPortalFill, win, wy0, wy1, canOpen });
         }
 
+        // A concealed/unphotographed façade is a plain continuation, not a
+        // surveyed recessed window assembly. Keep its exact pitch, silhouette,
+        // frame/glazing palette, two-tier pattern, and window light seed, but
+        // use a solid shell and shallow planar window assemblies instead of
+        // four 3D reveal faces and separate frame extrusion at every opening.
+        // Never applies to any photographed facade or an entrance.
+        if(simpleContinuation && !storeyPortals.length) {
+          wallQuad(0,len,st.y0,yBand0,[...wallTint,1]);
+          const frame=(u0,u1,y0,y1,col,d=.029)=>{
+            if(u1-u0<.004||y1-y0<.004)return;
+            const pt=(u,y)=>[ox+tx*u+nx*d,y,oz+tz*u+nz*d];
+            near.addQuad('window_frame',pt(u0,y0),pt(u1,y0),pt(u1,y1),pt(u0,y1),[nx,0,nz],[[0,0],[1,0],[1,1],[0,1]],col);
+          };
+          for(const bi of bayInfos){
+            const {bu0,bu1,bIdx,win,wy0,wy1}=bi;
+            if(!bi.canOpen){
+              if(win.module==='louvre'&&!shared.some(q=>q.top>st.y0&&q.u0<bu1&&q.u1>bu0)){
+                const a=bu0+.07,b=bu1-.07,y0=st.y0+win.sill,y1=Math.min(yBand0,st.y0+win.head);
+                if(y1-y0>.4)frame(a,b,y0,y1,[.075,.085,.09,1]);
+              }
+              continue;
+            }
+            const curBayW=bu1-bu0,wWidth=Math.min(curBayW-.14,curBayW*win.widthShare),margin=curBayW-wWidth;
+            const offset=shifts.length>1?Math.min(margin-.04,Math.max(.04,shift*curBayW-wWidth*.15)):margin*.5;
+            let u0=bu0+offset,u1=u0+wWidth;
+            const edgePad=hasCornerGlass&&(bIdx===0||bIdx===bayCount-1)?.04:.08;
+            if(u0<edgePad){u0=edgePad;u1=Math.min(bu1-.04,u0+wWidth);}
+            if(u1>len-edgePad){u1=len-edgePad;u0=Math.max(bu0+.04,u1-wWidth);}
+            if(u1-u0<=.22||wy1-wy0<=.4)continue;
+            const col=[...computeMaterialTint('window_frame',win.frameColour),1];
+            const fw=Math.min(.06,(u1-u0)*.12);
+            const opening=(y0,y1,type)=>{
+              recordWindow(sIdx,bIdx,u0,u1,y0,y1,-.045,type);
+              frame(u0,u1,y0,y1,col);
+              glassQuad(u0+fw,u1-fw,y0+fw,y1-fw,-.045);
+              for(let j=1;j<win.divisions;j++){
+                const u=u0+(u1-u0)*j/win.divisions;
+                frame(u-fw*.45,u+fw*.45,y0+fw,y1-fw,col,.061);
+              }
+            };
+            opening(wy0,wy1,win.winType);
+            if(win.upperWindow){
+              const y0=Math.max(wy1+.08,st.y0+win.upperWindow.sill),y1=Math.min(yWindowMax,st.y0+win.upperWindow.head);
+              if(y1-y0>.25){
+                frame(u0,u1,wy1,y0,[...computeMaterialTint('window_frame',win.upperWindow.panelColour??wallColour),1]);
+                opening(y0,y1,'upper');
+                if(win.sunshadeBox)frame(u0,u1,y1,y1+win.sunshadeBox.height,[...computeMaterialTint('window_frame',win.sunshadeBox.colour),1]);
+              }
+            }
+            if(win.sunshadeBox)frame(u0,u1,wy1,wy1+win.sunshadeBox.height,[...computeMaterialTint('window_frame',win.sunshadeBox.colour),1],.067);
+          }
+          continue;
+        }
+
         // Fill portal-overlapping regions with exact surround wall (zero overlap with portal!)
         for (const bi of bayInfos) {
           if (!bi.hitPortal && !bi.partialPortalFill) continue;
@@ -956,7 +1012,7 @@ export function generateBuilding(rawCard, lod2, options = {}) {
         }
       }
 
-      if(card.evidence && faceSpec.pattern.ribWidth) {
+      if(card.evidence && faceSpec.pattern.ribWidth && !simpleContinuation) {
         const half=faceSpec.pattern.ribWidth/2, col=[...computeMaterialTint('concrete_precast','#969792'),1];
         for(let j=1;j<bayCount;j++){
           const u=j*bayW;
@@ -1198,7 +1254,9 @@ export function generateBuilding(rawCard, lod2, options = {}) {
           }
         };
         farShell(0,len,edgeBottom,floorBaseY,retint(plinthMat,plinthTint));
-        farShell(0,len,floorBaseY,roofDeckY,retint(wallMat,wallTint));
+        const body=retint(wallMat,wallTint);
+        if(simpleContinuation && faceSpec.pattern.farTintScale)for(let k=0;k<3;k++)body[k]=Math.min(1,body[k]*faceSpec.pattern.farTintScale[k]);
+        farShell(0,len,floorBaseY,roofDeckY,body);
         farShell(0,len,roofDeckY,volTopY,retint(wallMat,parapetTint));
         const windows=generatedWindows.slice(edgeWindowStart);
         for (const w of windows) {
@@ -1233,6 +1291,10 @@ export function generateBuilding(rawCard, lod2, options = {}) {
         farWallQuad('far_windows', floorBaseY, roofDeckY, [farWindowUV(farRow, 0, 0), farWindowUV(farRow, bayCount, 0), farWindowUV(farRow, bayCount, 1), farWindowUV(farRow, 0, 1)], [1, 1, 1, 1]);
       }
       }
+      if(edgeEvidence)edgeEvidence.push({volume:vol.id,face:e.face,edge:edgeIdx,parts:[...near.buckets].map(([k,b])=>{
+        const at=starts.get(k)??{pos:0,nor:0,uv:0,col:0,idx:0};
+        return {k,pos:b.pos.slice(at.pos),nor:b.nor.slice(at.nor),uv:b.uv.slice(at.uv),col:b.col.slice(at.col),idx:b.idx.slice(at.idx).map(i=>i-at.pos/3)};
+      }).filter(p=>p.idx.length).sort((a,b)=>a.k.localeCompare(b.k))});
     }
 
     // Shared option: Glass corner posts at corners where both adjacent faces have cornerGlass: true
@@ -1429,6 +1491,6 @@ export function generateBuilding(rawCard, lod2, options = {}) {
         farResult.triangles <= FAR_MAX_TRIANGLES &&
         farResult.drawCalls <= FAR_MAX_DRAW_CALLS,
     },
-    _debug: { bays:derivedBays, windows: generatedWindows, outerRing: primaryOuterRing, holes: primaryHoles, storeys: primaryStoreys, obb: lod2OBB },
+    _debug: { ...(edgeEvidence?{edgeEvidence}:{}), bays:derivedBays, windows: generatedWindows, outerRing: primaryOuterRing, holes: primaryHoles, storeys: primaryStoreys, obb: lod2OBB },
   };
 }

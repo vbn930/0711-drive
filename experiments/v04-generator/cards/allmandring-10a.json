@@ -206,6 +206,20 @@
         "shading": {
           "value": "none",
           "status": "not_found"
+        },
+        "plainContinuation": {
+          "value": true,
+          "status": "estimated",
+          "reason": "No usable photograph; same pitch and openings but no invented recessed detailing. Planar framed continuation for estimated surfaces only."
+        },
+        "farTintScale": {
+          "value": [
+            0.96,
+            1,
+            1.24
+          ],
+          "status": "estimated",
+          "reason": "Far shared render tint compensates measured near/far hue weighting difference on planar hidden continuation only; not a new photo color claim."
         }
       }
     },
@@ -246,6 +260,20 @@
         "shading": {
           "value": "none",
           "status": "not_found"
+        },
+        "plainContinuation": {
+          "value": true,
+          "status": "estimated",
+          "reason": "No usable photograph; same pitch and openings but no invented recessed detailing. Planar framed continuation for estimated surfaces only."
+        },
+        "farTintScale": {
+          "value": [
+            0.96,
+            1,
+            1.24
+          ],
+          "status": "estimated",
+          "reason": "Far shared render tint compensates measured near/far hue weighting difference on planar hidden continuation only; not a new photo color claim."
         }
       }
     }

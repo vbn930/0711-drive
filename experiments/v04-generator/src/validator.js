@@ -114,6 +114,7 @@ function validateWindowPattern(pat, path, storeyCount, errors) {
   if (pat.mergeAdjacent !== undefined) {
     checkField(pat.mergeAdjacent, `${path}.mergeAdjacent`, errors, isBool, { optional: true });
   }
+  if(pat.farTintScale!==undefined)checkField(pat.farTintScale,`${path}.farTintScale`,errors,v=>Array.isArray(v)&&v.length===3&&v.every(x=>Number.isFinite(x)&&x>=.8&&x<=1.25)?null:'must specify three bounded .8–1.25 tint scales');
   if(pat.plainContinuation!==undefined)checkField(pat.plainContinuation,`${path}.plainContinuation`,errors,isBool);
   if(pat.ribWidth!==undefined)checkField(pat.ribWidth,`${path}.ribWidth`,errors,isFiniteNum(.04,.3));
   if (pat.moduleSequence !== undefined) checkField(pat.moduleSequence, `${path}.moduleSequence`, errors, v =>

@@ -585,3 +585,16 @@ test('actual production indexer preserves every expanded Float32 attribute and t
   }
  }
 });
+
+test('planar estimated continuations preserve all photographed-facing edge tuples and window layout exactly',()=>{
+ const faces={'ifsw-43':['west','south'],'allmandring-10a':['north','east'],'luftfahrt-2':['west','north']};
+ for(const [id,visible] of Object.entries(faces)){
+  const a=loadCard(id),b=structuredClone(a),lod=lodFor(id);
+  for(const f of Object.values(b.faces))if(f.pattern?.plainContinuation)f.pattern.plainContinuation.value=false;
+  const full=generateBuilding(b,lod,{captureEdges:true}),reduced=generateBuilding(a,lod,{captureEdges:true});
+  assert.deepEqual(reduced._debug.edgeEvidence.filter(e=>visible.includes(e.face)),full._debug.edgeEvidence.filter(e=>visible.includes(e.face)),id);
+  assert.deepEqual(reduced._debug.windows.filter(e=>visible.includes(e.face)),full._debug.windows.filter(e=>visible.includes(e.face)),id);
+  assert.equal(reduced.stats.windows,full.stats.windows,id);
+  assert.ok(reduced.stats.nearTriangles<full.stats.nearTriangles,id);
+ }
+});

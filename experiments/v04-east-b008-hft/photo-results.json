@@ -1,0 +1,565 @@
+{
+  "schema": "0711-b008-photo-results/1",
+  "method": "actual kit camera frame readback; fixed scale model; comparison includes no image bytes; out-of-gate camera errors not checked.",
+  "results": {
+    "tib-north": {
+      "solverRmsPx": 5.13,
+      "solverMaxPx": 7.21,
+      "framebuffer": {
+        "rmsPx": 5.2,
+        "maxPx": 7.28,
+        "perPointPx": [
+          7.07,
+          1,
+          7.28,
+          2
+        ]
+      },
+      "clearance": 4.889304040527346,
+      "pass": false,
+      "checks": [
+        {
+          "label": "north mullion 1 / horizontal row 1",
+          "model": [
+            20.935528319103867,
+            20.357,
+            -0.105
+          ],
+          "pixel": [
+            116,
+            174
+          ],
+          "actualProjection": [
+            110.5,
+            176
+          ],
+          "solverProjection": [
+            110.58688230865722,
+            175.8116549767125
+          ],
+          "markerAgreementPx": 0.2074183775724239,
+          "errorPx": null,
+          "status": "not checked (camera rejected or missing marker)"
+        },
+        {
+          "label": "north mullion 3 / horizontal row 3",
+          "model": [
+            16.28318869263634,
+            18.570999999999998,
+            -0.105
+          ],
+          "pixel": [
+            216,
+            215
+          ],
+          "actualProjection": [
+            209,
+            214.5
+          ],
+          "solverProjection": [
+            208.82819766293596,
+            214.3566535007232
+          ],
+          "markerAgreementPx": 0.22375044553156778,
+          "errorPx": null,
+          "status": "not checked (camera rejected or missing marker)"
+        },
+        {
+          "label": "north mullion 6 / horizontal row 5",
+          "model": [
+            9.30467925293505,
+            16.785,
+            -0.105
+          ],
+          "pixel": [
+            369,
+            256
+          ],
+          "actualProjection": [
+            362,
+            254
+          ],
+          "solverProjection": [
+            361.81699351549156,
+            254.1271887369257
+          ],
+          "markerAgreementPx": 0.22286396786580312,
+          "errorPx": null,
+          "status": "not checked (camera rejected or missing marker)"
+        },
+        {
+          "label": "north mullion 8 / horizontal row 7 (door head)",
+          "model": [
+            4.6523396264675245,
+            14.999,
+            -0.105
+          ],
+          "pixel": [
+            471,
+            299
+          ],
+          "actualProjection": [
+            468,
+            295.5
+          ],
+          "solverProjection": [
+            467.7611016234904,
+            295.3789344292691
+          ],
+          "markerAgreementPx": 0.2678232751560634,
+          "errorPx": null,
+          "status": "not checked (camera rejected or missing marker)"
+        },
+        {
+          "label": "north mullion 9 / horizontal row 9",
+          "model": [
+            2.3261698132337623,
+            13.213000000000001,
+            -0.105
+          ],
+          "pixel": [
+            522,
+            338
+          ],
+          "actualProjection": [
+            522,
+            337
+          ],
+          "solverProjection": [
+            522.0629295003827,
+            337.25435934681485
+          ],
+          "markerAgreementPx": 0.26202824147501697,
+          "errorPx": null,
+          "status": "not checked (camera rejected or missing marker)"
+        }
+      ],
+      "fit": {
+        "eye": [
+          4.042,
+          17.251,
+          -58.48
+        ],
+        "yaw": -3.02098,
+        "pitch": 0.02316,
+        "roll": -0.00048,
+        "fov": 18,
+        "k1": 0,
+        "rmsPx": 5.13,
+        "maxPx": 7.21,
+        "perPointPx": [
+          7.03,
+          0.75,
+          7.21,
+          1.77
+        ],
+        "ok": true,
+        "warning": null
+      }
+    },
+    "tib-east": {
+      "solverRmsPx": 2.35,
+      "solverMaxPx": 2.52,
+      "framebuffer": {
+        "rmsPx": 2.12,
+        "maxPx": 2.24,
+        "perPointPx": [
+          2,
+          2.24,
+          2,
+          2.24
+        ]
+      },
+      "clearance": 8.9476882774353,
+      "pass": false,
+      "checks": [
+        {
+          "label": "east roof bay 1 high corner",
+          "model": [
+            23.261698132337628,
+            21.25,
+            31.984004791457863
+          ],
+          "pixel": [
+            179,
+            208
+          ],
+          "actualProjection": [
+            178,
+            212.5
+          ],
+          "solverProjection": [
+            177.90138378290158,
+            212.4279383333898
+          ],
+          "markerAgreementPx": 0.12213943699495534,
+          "errorPx": null,
+          "status": "not checked (camera rejected or missing marker)"
+        },
+        {
+          "label": "east roof bay 2 high corner",
+          "model": [
+            23.261698132337628,
+            21.25,
+            21.32266986097191
+          ],
+          "pixel": [
+            319,
+            208
+          ],
+          "actualProjection": [
+            318,
+            212
+          ],
+          "solverProjection": [
+            317.94374114057126,
+            211.67671926333918
+          ],
+          "markerAgreementPx": 0.3281394428595637,
+          "errorPx": null,
+          "status": "not checked (camera rejected or missing marker)"
+        },
+        {
+          "label": "east roof bay 3 high corner",
+          "model": [
+            23.261698132337628,
+            21.25,
+            10.661334930485955
+          ],
+          "pixel": [
+            457,
+            208
+          ],
+          "actualProjection": [
+            458,
+            211
+          ],
+          "solverProjection": [
+            458.0621556466636,
+            210.92509220543843
+          ],
+          "markerAgreementPx": 0.09733705408655091,
+          "errorPx": null,
+          "status": "not checked (camera rejected or missing marker)"
+        },
+        {
+          "label": "east south wall plinth transition",
+          "model": [
+            23.286698132337627,
+            13.17,
+            42.62533972194382
+          ],
+          "pixel": [
+            39,
+            319
+          ],
+          "actualProjection": [
+            38,
+            319.5
+          ],
+          "solverProjection": [
+            38.08508948777022,
+            319.54115685925154
+          ],
+          "markerAgreementPx": 0.09452041045430135,
+          "errorPx": null,
+          "status": "not checked (camera rejected or missing marker)"
+        }
+      ],
+      "fit": {
+        "eye": [
+          45.941,
+          21.086,
+          24.343
+        ],
+        "yaw": 1.50473,
+        "pitch": 0.00417,
+        "roll": -0.00536,
+        "fov": 67.51,
+        "k1": 0,
+        "rmsPx": 2.35,
+        "maxPx": 2.52,
+        "perPointPx": [
+          2.35,
+          2.52,
+          2.17,
+          2.35
+        ],
+        "ok": true,
+        "warning": null
+      }
+    },
+    "idw-ne": {
+      "solverRmsPx": 8.4,
+      "solverMaxPx": 12.61,
+      "framebuffer": {
+        "rmsPx": 8.46,
+        "maxPx": 12.37,
+        "perPointPx": [
+          2.24,
+          10.2,
+          8.08,
+          9.22,
+          4.12,
+          12.37
+        ]
+      },
+      "clearance": 0.9336200771331793,
+      "pass": true,
+      "checks": [
+        {
+          "label": "north mullion 1 at roofline",
+          "model": [
+            20.935528319103867,
+            21.25,
+            -0.105
+          ],
+          "pixel": [
+            396,
+            140
+          ],
+          "actualProjection": [
+            396,
+            140.5
+          ],
+          "solverProjection": [
+            395.7719243451009,
+            140.4773971721948
+          ],
+          "markerAgreementPx": 0.22919291477365802,
+          "errorPx": 0.5,
+          "diagnosticErrorPx": 0.5,
+          "status": "measured"
+        },
+        {
+          "label": "north mullion 2 at roofline",
+          "model": [
+            18.6093585058701,
+            21.25,
+            -0.105
+          ],
+          "pixel": [
+            459,
+            155
+          ],
+          "actualProjection": [
+            456,
+            156
+          ],
+          "solverProjection": [
+            456.2187549448664,
+            155.91073548839367
+          ],
+          "markerAgreementPx": 0.23626654214218853,
+          "errorPx": 3.1622776601683795,
+          "diagnosticErrorPx": 3.1622776601683795,
+          "status": "measured"
+        },
+        {
+          "label": "north mullion 3 at roofline",
+          "model": [
+            16.28318869263634,
+            21.25,
+            -0.105
+          ],
+          "pixel": [
+            516,
+            168
+          ],
+          "actualProjection": [
+            510,
+            170
+          ],
+          "solverProjection": [
+            510.31406707491635,
+            169.72239848444622
+          ],
+          "markerAgreementPx": 0.4191667078672528,
+          "errorPx": 6.324555320336759,
+          "diagnosticErrorPx": 6.324555320336759,
+          "status": "measured"
+        },
+        {
+          "label": "north mullion 6 at roofline",
+          "model": [
+            9.30467925293505,
+            21.25,
+            -0.105
+          ],
+          "pixel": [
+            650,
+            199
+          ],
+          "actualProjection": [
+            643,
+            204
+          ],
+          "solverProjection": [
+            643.1387599469928,
+            203.63531668876183
+          ],
+          "markerAgreementPx": 0.39019000549100236,
+          "errorPx": 8.602325267042627,
+          "diagnosticErrorPx": 8.602325267042627,
+          "status": "measured"
+        }
+      ],
+      "fit": {
+        "eye": [
+          34.755,
+          13.625,
+          -15.895
+        ],
+        "yaw": 2.45359,
+        "pitch": 0.12898,
+        "roll": 0.01715,
+        "fov": 42.46,
+        "k1": 0,
+        "rmsPx": 8.4,
+        "maxPx": 12.61,
+        "perPointPx": [
+          2.21,
+          9.96,
+          8.02,
+          9,
+          3.92,
+          12.61
+        ],
+        "ok": true,
+        "warning": null
+      }
+    },
+    "dega-north": {
+      "solverRmsPx": 0.69,
+      "solverMaxPx": 0.95,
+      "framebuffer": {
+        "rmsPx": 0.79,
+        "maxPx": 1.12,
+        "perPointPx": [
+          0,
+          1.12,
+          0.5,
+          1
+        ]
+      },
+      "clearance": 7.306607997131346,
+      "pass": false,
+      "checks": [
+        {
+          "label": "north mullion 1 row 1",
+          "model": [
+            20.935528319103867,
+            20.357,
+            -0.105
+          ],
+          "pixel": [
+            80,
+            159
+          ],
+          "actualProjection": [
+            78,
+            157
+          ],
+          "solverProjection": [
+            78.04770414422102,
+            156.6943157091918
+          ],
+          "markerAgreementPx": 0.30938418030462383,
+          "errorPx": null,
+          "status": "not checked (camera rejected or missing marker)"
+        },
+        {
+          "label": "north mullion 3 row 3",
+          "model": [
+            16.28318869263634,
+            18.570999999999998,
+            -0.105
+          ],
+          "pixel": [
+            157,
+            189
+          ],
+          "actualProjection": [
+            153,
+            186.5
+          ],
+          "solverProjection": [
+            153.10186346881906,
+            186.38815358558455
+          ],
+          "markerAgreementPx": 0.15128049014147588,
+          "errorPx": null,
+          "status": "not checked (camera rejected or missing marker)"
+        },
+        {
+          "label": "north mullion 6 row 5",
+          "model": [
+            9.30467925293505,
+            16.785,
+            -0.105
+          ],
+          "pixel": [
+            275,
+            221
+          ],
+          "actualProjection": [
+            269.5,
+            217
+          ],
+          "solverProjection": [
+            269.50927476361625,
+            217.12720395972084
+          ],
+          "markerAgreementPx": 0.12754163480526487,
+          "errorPx": null,
+          "status": "not checked (camera rejected or missing marker)"
+        },
+        {
+          "label": "north mullion 8 row 7 door head",
+          "model": [
+            4.6523396264675245,
+            14.999,
+            -0.105
+          ],
+          "pixel": [
+            353,
+            253
+          ],
+          "actualProjection": [
+            350,
+            249
+          ],
+          "solverProjection": [
+            349.8320181698521,
+            248.69210809238777
+          ],
+          "markerAgreementPx": 0.3507354017388743,
+          "errorPx": null,
+          "status": "not checked (camera rejected or missing marker)"
+        }
+      ],
+      "fit": {
+        "eye": [
+          5.338,
+          19.647,
+          -57.378
+        ],
+        "yaw": 3.24279,
+        "pitch": 0.01066,
+        "roll": -0.00235,
+        "fov": 18,
+        "k1": 0,
+        "rmsPx": 0.69,
+        "maxPx": 0.95,
+        "perPointPx": [
+          0.19,
+          0.85,
+          0.51,
+          0.95
+        ],
+        "ok": true,
+        "warning": null
+      }
+    }
+  }
+}
