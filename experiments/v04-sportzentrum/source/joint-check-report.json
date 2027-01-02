@@ -1,0 +1,1327 @@
+{
+  "decision": "No model geometry changed. Zero joint FIT passes, and OSM-supported plan worsens old-fit-only fixed-camera diagnostic in both views; retain prior model and document mapped plan discrepancy. No new check point used to guide solving or plan choice. No claim of solved positions or photographic acceptance.",
+  "candidateNotAdopted": {
+    "family": [
+      "high-east-roof4",
+      false,
+      "raw-north-eave-roof1",
+      -1,
+      true
+    ],
+    "pyramid": {
+      "center": [
+        15.440668374645176,
+        1.0926185160986115
+      ],
+      "rotationDeg": 59.84758431889486,
+      "width": 3.3218814645610544,
+      "floor": 6.064800992778871,
+      "eave": 8.568016912106634,
+      "apex": 12.688339807260558
+    },
+    "pyramidWorldCenterM": [
+      -1014.589989031008,
+      248.53725702427417
+    ],
+    "doorCandidateCenterLocalM": [
+      9.041953896667218,
+      6.155804407417823,
+      0.1144426209501963
+    ],
+    "doorCandidateWorldXZ": [
+      -1021.0624415125333,
+      248.62519977231022
+    ],
+    "doorWidthM": 1.7398172432164043,
+    "doorHeightM": 2.0364909568384233,
+    "doorFreeOffsetM": 2.838786848171228,
+    "centerFromOldM": 3.7990619047945633,
+    "centerFromOsmM": 3.802256489291713,
+    "centerFromLglM": 3.366898569487754,
+    "nearCostFactor": 1.5,
+    "nearCostCount": 4,
+    "nearCostCenterLocalRangesM": [
+      [
+        11.924008458654983,
+        15.446388441722817
+      ],
+      [
+        1.0822732466704483,
+        3.898961227431769
+      ]
+    ],
+    "nearCostWidthRangeM": [
+      3.3143668239443893,
+      5.386297398849676
+    ],
+    "nearCostRotationRangeDeg": [
+      40.79297837229428,
+      59.84758431889486
+    ],
+    "nearCostDoorCenterRangeLocalM": [
+      2.4876355367405334,
+      9.118713879514521
+    ],
+    "nearCostDoorOffsetRangeM": [
+      1.2272432310328039,
+      2.9999999939490736
+    ],
+    "scaledJacobianRank": 25,
+    "unknownCount": 26,
+    "uncertaintyNote": "Spread among physically exterior multistart solutions within 1.5 times best failed cost, not a statistical confidence interval; all failed strict FIT. Ducts/canopy true 3D locations/heights not jointly observed; OSM gives independent plan only. No ranges for unsupported heights/placements."
+  },
+  "photos": [
+    {
+      "file": "28B_01.jpg",
+      "oldChecks": [
+        {
+          "id": "pyr-front-first-mullion-eave",
+          "photoPx": [
+            704,
+            523
+          ],
+          "historicalRound1ErrorPx": 5.05,
+          "historicalPostAdjustmentErrorPx": 5.05,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              14.370000000000001,
+              9.35,
+              3.89
+            ],
+            "projectedPx": [
+              677.13,
+              617.2
+            ],
+            "depthM": 8.324,
+            "errorPx": 97.96,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              14.370000000000001,
+              9.35,
+              3.89
+            ],
+            "projectedPx": [
+              677.13,
+              617.2
+            ],
+            "depthM": 8.324,
+            "errorPx": 97.96,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "jointCandidate": {
+            "worldLocalM": [
+              17.377447277324464,
+              8.568016912106634,
+              1.1200462410948004
+            ],
+            "projectedPx": [
+              720.17,
+              532.76
+            ],
+            "depthM": 4.745,
+            "errorPx": 18.88,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "independentThisRound": false
+        },
+        {
+          "id": "pyr-front-center-mullion-eave",
+          "photoPx": [
+            793,
+            526
+          ],
+          "historicalRound1ErrorPx": 16.6,
+          "historicalPostAdjustmentErrorPx": 16.6,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              14.370000000000001,
+              9.35,
+              2.8899999999999997
+            ],
+            "projectedPx": [
+              747.02,
+              605.09
+            ],
+            "depthM": 8.133,
+            "errorPx": 91.49,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              14.370000000000001,
+              9.35,
+              2.8899999999999997
+            ],
+            "projectedPx": [
+              747.02,
+              605.09
+            ],
+            "depthM": 8.133,
+            "errorPx": 91.49,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "jointCandidate": {
+            "worldLocalM": [
+              17.043729743026997,
+              8.568016912106634,
+              0.5455652006015639
+            ],
+            "projectedPx": [
+              814.52,
+              538.41
+            ],
+            "depthM": 4.951,
+            "errorPx": 24.84,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "independentThisRound": false
+        },
+        {
+          "id": "pyr-front-third-mullion-eave",
+          "photoPx": [
+            919,
+            531
+          ],
+          "historicalRound1ErrorPx": 14.42,
+          "historicalPostAdjustmentErrorPx": 14.42,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              14.370000000000001,
+              9.35,
+              1.8900000000000001
+            ],
+            "projectedPx": [
+              820.27,
+              592.4
+            ],
+            "depthM": 7.942,
+            "errorPx": 116.27,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              14.370000000000001,
+              9.35,
+              1.8900000000000001
+            ],
+            "projectedPx": [
+              820.27,
+              592.4
+            ],
+            "depthM": 7.942,
+            "errorPx": 116.27,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "jointCandidate": {
+            "worldLocalM": [
+              16.710012208729534,
+              8.568016912106634,
+              -0.028915839891672124
+            ],
+            "projectedPx": [
+              901.34,
+              543.6
+            ],
+            "depthM": 5.157,
+            "errorPx": 21.7,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "independentThisRound": false
+        },
+        {
+          "id": "pyr-front-first-mullion-base",
+          "photoPx": [
+            697,
+            879
+          ],
+          "historicalRound1ErrorPx": 3.48,
+          "historicalPostAdjustmentErrorPx": 3.48,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              14.370000000000001,
+              5.8,
+              3.89
+            ],
+            "projectedPx": [
+              662.8,
+              910.24
+            ],
+            "depthM": 7.394,
+            "errorPx": 46.32,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              14.370000000000001,
+              5.8,
+              3.89
+            ],
+            "projectedPx": [
+              662.8,
+              910.24
+            ],
+            "depthM": 7.394,
+            "errorPx": 46.32,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "jointCandidate": {
+            "worldLocalM": [
+              17.377447277324464,
+              6.064800992778871,
+              1.1200462410948004
+            ],
+            "projectedPx": [
+              708.79,
+              892.85
+            ],
+            "depthM": 4.089,
+            "errorPx": 18.18,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "independentThisRound": false
+        },
+        {
+          "id": "pyr-front-center-mullion-base",
+          "photoPx": [
+            785,
+            878
+          ],
+          "historicalRound1ErrorPx": 16.3,
+          "historicalPostAdjustmentErrorPx": 16.3,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              14.370000000000001,
+              5.8,
+              2.8899999999999997
+            ],
+            "projectedPx": [
+              741.33,
+              904.34
+            ],
+            "depthM": 7.203,
+            "errorPx": 51.0,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              14.370000000000001,
+              5.8,
+              2.8899999999999997
+            ],
+            "projectedPx": [
+              741.33,
+              904.34
+            ],
+            "depthM": 7.203,
+            "errorPx": 51.0,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "jointCandidate": {
+            "worldLocalM": [
+              17.043729743026997,
+              6.064800992778871,
+              0.5455652006015639
+            ],
+            "projectedPx": [
+              818.09,
+              882.09
+            ],
+            "depthM": 4.295,
+            "errorPx": 33.34,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "independentThisRound": false
+        },
+        {
+          "id": "hall-roof-ne-corner",
+          "photoPx": [
+            503,
+            318
+          ],
+          "historicalRound1ErrorPx": 53.87,
+          "historicalPostAdjustmentErrorPx": 53.87,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              16.73,
+              12.09,
+              4.17
+            ],
+            "projectedPx": [
+              511.85,
+              308.33
+            ],
+            "depthM": 6.863,
+            "errorPx": 13.11,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              16.73,
+              12.09,
+              4.17
+            ],
+            "projectedPx": [
+              511.85,
+              308.33
+            ],
+            "depthM": 6.863,
+            "errorPx": 13.11,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "jointCandidate": {
+            "worldLocalM": [
+              16.73197,
+              12.09,
+              4.16976
+            ],
+            "projectedPx": [
+              511.7,
+              308.19
+            ],
+            "depthM": 6.861,
+            "errorPx": 13.11,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "independentThisRound": false
+        },
+        {
+          "id": "hall-tall-duct-outlet",
+          "photoPx": [
+            265,
+            505
+          ],
+          "historicalRound1ErrorPx": 158.57,
+          "historicalPostAdjustmentErrorPx": 158.57,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              17.68,
+              9.7,
+              6.4
+            ],
+            "projectedPx": [
+              174.26,
+              507.47
+            ],
+            "depthM": 5.764,
+            "errorPx": 90.78,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              17.68,
+              9.7,
+              6.4
+            ],
+            "projectedPx": [
+              174.26,
+              507.47
+            ],
+            "depthM": 5.764,
+            "errorPx": 90.78,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "jointCandidate": null,
+          "independentThisRound": false
+        }
+      ],
+      "newChecks": [
+        {
+          "id": "p1-pyr-front-third-mullion-base",
+          "photoPx": [
+            909,
+            873
+          ],
+          "landmark": "base joint of third vertical mullion from left, new point",
+          "independentThisRound": true,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              14.370000000000001,
+              5.8,
+              1.8900000000000001
+            ],
+            "projectedPx": [
+              824.14,
+              898.12
+            ],
+            "depthM": 7.012,
+            "errorPx": 88.5,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              14.370000000000001,
+              5.8,
+              1.8900000000000001
+            ],
+            "projectedPx": [
+              824.14,
+              898.12
+            ],
+            "depthM": 7.012,
+            "errorPx": 88.5,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "modelMappingNote": "five-bay/crossbar model assumption, not measured frame geometry",
+          "jointCandidate": {
+            "worldLocalM": [
+              16.710012208729534,
+              6.064800992778871,
+              -0.028915839891672124
+            ],
+            "projectedPx": [
+              917.39,
+              872.32
+            ],
+            "depthM": 4.501,
+            "errorPx": 8.42,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "candidateMappingNote": "five-bay/crossbar model assumption, not measured frame geometry"
+        },
+        {
+          "id": "p1-pyr-front-fourth-mullion-base",
+          "photoPx": [
+            998,
+            870
+          ],
+          "landmark": "base joint of fourth front mullion",
+          "independentThisRound": true,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              14.37,
+              5.8,
+              0.8899999999999999
+            ],
+            "projectedPx": [
+              911.59,
+              891.55
+            ],
+            "depthM": 6.821,
+            "errorPx": 89.06,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              14.37,
+              5.8,
+              0.8899999999999999
+            ],
+            "projectedPx": [
+              911.59,
+              891.55
+            ],
+            "depthM": 6.821,
+            "errorPx": 89.06,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "modelMappingNote": "five-bay/crossbar model assumption, not measured frame geometry",
+          "jointCandidate": {
+            "worldLocalM": [
+              16.376294674432067,
+              6.064800992778871,
+              -0.6033968803849086
+            ],
+            "projectedPx": [
+              1008.01,
+              863.41
+            ],
+            "depthM": 4.707,
+            "errorPx": 11.98,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "candidateMappingNote": "five-bay/crossbar model assumption, not measured frame geometry"
+        },
+        {
+          "id": "p1-pyr-front-left-crossbar",
+          "photoPx": [
+            601,
+            616
+          ],
+          "landmark": "outer front-left post at first continuous horizontal glazing bar",
+          "independentThisRound": true,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              14.37,
+              7.199999999999999,
+              4.89
+            ],
+            "projectedPx": [
+              597.58,
+              794.61
+            ],
+            "depthM": 7.952,
+            "errorPx": 178.65,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              14.37,
+              7.199999999999999,
+              4.89
+            ],
+            "projectedPx": [
+              597.58,
+              794.61
+            ],
+            "depthM": 7.952,
+            "errorPx": 178.65,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "modelMappingNote": "five-bay/crossbar model assumption, not measured frame geometry",
+          "jointCandidate": {
+            "worldLocalM": [
+              17.71116481162193,
+              7.464800992778871,
+              1.6945272815880366
+            ],
+            "projectedPx": [
+              605.43,
+              678.87
+            ],
+            "depthM": 4.25,
+            "errorPx": 63.03,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "candidateMappingNote": "five-bay/crossbar model assumption, not measured frame geometry"
+        },
+        {
+          "id": "p1-hall-glazed-wall-corner-base",
+          "photoPx": [
+            587,
+            800
+          ],
+          "landmark": "ground end of visible hall glazed corner, behind pyramid; surveyed roof edge may overhang this wall",
+          "independentThisRound": true,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              16.73197,
+              5.602680254100268,
+              4.16976
+            ],
+            "projectedPx": [
+              419.7,
+              973.58
+            ],
+            "depthM": 5.161,
+            "errorPx": 241.08,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              16.73197,
+              5.602680254100268,
+              4.16976
+            ],
+            "projectedPx": [
+              419.7,
+              973.58
+            ],
+            "depthM": 5.161,
+            "errorPx": 241.08,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "modelMappingNote": "NC correspondence: conditional projection of chosen raw hall roof corner to DGM ground; actual wall may be inset under overhang",
+          "jointCandidate": {
+            "worldLocalM": [
+              16.73197,
+              5.602680254100268,
+              4.16976
+            ],
+            "projectedPx": [
+              419.7,
+              973.58
+            ],
+            "depthM": 5.161,
+            "errorPx": 241.08,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "candidateMappingNote": "NC correspondence: conditional projection of chosen raw hall roof corner to DGM ground; actual wall may be inset under overhang"
+        },
+        {
+          "id": "p1-tall-duct-foot",
+          "photoPx": [
+            293,
+            737
+          ],
+          "landmark": "tall duct center at base collar atop concrete plinth",
+          "independentThisRound": true,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              17.2,
+              5.8,
+              6.4
+            ],
+            "projectedPx": [
+              138.3,
+              972.14
+            ],
+            "depthM": 5.197,
+            "errorPx": 281.47,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              17.2,
+              5.8,
+              6.4
+            ],
+            "projectedPx": [
+              138.3,
+              972.14
+            ],
+            "depthM": 5.197,
+            "errorPx": 281.47,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "modelMappingNote": "existing approximate duct base center",
+          "jointCandidate": null,
+          "candidateMappingNote": "NC: selected joint camera/pyramid candidate did not solve this accessory geometry"
+        },
+        {
+          "id": "p1-short-duct-mouth",
+          "photoPx": [
+            156,
+            564
+          ],
+          "landmark": "far-left outer lip of short bent duct outlet",
+          "independentThisRound": true,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              17.84797796742988,
+              8.718030425930166,
+              8.118631864033178
+            ],
+            "projectedPx": [
+              -24.03,
+              635.23
+            ],
+            "depthM": 5.676,
+            "errorPx": 193.61,
+            "inFrame": false,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              17.84797796742988,
+              8.718030425930166,
+              8.118631864033178
+            ],
+            "projectedPx": [
+              -24.03,
+              635.23
+            ],
+            "depthM": 5.676,
+            "errorPx": 193.61,
+            "inFrame": false,
+            "status": "projection only; joint FIT failed"
+          },
+          "modelMappingNote": "leftmost projected cap lip of exact retained tube ring; depth not surveyed",
+          "jointCandidate": null,
+          "candidateMappingNote": "NC: selected joint camera/pyramid candidate did not solve this accessory geometry"
+        },
+        {
+          "id": "p1-canopy-visible-roof-tip",
+          "photoPx": [
+            1309,
+            530
+          ],
+          "landmark": "near apparent outer corner of suspended canopy roof to right, beyond pyramid",
+          "independentThisRound": true,
+          "retainedModelBefore": null,
+          "retainedModelAfter": null,
+          "modelMappingNote": "NC: canopy corner identity uncertain from oblique image; neither height nor post/roof corner was joint-solved",
+          "jointCandidate": null,
+          "candidateMappingNote": "NC: canopy corner identity uncertain from oblique image; neither height nor post/roof corner was joint-solved"
+        }
+      ],
+      "oldFixedModelMetrics": {
+        "count": 7,
+        "rmsPx": 79.86,
+        "maxPx": 116.27,
+        "note": "diagnostic numeric subset only; no independent FIT acceptance because camera calibration failed"
+      },
+      "newFixedModelMetrics": {
+        "count": 5,
+        "rmsPx": 181.32,
+        "maxPx": 281.47,
+        "note": "diagnostic numeric subset only; no independent FIT acceptance because camera calibration failed"
+      },
+      "newCandidateMetrics": {
+        "count": 3,
+        "rmsPx": 37.36,
+        "maxPx": 63.03,
+        "note": "diagnostic numeric subset only; no independent FIT acceptance because camera calibration failed"
+      },
+      "newCheckCount": 7
+    },
+    {
+      "file": "28B_02.jpg",
+      "oldChecks": [
+        {
+          "id": "door-center-top",
+          "photoPx": [
+            1430,
+            449
+          ],
+          "historicalRound1ErrorPx": 1.61,
+          "historicalPostAdjustmentErrorPx": 1.63,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              3.375,
+              7.84,
+              -2.77
+            ],
+            "depthM": -1.6209128646931015,
+            "status": "NC: point behind fixed diagnostic camera"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              3.375,
+              7.84,
+              -2.77
+            ],
+            "depthM": -1.6209128646931015,
+            "status": "NC: point behind fixed diagnostic camera"
+          },
+          "jointCandidate": {
+            "worldLocalM": [
+              9.041953896667218,
+              8.192295364256246,
+              0.1144426209501963
+            ],
+            "projectedPx": [
+              1421.76,
+              451.01
+            ],
+            "depthM": 3.368,
+            "errorPx": 8.48,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "independentThisRound": false
+        },
+        {
+          "id": "door-center-bottom",
+          "photoPx": [
+            1428,
+            817
+          ],
+          "historicalRound1ErrorPx": 2.92,
+          "historicalPostAdjustmentErrorPx": 2.94,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              3.375,
+              5.62,
+              -2.77
+            ],
+            "depthM": -1.8019585986970712,
+            "status": "NC: point behind fixed diagnostic camera"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              3.375,
+              5.62,
+              -2.77
+            ],
+            "depthM": -1.8019585986970712,
+            "status": "NC: point behind fixed diagnostic camera"
+          },
+          "jointCandidate": {
+            "worldLocalM": [
+              9.041953896667218,
+              6.155804407417823,
+              0.1144426209501963
+            ],
+            "projectedPx": [
+              1423.69,
+              812.97
+            ],
+            "depthM": 3.202,
+            "errorPx": 5.9,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "independentThisRound": false
+        },
+        {
+          "id": "door-transom-left-top",
+          "photoPx": [
+            1250,
+            348
+          ],
+          "historicalRound1ErrorPx": 9.11,
+          "historicalPostAdjustmentErrorPx": 9.12,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              4.6,
+              8.53,
+              -2.77
+            ],
+            "depthM": -1.0578593835624337,
+            "status": "NC: point behind fixed diagnostic camera"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              4.6,
+              8.53,
+              -2.77
+            ],
+            "depthM": -1.0578593835624337,
+            "status": "NC: point behind fixed diagnostic camera"
+          },
+          "jointCandidate": null,
+          "independentThisRound": false
+        },
+        {
+          "id": "door-transom-right-top",
+          "photoPx": [
+            1640,
+            284
+          ],
+          "historicalRound1ErrorPx": 27.97,
+          "historicalPostAdjustmentErrorPx": 27.98,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              2.15,
+              8.53,
+              -2.77
+            ],
+            "depthM": -2.071424403064545,
+            "status": "NC: point behind fixed diagnostic camera"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              2.15,
+              8.53,
+              -2.77
+            ],
+            "depthM": -2.071424403064545,
+            "status": "NC: point behind fixed diagnostic camera"
+          },
+          "jointCandidate": null,
+          "independentThisRound": false
+        },
+        {
+          "id": "pyr-front-left-eave",
+          "photoPx": [
+            472,
+            463
+          ],
+          "historicalRound1ErrorPx": 357.53,
+          "historicalPostAdjustmentErrorPx": 110.99,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              14.37,
+              9.35,
+              -0.10999999999999988
+            ],
+            "projectedPx": [
+              733.39,
+              398.51
+            ],
+            "depthM": 5.463,
+            "errorPx": 269.23,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              14.37,
+              9.35,
+              -0.10999999999999988
+            ],
+            "projectedPx": [
+              733.39,
+              398.51
+            ],
+            "depthM": 5.463,
+            "errorPx": 269.23,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "jointCandidate": {
+            "worldLocalM": [
+              16.0425771401346,
+              8.568016912106634,
+              -1.1778779208781447
+            ],
+            "projectedPx": [
+              485.27,
+              455.59
+            ],
+            "depthM": 5.123,
+            "errorPx": 15.19,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "independentThisRound": false
+        },
+        {
+          "id": "pyr-front-left-base",
+          "photoPx": [
+            466,
+            755
+          ],
+          "historicalRound1ErrorPx": 350.72,
+          "historicalPostAdjustmentErrorPx": 102.12,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              14.37,
+              5.8,
+              -0.10999999999999988
+            ],
+            "projectedPx": [
+              696.94,
+              786.07
+            ],
+            "depthM": 5.173,
+            "errorPx": 233.02,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              14.37,
+              5.8,
+              -0.10999999999999988
+            ],
+            "projectedPx": [
+              696.94,
+              786.07
+            ],
+            "depthM": 5.173,
+            "errorPx": 233.02,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "jointCandidate": {
+            "worldLocalM": [
+              16.0425771401346,
+              6.064800992778871,
+              -1.1778779208781447
+            ],
+            "projectedPx": [
+              447.94,
+              745.4
+            ],
+            "depthM": 4.919,
+            "errorPx": 20.45,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "independentThisRound": false
+        },
+        {
+          "id": "entry-left-column-foot",
+          "photoPx": [
+            1170,
+            790
+          ],
+          "historicalRound1ErrorPx": 30.09,
+          "historicalPostAdjustmentErrorPx": 99.85,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              5.2,
+              5.107040108092859,
+              -3.15
+            ],
+            "depthM": -1.433355312475618,
+            "status": "NC: point behind fixed diagnostic camera"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              5.2,
+              5.107040108092859,
+              -3.15
+            ],
+            "depthM": -1.433355312475618,
+            "status": "NC: point behind fixed diagnostic camera"
+          },
+          "jointCandidate": null,
+          "independentThisRound": false
+        }
+      ],
+      "newChecks": [
+        {
+          "id": "p2-pyr-first-mullion-base",
+          "photoPx": [
+            550,
+            751
+          ],
+          "landmark": "first front mullion at base, not prior mark",
+          "independentThisRound": true,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              13.370000000000001,
+              5.8,
+              -0.10999999999999989
+            ],
+            "projectedPx": [
+              783.34,
+              798.29
+            ],
+            "depthM": 4.76,
+            "errorPx": 238.08,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              13.370000000000001,
+              5.8,
+              -0.10999999999999989
+            ],
+            "projectedPx": [
+              783.34,
+              798.29
+            ],
+            "depthM": 4.76,
+            "errorPx": 238.08,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "modelMappingNote": "five-bay/crossbar model assumption, not measured frame geometry",
+          "jointCandidate": {
+            "worldLocalM": [
+              15.468096099641365,
+              6.064800992778871,
+              -0.8441603865806786
+            ],
+            "projectedPx": [
+              533.19,
+              749.17
+            ],
+            "depthM": 4.983,
+            "errorPx": 16.91,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "candidateMappingNote": "five-bay/crossbar model assumption, not measured frame geometry"
+        },
+        {
+          "id": "p2-pyr-third-mullion-eave",
+          "photoPx": [
+            739,
+            481
+          ],
+          "landmark": "third visible mullion at front upper horizontal bar",
+          "independentThisRound": true,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              11.37,
+              9.35,
+              -0.10999999999999988
+            ],
+            "projectedPx": [
+              1036.3,
+              325.91
+            ],
+            "depthM": 4.222,
+            "errorPx": 335.32,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              11.37,
+              9.35,
+              -0.10999999999999988
+            ],
+            "projectedPx": [
+              1036.3,
+              325.91
+            ],
+            "depthM": 4.222,
+            "errorPx": 335.32,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "modelMappingNote": "five-bay/crossbar model assumption, not measured frame geometry",
+          "jointCandidate": {
+            "worldLocalM": [
+              14.319134018654893,
+              8.568016912106634,
+              -0.1767253179857461
+            ],
+            "projectedPx": [
+              723.59,
+              476.82
+            ],
+            "depthM": 5.318,
+            "errorPx": 15.97,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "candidateMappingNote": "five-bay/crossbar model assumption, not measured frame geometry"
+        },
+        {
+          "id": "p2-pyr-center-crossbar",
+          "photoPx": [
+            632,
+            554
+          ],
+          "landmark": "middle vertical mullion and horizontal glazing crossbar junction",
+          "independentThisRound": true,
+          "retainedModelBefore": {
+            "worldLocalM": [
+              12.37,
+              7.199999999999999,
+              -0.10999999999999988
+            ],
+            "projectedPx": [
+              898.93,
+              624.95
+            ],
+            "depthM": 4.46,
+            "errorPx": 276.2,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "retainedModelAfter": {
+            "worldLocalM": [
+              12.37,
+              7.199999999999999,
+              -0.10999999999999988
+            ],
+            "projectedPx": [
+              898.93,
+              624.95
+            ],
+            "depthM": 4.46,
+            "errorPx": 276.2,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "modelMappingNote": "five-bay/crossbar model assumption, not measured frame geometry",
+          "jointCandidate": {
+            "worldLocalM": [
+              14.893615059148129,
+              7.464800992778871,
+              -0.5104428522832122
+            ],
+            "projectedPx": [
+              633.24,
+              591.86
+            ],
+            "depthM": 5.163,
+            "errorPx": 37.88,
+            "inFrame": true,
+            "status": "projection only; joint FIT failed"
+          },
+          "candidateMappingNote": "five-bay/crossbar model assumption, not measured frame geometry"
+        },
+        {
+          "id": "p2-door-left-handle-center",
+          "photoPx": [
+            1406,
+            650
+          ],
+          "landmark": "left handle center on actual double doors deeper than pyramid",
+          "independentThisRound": true,
+          "retainedModelBefore": null,
+          "retainedModelAfter": null,
+          "modelMappingNote": "leftmost projected retained handle center; prior approximate size",
+          "jointCandidate": null,
+          "candidateMappingNote": "NC: selected joint camera/pyramid candidate did not solve this accessory geometry"
+        },
+        {
+          "id": "p2-door-right-handle-center",
+          "photoPx": [
+            1449,
+            650
+          ],
+          "landmark": "right handle center on actual double doors",
+          "independentThisRound": true,
+          "retainedModelBefore": null,
+          "retainedModelAfter": null,
+          "modelMappingNote": "rightmost projected retained handle center; prior approximate size",
+          "jointCandidate": null,
+          "candidateMappingNote": "NC: selected joint camera/pyramid candidate did not solve this accessory geometry"
+        },
+        {
+          "id": "p2-canopy-far-left-post-foot",
+          "photoPx": [
+            808,
+            770
+          ],
+          "landmark": "leftmost visible hall-side canopy pillar foot near pyramid",
+          "independentThisRound": true,
+          "retainedModelBefore": null,
+          "retainedModelAfter": null,
+          "modelMappingNote": "leftmost projected hall-side support foot among positive-depth retained posts; correspondence approximate or NC if not enough visible-depth supports",
+          "jointCandidate": null,
+          "candidateMappingNote": "NC: selected joint camera/pyramid candidate did not solve this accessory geometry"
+        },
+        {
+          "id": "p2-canopy-right-post-foot",
+          "photoPx": [
+            1744,
+            813
+          ],
+          "landmark": "rightmost visible hall-side canopy pillar foot beside double door",
+          "independentThisRound": true,
+          "retainedModelBefore": null,
+          "retainedModelAfter": null,
+          "modelMappingNote": "rightmost projected hall-side support foot among positive-depth retained posts; correspondence approximate or NC if not enough visible-depth supports",
+          "jointCandidate": null,
+          "candidateMappingNote": "NC: selected joint camera/pyramid candidate did not solve this accessory geometry"
+        }
+      ],
+      "oldFixedModelMetrics": {
+        "count": 2,
+        "rmsPx": 251.78,
+        "maxPx": 269.23,
+        "note": "diagnostic numeric subset only; no independent FIT acceptance because camera calibration failed"
+      },
+      "newFixedModelMetrics": {
+        "count": 3,
+        "rmsPx": 286.01,
+        "maxPx": 335.32,
+        "note": "diagnostic numeric subset only; no independent FIT acceptance because camera calibration failed"
+      },
+      "newCandidateMetrics": {
+        "count": 3,
+        "rmsPx": 25.66,
+        "maxPx": 37.88,
+        "note": "diagnostic numeric subset only; no independent FIT acceptance because camera calibration failed"
+      },
+      "newCheckCount": 7
+    }
+  ]
+}
