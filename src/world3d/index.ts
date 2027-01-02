@@ -335,6 +335,11 @@ export async function createWorldRuntimeWithExtras(
 
     setGpuPreparer(preparer: GpuPreparer | null): void {
       streamer.setGpuPreparer(preparer);
+      // A tiny generated house render map is outside MeshStandardMaterial.map;
+      // upload it while the boot screen is still active, not on first travel.
+      if (preparer) for (const texture of facadeLib.auxiliaryTextures ?? []) {
+        try { preparer.uploadTexture(texture); } catch { /* normal render can retry */ }
+      }
       buildingLayer?.setPreparer(preparer);
       stationLayer?.setPreparer(preparer);
     },

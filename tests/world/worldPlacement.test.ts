@@ -50,7 +50,7 @@ function copyScripts(root:string){
     'scripts/build-street-furniture.mjs','scripts/build-roads.mjs','scripts/signs/solve.mjs','scripts/signs/obstacles.mjs','scripts/world/game-terrain.mjs','scripts/world/source-terrain.mjs','scripts/world/osm-cache.mjs',
     'scripts/street-furniture-known-contacts.mjs','scripts/street-furniture-overhead.mjs',
     'tools/building-kit/lib/glb.mjs','tools/building-kit/lib/geometry.mjs','tools/building-kit/lib/scene.mjs','tools/building-kit/lib/config.mjs','tools/building-kit/lib/lod2.mjs','tools/building-kit/lib/views.js',
-    'src/world3d/buildings.ts','src/world3d/chunkBuildingsCodec.ts','src/world3d/types.ts','src/world3d/heightsCodec.ts','src/buildings3d/data.ts','src/contracts/drive.ts','src/contracts/world.ts','src/world/worldBounds.ts','data/world-bounds.json',
+    'src/world3d/buildings.ts','src/world3d/houseWalls.ts','src/world3d/chunkBuildingsCodec.ts','src/world3d/types.ts','src/world3d/heightsCodec.ts','src/buildings3d/data.ts','src/contracts/drive.ts','src/contracts/world.ts','src/world/worldBounds.ts','data/world-bounds.json',
   ])copyProjectFile(root,rel);
 }
 function copyBuildingKit(root:string,ids:string[]=['arena2036','library','informatik']) {
