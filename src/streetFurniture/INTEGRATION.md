@@ -8,11 +8,11 @@ Standalone procedural metre-scale meshes (`src/streetFurniture/`), runtime chunk
 - Sign face and bench seat face `+Z`; road lamp arm and bin body extend toward `+X`; U-cycle rack lies along `X` (0.90 m × 0.90 m, 0.048 m tube, 1.0 m row spacing).
 - Traffic sign plates sit at `z = 0.040..0.050 m` (10 mm clear of the 0.030 m pole radius) with non-overlapping border rings and `0.012 m` foreground layer spacing, verified flicker-free across 2–80 m with the game camera (`PerspectiveCamera(58, aspect, 0.25, 750)`). Round signs (`240`, `260`, `239`, `250`, and the `30` circle in `274.1`) use 16 sides near and 8 sides far.
 - Lamp lenses (`roadLamp` and `pedestrianLamp`, near and far) carry per-vertex `emissiveMask = 1` (all other vertices `0`). Call `setStreetFurnitureNightGlow(level)` with `level` in `[0, 1]` to glow only lamp lenses via one shared uniform (`uLampGlow`) with no real light sources and no extra draw calls.
-- Curbs (0.12 m) and campus sculptures are intentionally excluded.
+- Curbs (0.12 m) and campus sculptures are not in the prepared asset. At run time `createStreetFurnitureLayer` appends the four placed sculpture rows from `src/sculptures/placements.ts` (the fifth, `sculptureBalance`, is authored but not placed). Their four closed base footprints and 28 base-wall segment colliders are registered as static layer geometry before physics, independent of LOD and chunk residency.
 
 ## Batching, sharing & disposal
 
-- `createStreetFurnitureSector(placements)` merges all static furniture in a zone (across all 17 kinds and both LODs) into **one `THREE.Mesh`** (**1 draw call per non-empty zone**, `0` when empty).
+- `createStreetFurnitureSector(placements)` merges all static furniture in a zone (the 17 prepared-asset kinds plus the 5 sculpture kinds, both LODs — 22 kinds in total) into **one `THREE.Mesh`** (**1 draw call per non-empty zone**, `0` when empty).
 - Source template shapes (`getSharedStreetFurnitureGeometry`) and the vertex-colored `MeshStandardMaterial` (`getSharedStreetFurnitureMaterial`) are cached and shared across all zones.
 - Calling `sector.dispose()` detaches `sector.root` and disposes only that zone's merged `BufferGeometry`, leaving the shared material and source templates intact so repeated chunk mounts/unmounts do not leak GPU geometries or shader programs.
 
