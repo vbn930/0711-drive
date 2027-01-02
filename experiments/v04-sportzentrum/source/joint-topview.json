@@ -1,0 +1,395 @@
+{
+  "method": "Independent top-view check, excluded from joint photo objective. Existing game LGL orthophoto tiles only, no Google/Street View. Native pixel reading frozen before solver finished; not surveyed accuracy. No image bytes distributed. OSM from repository pinned raw XML transformed EPSG:4326 -> EPSG:25832 and same manifest origin [508000,5399000].",
+  "lgl": {
+    "tileIds": [
+      "c_2027_21595",
+      "c_2027_21594"
+    ],
+    "sha256": [
+      "365113c64fd4b09e8381e41f997f9fec8f518264ae8e33e89427d0b804f4b7fd",
+      "616e60b193bebe2f8000f2865ef0f5ba1233a380d09641b1c886ec6c26492248"
+    ],
+    "mPerPixel": 0.48828125,
+    "pyramidVisible": "Cyan cross/roof patch is visible adjacent to NE hall corner, north edge partly tree/shadow obscured. Native roof center/apex approximate column 476.5, row 1.0 south of z250 seam. Width only rough 4–6m, orientation not reliably resolved from ~8–12 pixels.",
+    "pixel": [
+      476.5,
+      1.0
+    ],
+    "worldCenterM": [
+      -1017.333984375,
+      250.48828125
+    ],
+    "estimatedAbsoluteUncertaintyM": 1.5,
+    "oldCenterDistanceM": 0.5707429484349518,
+    "osmCenterDistanceM": 0.44113445863555617
+  },
+  "osm": {
+    "snapshotUtc": "2026-12-30T11:49:32Z",
+    "rawXmlSha256": "ccb8486fa82897b803ceb9664492ea95291c1b34bb4dff21f9fed0176173c9bc",
+    "attribution": "© OpenStreetMap contributors (ODbL 1.0)",
+    "ways": [
+      {
+        "id": "1541449106",
+        "tags": {
+          "building": "yes",
+          "roof:material": "glass",
+          "roof:shape": "pyramidal"
+        },
+        "worldPointsM": [
+          [
+            -1020.485,
+            251.188
+          ],
+          [
+            -1018.188,
+            247.928
+          ],
+          [
+            -1014.979,
+            250.169
+          ],
+          [
+            -1017.276,
+            253.429
+          ],
+          [
+            -1020.485,
+            251.188
+          ]
+        ],
+        "localPointsM": [
+          [
+            9.19,
+            2.737
+          ],
+          [
+            11.992,
+            -0.1
+          ],
+          [
+            14.788,
+            2.638
+          ],
+          [
+            11.986,
+            5.476
+          ],
+          [
+            9.19,
+            2.737
+          ]
+        ]
+      },
+      {
+        "id": "1541449105",
+        "tags": {
+          "building": "roof",
+          "layer": "1"
+        },
+        "worldPointsM": [
+          [
+            -1032.412,
+            248.957
+          ],
+          [
+            -1022.232,
+            247.144
+          ],
+          [
+            -1016.052,
+            238.721
+          ],
+          [
+            -1026.115,
+            240.157
+          ],
+          [
+            -1032.412,
+            248.957
+          ]
+        ],
+        "localPointsM": [
+          [
+            -2.208,
+            -1.426
+          ],
+          [
+            8.132,
+            -1.539
+          ],
+          [
+            15.614,
+            -8.83
+          ],
+          [
+            5.452,
+            -9.07
+          ],
+          [
+            -2.208,
+            -1.426
+          ]
+        ]
+      },
+      {
+        "id": "808289921",
+        "tags": {
+          "access": "permit",
+          "addr:city": "Stuttgart",
+          "addr:country": "DE",
+          "addr:housenumber": "28B",
+          "addr:postcode": "70569",
+          "addr:street": "Allmandring",
+          "addr:suburb": "Vaihingen",
+          "building": "university",
+          "leisure": "sports_hall",
+          "name": "Sporthalle Allmandring",
+          "name:en": "Department of Sport and Movement Science",
+          "sport": "multi"
+        },
+        "worldPointsM": [
+          [
+            -1022.357,
+            247.6
+          ],
+          [
+            -1021.001,
+            255.679
+          ],
+          [
+            -1011.582,
+            262.471
+          ],
+          [
+            -1009.227,
+            275.874
+          ],
+          [
+            -1012.616,
+            276.467
+          ],
+          [
+            -1010.609,
+            287.836
+          ],
+          [
+            -1059.409,
+            296.378
+          ],
+          [
+            -1064.91,
+            265.138
+          ],
+          [
+            -1070.004,
+            266.034
+          ],
+          [
+            -1072.507,
+            251.83
+          ],
+          [
+            -1053.241,
+            248.461
+          ],
+          [
+            -1053.537,
+            246.771
+          ],
+          [
+            -1042.997,
+            245.058
+          ],
+          [
+            -1037.366,
+            244.039
+          ],
+          [
+            -1036.021,
+            250.329
+          ],
+          [
+            -1026.928,
+            248.517
+          ],
+          [
+            -1022.357,
+            247.6
+          ]
+        ],
+        "localPointsM": [
+          [
+            7.934,
+            -1.11
+          ],
+          [
+            7.942,
+            7.082
+          ],
+          [
+            16.115,
+            15.331
+          ],
+          [
+            16.233,
+            28.939
+          ],
+          [
+            12.792,
+            28.967
+          ],
+          [
+            12.902,
+            40.511
+          ],
+          [
+            -36.639,
+            40.907
+          ],
+          [
+            -36.925,
+            9.188
+          ],
+          [
+            -42.097,
+            9.234
+          ],
+          [
+            -42.229,
+            -5.189
+          ],
+          [
+            -22.671,
+            -5.342
+          ],
+          [
+            -22.685,
+            -7.058
+          ],
+          [
+            -12.007,
+            -7.013
+          ],
+          [
+            -6.285,
+            -7.092
+          ],
+          [
+            -5.993,
+            -0.666
+          ],
+          [
+            3.274,
+            -0.957
+          ],
+          [
+            7.934,
+            -1.11
+          ]
+        ]
+      },
+      {
+        "id": "1541449104",
+        "tags": {
+          "highway": "footway"
+        },
+        "worldPointsM": [
+          [
+            -1021.177,
+            238.783
+          ],
+          [
+            -1023.472,
+            243.121
+          ],
+          [
+            -1026.928,
+            248.517
+          ]
+        ],
+        "localPointsM": [
+          [
+            10.548,
+            -9.612
+          ],
+          [
+            7.571,
+            -5.711
+          ],
+          [
+            3.274,
+            -0.957
+          ]
+        ]
+      }
+    ],
+    "entranceNodes": [
+      {
+        "id": "3281932013",
+        "tags": {
+          "entrance": "main"
+        },
+        "worldM": [
+          -1006.481,
+          261.597
+        ],
+        "localM": [
+          21.29,
+          15.309
+        ]
+      },
+      {
+        "id": "14032231226",
+        "tags": {
+          "entrance": "yes"
+        },
+        "worldM": [
+          -1026.928,
+          248.517
+        ],
+        "localM": [
+          3.274,
+          -0.957
+        ]
+      },
+      {
+        "id": "14032231227",
+        "tags": {
+          "entrance": "yes"
+        },
+        "worldM": [
+          -1021.177,
+          238.783
+        ],
+        "localM": [
+          10.548,
+          -9.612
+        ]
+      }
+    ],
+    "pyramidCenterWorldM": [
+      -1017.732,
+      250.6785
+    ],
+    "pyramidCenterLocalM": [
+      11.989,
+      2.688
+    ],
+    "pyramidSideLengthsM": [
+      3.988,
+      3.914,
+      3.988,
+      3.914
+    ],
+    "pyramidSideAnglesFromWorldEastDeg": [
+      -54.831,
+      34.928,
+      125.169,
+      -145.072
+    ],
+    "pyramidRotationRelativeHallDegModulo90": 44.64,
+    "pyramidOldCenterDistanceM": 0.3206884466109859,
+    "canopyIsSkewedQuad": true,
+    "caveat": "Community mapping, no independent survey accuracy; no OSM height or duct positions. Entrance node 14032231226 local v -0.957 differs ~1.8m from surveyed LoD2 north facade v -2.7; do not move a door into surveyed solid on this basis alone."
+  }
+}
