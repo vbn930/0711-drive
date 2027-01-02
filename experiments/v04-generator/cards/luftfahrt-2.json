@@ -1,0 +1,478 @@
+{
+  "schema": "building-card/0.1",
+  "id": "luftfahrt-2",
+  "seed": 27043,
+  "name": {
+    "value": "Luftfahrt 2 (ILS/IFR/ISD)",
+    "status": "confirmed"
+  },
+  "address": {
+    "value": "Pfaffenwaldring 27, Stuttgart",
+    "status": "confirmed"
+  },
+  "lod2Ids": {
+    "value": [
+      "DEBW_5221000Qz2r"
+    ],
+    "status": "confirmed"
+  },
+  "features": [
+    {
+      "value": "Gray exposed aggregate-like concrete panels with narrow vertical ribs at each repeated module",
+      "status": "confirmed"
+    },
+    {
+      "value": "Two visible main facade tiers each consisting of upper narrow window and lower broad two-light window separated by a light panel, with a pale sunshade cap above",
+      "status": "confirmed"
+    },
+    {
+      "value": "North short return near west corner is closed concrete, with recessed glazed entry and an elevated bridge/deck element adjacent",
+      "status": "confirmed"
+    },
+    {
+      "value": "Three storeys including low partially buried level per official accessibility description; storey heights are estimated",
+      "status": "confirmed"
+    },
+    {
+      "value": "Flat thin metal-edged roof from photo and LoD2",
+      "status": "confirmed"
+    }
+  ],
+  "storeys": {
+    "count": {
+      "value": 3,
+      "status": "confirmed"
+    },
+    "heights": {
+      "value": [
+        2.2,
+        4.0,
+        4.15
+      ],
+      "status": "estimated"
+    },
+    "plinthHeight": {
+      "value": 0.15,
+      "status": "estimated"
+    }
+  },
+  "wall": {
+    "material": {
+      "value": "concrete",
+      "status": "estimated"
+    },
+    "colour": {
+      "value": "#99978e",
+      "status": "estimated"
+    },
+    "panelJoint": {
+      "value": 0.045,
+      "status": "estimated"
+    },
+    "bandHeight": {
+      "value": 0.1,
+      "status": "estimated"
+    },
+    "bandColour": {
+      "value": "#98978e",
+      "status": "estimated"
+    },
+    "panelGrid": {
+      "value": {
+        "width": 3.76,
+        "height": 4.0,
+        "joint": 0.075
+      },
+      "status": "estimated",
+      "reason": "Repeated vertical structural ribs and horizontal panel joins; nominal 3.85m from photograph, adapted 3.76m long-wall pitch."
+    }
+  },
+  "faces": {
+    "west": {
+      "bayWidth": {
+        "value": 3.85,
+        "status": "estimated"
+      },
+      "pattern": {
+        "windowType": {
+          "value": "punched",
+          "status": "confirmed"
+        },
+        "widthShare": {
+          "value": 0.91,
+          "status": "estimated"
+        },
+        "sill": {
+          "value": 0.15,
+          "status": "estimated"
+        },
+        "head": {
+          "value": 1.65,
+          "status": "estimated"
+        },
+        "recess": {
+          "value": 0.08,
+          "status": "estimated"
+        },
+        "divisions": {
+          "value": 2,
+          "status": "confirmed"
+        },
+        "frameColour": {
+          "value": "#d8dad7",
+          "status": "estimated"
+        },
+        "shading": {
+          "value": "none",
+          "status": "estimated"
+        },
+        "upperWindow": {
+          "value": {
+            "sill": 2.18,
+            "head": 2.92,
+            "divisions": 1,
+            "panelColour": "#c7c9c7"
+          },
+          "status": "estimated"
+        },
+        "sunshadeBox": {
+          "value": {
+            "height": 0.19,
+            "depth": 0.19,
+            "colour": "#d9dbd8"
+          },
+          "status": "confirmed"
+        }
+      },
+      "storeyOverrides": [
+        {
+          "storey": 0,
+          "windowType": "none",
+          "status": "estimated"
+        }
+      ]
+    },
+    "east": {
+      "bayWidth": {
+        "value": 3.85,
+        "status": "estimated"
+      },
+      "pattern": {
+        "windowType": {
+          "value": "punched",
+          "status": "estimated"
+        },
+        "widthShare": {
+          "value": 0.91,
+          "status": "estimated"
+        },
+        "sill": {
+          "value": 0.15,
+          "status": "estimated"
+        },
+        "head": {
+          "value": 1.65,
+          "status": "estimated"
+        },
+        "recess": {
+          "value": 0.08,
+          "status": "estimated"
+        },
+        "divisions": {
+          "value": 2,
+          "status": "estimated"
+        },
+        "frameColour": {
+          "value": "#d8dad7",
+          "status": "estimated"
+        },
+        "shading": {
+          "value": "none",
+          "status": "estimated"
+        },
+        "upperWindow": {
+          "value": {
+            "sill": 2.18,
+            "head": 2.92,
+            "divisions": 1,
+            "panelColour": "#c7c9c7"
+          },
+          "status": "estimated"
+        },
+        "sunshadeBox": {
+          "value": {
+            "height": 0.19,
+            "depth": 0.19,
+            "colour": "#d9dbd8"
+          },
+          "status": "estimated"
+        }
+      },
+      "storeyOverrides": [
+        {
+          "storey": 0,
+          "windowType": "none",
+          "status": "estimated"
+        }
+      ]
+    },
+    "north": {
+      "bayWidth": {
+        "value": 3.85,
+        "status": "estimated"
+      },
+      "pattern": {
+        "windowType": {
+          "value": "none",
+          "status": "confirmed"
+        },
+        "widthShare": {
+          "value": 0,
+          "status": "estimated"
+        },
+        "sill": {
+          "value": 0.15,
+          "status": "estimated"
+        },
+        "head": {
+          "value": 1.65,
+          "status": "estimated"
+        },
+        "recess": {
+          "value": 0.08,
+          "status": "estimated"
+        },
+        "divisions": {
+          "value": 2,
+          "status": "estimated"
+        },
+        "frameColour": {
+          "value": "#d8dad7",
+          "status": "estimated"
+        },
+        "shading": {
+          "value": "none",
+          "status": "estimated"
+        }
+      }
+    },
+    "south": {
+      "bayWidth": {
+        "value": 3.85,
+        "status": "estimated"
+      },
+      "pattern": {
+        "windowType": {
+          "value": "none",
+          "status": "estimated"
+        },
+        "widthShare": {
+          "value": 0,
+          "status": "estimated"
+        },
+        "sill": {
+          "value": 0.15,
+          "status": "estimated"
+        },
+        "head": {
+          "value": 1.65,
+          "status": "estimated"
+        },
+        "recess": {
+          "value": 0.08,
+          "status": "estimated"
+        },
+        "divisions": {
+          "value": 2,
+          "status": "estimated"
+        },
+        "frameColour": {
+          "value": "#d8dad7",
+          "status": "estimated"
+        },
+        "shading": {
+          "value": "none",
+          "status": "estimated"
+        }
+      }
+    }
+  },
+  "entrances": [
+    {
+      "face": {
+        "value": "north",
+        "status": "confirmed"
+      },
+      "position": {
+        "value": 0.72,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 3.3,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 3.55,
+        "status": "estimated"
+      },
+      "door": {
+        "value": "recessed_glass",
+        "status": "confirmed"
+      },
+      "recess": {
+        "value": 0.31,
+        "status": "estimated",
+        "reason": "Photo shows shallow recessed glazing; exact depth NC."
+      },
+      "canopy": {
+        "value": {
+          "depth": 1.4,
+          "thickness": 0.52,
+          "material": "concrete_precast",
+          "colour": "#a3a29b"
+        },
+        "status": "estimated"
+      }
+    },
+    {
+      "face": {
+        "value": "west",
+        "status": "confirmed"
+      },
+      "position": {
+        "value": 0.5,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 3.8,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2.9,
+        "status": "estimated"
+      },
+      "door": {
+        "value": "recessed_glass",
+        "status": "estimated"
+      },
+      "recess": {
+        "value": 0.31,
+        "status": "estimated",
+        "reason": "Photo shows shallow recessed glazing; exact depth NC."
+      }
+    }
+  ],
+  "balconies": [],
+  "outsideStairs": [],
+  "roof": {
+    "type": {
+      "value": "flat",
+      "status": "confirmed"
+    },
+    "material": {
+      "value": "roof_gravel",
+      "status": "estimated"
+    },
+    "colour": {
+      "value": "#8d8982",
+      "status": "estimated"
+    },
+    "coverHoles": {
+      "value": false,
+      "status": "confirmed"
+    },
+    "edge": {
+      "parapetHeight": {
+        "value": 0.18,
+        "status": "estimated"
+      },
+      "parapetWidth": {
+        "value": 0.2,
+        "status": "estimated"
+      },
+      "colour": {
+        "value": "#707d82",
+        "status": "estimated"
+      }
+    },
+    "objects": []
+  },
+  "evidence": {
+    "schema": "photo-bay-evidence/1",
+    "sources": [
+      {
+        "id": "AERO1",
+        "photo": "https://www.uni-stuttgart.de/universitaet/unser-campus/img/vaihingen-gebaeudeansicht/Pfaffenwaldring27_03.jpg",
+        "page": "https://www.uni-stuttgart.de/universitaet/unser-campus/barriere-informationen/Luftfahrt-2/",
+        "licence": "not found; visual reference only"
+      },
+      {
+        "id": "AERO2",
+        "photo": "https://www.uni-stuttgart.de/universitaet/unser-campus/img/vaihingen-hauseingaenge/Pfaffenwaldring27_02.jpg",
+        "page": "https://www.uni-stuttgart.de/universitaet/unser-campus/barriere-informationen/Luftfahrt-2/",
+        "licence": "not found; visual reference only"
+      }
+    ],
+    "facades": {
+      "west": {
+        "status": "estimated",
+        "photoRefs": [
+          "AERO1",
+          "AERO2"
+        ],
+        "visibleMinimum": 4,
+        "minimumRole": "Visible unobscured structural module minimum, not a total.",
+        "bayWidthM": 3.85,
+        "estimatedRangeM": [
+          3.8,
+          4.0
+        ],
+        "wallLengthM": 56.402,
+        "derivedCount": 15,
+        "method": "AERO1 near corner and four repeated rib x coordinates approximately 407,680,874,1016,1130 px; projective fit x(n)=(411.24n+407.31)/(.20428n+1), far corner x≈1608 gives n≈14.51. 56.402m / n≈3.89m; choose nominal 3.85m within uncertainty and round exact wall length / nominal pitch => 15. Full count unverified. Ground-level portal interrupts rhythm.",
+        "floorPattern": "2 visible main tiers; lower broad glass about 1.5m, upper narrow glass .74m, intervening pale panel .53m; estimated heights; lower level mostly buried."
+      },
+      "east": {
+        "status": "estimated",
+        "photoRefs": [
+          "AERO1"
+        ],
+        "visibleMinimum": null,
+        "bayWidthM": 3.85,
+        "wallLengthM": 56.402,
+        "derivedCount": 15,
+        "method": "Unseen face: plain continuation of west nominal pitch and two-tier window grammar; no evidence rear entrance or signs."
+      },
+      "north": {
+        "status": "estimated",
+        "photoRefs": [
+          "AERO1",
+          "AERO2"
+        ],
+        "visibleMinimum": 2,
+        "bayWidthM": 3.85,
+        "wallLengthM": 32.267,
+        "derivedCount": 8,
+        "method": "Collinear ground polyline 8.000+4.340+19.927m, nominal west module carried into north structural panel rhythm. Near corner wall seen mostly closed; limited far-side upper strip excluded rather than guessed. North entry location estimated from photo (approximately west third). Deck is local 1.4m end only; adjacent actual bridge full length not visible/not modelled."
+      },
+      "south": {
+        "status": "estimated",
+        "photoRefs": [
+          "AERO1"
+        ],
+        "visibleMinimum": null,
+        "bayWidthM": 3.85,
+        "wallLengthM": 32.267,
+        "derivedCount": 8,
+        "method": "Unseen end: plain continuation of predominantly closed north concrete panel texture; no added entrance or bridge."
+      }
+    },
+    "limitations": [
+      "Panel material composition not verified (concrete-like texture only).",
+      "Bridge beside north entrance represented as local end deck, actual span not modelled.",
+      "Full north upper strip and lower light wells partly hidden by bridge and trees; no inferred extra geometry.",
+      "No photo fit calibrated; views illustrative, no source pixels used in generated assets.",
+      "West temporary scaffold and freestanding sculpture excluded; signs not readable."
+    ]
+  }
+}

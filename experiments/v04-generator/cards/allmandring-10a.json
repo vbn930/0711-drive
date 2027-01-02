@@ -1,0 +1,733 @@
+{
+  "schema": "building-card/0.1",
+  "id": "allmandring-10a",
+  "seed": 10043,
+  "name": {
+    "value": "Allmandring I, 10A",
+    "status": "confirmed"
+  },
+  "address": {
+    "value": "Allmandring 10A, Stuttgart",
+    "status": "confirmed"
+  },
+  "lod2Ids": {
+    "value": [
+      "DEBW_5221000Qxla"
+    ],
+    "status": "confirmed"
+  },
+  "features": [
+    {
+      "value": "Four main visible levels of dark anthracite small-format horizontally coursed slate/fibre-cement-like cladding; actual substrate unverified",
+      "status": "confirmed"
+    },
+    {
+      "value": "White rectangular paired-light framed openings, some around stepped corners; photo angles obscure complete count",
+      "status": "confirmed"
+    },
+    {
+      "value": "Light buff low base and slim light-metal roof trim",
+      "status": "confirmed"
+    },
+    {
+      "value": "Stepped six-part massing on a sloped site; exact LoD2 ground faces and roof-level approximations",
+      "status": "confirmed"
+    },
+    {
+      "value": "Plain unobserved south/west continuation rather than invented entrance or balcony",
+      "status": "estimated"
+    }
+  ],
+  "storeys": {
+    "count": {
+      "value": 4,
+      "status": "confirmed"
+    },
+    "heights": {
+      "value": [
+        2.8,
+        2.8,
+        2.8,
+        2.8
+      ],
+      "status": "estimated"
+    },
+    "plinthHeight": {
+      "value": 0.32,
+      "status": "estimated"
+    }
+  },
+  "wall": {
+    "material": {
+      "value": "metal_corrugated",
+      "status": "estimated",
+      "reason": "Shared grey procedural horizontal course appearance; actual slate/fibre-cement composition unverified. Red brick base did not match neutral cladding and could not represent pale base."
+    },
+    "colour": {
+      "value": "#424345",
+      "status": "estimated"
+    },
+    "panelJoint": {
+      "value": 0.008,
+      "status": "estimated"
+    },
+    "bandHeight": {
+      "value": 0.04,
+      "status": "estimated"
+    },
+    "bandColour": {
+      "value": "#424345",
+      "status": "estimated"
+    },
+    "textureOrientation": {
+      "value": "horizontal",
+      "status": "estimated"
+    },
+    "plinthColour": {
+      "value": "#c7bca2",
+      "status": "estimated"
+    }
+  },
+  "faces": {
+    "north": {
+      "bayWidth": {
+        "value": 2.45,
+        "status": "estimated"
+      },
+      "pattern": {
+        "windowType": {
+          "value": "punched",
+          "status": "confirmed"
+        },
+        "widthShare": {
+          "value": 0.72,
+          "status": "estimated"
+        },
+        "sill": {
+          "value": 0.65,
+          "status": "estimated"
+        },
+        "head": {
+          "value": 1.82,
+          "status": "estimated"
+        },
+        "recess": {
+          "value": 0.1,
+          "status": "estimated"
+        },
+        "divisions": {
+          "value": 2,
+          "status": "confirmed"
+        },
+        "frameColour": {
+          "value": "#f0efea",
+          "status": "estimated"
+        },
+        "shading": {
+          "value": "none",
+          "status": "not_found"
+        }
+      }
+    },
+    "east": {
+      "bayWidth": {
+        "value": 2.45,
+        "status": "estimated"
+      },
+      "pattern": {
+        "windowType": {
+          "value": "punched",
+          "status": "confirmed"
+        },
+        "widthShare": {
+          "value": 0.72,
+          "status": "estimated"
+        },
+        "sill": {
+          "value": 0.65,
+          "status": "estimated"
+        },
+        "head": {
+          "value": 1.82,
+          "status": "estimated"
+        },
+        "recess": {
+          "value": 0.1,
+          "status": "estimated"
+        },
+        "divisions": {
+          "value": 2,
+          "status": "confirmed"
+        },
+        "frameColour": {
+          "value": "#f0efea",
+          "status": "estimated"
+        },
+        "shading": {
+          "value": "none",
+          "status": "not_found"
+        }
+      }
+    },
+    "south": {
+      "bayWidth": {
+        "value": 2.45,
+        "status": "estimated"
+      },
+      "pattern": {
+        "windowType": {
+          "value": "punched",
+          "status": "estimated"
+        },
+        "widthShare": {
+          "value": 0.72,
+          "status": "estimated"
+        },
+        "sill": {
+          "value": 0.65,
+          "status": "estimated"
+        },
+        "head": {
+          "value": 1.82,
+          "status": "estimated"
+        },
+        "recess": {
+          "value": 0.1,
+          "status": "estimated"
+        },
+        "divisions": {
+          "value": 2,
+          "status": "estimated"
+        },
+        "frameColour": {
+          "value": "#f0efea",
+          "status": "estimated"
+        },
+        "shading": {
+          "value": "none",
+          "status": "not_found"
+        }
+      }
+    },
+    "west": {
+      "bayWidth": {
+        "value": 2.45,
+        "status": "estimated"
+      },
+      "pattern": {
+        "windowType": {
+          "value": "punched",
+          "status": "estimated"
+        },
+        "widthShare": {
+          "value": 0.72,
+          "status": "estimated"
+        },
+        "sill": {
+          "value": 0.65,
+          "status": "estimated"
+        },
+        "head": {
+          "value": 1.82,
+          "status": "estimated"
+        },
+        "recess": {
+          "value": 0.1,
+          "status": "estimated"
+        },
+        "divisions": {
+          "value": 2,
+          "status": "estimated"
+        },
+        "frameColour": {
+          "value": "#f0efea",
+          "status": "estimated"
+        },
+        "shading": {
+          "value": "none",
+          "status": "not_found"
+        }
+      }
+    }
+  },
+  "volumes": [
+    {
+      "id": "main",
+      "status": "estimated",
+      "outline": [
+        [
+          7.11,
+          -4.53
+        ],
+        [
+          7.13,
+          -4.53
+        ],
+        [
+          6.77,
+          0.78
+        ],
+        [
+          6.1,
+          10.66
+        ],
+        [
+          1.89,
+          10.39
+        ],
+        [
+          -0.1,
+          10.26
+        ],
+        [
+          -0.1,
+          10.25
+        ],
+        [
+          -3.8,
+          10.0
+        ],
+        [
+          -7.08,
+          9.78
+        ],
+        [
+          -6.96,
+          8.08
+        ],
+        [
+          -6.97,
+          8.08
+        ],
+        [
+          -6.64,
+          2.85
+        ],
+        [
+          -6.65,
+          2.85
+        ],
+        [
+          -6.03,
+          -6.87
+        ],
+        [
+          2.99,
+          -6.3
+        ],
+        [
+          3.92,
+          -6.24
+        ],
+        [
+          7.23,
+          -6.03
+        ]
+      ],
+      "bottomY": "ground",
+      "topY": 10.41,
+      "storeys": {
+        "count": 4,
+        "heights": [
+          2.8,
+          2.8,
+          2.8,
+          2.8
+        ]
+      }
+    },
+    {
+      "id": "south-return",
+      "status": "estimated",
+      "outline": [
+        [
+          -0.1,
+          10.25
+        ],
+        [
+          -0.1,
+          10.26
+        ],
+        [
+          -0.19,
+          11.82
+        ],
+        [
+          -3.89,
+          11.57
+        ],
+        [
+          -3.8,
+          10.0
+        ]
+      ],
+      "bottomY": "ground",
+      "topY": 8.89,
+      "storeys": {
+        "count": 4,
+        "heights": [
+          2.3,
+          2.3,
+          2.3,
+          2.3
+        ]
+      }
+    },
+    {
+      "id": "north-low-wing",
+      "status": "estimated",
+      "outline": [
+        [
+          1.17,
+          -11.43
+        ],
+        [
+          0.95,
+          -8.09
+        ],
+        [
+          -5.92,
+          -8.49
+        ],
+        [
+          -5.71,
+          -11.82
+        ]
+      ],
+      "bottomY": "ground",
+      "topY": 4.12,
+      "storeys": {
+        "count": 2,
+        "heights": [
+          2.75,
+          2.75
+        ]
+      }
+    },
+    {
+      "id": "west-return",
+      "status": "estimated",
+      "outline": [
+        [
+          -6.97,
+          8.08
+        ],
+        [
+          -10.28,
+          7.85
+        ],
+        [
+          -9.93,
+          2.63
+        ],
+        [
+          -6.65,
+          2.85
+        ],
+        [
+          -6.64,
+          2.85
+        ]
+      ],
+      "bottomY": "ground",
+      "topY": 8.11,
+      "storeys": {
+        "count": 4,
+        "heights": [
+          2.32,
+          2.32,
+          2.32,
+          2.32
+        ]
+      }
+    },
+    {
+      "id": "north-high-shoulder",
+      "status": "estimated",
+      "outline": [
+        [
+          0.95,
+          -8.09
+        ],
+        [
+          4.07,
+          -7.91
+        ],
+        [
+          3.92,
+          -6.24
+        ],
+        [
+          2.99,
+          -6.3
+        ],
+        [
+          -6.03,
+          -6.87
+        ],
+        [
+          -5.92,
+          -8.49
+        ]
+      ],
+      "bottomY": "ground",
+      "topY": 9.49,
+      "storeys": {
+        "count": 4,
+        "heights": [
+          2.75,
+          2.75,
+          2.75,
+          2.75
+        ]
+      }
+    },
+    {
+      "id": "east-return",
+      "status": "estimated",
+      "outline": [
+        [
+          7.13,
+          -4.53
+        ],
+        [
+          10.28,
+          -4.3
+        ],
+        [
+          9.98,
+          0.96
+        ],
+        [
+          6.77,
+          0.78
+        ]
+      ],
+      "bottomY": "ground",
+      "topY": 9.49,
+      "storeys": {
+        "count": 4,
+        "heights": [
+          2.75,
+          2.75,
+          2.75,
+          2.75
+        ]
+      }
+    }
+  ],
+  "entrances": [],
+  "balconies": [],
+  "outsideStairs": [],
+  "roof": {
+    "type": {
+      "value": "flat",
+      "status": "estimated"
+    },
+    "material": {
+      "value": "roof_gravel",
+      "status": "estimated"
+    },
+    "colour": {
+      "value": "#66686a",
+      "status": "estimated"
+    },
+    "coverHoles": {
+      "value": false,
+      "status": "confirmed"
+    },
+    "edge": {
+      "parapetHeight": {
+        "value": 0.14,
+        "status": "estimated"
+      },
+      "parapetWidth": {
+        "value": 0.18,
+        "status": "estimated"
+      },
+      "colour": {
+        "value": "#b7bab9",
+        "status": "estimated"
+      }
+    },
+    "objects": []
+  },
+  "evidence": {
+    "schema": "photo-bay-evidence/1",
+    "sources": [
+      {
+        "id": "AR10A1",
+        "photo": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/b2853793-7b94-4060-8289-051b307929c4",
+        "page": "https://www.vssw.de/studentenwohnheim/allmandring-i/",
+        "licence": "CC BY-SA 4.0, ZX Streetview, capture 2025-10-31; reference only"
+      },
+      {
+        "id": "AR10A2",
+        "photo": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/3a78c3e2-c571-4aa2-ab0b-d90f5af92350",
+        "page": "https://www.vssw.de/studentenwohnheim/allmandring-i/",
+        "licence": "CC BY-SA 4.0, ZX Streetview, capture 2025-10-31; reference only"
+      },
+      {
+        "id": "AR10A3",
+        "photo": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/90cfe0a5-5ba8-46d3-8cfc-53140d5870c3",
+        "page": "https://www.vssw.de/studentenwohnheim/allmandring-i/",
+        "licence": "CC BY-SA 4.0, ZX Streetview, capture 2025-10-31; reference only"
+      }
+    ],
+    "facades": {
+      "north": {
+        "status": "estimated",
+        "photoRefs": [
+          "AR10A2",
+          "AR10A3"
+        ],
+        "visibleMinimum": 3,
+        "minimumRole": "Observed minimum contextual only; not total for perimeter or a single segment.",
+        "bayWidthM": 2.45,
+        "estimatedRangeM": [
+          2.1,
+          2.6
+        ],
+        "wallSegmentsM": [
+          6.891,
+          3.287,
+          3.125,
+          3.317,
+          3.158
+        ],
+        "derivedCountsPerExposedSegment": [
+          3,
+          1,
+          1,
+          1,
+          1
+        ],
+        "method": "AR10A2 east photo adjacent paired-window centers x≈182 and 262 px at row y≈420; local tier center spacing ≈100–117 px; nominal storey ~3m gives apparent pitch ~2.1–2.4m. Use nominal 2.45m allowing obliquity; round each exact LoD2 segment length / nominal pitch, not visible minimum 3."
+      },
+      "east": {
+        "status": "estimated",
+        "photoRefs": [
+          "AR10A2",
+          "AR10A3"
+        ],
+        "visibleMinimum": 3,
+        "minimumRole": "Observed minimum contextual only; not total for perimeter or a single segment.",
+        "bayWidthM": 2.45,
+        "estimatedRangeM": [
+          2.1,
+          2.6
+        ],
+        "wallSegmentsM": [
+          1.563,
+          3.347,
+          1.677,
+          1.505,
+          9.903,
+          5.269
+        ],
+        "derivedCountsPerExposedSegment": [
+          1,
+          1,
+          1,
+          1,
+          4,
+          2
+        ],
+        "method": "AR10A2 east photo adjacent paired-window centers x≈182 and 262 px at row y≈420; local tier center spacing ≈100–117 px; nominal storey ~3m gives apparent pitch ~2.1–2.4m. Use nominal 2.45m allowing obliquity; round each exact LoD2 segment length / nominal pitch, not visible minimum 3."
+      },
+      "south": {
+        "status": "estimated",
+        "photoRefs": [
+          "AR10A2"
+        ],
+        "visibleMinimum": null,
+        "minimumRole": "Observed minimum contextual only; not total for perimeter or a single segment.",
+        "bayWidthM": 2.45,
+        "estimatedRangeM": [
+          2.1,
+          2.6
+        ],
+        "wallSegmentsM": [
+          3.708,
+          3.318,
+          3.287,
+          1.994,
+          4.219,
+          3.215
+        ],
+        "derivedCountsPerExposedSegment": [
+          2,
+          1,
+          1,
+          1,
+          2,
+          1
+        ],
+        "method": "Unseen face: plain continuation of east paired-window module and color; round each exact LoD2 exposed segment length / nominal 2.45m pitch. No extra feature inferred."
+      },
+      "west": {
+        "status": "estimated",
+        "photoRefs": [
+          "AR10A2"
+        ],
+        "visibleMinimum": null,
+        "minimumRole": "Observed minimum contextual only; not total for perimeter or a single segment.",
+        "bayWidthM": 2.45,
+        "estimatedRangeM": [
+          2.1,
+          2.6
+        ],
+        "wallSegmentsM": [
+          1.573,
+          3.337,
+          5.232,
+          1.624,
+          1.704,
+          9.74
+        ],
+        "derivedCountsPerExposedSegment": [
+          1,
+          1,
+          2,
+          1,
+          1,
+          4
+        ],
+        "method": "Unseen face: plain continuation of east paired-window module and color; round each exact LoD2 exposed segment length / nominal 2.45m pitch. No extra feature inferred."
+      }
+    },
+    "geometry": {
+      "status": "confirmed",
+      "source": "assets/world/campus/chunks/c_2029_21596/buildings.json, DEBW_5221000Qxla",
+      "originChunkLocalXZ": [
+        180.33,
+        103.76
+      ],
+      "originWorldXZ": [
+        -569.67,
+        -146.24
+      ],
+      "groundSourceSurfaceIndices": [
+        36,
+        3,
+        8,
+        15,
+        18,
+        47
+      ],
+      "volumeOutlineMethod": "Subtract whole multipart footprint bbox centre from each exact ground polygon vertex. Adjacent polygons meet but do not overlap; no invented mass footprint. Roof slopes represented conservatively as flat-topped stepped volumes at observed LoD2 max roof heights.",
+      "groundWorldY": {
+        "minimumAtVertices": -2.66,
+        "maximumAtVertices": -0.25
+      },
+      "sourceRoofApproximation": "Main 8.80–10.41m represented at 10.41 max; north low 4.12; north high 9.49; west return 8.11; south roof 7.90–8.89 represented 8.89 max; east roof 9.49. Exact roof pitches not reproduced; eaves may differ by up to 1.61m.",
+      "materialCaveat": "Use shared brick texture as visually small-format dark coursed cladding, not a confirmed brick substrate. White frames/pale plinth visual color not photometrically calibrated. Roof surface material not verified."
+    },
+    "limitations": [
+      "S/W unobserved, plain continuation estimated; no inferred exact door, balcony, or signs.",
+      "Bays derived from approximate image pitch and exact LoD2 segment lengths. Exact asymmetric interruptions and wrapped corner openings not reconstructed unless generator supports corner glazing.",
+      "Roof slopes simplified to flat stepped levels; no claim photo-calibrated.",
+      "Private photo pixels not distributed or used as textures."
+    ]
+  }
+}

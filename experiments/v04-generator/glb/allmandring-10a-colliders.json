@@ -1,0 +1,343 @@
+{
+  "id": "allmandring-10a",
+  "lod2Id": "DEBW_5221000Qxla",
+  "chunk": "c_2029_21596",
+  "worldPosition": [
+    -569.67,
+    0,
+    -146.24
+  ],
+  "baseY": -2.74,
+  "roofY": 10.41,
+  "ground": {
+    "outlines": [
+      [
+        [
+          7.23,
+          -6.03
+        ],
+        [
+          -6.03,
+          -6.87
+        ],
+        [
+          -7.08,
+          9.78
+        ],
+        [
+          6.1,
+          10.66
+        ]
+      ],
+      [
+        [
+          -3.8,
+          10
+        ],
+        [
+          -3.89,
+          11.57
+        ],
+        [
+          -0.19,
+          11.82
+        ],
+        [
+          -0.1,
+          10.25
+        ]
+      ],
+      [
+        [
+          -5.71,
+          -11.82
+        ],
+        [
+          -5.92,
+          -8.49
+        ],
+        [
+          0.95,
+          -8.09
+        ],
+        [
+          1.17,
+          -11.43
+        ]
+      ],
+      [
+        [
+          -6.65,
+          2.85
+        ],
+        [
+          -9.93,
+          2.63
+        ],
+        [
+          -10.28,
+          7.85
+        ],
+        [
+          -6.97,
+          8.08
+        ]
+      ],
+      [
+        [
+          -5.92,
+          -8.49
+        ],
+        [
+          -6.03,
+          -6.87
+        ],
+        [
+          3.92,
+          -6.24
+        ],
+        [
+          4.07,
+          -7.91
+        ]
+      ],
+      [
+        [
+          6.77,
+          0.78
+        ],
+        [
+          9.98,
+          0.96
+        ],
+        [
+          10.28,
+          -4.3
+        ],
+        [
+          7.13,
+          -4.53
+        ]
+      ]
+    ],
+    "circles": []
+  },
+  "bays": [
+    {
+      "volume": "main",
+      "edge": 0,
+      "face": "north",
+      "lengthM": 13.286579695316625,
+      "bayWidthM": 2.45,
+      "count": 5,
+      "adaptedWidthM": 2.657315939063325
+    },
+    {
+      "volume": "main",
+      "edge": 1,
+      "face": "west",
+      "lengthM": 16.68307525607914,
+      "bayWidthM": 2.45,
+      "count": 7,
+      "adaptedWidthM": 2.383296465154163
+    },
+    {
+      "volume": "main",
+      "edge": 2,
+      "face": "south",
+      "lengthM": 13.2093451768057,
+      "bayWidthM": 2.45,
+      "count": 5,
+      "adaptedWidthM": 2.64186903536114
+    },
+    {
+      "volume": "main",
+      "edge": 3,
+      "face": "east",
+      "lengthM": 16.72820970695908,
+      "bayWidthM": 2.45,
+      "count": 7,
+      "adaptedWidthM": 2.3897442438512972
+    },
+    {
+      "volume": "south-return",
+      "edge": 0,
+      "face": "west",
+      "lengthM": 1.5725775020646842,
+      "bayWidthM": 2.45,
+      "count": 1,
+      "adaptedWidthM": 1.5725775020646842
+    },
+    {
+      "volume": "south-return",
+      "edge": 1,
+      "face": "south",
+      "lengthM": 3.708436328157732,
+      "bayWidthM": 2.45,
+      "count": 2,
+      "adaptedWidthM": 1.854218164078866
+    },
+    {
+      "volume": "south-return",
+      "edge": 2,
+      "face": "east",
+      "lengthM": 1.5725775020646842,
+      "bayWidthM": 2.45,
+      "count": 1,
+      "adaptedWidthM": 1.5725775020646842
+    },
+    {
+      "volume": "south-return",
+      "edge": 3,
+      "face": "north",
+      "lengthM": 3.7084363281577315,
+      "bayWidthM": 2.45,
+      "count": 2,
+      "adaptedWidthM": 1.8542181640788657
+    },
+    {
+      "volume": "north-low-wing",
+      "edge": 0,
+      "face": "west",
+      "lengthM": 3.336615051215828,
+      "bayWidthM": 2.45,
+      "count": 1,
+      "adaptedWidthM": 3.336615051215828
+    },
+    {
+      "volume": "north-low-wing",
+      "edge": 1,
+      "face": "south",
+      "lengthM": 6.881634980148251,
+      "bayWidthM": 2.45,
+      "count": 3,
+      "adaptedWidthM": 2.2938783267160834
+    },
+    {
+      "volume": "north-low-wing",
+      "edge": 2,
+      "face": "east",
+      "lengthM": 3.347237667092075,
+      "bayWidthM": 2.45,
+      "count": 1,
+      "adaptedWidthM": 3.347237667092075
+    },
+    {
+      "volume": "north-low-wing",
+      "edge": 3,
+      "face": "north",
+      "lengthM": 6.891044913509127,
+      "bayWidthM": 2.45,
+      "count": 3,
+      "adaptedWidthM": 2.297014971169709
+    },
+    {
+      "volume": "west-return",
+      "edge": 0,
+      "face": "north",
+      "lengthM": 3.2873697692836434,
+      "bayWidthM": 2.45,
+      "count": 1,
+      "adaptedWidthM": 3.2873697692836434
+    },
+    {
+      "volume": "west-return",
+      "edge": 1,
+      "face": "west",
+      "lengthM": 5.231720558286728,
+      "bayWidthM": 2.45,
+      "count": 2,
+      "adaptedWidthM": 2.615860279143364
+    },
+    {
+      "volume": "west-return",
+      "edge": 2,
+      "face": "south",
+      "lengthM": 3.3179813139919876,
+      "bayWidthM": 2.45,
+      "count": 1,
+      "adaptedWidthM": 3.3179813139919876
+    },
+    {
+      "volume": "west-return",
+      "edge": 3,
+      "face": "east",
+      "lengthM": 5.23978052975504,
+      "bayWidthM": 2.45,
+      "count": 2,
+      "adaptedWidthM": 2.61989026487752
+    },
+    {
+      "volume": "north-high-shoulder",
+      "edge": 0,
+      "face": "west",
+      "lengthM": 1.623730273167314,
+      "bayWidthM": 2.45,
+      "count": 1,
+      "adaptedWidthM": 1.623730273167314
+    },
+    {
+      "volume": "north-high-shoulder",
+      "edge": 1,
+      "face": "south",
+      "lengthM": 9.96992477403917,
+      "bayWidthM": 2.45,
+      "count": 4,
+      "adaptedWidthM": 2.4924811935097924
+    },
+    {
+      "volume": "north-high-shoulder",
+      "edge": 2,
+      "face": "east",
+      "lengthM": 1.6767229944149986,
+      "bayWidthM": 2.45,
+      "count": 1,
+      "adaptedWidthM": 1.6767229944149986
+    },
+    {
+      "volume": "north-high-shoulder",
+      "edge": 3,
+      "face": "north",
+      "lengthM": 10.006822672556961,
+      "bayWidthM": 2.45,
+      "count": 4,
+      "adaptedWidthM": 2.5017056681392402
+    },
+    {
+      "volume": "east-return",
+      "edge": 0,
+      "face": "south",
+      "lengthM": 3.215042767989254,
+      "bayWidthM": 2.45,
+      "count": 1,
+      "adaptedWidthM": 3.215042767989254
+    },
+    {
+      "volume": "east-return",
+      "edge": 1,
+      "face": "east",
+      "lengthM": 5.2685481871194835,
+      "bayWidthM": 2.45,
+      "count": 2,
+      "adaptedWidthM": 2.6342740935597417
+    },
+    {
+      "volume": "east-return",
+      "edge": 2,
+      "face": "north",
+      "lengthM": 3.158385663594615,
+      "bayWidthM": 2.45,
+      "count": 1,
+      "adaptedWidthM": 3.158385663594615
+    },
+    {
+      "volume": "east-return",
+      "edge": 3,
+      "face": "west",
+      "lengthM": 5.322189399110107,
+      "bayWidthM": 2.45,
+      "count": 2,
+      "adaptedWidthM": 2.6610946995550533
+    }
+  ]
+}

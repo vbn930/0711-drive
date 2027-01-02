@@ -10,6 +10,7 @@ export const SHARED_MATERIALS = {
   brick: { meanColour: '#965b4c', metresPerTile: 4, roughness: 0.92, metalness: 0 },
   wood: { meanColour: '#946b44', metresPerTile: 2, roughness: 0.78, metalness: 0 },
   render: { meanColour: '#e2ded4', metresPerTile: 4, roughness: 0.92, metalness: 0 },
+  glass_roof: { meanColour: '#808d89', metresPerTile: 2, roughness: 0.12, metalness: 0 },
   glass: { meanColour: '#808d89', metresPerTile: 2, roughness: 0.07, metalness: 0.62 },
   window_frame: { meanColour: '#e0e2e2', metresPerTile: 2, roughness: 0.5, metalness: 0.1 },
   roof_green: { meanColour: '#67654e', metresPerTile: 4, roughness: 0.98, metalness: 0 },

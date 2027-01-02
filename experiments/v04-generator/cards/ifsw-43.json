@@ -1,0 +1,355 @@
+{
+  "schema": "building-card/0.1",
+  "id": "ifsw-43",
+  "seed": 43,
+  "name": {
+    "value": "Institut für Strahlwerkzeuge (IFSW)",
+    "status": "confirmed",
+    "source": "https://www.ifsw.uni-stuttgart.de/en/institute/contact/"
+  },
+  "address": {
+    "value": "Pfaffenwaldring 43",
+    "status": "confirmed",
+    "source": "https://www.ifsw.uni-stuttgart.de/en/institute/contact/"
+  },
+  "lod2Ids": {
+    "value": [
+      "DEBW_5221000QyY3"
+    ],
+    "status": "confirmed",
+    "source": "https://github.com/vbn930/0711-drive/blob/93606cea1b8234671252346f1ae21c22b7d67db1/assets/world/campus/chunks/c_2030_21597/buildings.json"
+  },
+  "features": [
+    {
+      "value": "Three visible tiers of square pale grey panels with joints",
+      "status": "confirmed",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea"
+    },
+    {
+      "value": "Grouped narrow full-height window modules and louvred exterior panels",
+      "status": "confirmed",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea"
+    },
+    {
+      "value": "Exterior blinds and transverse window frames",
+      "status": "confirmed",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea"
+    },
+    {
+      "value": "North end of west face: glazed entry, canopy and raised stairs",
+      "status": "confirmed",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/41d43f43-90a6-41b6-a57c-42f6ff8d2e5d"
+    },
+    {
+      "value": "Thin flat roof edge",
+      "status": "confirmed",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea"
+    }
+  ],
+  "storeys": {
+    "count": {
+      "value": 3,
+      "status": "confirmed",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea"
+    },
+    "heights": {
+      "value": [
+        3.35,
+        3.35,
+        3.35
+      ],
+      "status": "estimated",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+      "reason": "visual estimate, not survey"
+    },
+    "plinthHeight": {
+      "value": 0.14,
+      "status": "estimated",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+      "reason": "visual estimate, not survey"
+    }
+  },
+  "wall": {
+    "material": {
+      "value": "metal_panel",
+      "status": "estimated",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+      "reason": "Visible silver panel appearance; structural material not verified"
+    },
+    "colour": {
+      "value": "#b5bdc6",
+      "status": "estimated",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+      "reason": "visual estimate, not survey"
+    },
+    "panelJoint": {
+      "value": 0.025,
+      "status": "estimated",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+      "reason": "visual estimate, not survey"
+    },
+    "bandHeight": {
+      "value": 0.14,
+      "status": "estimated",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+      "reason": "visual estimate, not survey"
+    },
+    "bandColour": {
+      "value": "#b5bdc6",
+      "status": "estimated",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+      "reason": "visual estimate, not survey"
+    },
+    "panelGrid": {
+      "value": {
+        "width": 1.16,
+        "height": 1.16,
+        "joint": 0.018
+      },
+      "status": "estimated",
+      "reason": "Square panel course approximate pitch measured from three photographed levels; geometric dark seams, no source texture."
+    }
+  },
+  "faces": {
+    "default": {
+      "bayWidth": {
+        "value": 1.16,
+        "status": "estimated",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+        "reason": "28–35px panel module / ~95–102px tier at crop centre, tier height approx 3.35m => pitch ~1.0–1.2m; 1.16 chosen; exact measured width NC"
+      },
+      "pattern": {
+        "windowType": {
+          "value": "full_height",
+          "status": "confirmed",
+          "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea"
+        },
+        "widthShare": {
+          "value": 0.84,
+          "status": "estimated",
+          "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+          "reason": "visual estimate, not survey"
+        },
+        "sill": {
+          "value": 0.72,
+          "status": "estimated",
+          "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+          "reason": "visual estimate, not survey"
+        },
+        "head": {
+          "value": 2.94,
+          "status": "estimated",
+          "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+          "reason": "visual estimate, not survey"
+        },
+        "recess": {
+          "value": 0.06,
+          "status": "estimated",
+          "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+          "reason": "visual estimate, not survey"
+        },
+        "divisions": {
+          "value": 1,
+          "status": "estimated",
+          "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+          "reason": "visual estimate, not survey"
+        },
+        "frameColour": {
+          "value": "#535c60",
+          "status": "estimated",
+          "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+          "reason": "visual estimate, not survey"
+        },
+        "shading": {
+          "value": "louvres",
+          "status": "confirmed",
+          "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea"
+        },
+        "moduleSequence": {
+          "value": [
+            "window",
+            "window",
+            "louvre",
+            "window",
+            "solid",
+            "window",
+            "window",
+            "window",
+            "window",
+            "solid"
+          ],
+          "status": "estimated",
+          "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+          "reason": "representative repeated window/vent/solid rhythm, not counted total"
+        }
+      }
+    },
+    "west": {
+      "exceptions": [
+        {
+          "bays": [
+            0,
+            6
+          ],
+          "windowType": "full_height",
+          "widthShare": 0.9,
+          "sill": 0.08,
+          "head": 3.18,
+          "shading": "none",
+          "status": "estimated"
+        }
+      ]
+    },
+    "south": {},
+    "north": {},
+    "east": {}
+  },
+  "entrances": [
+    {
+      "face": {
+        "value": "west",
+        "status": "estimated",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+        "reason": "visual estimate, not survey"
+      },
+      "position": {
+        "value": 0.2,
+        "status": "estimated",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+        "reason": "north end of west wall directed north to south, photo2"
+      },
+      "width": {
+        "value": 2.8,
+        "status": "estimated",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+        "reason": "visual estimate, not survey"
+      },
+      "height": {
+        "value": 2.65,
+        "status": "estimated",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+        "reason": "visual estimate, not survey"
+      },
+      "door": {
+        "value": "glass_double",
+        "status": "confirmed",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/41d43f43-90a6-41b6-a57c-42f6ff8d2e5d"
+      },
+      "recess": {
+        "value": 0.28,
+        "status": "estimated",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+        "reason": "visual estimate, not survey"
+      },
+      "bottomY": {
+        "value": 2.14,
+        "status": "estimated",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+        "reason": "entry raised approx 0.9m above observed north-side grade; not surveyed"
+      },
+      "canopy": {
+        "value": {
+          "depth": 2.6,
+          "thickness": 0.09,
+          "material": "glass_roof"
+        },
+        "status": "estimated",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/41d43f43-90a6-41b6-a57c-42f6ff8d2e5d"
+      },
+      "steps": {
+        "value": {
+          "depth": 2.8,
+          "width": 4.2,
+          "count": 7
+        },
+        "status": "estimated",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/41d43f43-90a6-41b6-a57c-42f6ff8d2e5d"
+      }
+    }
+  ],
+  "balconies": [],
+  "outsideStairs": [],
+  "roof": {
+    "type": {
+      "value": "flat",
+      "status": "confirmed",
+      "source": "https://github.com/vbn930/0711-drive/blob/93606cea1b8234671252346f1ae21c22b7d67db1/assets/world/campus/chunks/c_2030_21597/buildings.json"
+    },
+    "material": {
+      "value": "roof_gravel",
+      "status": "estimated",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+      "reason": "roof finish not found; plain estimated shared roof material"
+    },
+    "colour": {
+      "value": "#8f9394",
+      "status": "estimated",
+      "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+      "reason": "visual estimate, not survey"
+    },
+    "coverHoles": {
+      "value": false,
+      "status": "confirmed",
+      "source": "https://github.com/vbn930/0711-drive/blob/93606cea1b8234671252346f1ae21c22b7d67db1/assets/world/campus/chunks/c_2030_21597/buildings.json"
+    },
+    "edge": {
+      "parapetHeight": {
+        "value": 0.14,
+        "status": "estimated",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+        "reason": "visual estimate, not survey"
+      },
+      "parapetWidth": {
+        "value": 0.12,
+        "status": "estimated",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+        "reason": "visual estimate, not survey"
+      },
+      "colour": {
+        "value": "#a7aeb3",
+        "status": "estimated",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+        "reason": "visual estimate, not survey"
+      }
+    },
+    "objects": []
+  },
+  "evidence": {
+    "schema": "photo-bay-evidence/1",
+    "sourceCommit": "93606cea1b8234671252346f1ae21c22b7d67db1",
+    "facades": {
+      "west": {
+        "status": "confirmed",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+        "visibleMinimum": 5,
+        "minimumUnit": "window groups, not total modules",
+        "bayWidthM": 1.16,
+        "method": "Near frontal crop x~421,456,490,522,556,590,624,657,688, pixels; typical local panel spacing ≈33–35px; repeated floor pitch ≈100px; 3.35m tier gives 1.1–1.2m module. Use 1.16m, not the visible group count."
+      },
+      "south": {
+        "status": "estimated",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/d74e0cc8-76a4-4fa1-8892-10a8033efeed",
+        "visibleMinimum": 2,
+        "minimumUnit": "window groups, not total",
+        "bayWidthM": 1.16,
+        "method": "Visible oblique return same narrow module appearance; continue 1.16m from frontal west estimate."
+      },
+      "east": {
+        "status": "estimated",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+        "bayWidthM": 1.16,
+        "method": "Not visible; plain continuation, no extra entrance or invented signs."
+      },
+      "north": {
+        "status": "estimated",
+        "source": "https://api.panoramax.xyz/api/collections/cf748a4e-29b8-40bf-bfef-eb9b242a7128/items/59261130-161f-461d-b157-d4c1d9f5efea",
+        "bayWidthM": 1.16,
+        "method": "Not adequately visible; plain continuation, no extra entrance or invented signs."
+      }
+    },
+    "notChecked": [
+      "exact hidden elevations, surveyed panel size or materials, roof equipment, letter/logo clearance",
+      "photo-calibrated correspondence fit; selected generated-only viewpoints are approximations"
+    ]
+  }
+}

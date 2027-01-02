@@ -1,0 +1,73 @@
+{
+  "id": "luftfahrt-2",
+  "lod2Id": "DEBW_5221000Qz2r",
+  "chunk": "c_2031_21598",
+  "worldPosition": [
+    -226.57,
+    0,
+    -653.12
+  ],
+  "baseY": 9.87,
+  "roofY": 19.97,
+  "ground": {
+    "outlines": [
+      [
+        [
+          14.17,
+          29.25
+        ],
+        [
+          18.02,
+          -27.02
+        ],
+        [
+          -14.17,
+          -29.25
+        ],
+        [
+          -18.02,
+          27.02
+        ]
+      ]
+    ],
+    "circles": []
+  },
+  "bays": [
+    {
+      "volume": "main",
+      "edge": 0,
+      "face": "east",
+      "lengthM": 56.40155494310417,
+      "bayWidthM": 3.85,
+      "count": 15,
+      "adaptedWidthM": 3.7601036628736115
+    },
+    {
+      "volume": "main",
+      "edge": 1,
+      "face": "north",
+      "lengthM": 32.26715047846648,
+      "bayWidthM": 3.85,
+      "count": 8,
+      "adaptedWidthM": 4.03339380980831
+    },
+    {
+      "volume": "main",
+      "edge": 2,
+      "face": "west",
+      "lengthM": 56.40155494310417,
+      "bayWidthM": 3.85,
+      "count": 15,
+      "adaptedWidthM": 3.7601036628736115
+    },
+    {
+      "volume": "main",
+      "edge": 3,
+      "face": "south",
+      "lengthM": 32.26715047846648,
+      "bayWidthM": 3.85,
+      "count": 8,
+      "adaptedWidthM": 4.03339380980831
+    }
+  ]
+}
