@@ -2384,5 +2384,235 @@
         }
       }
     }
+  },
+  "east-b008-hft": {
+    "geometry": {
+      "near": {
+        "minValidTriangles": 3000,
+        "maxTriangles": 30000,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          -0.751,
+          -0.749
+        ],
+        "topY": [
+          8.929,
+          8.931
+        ],
+        "planBounds": {
+          "x": [
+            0,
+            23.261698132337628
+          ],
+          "z": [
+            0,
+            42.64533972194382
+          ],
+          "toleranceM": 0.15
+        }
+      },
+      "far": {
+        "minValidTriangles": 600,
+        "maxTriangles": 1500,
+        "maxDegenerateFraction": 0,
+        "bottomY": [
+          -0.751,
+          -0.749
+        ],
+        "topY": [
+          8.929,
+          8.931
+        ],
+        "planBounds": {
+          "x": [
+            0,
+            23.261698132337628
+          ],
+          "z": [
+            0,
+            42.64533972194382
+          ],
+          "toleranceM": 0.15
+        }
+      },
+      "colliderBounds": {
+        "x": [
+          0,
+          23.261698132337628
+        ],
+        "z": [
+          0,
+          42.64533972194382
+        ],
+        "toleranceM": 0.03
+      },
+      "wallProbes": [
+        {
+          "from": [
+            11.630849066168814,
+            1.2,
+            -3
+          ],
+          "to": [
+            11.630849066168814,
+            1.2,
+            2
+          ],
+          "expectedBoundary": [
+            11.630849066168814,
+            0
+          ],
+          "maxErrorM": 0.2
+        },
+        {
+          "from": [
+            -3,
+            1.2,
+            15
+          ],
+          "to": [
+            2,
+            1.2,
+            15
+          ],
+          "expectedBoundary": [
+            0,
+            15
+          ],
+          "maxErrorM": 0.2
+        },
+        {
+          "from": [
+            26.261698132337628,
+            1.2,
+            15
+          ],
+          "to": [
+            21.261698132337628,
+            1.2,
+            15
+          ],
+          "expectedBoundary": [
+            23.261698132337628,
+            15
+          ],
+          "maxErrorM": 0.2
+        },
+        {
+          "from": [
+            11.630849066168814,
+            1.2,
+            45.64533972194382
+          ],
+          "to": [
+            11.630849066168814,
+            1.2,
+            40.64533972194382
+          ],
+          "expectedBoundary": [
+            11.630849066168814,
+            42.64533972194382
+          ],
+          "maxErrorM": 0.2
+        }
+      ],
+      "routes": [
+        {
+          "name": "west existing access road",
+          "start": [
+            -3.9,
+            10
+          ],
+          "end": [
+            -4.04,
+            40
+          ],
+          "halfWidthM": 1.2,
+          "groundY": [
+            12.2,
+            12.45
+          ],
+          "minClearanceM": 2.5
+        },
+        {
+          "name": "south existing access road",
+          "start": [
+            0,
+            46.82
+          ],
+          "end": [
+            22,
+            46.98
+          ],
+          "halfWidthM": 1.2,
+          "groundY": [
+            12.1,
+            12.4
+          ],
+          "minClearanceM": 2.5
+        },
+        {
+          "name": "east existing access road",
+          "start": [
+            28.4,
+            1
+          ],
+          "end": [
+            28.2,
+            42
+          ],
+          "halfWidthM": 1.2,
+          "groundY": [
+            12,
+            12.65
+          ],
+          "minClearanceM": 2.5
+        },
+        {
+          "name": "north existing approach road",
+          "start": [
+            0,
+            -17.91
+          ],
+          "end": [
+            22,
+            -16.85
+          ],
+          "halfWidthM": 1.5,
+          "groundY": [
+            12.5,
+            13
+          ],
+          "minClearanceM": 2.5
+        }
+      ],
+      "basis": "Independent pinned LGL LoD2 DEBW_5221000R0RY outline, crest and existing map road centreline/DGM sample ranges. Local axes oriented by source NW to NE edge; world Y road grades. Walls probe surveyed solid rectangle on all four sides; metal/glass skin projects up to 0.114m. No passage through solid hall."
+    },
+    "browser": {
+      "desktop": {
+        "near": {
+          "x": 266.4510849877342,
+          "z": -737.0364403647166,
+          "heading": 0
+        },
+        "far": {
+          "x": 385.2347332330913,
+          "z": -690.3450734083277,
+          "heading": -1.5707963267948966
+        }
+      },
+      "mobile": {
+        "near": {
+          "x": 266.4510849877342,
+          "z": -737.0364403647166,
+          "heading": 0
+        },
+        "far": {
+          "x": 340.33474381451816,
+          "z": -693.3435647309811,
+          "heading": -1.5707963267948966
+        }
+      }
+    }
   }
 }
