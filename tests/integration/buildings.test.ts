@@ -321,8 +321,11 @@ describe('wheels on the made ground', () => {
     }
     expect(area(made.get('road-shoulders:c')!)).toBeLessThan(area(plain.get('road-shoulders:c')!));
     const other = { ...chunk, originX: 0 };
+    // The reference geometry is read-only throughout these comparisons; build
+    // the unaffected original chunk once instead of once per mesh name.
+    const originalOther = meshes(undefined,other);
     for (const [name, geometry] of meshes(groundPlan, other)) {
-      const original=meshes(undefined,other).get(name)!;
+      const original=originalOther.get(name)!;
       expect(geometry.getAttribute('position').array).toEqual(original.getAttribute('position').array);
       expect(geometry.getIndex()!.array).toEqual(original.getIndex()!.array);
     }

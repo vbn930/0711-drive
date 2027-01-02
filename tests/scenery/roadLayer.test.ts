@@ -16,6 +16,26 @@ import { decodeHeightsPack } from '../../src/world3d/loader.ts';
 import type { PilotManifest } from '../../src/world3d/types.ts';
 import { createFlatHeightSampler, createRampHeightSampler } from '../helpers/fakeWorld.ts';
 
+// Both real-campus road tests use the same pinned height pack and roads.
+// Decode/parse once, then give each test fresh arrays, manifest, sampler and
+// road-layer objects so the cold preparation and disposal checks stay isolated.
+function readRealRoadInputs() {
+  const campusDir=path.resolve('assets/world/campus');
+  const manifest=JSON.parse(fs.readFileSync(path.join(campusDir,'manifest.json'),'utf8')) as PilotManifest;
+  const raw=fs.readFileSync(path.join(campusDir,manifest.heightsPack!.file));
+  const terrains=decodeHeightsPack(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),manifest.heightsPack!,manifest.chunks);
+  const roads=parseCampusRoadsAsset(JSON.parse(fs.readFileSync('assets/world/roads.json','utf8')));
+  return {manifest,terrains,roads};
+}
+let realRoadInputs: ReturnType<typeof readRealRoadInputs> | undefined;
+function realRoadFixture() {
+  const source=realRoadInputs ??= readRealRoadInputs();
+  const manifest=structuredClone(source.manifest);
+  const terrains=new Map([...source.terrains].map(([id,grid])=>[id,grid.slice()]));
+  const heights=createTerrainHeightSampler(manifest.chunks,terrains,manifest.chunkSize);
+  return {manifest,heights,roads:structuredClone(source.roads)};
+}
+
 function collectMeshes(root: THREE.Object3D): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
   root.traverse((obj) => {
@@ -461,24 +481,7 @@ describe('Track C — Campus Roads v0.1 Asset & Gravel Ribbons (S3)', () => {
   });
 
   it('G1: keeps terrain protrusion > 2 cm under 0.5 % of gravel ribbon area across real roads.json and 56-chunk DGM1', () => {
-    const campusDir = path.resolve('assets/world/campus');
-    const manifest = JSON.parse(
-      fs.readFileSync(path.join(campusDir, 'manifest.json'), 'utf8'),
-    ) as PilotManifest;
-    const heightsRaw = fs.readFileSync(path.join(campusDir, manifest.heightsPack!.file));
-    const heightsBuf = heightsRaw.buffer.slice(
-      heightsRaw.byteOffset,
-      heightsRaw.byteOffset + heightsRaw.byteLength,
-    );
-    const allTerrains = decodeHeightsPack(heightsBuf, manifest.heightsPack!, manifest.chunks);
-    const realHeights = createTerrainHeightSampler(
-      manifest.chunks,
-      allTerrains,
-      manifest.chunkSize,
-    );
-    const realRoads = parseCampusRoadsAsset(
-      JSON.parse(fs.readFileSync(path.resolve('assets/world/roads.json'), 'utf8')),
-    );
+    const {manifest,heights:realHeights,roads:realRoads}=realRoadFixture();
 
     const layer = createRoadLayer(realRoads, realHeights);
     // 28-point barycentric grid per triangle (order 6: i + j <= 6)
@@ -548,12 +551,9 @@ describe('Track C — Campus Roads v0.1 Asset & Gravel Ribbons (S3)', () => {
 
 describe('Cold road preparation work limit',()=>{
   it('slices actual heavy road mesh work, preserves exact buffers and hides all unfinished geometry',()=>{
-    const campusDir=path.resolve('assets/world/campus'),manifest=JSON.parse(fs.readFileSync(path.join(campusDir,'manifest.json'),'utf8')) as PilotManifest;
-    const raw=fs.readFileSync(path.join(campusDir,manifest.heightsPack!.file));
-    const heights0=createTerrainHeightSampler(manifest.chunks,decodeHeightsPack(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),manifest.heightsPack!,manifest.chunks),manifest.chunkSize);
+    const {manifest,heights:heights0,roads}=realRoadFixture();
     let sampleCalls=0;
     const heights:HeightSampler={heightAt:(x,z)=>heights0.heightAt(x,z),contains:(x,z,r)=>heights0.contains(x,z,r),sample(x,z){sampleCalls++;return heights0.sample(x,z);}};
-    const roads=parseCampusRoadsAsset(JSON.parse(fs.readFileSync('assets/world/roads.json','utf8')));
     const layer=createRoadLayer(roads,heights),meta=manifest.chunks.find(c=>c.id==='c_2030_21595')!;
     const chunk:ChunkContext={id:meta.id,originX:meta.worldPosition[0],originZ:meta.worldPosition[2],size:manifest.chunkSize,stride:1};
     const far=layer.mount({...chunk,stride:4})!;expect(far.children).toHaveLength(0);
