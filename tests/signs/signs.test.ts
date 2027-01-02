@@ -142,7 +142,7 @@ describe('sign layout', () => {
       for (const { item, face } of items) {
         if (item.kind !== 'text') continue;
         const label = `${sign.id} "${item.text}"`;
-        const left = item.align === 'center' ? item.x - item.width / 2 : item.x;
+        const left = item.align === 'center' ? item.x - item.width / 2 : item.align === 'right' ? item.x - item.width : item.x;
         const box = item.rotated
           ? { x0: item.x - item.size * CAP_HEIGHT, x1: item.x, y0: item.y - item.width, y1: item.y }
           : { x0: left, x1: left + item.width, y0: item.y - item.size * CAP_HEIGHT, y1: item.y };

@@ -35,6 +35,8 @@ const building = (numbers, road, extra = {}) => ({ kind: 'building', numbers, ro
 const road = (name, near, extra = {}) => ({ kind: 'road', road: name, near, ...extra });
 const junction = (j, roadName, from, back, extra = {}) => ({ kind: 'junction', junction: j, road: roadName, from, back, ...extra });
 const entrance = (numbers, roadName, extra = {}) => ({ kind: 'entrance', numbers, road: roadName, ...extra });
+/** One pole at the Pfaffenwaldring crossing near the footbridge steps to NWZ/Allmandring. */
+const FOOTBRIDGE_POLE = junction(J.ringAllmand, RING, [-465, -200], 30, { accuracy: 20, arrow: { to: [[-185, -40]], dir: 'right' }, pole: 'footbridge' });
 
 export const PLACEMENTS = {
   // Building boards: at the entrance when OSM maps one, else in front of the addressed building.
@@ -85,8 +87,9 @@ export const PLACEMENTS = {
   'GP-02': road(RING, pwr('29'), { accuracy: 30, arrow: { to: pwr('21'), dir: 'right' } }),
   'GP-04': road(RING, pwr('47'), { accuracy: 30, arrow: { to: pwr('32'), dir: 'left' } }),
   'GP-06': road(RING, pwr('55'), { accuracy: 40, arrow: { to: pwr('32'), dir: 'left' } }),
-  'GP-08': junction(J.ringAllmand, RING, [-465, -200], 14, { accuracy: 20, arrow: { to: pwr('47'), dir: 'left' } }),
-  'GP-09': junction(J.ringAllmand, RING, [-465, -200], 30, { accuracy: 20, arrow: { to: [[-185, -40]], dir: 'right' } }),
+  // GP-08 tall face and GP-09 small blades share this modelled pole, side by side.
+  'GP-08': { ...FOOTBRIDGE_POLE, panelShift: 0.6 },
+  'GP-09': { ...FOOTBRIDGE_POLE, panelShift: -0.6, omitPost: true },
   'GP-10': junction(J.ringAllmand, ALM, [-600, -74], 12, { accuracy: 20, arrow: { to: pwr('61'), dir: 'right' } }),
   'GP-11': road(ALM, alm('15'), { accuracy: 30, arrow: { to: alm('15'), dir: 'left' } }),
   'GP-12': road(ALM, alm('31'), { accuracy: 30, arrow: { to: alm('28'), dir: 'left' } }),
@@ -139,7 +142,7 @@ export const PLACEMENTS = {
 /** Signs with readable words that have no honest position, are a logo, or belong to a building model. */
 export const UNPLACED = {
   'BS-01': 'only the S-Bahn symbol was read; it is a logo',
-  'DC-06': 'the research record names no building, so it cannot be placed without the detector position',
+  'DC-06': 'fits on the detailed arena east wall 1.0 m beside the approved ARENA2037 parody without overlap, but ordinary facade signs attach only to the LGL envelope about 1.4 m outside that recessed detailed wall; left out rather than floating',
   'DC-09': 'the lettering on the north glass of the Mensa; the hand-made building model carries it',
   'DC-11': 'the Universitätsbibliothek facade lettering; the hand-made library model carries it',
 };

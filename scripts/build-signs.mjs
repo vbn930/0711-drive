@@ -38,10 +38,38 @@ export function parseOsm(xml) {
 
 const round = (v) => Math.round(v * 100) / 100;
 
+export function auditResearchCoverage(research, gameSigns, unplaced = UNPLACED) {
+  const errors = [];
+  const records = new Map(research.signs.map((entry) => [entry.id, entry]));
+  const present = new Set();
+  for (const sign of gameSigns) {
+    if (sign.type === 'parody_mesh') continue;
+    present.add(sign.id);
+    const entry = records.get(sign.id);
+    if (!entry) {
+      errors.push(`game sign ${sign.id} has no private research record`);
+      continue;
+    }
+    const expected = productionPanels(entry.lines).panels.flatMap((panel) => panel.lines.map((line) => line.text).filter(Boolean));
+    const actual = sign.panels.flatMap((panel) => panel.lines.map((line) => line.text).filter(Boolean));
+    if (expected.length !== actual.length || expected.some((text, i) => text !== actual[i])) {
+      errors.push(`game lines of ${sign.id} do not match the private lines with state read`);
+    }
+  }
+  for (const entry of research.signs) {
+    const complete = entry.lines.length > 0 && entry.lines.every((line) => line.status === 'read' || line.state === 'read');
+    if (complete && !present.has(entry.id) && !unplaced[entry.id]) {
+      errors.push(`complete private sign ${entry.id} is absent from the game without a written reason`);
+    }
+  }
+  return errors;
+}
+
 export function buildSigns({ research, osm, world }) {
   const place = createPlacer({ osm, ...world });
   const signs = [];
   const omitted = [];
+  const poleSpots = new Map();
   for (const source of research.signs) {
     const { id, type } = source;
     const { panels, readLines } = productionPanels(source.lines);
@@ -59,7 +87,13 @@ export function buildSigns({ research, osm, world }) {
       continue;
     }
     const size = source.size_estimate_m;
-    const spot = place(rule, size, type);
+    let spot;
+    if (rule.pole && poleSpots.has(rule.pole)) {
+      spot = poleSpots.get(rule.pole);
+    } else {
+      spot = place(rule, size, type);
+      if (spot && rule.pole) poleSpots.set(rule.pole, spot);
+    }
     if (!spot) {
       omitted.push({ id, type, reason: 'no clear spot near its mapped anchor' });
       continue;
@@ -76,6 +110,8 @@ export function buildSigns({ research, osm, world }) {
       width: round(spot.width ?? size.width),
       height: size.height,
       totalHeight: size.total_height,
+      ...(rule.panelShift === undefined ? {} : { panelShiftM: rule.panelShift }),
+      ...(rule.omitPost ? { omitPost: true } : {}),
       colours: source.colors ?? source.colours,
       position: { method: spot.method, accuracyM: rule.accuracy },
       ...(rule.plates ? { plates: rule.plates.map((name) => ({ yaw: round(place.roadFacing(name, spot)) })) } : {}),
@@ -133,6 +169,7 @@ async function main() {
   }
   const research = JSON.parse(fs.readFileSync(arg('signs'), 'utf8'));
   const { signs, omitted } = buildSigns({ research, osm: parseOsm(xml.toString('utf8')), world: loadWorld() });
+  const generatedErrors = auditResearchCoverage(research, signs);
   const asset = {
     schema: 'campus-signs-game/0.1',
     license: 'ODbL 1.0',
@@ -146,9 +183,21 @@ async function main() {
   };
   const rendered = serialize(asset);
   if (check) {
-    if (!previous?.equals(rendered)) throw new Error('Signs differ from committed asset (no files changed)');
+    const errors = [];
+    if (previous) {
+      try {
+        const committed = JSON.parse(previous.toString('utf8'));
+        if (Array.isArray(committed.signs)) errors.push(...auditResearchCoverage(research, committed.signs));
+      } catch (error) {
+        errors.push(`committed sign asset is unreadable: ${String(error.message ?? error)}`);
+      }
+    }
+    errors.push(...generatedErrors);
+    if (!previous?.equals(rendered)) errors.unshift('Signs differ from committed asset (no files changed)');
+    if (errors.length) throw new Error(errors.join('; '));
     console.log('Signs match the pinned asset byte for byte');
   } else {
+    if (generatedErrors.length) throw new Error(generatedErrors.join('; '));
     fs.mkdirSync(path.dirname(OUTPUT), { recursive: true });
     fs.writeFileSync(OUTPUT, rendered);
   }
