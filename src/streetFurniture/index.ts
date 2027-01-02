@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { OBJECT_KINDS, makeObjectGeometry, type ObjectKind } from './objects.ts';
+import { SCULPTURE_KINDS, isSculptureKind, makeSculptureGeometry, type SculptureKind } from '../sculptures/models.ts';
 import { SIGN_KINDS, makeSignGeometry, type SignKind } from './trafficSigns.ts';
 
 export { OBJECT_KINDS, SIGN_KINDS, type ObjectKind, type SignKind };
-export type StreetFurnitureKind = ObjectKind | SignKind;
+export type StreetFurnitureKind = ObjectKind | SignKind | SculptureKind;
 export type StreetFurnitureLod = 'near' | 'far';
 
 export interface StreetFurniturePlacement {
@@ -38,7 +39,7 @@ const objectKinds = new Set<string>(OBJECT_KINDS);
 const signKinds = new Set<string>(SIGN_KINDS);
 
 function validKind(kind: unknown): kind is StreetFurnitureKind {
-  return typeof kind === 'string' && (objectKinds.has(kind) || signKinds.has(kind));
+  return typeof kind === 'string' && (objectKinds.has(kind) || signKinds.has(kind) || isSculptureKind(kind));
 }
 
 function validLod(lod: unknown): lod is StreetFurnitureLod {
@@ -110,7 +111,7 @@ function getSourceEntry(kind: StreetFurnitureKind, lod: StreetFurnitureLod): Sha
   const key = `${kind}:${lod}`;
   let entry = sourceCache.get(key);
   if (!entry) {
-    const geometry = objectKinds.has(kind)
+    const geometry = isSculptureKind(kind) ? makeSculptureGeometry(kind,lod) : objectKinds.has(kind)
       ? makeObjectGeometry(kind as ObjectKind, lod)
       : makeSignGeometry(kind as SignKind, lod);
     const positions = geometry.getAttribute('position').array as Float32Array;
@@ -251,7 +252,7 @@ export function createStreetFurnitureSector(
 
   const orderedGroups: Array<{ source: SharedSourceGeometry; rows: StreetFurniturePlacement[] }> = [];
   let totalVertices = 0;
-  for (const kind of STREET_FURNITURE_KINDS) {
+  for (const kind of [...STREET_FURNITURE_KINDS,...SCULPTURE_KINDS]) {
     for (const lod of STREET_FURNITURE_LODS) {
       const rows = buckets.get(`${kind}:${lod}`);
       if (!rows?.length) continue;

@@ -4928,6 +4928,47 @@
    }
   },
   {
+   "id": "east-b008-hft",
+   "label": "HFT Zentrum für Bauphysik, Pfaffenwaldring 10A",
+   "chunk": "c_2033_21598",
+   "hideLod2Ids": [
+    "DEBW_5221000R0RY"
+   ],
+   "trim": [],
+   "worldPosition": [253.69,12.32,-720.5],
+   "rotationYRad": -0.06668254753283138,
+   "detailedGlb": "models/east-b008-hft.glb.gz",
+   "distantGlb": "models/east-b008-hft-far.glb.gz",
+   "switchDistanceM": 75,
+   "switchDistanceMobileM": 40,
+   "roofMinY": 20.4,
+   "fetchAfterStart": true,
+   "farCollisionSafe": true,
+   "source": "experiments/v04-east-b008-hft/glb",
+   "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (Daten verändert)",
+   "creditName": "HFT Zentrum für Bauphysik",
+   "budgetSpots": [
+    {
+     "name": "east_b008_hft_north",
+     "x": 266.4510849877342,
+     "z": -737.0364403647166,
+     "heading": 0
+    },
+    {
+     "name": "east_b008_hft_east",
+     "x": 280.52780850599765,
+     "z": -697.6609537284194,
+     "heading": -1.5707963267948966
+    }
+   ],
+   "colliders": {
+    "outlines": [
+     [[0,0],[23.261698132337628,0],[23.261698132337628,42.64533972194382],[0,42.64533972194382]]
+    ],
+    "circles": []
+   }
+  },
+  {
    "id": "sportzentrum-institute",
    "label": "Sportinstitut Allmandring 28",
    "chunk": "c_2027_21595",
@@ -5409,6 +5450,18 @@
    "file": "models/east-b001.glb.gz",
    "bytes": 128418,
    "sha256": "f6bdf5a87ad41e68fc8a12e2f05cc0195864355a7bbbb04a69830e5d389b5fa1",
+   "license": "Own work, measured in LGL dl-de/by-2-0 data"
+  },
+  {
+   "file": "models/east-b008-hft-far.glb.gz",
+   "bytes": 9073,
+   "sha256": "66aa83de79192978279eabe23f678aaa5f10d64e790abf2020b91bdc8b0432c4",
+   "license": "Own work, measured in LGL dl-de/by-2-0 data"
+  },
+  {
+   "file": "models/east-b008-hft.glb.gz",
+   "bytes": 40110,
+   "sha256": "3eaba5b884bb97d7eff86e4e71d6c4770ec91abf09b6f875611ecaa97e80d056",
    "license": "Own work, measured in LGL dl-de/by-2-0 data"
   },
   {
